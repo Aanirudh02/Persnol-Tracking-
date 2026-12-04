@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\CreditDebt;
 use App\Models\CreditDebtPayment;
 use App\Models\DailyBalance;
@@ -16,6 +17,7 @@ use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\AuditService;
 use App\Services\DailyRegisterService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -405,6 +407,31 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
         $this->actingAs($user)->get(route('income.edit', $income))
             ->assertOk()
             ->assertSee('<option value="Old custom source" selected>', false);
+    }
+
+    public function test_bulk_income_data_fix_backs_up_and_can_be_rolled_back(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $wrong = Income::create(['user_id' => $user->id, 'amount' => 500, 'source' => 'Birthday money', 'date' => '2026-10-10', 'payment_method' => 'Cash']);
+        $alreadyFine = Income::create(['user_id' => $user->id, 'amount' => 500, 'source' => 'Other', 'description' => 'Gift', 'date' => '2026-10-10', 'payment_method' => 'Cash']);
+        foreach ([$wrong, $alreadyFine] as $income) {
+            AuditService::log('income', $income->id, 'created', null, null, 'Income created from bulk entry');
+        }
+        $migration = require database_path('migrations/2026_12_04_105712_move_bulk_income_descriptions_out_of_source.php');
+
+        $migration->up();
+
+        $this->assertSame('Other', $wrong->fresh()->source);
+        $this->assertSame('Birthday money', $wrong->fresh()->description);
+        $this->assertSame('Gift', $alreadyFine->fresh()->description);
+        $this->assertSame(1, AuditLog::where('action', 'data_fix')->count());
+
+        $migration->down();
+
+        $this->assertSame('Birthday money', $wrong->fresh()->source);
+        $this->assertNull($wrong->fresh()->description);
+        $this->assertSame(0, AuditLog::where('action', 'data_fix')->count());
     }
 
     public function test_bulk_entry_saves_nothing_when_any_row_is_invalid(): void

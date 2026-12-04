@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\DailyBalance;
 use App\Models\Expense;
 use App\Models\Income;
@@ -167,5 +168,34 @@ class DailyRegisterCarryForwardTest extends TestCase
         $this->assertEquals(0.0, $dayOne['adjustment']);
         $this->assertEquals(275.82, $dayOne['closing']);
         $this->assertEquals(50.0, app(DailyRegisterService::class)->getRegisterForDate($user, '2026-12-01')['categories']['Cash']['adjustment']);
+
+        // The original was backed up, and rolling back puts it back exactly
+        $this->assertSame(1, AuditLog::where('module', 'daily_balance')->where('action', 'data_fix')->count());
+        (require database_path('migrations/2026_12_04_111833_remove_month_start_opening_workaround_adjustments.php'))->down();
+
+        $restored = DailyBalance::where('user_id', $user->id)->whereDate('record_date', '2026-12-01')->firstOrFail();
+        $this->assertEquals(300, $restored->categories_data['UPI']['adjustment']);
+        $this->assertEquals(50, $restored->categories_data['Cash']['adjustment']);
+        $this->assertSame(0, AuditLog::where('action', 'data_fix')->count());
+    }
+
+    public function test_cleanup_leaves_a_day_alone_when_the_adjustment_was_already_removed(): void
+    {
+        $user = $this->registerUser();
+        DailyBalance::create([
+            'user_id' => $user->id,
+            'record_date' => '2026-11-10',
+            'categories_data' => ['UPI' => ['opening' => 0, 'adjustment' => 0, 'closing' => 625.82]],
+        ]);
+        $this->incomeFor($user, 625.82, '2026-11-10');
+        $this->incomeFor($user, 300, '2026-11-20');
+        $dayOneData = ['UPI' => ['opening' => 925.82, 'adjustment' => 0, 'adjustment_note' => null, 'closing' => 925.82, 'is_opening_manual' => false, 'is_closing_manual' => false]];
+        $dayOne = DailyBalance::create(['user_id' => $user->id, 'record_date' => '2026-12-01', 'categories_data' => $dayOneData]);
+
+        (require database_path('migrations/2026_12_04_111833_remove_month_start_opening_workaround_adjustments.php'))->up();
+
+        $this->assertEquals($dayOneData, $dayOne->fresh()->categories_data);
+        $this->assertSame(0, AuditLog::where('action', 'data_fix')->count());
+        $this->assertEquals(925.82, $this->upiOn($user, '2026-12-01')['opening']);
     }
 }
