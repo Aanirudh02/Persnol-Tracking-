@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\DailyBalance;
 use App\Models\Expense;
 use App\Models\Income;
-use App\Models\PaymentWallet;
 use App\Models\Setting;
 use App\Services\DailyRegisterService;
 use App\Services\OptionsService;
@@ -185,17 +184,8 @@ class DailyBalanceController extends Controller
             ->where('record_date', $todayStr)
             ->first();
 
-        // Baseline opening balance from yesterday or most recent prior record
-        $lastPriorBalance = DailyBalance::query()
-            ->where('user_id', $user->id)
-            ->where('record_date', '<', $todayStr)
-            ->orderByDesc('record_date')
-            ->first();
-
-        $wallets = PaymentWallet::query()
-            ->where('user_id', $user->id)
-            ->get()
-            ->keyBy('payment_method');
+        // Openings and adjustments come from the register, which carries balances day to day
+        $registerToday = $this->registerService->getRegisterForDate($user, $today)['categories'] ?? [];
 
         $categoriesBreakdown = [];
         $totalOpening = 0.0;
@@ -223,20 +213,9 @@ class DailyBalanceController extends Controller
             $inflow = (float) $catIncomes->sum('amount');
             $outflow = round($outflow, 2);
 
-            // Determine opening
-            $savedOpening = $savedToday?->categories_data[$cat]['opening'] ?? null;
-            if ($savedOpening !== null) {
-                $opening = (float) $savedOpening;
-            } elseif ($lastPriorBalance && isset($lastPriorBalance->categories_data[$cat]['closing'])) {
-                $opening = (float) $lastPriorBalance->categories_data[$cat]['closing'];
-            } elseif ($wallets->has($cat)) {
-                $opening = (float) $wallets->get($cat)->opening_balance;
-            } else {
-                $opening = 0.0;
-            }
-
-            $adjustment = (float) ($savedToday?->categories_data[$cat]['adjustment'] ?? 0.0);
-            $adjNote = $savedToday?->categories_data[$cat]['adjustment_note'] ?? null;
+            $opening = (float) ($registerToday[$cat]['opening'] ?? 0.0);
+            $adjustment = (float) ($registerToday[$cat]['adjustment'] ?? 0.0);
+            $adjNote = $registerToday[$cat]['adjustment_note'] ?? null;
             $netFlow = round($inflow - $outflow, 2);
             $closing = round($opening + $inflow - $outflow + $adjustment, 2);
 
@@ -375,10 +354,16 @@ class DailyBalanceController extends Controller
 
         $recordDate = $validated['record_date'] ?? $validated['date'] ?? Carbon::today()->toDateString();
 
-        $record = DailyBalance::query()->firstOrNew([
-            'user_id' => $user->id,
-            'record_date' => $recordDate,
-        ]);
+        $recordDate = Carbon::parse($recordDate)->toDateString();
+
+        // record_date is a date cast, so match on the day rather than the raw string
+        $record = DailyBalance::query()
+            ->where('user_id', $user->id)
+            ->whereDate('record_date', $recordDate)
+            ->first() ?? new DailyBalance(['user_id' => $user->id, 'record_date' => $recordDate]);
+
+        // The day as computed now: what the opening and closing would be without manual values
+        $computedDay = $this->registerService->getRegisterForDate($user, $recordDate)['categories'] ?? [];
 
         $categoriesInput = $validated['categories'] ?? [];
         $existingCategoriesData = $record->categories_data ?? [];
@@ -408,8 +393,14 @@ class DailyBalanceController extends Controller
                 ? trim((string) $fields['adjustment_note'])
                 : null;
 
-            $isOpeningManual = ! empty($fields['is_opening_manual']);
-            $isClosingManual = ! empty($fields['is_closing_manual']);
+            // An opening or closing that differs from the computed one is the user's own figure
+            $computedCat = $computedDay[$catName] ?? null;
+            $isOpeningManual = array_key_exists('is_opening_manual', $fields)
+                ? ! empty($fields['is_opening_manual'])
+                : ($computedCat !== null && abs($opening - (float) $computedCat['automatic_opening']) >= 0.01);
+            $isClosingManual = array_key_exists('is_closing_manual', $fields)
+                ? ! empty($fields['is_closing_manual'])
+                : ($computedCat !== null && abs($closing - ($opening + (float) $computedCat['inflow'] - (float) $computedCat['outflow'] + $adjustment)) >= 0.01);
 
             $existingCategoriesData[$catName] = [
                 'opening' => round($opening, 2),

@@ -1,0 +1,171 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DailyBalance;
+use App\Models\Expense;
+use App\Models\Income;
+use App\Models\PaymentWallet;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\DailyRegisterService;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DailyRegisterCarryForwardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Carbon::setTestNow('2026-12-04 10:00:00');
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
+    private function registerUser(): User
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::query()->create(['name' => 'Admin', 'display_name' => 'Admin']));
+
+        return $user;
+    }
+
+    private function incomeFor(User $user, float $amount, string $date, string $method = 'UPI'): Income
+    {
+        return Income::create([
+            'user_id' => $user->id,
+            'amount' => $amount,
+            'source' => 'Salary',
+            'date' => $date,
+            'payment_method' => $method,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function upiOn(User $user, string $date): array
+    {
+        return app(DailyRegisterService::class)->getRegisterForDate($user, $date)['categories']['UPI'];
+    }
+
+    public function test_a_month_opens_with_the_previous_days_closing_not_an_older_saved_snapshot(): void
+    {
+        $user = $this->registerUser();
+        DailyBalance::create([
+            'user_id' => $user->id,
+            'record_date' => '2026-11-10',
+            'categories_data' => ['UPI' => ['opening' => 625, 'adjustment' => 0, 'closing' => 625]],
+        ]);
+        $this->incomeFor($user, 625, '2026-11-10');
+        $this->incomeFor($user, 300, '2026-11-20');
+
+        $this->assertEquals(925.0, $this->upiOn($user, '2026-11-30')['closing']);
+        $this->assertEquals(925.0, $this->upiOn($user, '2026-12-01')['opening']);
+    }
+
+    public function test_a_wallet_opening_counts_transactions_made_before_the_month_starts(): void
+    {
+        $user = $this->registerUser();
+        PaymentWallet::create(['user_id' => $user->id, 'payment_method' => 'UPI', 'is_enabled' => true, 'opening_balance' => 1000, 'opening_as_of' => '2026-10-01']);
+        Expense::create(['user_id' => $user->id, 'amount' => 400, 'gst_amount' => 0, 'date' => '2026-10-15', 'description' => 'Rent share', 'payment_method' => 'UPI', 'paid_by' => 'Me', 'paid_by_type' => 'me']);
+
+        $this->assertEquals(600.0, $this->upiOn($user, '2026-12-01')['opening']);
+    }
+
+    public function test_editing_a_days_opening_sticks_and_carries_forward(): void
+    {
+        $user = $this->registerUser();
+        $this->incomeFor($user, 625, '2026-11-30');
+        $this->assertEquals(625.0, $this->upiOn($user, '2026-12-01')['opening']);
+
+        $this->actingAs($user)->post(route('daily-balances.update'), [
+            'record_date' => '2026-12-01',
+            'categories' => ['UPI' => ['opening' => '925', 'adjustment' => '0', 'closing' => '925']],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $dayOne = $this->upiOn($user, '2026-12-01');
+        $this->assertTrue($dayOne['is_opening_manual']);
+        $this->assertEquals(925.0, $dayOne['opening']);
+        $this->assertEquals(925.0, $this->upiOn($user, '2026-12-04')['opening']);
+
+        // Saving the computed value again makes the opening automatic once more
+        $this->actingAs($user)->post(route('daily-balances.update'), [
+            'record_date' => '2026-12-01',
+            'categories' => ['UPI' => ['opening' => '625', 'adjustment' => '0', 'closing' => '625']],
+        ]);
+
+        $this->assertFalse($this->upiOn($user, '2026-12-01')['is_opening_manual']);
+        $this->assertSame(1, DailyBalance::where('user_id', $user->id)->count());
+    }
+
+    public function test_an_adjustment_alone_keeps_the_opening_automatic(): void
+    {
+        $user = $this->registerUser();
+        $this->incomeFor($user, 500, '2026-11-30');
+
+        $this->actingAs($user)->post(route('daily-balances.update'), [
+            'record_date' => '2026-12-02',
+            'categories' => ['UPI' => ['opening' => '500', 'adjustment' => '-20', 'closing' => '480', 'adjustment_note' => 'Bank fee']],
+        ]);
+
+        $dayTwo = $this->upiOn($user, '2026-12-02');
+        $this->assertFalse($dayTwo['is_opening_manual']);
+        $this->assertEquals(480.0, $dayTwo['closing']);
+        $this->assertEquals(480.0, $this->upiOn($user, '2026-12-03')['opening']);
+    }
+
+    public function test_today_page_uses_the_carried_balance(): void
+    {
+        $user = $this->registerUser();
+        DailyBalance::create([
+            'user_id' => $user->id,
+            'record_date' => '2026-11-10',
+            'categories_data' => ['UPI' => ['opening' => 0, 'adjustment' => 0, 'closing' => 625]],
+        ]);
+        $this->incomeFor($user, 625, '2026-11-10');
+        $this->incomeFor($user, 300, '2026-11-20');
+
+        $this->actingAs($user)->get(route('daily-balances.today'))
+            ->assertOk()
+            ->assertViewHas('categoriesBreakdown', fn (array $breakdown): bool => $breakdown['UPI']['opening'] === 925.0);
+    }
+
+    public function test_cleanup_removes_only_the_workaround_adjustment_on_the_first_of_the_month(): void
+    {
+        $user = $this->registerUser();
+        DailyBalance::create([
+            'user_id' => $user->id,
+            'record_date' => '2026-11-10',
+            'categories_data' => ['UPI' => ['opening' => 0, 'adjustment' => 0, 'closing' => 625.82], 'Cash' => ['opening' => 0, 'adjustment' => 0, 'closing' => 0]],
+        ]);
+        $this->incomeFor($user, 625.82, '2026-11-10');
+        $this->incomeFor($user, 300, '2026-11-20');
+        Expense::create(['user_id' => $user->id, 'amount' => 650, 'gst_amount' => 0, 'date' => '2026-12-01', 'description' => 'Haircare', 'payment_method' => 'UPI', 'paid_by' => 'Me', 'paid_by_type' => 'me']);
+        DailyBalance::create([
+            'user_id' => $user->id,
+            'record_date' => '2026-12-01',
+            'categories_data' => [
+                'UPI' => ['opening' => 925.82, 'adjustment' => 300, 'closing' => 275.82, 'is_opening_manual' => false],
+                'Cash' => ['opening' => 0, 'adjustment' => 50, 'closing' => 50, 'is_opening_manual' => false],
+            ],
+        ]);
+
+        (require database_path('migrations/2026_12_04_111833_remove_month_start_opening_workaround_adjustments.php'))->up();
+
+        $dayOne = $this->upiOn($user, '2026-12-01');
+        $this->assertEquals(925.82, $dayOne['opening']);
+        $this->assertEquals(0.0, $dayOne['adjustment']);
+        $this->assertEquals(275.82, $dayOne['closing']);
+        $this->assertEquals(50.0, app(DailyRegisterService::class)->getRegisterForDate($user, '2026-12-01')['categories']['Cash']['adjustment']);
+    }
+}
