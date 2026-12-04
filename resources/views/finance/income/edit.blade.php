@@ -43,6 +43,10 @@
                             name="source"
                             class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
                         >
+                            @php $currentSource = old('source', $income->source); @endphp
+                            @if(filled($currentSource) && ! in_array($currentSource, $incomeSources, true))
+                                <option value="{{ $currentSource }}" selected>{{ $currentSource }}</option>
+                            @endif
                             @foreach($incomeSources as $src)
                                 <option value="{{ $src }}" {{ old('source', $income->source) === $src ? 'selected' : '' }}>{{ $src }}</option>
                             @endforeach

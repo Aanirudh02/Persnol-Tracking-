@@ -15,7 +15,16 @@
 </td>
 <td class="px-2 py-1.5"><input type="date" name="{{ $name('date') }}" data-field="date" value="{{ $row['date'] ?? now()->toDateString() }}" class="{{ $cellClass('date') }}"></td>
 <td class="px-2 py-1.5"><input type="time" name="{{ $name('time') }}" data-field="time" value="{{ $row['time'] ?? '' }}" class="{{ $cellClass('time') }}"></td>
-<td class="px-2 py-1.5"><input type="text" name="{{ $name('description') }}" data-field="description" value="{{ $row['description'] ?? '' }}" maxlength="255" placeholder="What was it?" class="{{ $cellClass('description') }}"></td>
+<td class="px-2 py-1.5">
+    <div class="flex gap-1">
+        <select name="{{ $name('source') }}" data-field="source" data-only="income" title="Income source" class="{{ $rowType === 'income' ? '' : 'hidden' }} {{ $cellClass('source') }} w-32! shrink-0 font-semibold text-emerald-700 dark:text-emerald-300">
+            @foreach($incomeSources as $source)
+                <option value="{{ $source }}" @selected(($row['source'] ?? $incomeSources[0]) === $source)>{{ $source }}</option>
+            @endforeach
+        </select>
+        <input type="text" name="{{ $name('description') }}" data-field="description" value="{{ $row['description'] ?? '' }}" maxlength="255" placeholder="{{ $rowType === 'income' ? 'Details (optional)' : 'What was it?' }}" class="{{ $cellClass('description') }} min-w-0 flex-1">
+    </div>
+</td>
 <td class="px-2 py-1.5">
     <select name="{{ $name('category_id') }}" data-field="category_id" class="{{ $cellClass('category_id') }}">
         <option value="">— General —</option>
@@ -46,6 +55,11 @@
         <input type="checkbox" name="{{ $name('is_unlogged') }}" value="1" data-field="is_unlogged" @checked(($row['is_unlogged'] ?? '') === '1') class="rounded border-slate-300">
         Unlogged (forgotten)
     </label>
+    <select name="{{ $name('tally_mode') }}" data-field="tally_mode" data-only="income" title="Tally / allocation" class="{{ $rowType === 'income' ? '' : 'hidden' }} {{ $cellClass('tally_mode') }}">
+        @foreach(['separate' => 'Standalone', 'tally_current' => 'Tally current expenses', 'tally_future' => 'Tally for future'] as $mode => $modeLabel)
+            <option value="{{ $mode }}" @selected(($row['tally_mode'] ?? 'separate') === $mode)>{{ $modeLabel }}</option>
+        @endforeach
+    </select>
     <label data-only="income" class="{{ $rowType === 'income' ? '' : 'hidden' }} flex items-center gap-1.5 text-[11px] text-slate-600">
         <input type="checkbox" name="{{ $name('keep_separate') }}" value="1" data-field="keep_separate" @checked(($row['keep_separate'] ?? '') === '1') class="rounded border-slate-300">
         Keep separate (not carried)

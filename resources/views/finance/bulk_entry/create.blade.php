@@ -24,7 +24,7 @@
         </div>
 
         <div id="bulk-paste-panel" class="hidden space-y-2 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 text-xs">
-            <p class="font-semibold text-slate-700">One entry per line: <code>description, amount, method</code> (method optional, e.g. <code>Tea, 20, Cash</code>).</p>
+            <p class="font-semibold text-slate-700">One entry per line: <code>description, amount, method</code> (method optional, e.g. <code>Tea, 20, Cash</code>). For income, include the source to pick it, e.g. <code>Salary, 25000, UPI</code>.</p>
             <textarea id="bulk-paste-text" rows="4" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs" placeholder="Auto fare, 60, Cash&#10;Groceries, 450, UPI"></textarea>
             <div class="flex flex-wrap items-center gap-2">
                 <label class="font-semibold text-slate-600">Add as
@@ -63,7 +63,7 @@
                             <th class="px-2 py-2.5 w-28">Type</th>
                             <th class="px-2 py-2.5 w-32">Date</th>
                             <th class="px-2 py-2.5 w-24">Time</th>
-                            <th class="px-2 py-2.5">Description / source</th>
+                            <th class="px-2 py-2.5">Description <span class="font-semibold normal-case tracking-normal text-slate-400">(income: source + details)</span></th>
                             <th class="px-2 py-2.5 w-40">Category</th>
                             <th class="px-2 py-2.5 w-28">Amount ₹</th>
                             <th class="px-2 py-2.5 w-28">Method</th>
@@ -112,6 +112,7 @@
         window.bulkEntry = (() => {
             const categoriesByType = @js($categoriesByType);
             const paymentMethods = @js($paymentMethods);
+            const incomeSources = @js($incomeSources);
             const currentBalances = @js($currentBalances);
             let nextIndex = {{ $nextIndex }};
             const tbody = document.getElementById('bulk-rows');
@@ -136,6 +137,7 @@
                 row.querySelectorAll('[data-only]').forEach((el) => {
                     el.classList.toggle('hidden', !el.dataset.only.split(' ').includes(type));
                 });
+                row.querySelector('[data-field="description"]').placeholder = type === 'income' ? 'Details (optional)' : 'What was it?';
             }
 
             function wire(row) {
@@ -203,17 +205,20 @@
                     const amount = parts[amountIndex].replace(/[₹,]/g, '');
                     const methodIndex = parts.findIndex((p, i) => i !== amountIndex && paymentMethods.some((m) => m.toLowerCase() === p.toLowerCase()));
                     const method = methodIndex >= 0 ? paymentMethods.find((m) => m.toLowerCase() === parts[methodIndex].toLowerCase()) : paymentMethods[0];
-                    const description = parts.filter((p, i) => i !== amountIndex && i !== methodIndex).join(', ');
+                    // For income, a word matching a known source fills Source instead of the description
+                    const sourceIndex = type === 'income'
+                        ? parts.findIndex((p, i) => i !== amountIndex && i !== methodIndex && incomeSources.some((s) => s.toLowerCase() === p.toLowerCase()))
+                        : -1;
+                    const source = sourceIndex >= 0 ? incomeSources.find((s) => s.toLowerCase() === parts[sourceIndex].toLowerCase()) : incomeSources[0];
+                    const description = parts.filter((p, i) => i !== amountIndex && i !== methodIndex && i !== sourceIndex).join(', ');
+                    const values = { date, description, amount, payment_method: method, source };
                     const row = emptyRows.shift();
                     if (row) {
                         row.querySelector('[data-field="type"]').value = type;
                         fillCategories(row, false);
-                        row.querySelector('[data-field="date"]').value = date;
-                        row.querySelector('[data-field="description"]').value = description;
-                        row.querySelector('[data-field="amount"]').value = amount;
-                        row.querySelector('[data-field="payment_method"]').value = method;
+                        Object.entries(values).forEach(([field, value]) => { row.querySelector(`[data-field="${field}"]`).value = value; });
                     } else {
-                        addRow({ type, date, description, amount, payment_method: method });
+                        addRow({ type, ...values });
                     }
                 });
                 document.getElementById('bulk-paste-text').value = '';

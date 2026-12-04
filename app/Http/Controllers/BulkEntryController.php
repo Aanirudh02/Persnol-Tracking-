@@ -31,6 +31,8 @@ class BulkEntryController extends Controller
 {
     public const ROW_TYPES = ['expense', 'personal', 'income'];
 
+    public const TALLY_MODES = ['separate', 'tally_current', 'tally_future'];
+
     public function create(Request $request, OptionsService $options, DailyRegisterService $registerService): View
     {
         $user = $request->user();
@@ -63,6 +65,8 @@ class BulkEntryController extends Controller
             fn (string $method): bool => $method !== 'Split'
         )) ?: ['Cash', 'UPI'];
 
+        $incomeSources = $options->names('income_source') ?: ['Other'];
+
         $familyMembers = FamilyMember::query()->where('user_id', $user->id)->orderBy('name')->pluck('name')->all();
 
         $today = $registerService->getRegisterForDate($user, Carbon::today());
@@ -70,7 +74,7 @@ class BulkEntryController extends Controller
             ->map(fn (array $category): float => (float) ($category['carry_forward'] ?? $category['closing']))
             ->all();
 
-        return view('finance.bulk_entry.create', compact('categoriesByType', 'paymentMethods', 'familyMembers', 'currentBalances'));
+        return view('finance.bulk_entry.create', compact('categoriesByType', 'paymentMethods', 'incomeSources', 'familyMembers', 'currentBalances'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -90,6 +94,8 @@ class BulkEntryController extends Controller
             'rows.*.date' => ['required', 'date'],
             'rows.*.time' => ['nullable', 'date_format:H:i'],
             'rows.*.description' => ['nullable', 'string', 'max:255'],
+            'rows.*.source' => ['nullable', 'string', 'max:100'],
+            'rows.*.tally_mode' => ['nullable', Rule::in(self::TALLY_MODES)],
             'rows.*.category_id' => ['nullable', 'integer'],
             'rows.*.amount' => ['required', 'numeric', 'min:0.01'],
             'rows.*.payment_method' => ['required', 'string', 'max:50'],
@@ -102,6 +108,8 @@ class BulkEntryController extends Controller
             'rows.*.amount' => 'amount',
             'rows.*.date' => 'date',
             'rows.*.payment_method' => 'method',
+            'rows.*.source' => 'source',
+            'rows.*.tally_mode' => 'tally option',
         ]);
 
         $validator->after(fn (ValidatorInstance $validator) => $this->validateCategories($validator, $rows, $user->id));
@@ -231,6 +239,8 @@ class BulkEntryController extends Controller
     }
 
     /**
+     * Saved like the Record Income page: source and description are separate fields.
+     *
      * @param  array<string, mixed>  $row
      */
     private function storeIncomeRow(array $row, int $userId): Income
@@ -242,11 +252,12 @@ class BulkEntryController extends Controller
             'daily_record_id' => $this->dailyRecordId($userId, $row['date']),
             'category_id' => $category?->id,
             'amount' => round((float) $row['amount'], 2),
-            'source' => mb_substr(filled($row['description'] ?? null) ? $row['description'] : ($category?->name ?? 'Income'), 0, 100),
+            'source' => filled($row['source'] ?? null) ? $row['source'] : 'Other',
+            'description' => filled($row['description'] ?? null) ? $row['description'] : null,
             'date' => $row['date'],
             'time' => $this->rowTime($row),
             'payment_method' => $row['payment_method'],
-            'tally_mode' => 'separate',
+            'tally_mode' => filled($row['tally_mode'] ?? null) ? $row['tally_mode'] : 'separate',
             'keep_separate' => filter_var($row['keep_separate'] ?? false, FILTER_VALIDATE_BOOLEAN),
         ]);
 
