@@ -364,6 +364,9 @@
                         @if($monthlyVoluntaryExpenses > 0)
                             <span class="px-2 py-0.5 rounded-md bg-pink-50 dark:bg-pink-950/50 text-pink-700 dark:text-pink-300 font-semibold" title="Discretionary / Voluntary">Voluntary: +₹{{ number_format($monthlyVoluntaryExpenses, 2) }}</span>
                         @endif
+                        @if($closedInMonth['count'] > 0)
+                            <a href="{{ route('expenses.index', ['period' => 'custom', 'from_date' => $startOfMonth, 'to_date' => $endOfMonth, 'include_closed' => 1]) }}" class="px-2 py-0.5 rounded-md bg-slate-800 text-white font-semibold hover:bg-slate-700" title="Closed expenses are left out of Total Spend">🔒 Excl. ₹{{ number_format($closedInMonth['amount'], 2) }} closed ({{ $closedInMonth['count'] }}) · With closed: ₹{{ number_format($monthlyExpensesTotal + $closedInMonth['amount'], 2) }} &rarr;</a>
+                        @endif
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="document.getElementById('monthly-breakdown-modal').classList.toggle('hidden')" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer">
@@ -529,6 +532,11 @@
                         ₹{{ number_format($expensesTotal, 0) }}
                     </div>
                     <span class="text-[11px] text-slate-500 mt-1 block">Spent {{ $period === 'today' ? 'today' : ($period === 'week' ? 'this week' : 'this month') }}</span>
+                    @if($closedInPeriod['count'] > 0)
+                        <a href="{{ route('expenses.index', ['period' => 'custom', 'from_date' => $startDate, 'to_date' => $endDate, 'include_closed' => 1]) }}" class="mt-1 block text-[10px] text-slate-500 hover:underline" title="Closed expenses are left out of this total">
+                            🔒 Excl. ₹{{ number_format($closedInPeriod['amount'], 0) }} closed · <span class="font-bold text-indigo-600 dark:text-indigo-400">With closed: ₹{{ number_format($expensesTotal + $closedInPeriod['amount'], 0) }} &rarr;</span>
+                        </a>
+                    @endif
                 </div>
                 <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[10px] space-y-0.5 text-slate-500 dark:text-slate-400">
                     <div class="flex items-center justify-between">

@@ -84,9 +84,10 @@ class DashboardController extends Controller
 
         if ($period === 'today') {
             $moneyReceived = $workings['income'];
-            $expensesTotal = $workings['expenses'];
+            // Day workings count closed expenses; the dashboard total leaves them out
+            $expensesTotal = $workings['expenses'] - $this->closedExpenseTotals($user->id, $date, $date, false, true)['amount'];
             if ($showPersonalInDashboard) {
-                $expensesTotal += (float) PersonalExpense::where('user_id', $user->id)->where('date', $date)->whereNull('expense_id')->where('is_archived', false)->sum('amount');
+                $expensesTotal += (float) PersonalExpense::where('user_id', $user->id)->where('date', $date)->whereNull('expense_id')->where('is_archived', false)->where('is_closed', false)->sum('amount');
             }
             $snacksCount = $workings['snack_count'];
             $petrolSpent = $workings['fuel'];
@@ -96,9 +97,9 @@ class DashboardController extends Controller
             $mistakesCount = Mistake::where('user_id', $user->id)->where('date', $date)->count();
         } else {
             $moneyReceived = (float) Income::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->sum('amount');
-            $expensesTotal = (float) Expense::where('user_id', $user->id)->whereNull('parent_id')->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))->whereBetween('date', [$startDate, $endDate])->sum(DB::raw('amount + gst_amount'));
+            $expensesTotal = (float) Expense::where('user_id', $user->id)->whereNull('parent_id')->where('is_closed', false)->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))->whereBetween('date', [$startDate, $endDate])->sum(DB::raw('amount + gst_amount'));
             if ($showPersonalInDashboard) {
-                $expensesTotal += (float) PersonalExpense::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->whereNull('expense_id')->where('is_archived', false)->sum('amount');
+                $expensesTotal += (float) PersonalExpense::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->whereNull('expense_id')->where('is_archived', false)->where('is_closed', false)->sum('amount');
             }
             $snacksCount = FoodEntry::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->where('is_snack', true)->count();
             $petrolSpent = (float) FuelEntry::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->sum('amount');
@@ -107,6 +108,8 @@ class DashboardController extends Controller
             $scooterDistanceKm = (float) ScooterTrip::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->sum('distance_km');
             $mistakesCount = Mistake::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->count();
         }
+
+        $closedInPeriod = $this->closedExpenseTotals($user->id, $startDate, $endDate, $showPersonalInDashboard, $period === 'today');
 
         $activePrompts = $promptService->getActivePrompts($user->id);
         $timeline = $timelineService->forDate($user->id, $date);
@@ -136,18 +139,21 @@ class DashboardController extends Controller
 
         $weeklyExpensesTotal = (float) Expense::where('user_id', $user->id)
             ->whereNull('parent_id')
+            ->where('is_closed', false)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->whereBetween('date', [$startOfWeek, $endOfWeek])
             ->sum(DB::raw('amount + gst_amount'));
 
         $monthlyExpensesTotal = (float) Expense::where('user_id', $user->id)
             ->whereNull('parent_id')
+            ->where('is_closed', false)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->whereBetween('date', [$startOfMonth, $endOfMonth])
             ->sum(DB::raw('amount + gst_amount'));
 
         $monthlyBaseExpenses = (float) Expense::where('user_id', $user->id)
             ->whereNull('parent_id')
+            ->where('is_closed', false)
             ->where('is_voluntary', false)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->whereBetween('date', [$startOfMonth, $endOfMonth])
@@ -155,13 +161,17 @@ class DashboardController extends Controller
 
         $monthlyVoluntaryExpenses = (float) Expense::where('user_id', $user->id)
             ->whereNull('parent_id')
+            ->where('is_closed', false)
             ->where('is_voluntary', true)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->whereBetween('date', [$startOfMonth, $endOfMonth])
             ->sum(DB::raw('amount + gst_amount'));
 
+        $closedInMonth = $this->closedExpenseTotals($user->id, $startOfMonth, $endOfMonth, false, false);
+
         $monthlyCategoryBreakdown = Expense::where('user_id', $user->id)
             ->whereNull('parent_id')
+            ->where('is_closed', false)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->whereBetween('date', [$startOfMonth, $endOfMonth])
             ->with('category')
@@ -183,6 +193,7 @@ class DashboardController extends Controller
 
         $monthlyPaymentBreakdown = Expense::where('user_id', $user->id)
             ->whereNull('parent_id')
+            ->where('is_closed', false)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->whereBetween('date', [$startOfMonth, $endOfMonth])
             ->get()
@@ -229,6 +240,8 @@ class DashboardController extends Controller
             'monthlyExpensesTotal',
             'monthlyBaseExpenses',
             'monthlyVoluntaryExpenses',
+            'closedInPeriod',
+            'closedInMonth',
             'monthlyCategoryBreakdown',
             'monthlyPaymentBreakdown',
             'weeklyIncomeTotal',
@@ -300,6 +313,7 @@ class DashboardController extends Controller
 
         $expenses = Expense::where('user_id', $userId)
             ->whereNull('parent_id')
+            ->where('is_closed', false)
             ->whereDate('date', '>=', $validated['start'])->whereDate('date', '<=', $validated['end'])
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->with('category')
@@ -319,7 +333,7 @@ class DashboardController extends Controller
             $expenses = $expenses->concat(
                 PersonalExpense::where('user_id', $userId)
                     ->whereDate('date', '>=', $validated['start'])->whereDate('date', '<=', $validated['end'])
-                    ->where('is_archived', false)
+                    ->where('is_archived', false)->where('is_closed', false)
                     ->with('category')
                     ->orderByDesc('date')
                     ->get()
@@ -363,6 +377,36 @@ class DashboardController extends Controller
      *
      * @return array{labels: array<int, string>, data: array<int, float>, ranges: array<int, array{start: string, end: string}>, title: string, sub: string}
      */
+    /**
+     * Closed expenses in a date range, which the dashboard totals leave out.
+     *
+     * @return array{amount: float, count: int}
+     */
+    private function closedExpenseTotals(int $userId, string $startDate, string $endDate, bool $includePersonal, bool $nonVoluntaryOnly): array
+    {
+        $closedExpenses = Expense::where('user_id', $userId)
+            ->whereNull('parent_id')
+            ->where('is_closed', true)
+            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
+            ->whereDate('date', '>=', $startDate)->whereDate('date', '<=', $endDate)
+            ->when($nonVoluntaryOnly, fn ($q) => $q->where('is_voluntary', false));
+
+        $amount = (float) (clone $closedExpenses)->sum(DB::raw('amount + gst_amount'));
+        $count = (clone $closedExpenses)->count();
+
+        if ($includePersonal) {
+            $closedPersonal = PersonalExpense::where('user_id', $userId)
+                ->whereDate('date', '>=', $startDate)->whereDate('date', '<=', $endDate)
+                ->whereNull('expense_id')
+                ->where('is_archived', false)
+                ->where('is_closed', true);
+            $amount += (float) (clone $closedPersonal)->sum('amount');
+            $count += (clone $closedPersonal)->count();
+        }
+
+        return ['amount' => round($amount, 2), 'count' => $count];
+    }
+
     private function buildSpendingChart(int $userId, string $range, Request $request, bool $includePersonal): array
     {
         $today = Carbon::today();
@@ -412,6 +456,7 @@ class DashboardController extends Controller
 
         $dailyTotals = Expense::where('user_id', $userId)
             ->whereNull('parent_id')
+            ->where('is_closed', false)
             ->whereDate('date', '>=', $start->toDateString())->whereDate('date', '<=', $end->toDateString())
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->get(['date', 'amount', 'gst_amount'])
@@ -422,7 +467,7 @@ class DashboardController extends Controller
         if ($includePersonal) {
             PersonalExpense::where('user_id', $userId)
                 ->whereDate('date', '>=', $start->toDateString())->whereDate('date', '<=', $end->toDateString())
-                ->where('is_archived', false)
+                ->where('is_archived', false)->where('is_closed', false)
                 ->get(['date', 'amount'])
                 ->each(function (PersonalExpense $expense) use (&$dailyTotals): void {
                     $key = $expense->date->toDateString();

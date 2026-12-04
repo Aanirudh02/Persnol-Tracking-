@@ -14,6 +14,7 @@ use App\Models\Lesson;
 use App\Models\Mistake;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\DailyRegisterService;
 use Carbon\Carbon;
@@ -311,6 +312,24 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
             ->assertOk()
             ->assertViewHas('ownedTotalAmount', 140.0)
             ->assertSee('Includes ₹40.00 closed (1)');
+    }
+
+    public function test_dashboard_totals_leave_out_closed_expenses_and_link_to_the_total_with_them(): void
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::query()->create(['name' => 'Admin', 'display_name' => 'Admin']));
+        $today = now()->toDateString();
+        $this->expenseFor($user, ['amount' => 100, 'date' => $today]);
+        $this->expenseFor($user, ['amount' => 40, 'date' => $today, 'is_closed' => true]);
+
+        $this->actingAs($user)->get(route('dashboard', ['period' => 'month']))
+            ->assertOk()
+            ->assertViewHas('expensesTotal', 100.0)
+            ->assertViewHas('closedInPeriod', ['amount' => 40.0, 'count' => 1])
+            ->assertViewHas('monthlyExpensesTotal', 100.0)
+            ->assertViewHas('closedInMonth', ['amount' => 40.0, 'count' => 1])
+            ->assertSee('With closed: ₹140')
+            ->assertSee('include_closed=1', false);
     }
 
     public function test_bulk_entry_saves_every_row_type_together(): void
