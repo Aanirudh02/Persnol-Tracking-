@@ -13,18 +13,17 @@ use Carbon\Carbon;
 class DailyRegisterService
 {
     /**
-     * Per-request memo of each month's starting balances, keyed by "userId|Y-m|categories".
+     * From this month on, a month opens at the previous day's carry-forward. Earlier
+     * months keep opening at the last saved register day's closing, as they always did.
+     */
+    public const CARRY_FROM_PREVIOUS_DAY_SINCE = '2026-12-01';
+
+    /**
+     * Per-request memo of month-end carry-forwards, keyed by "userId|Y-m|categories".
      *
      * @var array<string, array<string, float>>
      */
-    private array $monthStartBalances = [];
-
-    /**
-     * Per-request memo of the first date anything can affect a user's register.
-     *
-     * @var array<int, ?string>
-     */
-    private array $earliestActivityDates = [];
+    private array $monthEndBalances = [];
 
     public function __construct(
         private readonly OptionsService $options
@@ -84,13 +83,41 @@ class DailyRegisterService
             ->get()
             ->keyBy(fn ($b) => $b->record_date->toDateString());
 
-        // 2. Balances carried in from the previous day, computed continuously from the first record
+        // 2. Initial baseline opening balance prior to this month
+        $lastPriorBalance = DailyBalance::query()
+            ->where('user_id', $user->id)
+            ->where('record_date', '<', $startOfMonth->toDateString())
+            ->orderByDesc('record_date')
+            ->first();
+
         $wallets = PaymentWallet::query()
             ->where('user_id', $user->id)
             ->get()
             ->keyBy('payment_method');
 
-        $runningCategoryBalances = $this->monthStartBalances($user, $startOfMonth, $activeCategories);
+        // Setup running balances at start of month
+        $runningCategoryBalances = [];
+        foreach ($activeCategories as $cat) {
+            if ($lastPriorBalance && isset($lastPriorBalance->categories_data[$cat]['closing'])) {
+                $runningCategoryBalances[$cat] = (float) $lastPriorBalance->categories_data[$cat]['closing'];
+            } elseif ($wallets->has($cat)) {
+                $wallet = $wallets->get($cat);
+                $asOf = $wallet->opening_as_of ? Carbon::parse($wallet->opening_as_of)->toDateString() : ($wallet->created_at ? $wallet->created_at->toDateString() : null);
+
+                // If wallet was established AFTER the start of this month, do NOT apply it on day 1
+                if ($asOf && $asOf > $startOfMonth->toDateString()) {
+                    $runningCategoryBalances[$cat] = 0.0;
+                } else {
+                    $runningCategoryBalances[$cat] = (float) $wallet->opening_balance;
+                }
+            } else {
+                $runningCategoryBalances[$cat] = 0.0;
+            }
+        }
+
+        if ($startOfMonth->toDateString() >= self::CARRY_FROM_PREVIOUS_DAY_SINCE) {
+            $runningCategoryBalances = $this->previousMonthEndBalances($user, $startOfMonth, $activeCategories);
+        }
 
         // 3. Fetch Incomes & Expenses for the month
         $monthIncomes = Income::query()
@@ -202,7 +229,7 @@ class DailyRegisterService
                 $wallet = $wallets->get($cat);
                 $asOf = $wallet?->opening_as_of ? Carbon::parse($wallet->opening_as_of)->toDateString() : ($wallet?->created_at ? $wallet->created_at->toDateString() : null);
 
-                if (! $isManualOpening && $asOf && $dStr === $asOf && ! $this->hasSavedClosingBefore($user->id, $cat, Carbon::parse($asOf)->startOfMonth()->toDateString())) {
+                if (! $isManualOpening && $asOf && $dStr === $asOf && ! ($lastPriorBalance && isset($lastPriorBalance->categories_data[$cat]['closing']))) {
                     $runningCategoryBalances[$cat] = (float) $wallet->opening_balance;
                 }
 
@@ -301,77 +328,29 @@ class DailyRegisterService
     }
 
     /**
-     * Each category's balance carried into the first day of a month: the previous
-     * month's last carry-forward. Before the first record everything starts at zero
-     * (a wallet's opening balance is applied on its "as of" day).
+     * Each category's carry-forward at the end of the month before the given one,
+     * exactly as the register shows it for that month's last day.
      *
      * @param  array<string>  $activeCategories
      * @return array<string, float>
      */
-    private function monthStartBalances(User $user, Carbon $startOfMonth, array $activeCategories): array
+    private function previousMonthEndBalances(User $user, Carbon $startOfMonth, array $activeCategories): array
     {
-        $key = $user->id.'|'.$startOfMonth->format('Y-m').'|'.implode(',', $activeCategories);
-        if (isset($this->monthStartBalances[$key])) {
-            return $this->monthStartBalances[$key];
-        }
-
-        $earliest = $this->earliestActivityDate($user->id);
-        if ($earliest === null || $earliest >= $startOfMonth->toDateString()) {
-            return $this->monthStartBalances[$key] = array_fill_keys($activeCategories, 0.0);
-        }
-
         $previousMonthStart = $startOfMonth->copy()->subMonthNoOverflow()->startOfMonth();
-        $previousMonthEnd = $previousMonthStart->copy()->endOfMonth();
-        $previousMonth = $this->computeDailyRegisterForMonth($user, $previousMonthStart, $previousMonthEnd, $activeCategories, $previousMonthEnd);
+        $key = $user->id.'|'.$previousMonthStart->format('Y-m').'|'.implode(',', $activeCategories);
 
-        $balances = [];
-        foreach ($activeCategories as $cat) {
-            $balances[$cat] = (float) ($previousMonth['runningBalances'][$cat] ?? 0.0);
+        if (! isset($this->monthEndBalances[$key])) {
+            $previousMonthEnd = $previousMonthStart->copy()->endOfMonth();
+            $previousMonth = $this->computeDailyRegisterForMonth($user, $previousMonthStart, $previousMonthEnd, $activeCategories, $previousMonthEnd);
+
+            $balances = [];
+            foreach ($activeCategories as $cat) {
+                $balances[$cat] = (float) ($previousMonth['runningBalances'][$cat] ?? 0.0);
+            }
+            $this->monthEndBalances[$key] = $balances;
         }
 
-        return $this->monthStartBalances[$key] = $balances;
-    }
-
-    /**
-     * First date that can move a user's register: their first income, expense,
-     * saved register day or wallet opening.
-     */
-    private function earliestActivityDate(int $userId): ?string
-    {
-        if (array_key_exists($userId, $this->earliestActivityDates)) {
-            return $this->earliestActivityDates[$userId];
-        }
-
-        $walletDates = PaymentWallet::query()
-            ->where('user_id', $userId)
-            ->get()
-            ->map(fn (PaymentWallet $wallet): ?string => $wallet->opening_as_of
-                ? Carbon::parse($wallet->opening_as_of)->toDateString()
-                : $wallet->created_at?->toDateString());
-
-        $earliest = collect([
-            Income::query()->where('user_id', $userId)->min('date'),
-            Expense::query()->where('user_id', $userId)->whereNull('parent_id')->min('date'),
-            DailyBalance::query()->where('user_id', $userId)->min('record_date'),
-        ])->merge($walletDates)
-            ->filter()
-            ->map(fn (string $date): string => substr($date, 0, 10))
-            ->min();
-
-        return $this->earliestActivityDates[$userId] = $earliest;
-    }
-
-    /**
-     * Whether a saved register day before the given date already holds a closing for this
-     * category; then a wallet's opening balance no longer resets the running balance.
-     */
-    private function hasSavedClosingBefore(int $userId, string $category, string $beforeDate): bool
-    {
-        return DailyBalance::query()
-            ->where('user_id', $userId)
-            ->whereDate('record_date', '<', $beforeDate)
-            ->get(['categories_data'])
-            ->contains(fn (DailyBalance $balance): bool => isset($balance->categories_data[$category]['closing']));
+        return $this->monthEndBalances[$key];
     }
 
     /**

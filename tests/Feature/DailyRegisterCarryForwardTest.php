@@ -6,7 +6,6 @@ use App\Models\AuditLog;
 use App\Models\DailyBalance;
 use App\Models\Expense;
 use App\Models\Income;
-use App\Models\PaymentWallet;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\DailyRegisterService;
@@ -74,13 +73,19 @@ class DailyRegisterCarryForwardTest extends TestCase
         $this->assertEquals(925.0, $this->upiOn($user, '2026-12-01')['opening']);
     }
 
-    public function test_a_wallet_opening_counts_transactions_made_before_the_month_starts(): void
+    public function test_months_before_december_2026_still_open_at_the_last_saved_day(): void
     {
         $user = $this->registerUser();
-        PaymentWallet::create(['user_id' => $user->id, 'payment_method' => 'UPI', 'is_enabled' => true, 'opening_balance' => 1000, 'opening_as_of' => '2026-10-01']);
-        Expense::create(['user_id' => $user->id, 'amount' => 400, 'gst_amount' => 0, 'date' => '2026-10-15', 'description' => 'Rent share', 'payment_method' => 'UPI', 'paid_by' => 'Me', 'paid_by_type' => 'me']);
+        DailyBalance::create([
+            'user_id' => $user->id,
+            'record_date' => '2026-10-15',
+            'categories_data' => ['UPI' => ['opening' => 0, 'adjustment' => 0, 'closing' => 5000]],
+        ]);
+        $this->incomeFor($user, 200, '2026-11-05');
 
-        $this->assertEquals(600.0, $this->upiOn($user, '2026-12-01')['opening']);
+        $this->assertEquals(5000.0, $this->upiOn($user, '2026-11-01')['opening']);
+        $this->assertEquals(5200.0, $this->upiOn($user, '2026-11-30')['closing']);
+        $this->assertEquals(5200.0, $this->upiOn($user, '2026-12-01')['opening']);
     }
 
     public function test_editing_a_days_opening_sticks_and_carries_forward(): void
@@ -197,5 +202,30 @@ class DailyRegisterCarryForwardTest extends TestCase
         $this->assertEquals($dayOneData, $dayOne->fresh()->categories_data);
         $this->assertSame(0, AuditLog::where('action', 'data_fix')->count());
         $this->assertEquals(925.82, $this->upiOn($user, '2026-12-01')['opening']);
+    }
+
+    public function test_rerun_cleanup_removes_the_double_counted_adjustment_and_can_be_undone(): void
+    {
+        $user = $this->registerUser();
+        DailyBalance::create([
+            'user_id' => $user->id,
+            'record_date' => '2026-11-10',
+            'categories_data' => ['UPI' => ['opening' => 0, 'adjustment' => 0, 'closing' => 625.82]],
+        ]);
+        $this->incomeFor($user, 625.82, '2026-11-10');
+        $this->incomeFor($user, 300, '2026-11-20');
+        DailyBalance::create([
+            'user_id' => $user->id,
+            'record_date' => '2026-12-01',
+            'categories_data' => ['UPI' => ['opening' => 625.82, 'adjustment' => 300, 'closing' => 925.82, 'is_opening_manual' => false]],
+        ]);
+        $migration = require database_path('migrations/2026_12_04_114048_rerun_month_start_workaround_cleanup.php');
+
+        $migration->up();
+        $this->assertEquals(0.0, $this->upiOn($user, '2026-12-01')['adjustment']);
+        $this->assertEquals(925.82, $this->upiOn($user, '2026-12-01')['closing']);
+
+        $migration->down();
+        $this->assertEquals(300.0, $this->upiOn($user, '2026-12-01')['adjustment']);
     }
 }
