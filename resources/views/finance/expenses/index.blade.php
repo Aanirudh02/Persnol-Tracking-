@@ -56,6 +56,17 @@
                         <span>Personal Out-of-Pocket</span>
                         <span class="font-semibold text-rose-500 capitalize">{{ $curPeriod === 'all' ? 'All Records' : $curPeriod }} scope</span>
                     </div>
+                    @if($closedInScopeCount > 0 && request('closure') !== 'closed')
+                        <div class="mt-1.5 flex flex-wrap items-center gap-x-1.5 rounded-lg bg-slate-50 px-2 py-1 text-[11px] text-slate-500 dark:bg-slate-800/60">
+                            @if($includeClosedInTotal)
+                                <span>🔒 Includes ₹{{ number_format($closedInScopeAmount, 2) }} closed ({{ $closedInScopeCount }})</span>
+                                <a href="{{ route('expenses.index', request()->except(['include_closed', 'page'])) }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Total without closed &rarr;</a>
+                            @else
+                                <span>🔒 Excludes ₹{{ number_format($closedInScopeAmount, 2) }} closed ({{ $closedInScopeCount }})</span>
+                                <a href="{{ route('expenses.index', array_merge(request()->except('page'), ['include_closed' => 1])) }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Total with closed: ₹{{ number_format($ownedTotalAmount + $closedInScopeAmount, 2) }} &rarr;</a>
+                            @endif
+                        </div>
+                    @endif
                 </div>
                 <div class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
                     <span>{{ $totalCount }} transaction(s)</span>

@@ -130,6 +130,15 @@ class ExpenseController extends Controller
         $baseQuery->where('is_voluntary', $request->boolean('voluntary_only'));
         $this->applyClosureFilters($baseQuery, $request);
 
+        // Closed expenses are left out of the totals unless asked for (or "Closed only" is chosen)
+        $includeClosedInTotal = $request->boolean('include_closed') || $request->get('closure') === 'closed';
+        $closedInScope = (clone $baseQuery)->where('is_closed', true)->with(['friendSplits', 'friendSplit', 'paidByFriend'])->get();
+        $closedInScopeCount = $closedInScope->count();
+        $closedInScopeAmount = round((float) $closedInScope->sum(fn (Expense $item) => $item->myShareAmount()), 2);
+        if (! $includeClosedInTotal) {
+            $baseQuery->where('is_closed', false);
+        }
+
         $unloggedCount = Expense::where('user_id', $user->id)->whereNull('parent_id')->where('is_unlogged', true)->count();
         $closedCount = Expense::where('user_id', $user->id)->whereNull('parent_id')->where('is_closed', true)->count();
         $unloggedTotal = (float) Expense::where('user_id', $user->id)->whereNull('parent_id')->where('is_unlogged', true)->where('is_voluntary', false)->sum(DB::raw('amount + gst_amount'));
@@ -239,7 +248,10 @@ class ExpenseController extends Controller
             'customMonth',
             'unloggedCount',
             'closedCount',
-            'unloggedTotal'
+            'unloggedTotal',
+            'includeClosedInTotal',
+            'closedInScopeCount',
+            'closedInScopeAmount'
         ));
     }
 

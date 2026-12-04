@@ -295,6 +295,24 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
             ->assertSeeInOrder(['Expense remaining', 'Bakery snacks', '₹100.00 tallied', '₹0.00', '₹100.00', '₹100.00 tallied']);
     }
 
+    public function test_expense_total_leaves_out_closed_expenses_and_links_to_the_total_with_them(): void
+    {
+        $user = User::factory()->create();
+        $this->expenseFor($user, ['amount' => 100]);
+        $this->expenseFor($user, ['amount' => 40, 'is_closed' => true]);
+
+        $this->actingAs($user)->get(route('expenses.index'))
+            ->assertOk()
+            ->assertViewHas('ownedTotalAmount', 100.0)
+            ->assertSee('Excludes ₹40.00 closed (1)')
+            ->assertSee('Total with closed: ₹140.00');
+
+        $this->actingAs($user)->get(route('expenses.index', ['include_closed' => 1]))
+            ->assertOk()
+            ->assertViewHas('ownedTotalAmount', 140.0)
+            ->assertSee('Includes ₹40.00 closed (1)');
+    }
+
     public function test_bulk_entry_saves_every_row_type_together(): void
     {
         $user = User::factory()->create();
