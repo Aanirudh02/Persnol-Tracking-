@@ -177,7 +177,7 @@
                             <td>
                                 <b>{{ $income->source ?: 'Income' }}</b>
                                 @if($income->description)<span class="muted"> · {{ $income->description }}</span>@endif
-                                @if($income->keep_separate) <span class="tag">Separate</span>@endif
+                                @if($income->keep_separate) <span class="tag">Not carried</span>@endif
                             </td>
                             <td>{{ $income->payment_method ?: 'Cash' }}</td>
                             <td class="num in">{{ $money((float) $income->amount) }}</td>

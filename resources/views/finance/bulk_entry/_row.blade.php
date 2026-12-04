@@ -62,7 +62,7 @@
     </select>
     <label data-only="income" class="{{ $rowType === 'income' ? '' : 'hidden' }} flex items-center gap-1.5 text-[11px] text-slate-600">
         <input type="checkbox" name="{{ $name('keep_separate') }}" value="1" data-field="keep_separate" @checked(($row['keep_separate'] ?? '') === '1') class="rounded border-slate-300">
-        Keep separate (not carried)
+        Don't carry to next day
     </label>
 </td>
 <td class="px-2 py-1.5 text-right">

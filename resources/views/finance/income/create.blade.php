@@ -70,9 +70,9 @@
                         <label class="relative flex flex-col p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 cursor-pointer hover:border-slate-400 transition has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50/30 dark:has-[:checked]:bg-slate-800">
                             <div class="flex items-center gap-2">
                                 <input type="radio" name="tally_mode" value="separate" {{ old('tally_mode', 'separate') === 'separate' ? 'checked' : '' }} class="text-emerald-600 focus:ring-emerald-500">
-                                <span class="font-bold text-slate-900 dark:text-white text-xs">Have it Separate</span>
+                                <span class="font-bold text-slate-900 dark:text-white text-xs">Standalone (no tally)</span>
                             </div>
-                            <span class="text-[10px] text-slate-500 mt-1">Independent standalone income</span>
+                            <span class="text-[10px] text-slate-500 mt-1">Not used to pay for expenses. Does not change the cash register.</span>
                         </label>
                     </div>
                 </div>
@@ -80,8 +80,8 @@
                 <label class="flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50/60 p-3 cursor-pointer select-none dark:border-violet-900 dark:bg-violet-950/20">
                     <input type="checkbox" name="keep_separate" value="1" @checked(old('keep_separate')) class="mt-0.5 rounded border-slate-300 text-violet-600">
                     <span>
-                        <span class="block text-xs font-bold text-slate-900 dark:text-white">Keep separate in the Daily Cash Register</span>
-                        <span class="block text-[10px] text-slate-500">Shown on its own day, but not carried to the next day's opening balance.</span>
+                        <span class="block text-xs font-bold text-slate-900 dark:text-white">Don't carry to next day (Daily Cash Register)</span>
+                        <span class="block text-[10px] text-slate-500">Counts on its own day only. From the next day the opening balance is lower by this amount.</span>
                     </span>
                 </label>
 

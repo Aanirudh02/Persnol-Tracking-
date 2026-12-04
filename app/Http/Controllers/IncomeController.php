@@ -112,6 +112,7 @@ class IncomeController extends Controller
         $paymentMethods = $options->names('payment_method');
         $incomeSources = $options->names('income_source');
         $creditLinked = $creditLinkService->describeCreditFor($income);
+        $income->load('tallies.expense');
 
         return view('finance.income.edit', compact('income', 'categories', 'paymentMethods', 'incomeSources', 'creditLinked'));
     }

@@ -115,7 +115,7 @@
                         </label>
                         <label class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 dark:has-[:checked]:bg-slate-700">
                             <input type="radio" name="tally_mode" value="separate" checked class="sr-only">
-                            <span class="font-bold text-slate-800 dark:text-slate-200 block">Separate</span>
+                            <span class="font-bold text-slate-800 dark:text-slate-200 block">Standalone</span>
                         </label>
                     </div>
                 </div>

@@ -434,6 +434,22 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
         $this->assertSame(0, AuditLog::where('action', 'data_fix')->count());
     }
 
+    public function test_income_edit_page_carries_the_details_for_the_standalone_and_carry_warnings(): void
+    {
+        $user = User::factory()->create();
+        $income = Income::create(['user_id' => $user->id, 'amount' => 10000, 'source' => 'Other', 'date' => '2026-12-02', 'payment_method' => 'UPI', 'tally_mode' => 'tally_future']);
+        $expense = $this->expenseFor($user, ['description' => 'Hostel fee', 'amount' => 10008.57, 'date' => '2026-12-02', 'payment_method' => 'UPI']);
+        IncomeExpenseTally::create(['user_id' => $user->id, 'income_id' => $income->id, 'expense_id' => $expense->id, 'allocated_amount' => 10000]);
+
+        $this->actingAs($user)->get(route('income.edit', $income))
+            ->assertOk()
+            ->assertSee('Standalone (no tally)')
+            ->assertSee("Don't carry to next day", false)
+            ->assertSee('Hostel fee', false)
+            ->assertSee('talliedTotal\u0022:10000', false)
+            ->assertSee('window.confirmDialog', false);
+    }
+
     public function test_bulk_entry_saves_nothing_when_any_row_is_invalid(): void
     {
         $user = User::factory()->create();
