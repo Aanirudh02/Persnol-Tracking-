@@ -35,6 +35,7 @@ Last updated: 2026-12-06
 - [x] Daily Cash Register statement (PDF): every printed page has its own total, each month starts a new page with a month total ("till <date>" for the current month), a month-wise summary table follows, and the grand total appears once at the end. Before, the full total was repeated on every page.
 - [x] Expense and personal expense statements (print): the same page totals, month totals ("till <date>" for the current month), month-wise summary and a single statement total. A note appears if the items changed after the statement was taken. A month that ends on its last day is no longer marked "till".
 - [x] Weekly Petrol Check reminder has an × that hides it for the rest of the week. It comes back the next week if no petrol is recorded.
+- [x] Pop-up messages ("Statement created successfully!") and reminder banners are no longer printed over statements.
 
 ## Pending
 

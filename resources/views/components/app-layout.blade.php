@@ -212,7 +212,7 @@
 
         <main class="flex-1 pb-24 md:pb-12 px-3 sm:px-6 lg:px-8 pt-6 max-w-7xl mx-auto w-full">
             @if(!empty($globalPrompts ?? []))
-                <div class="space-y-3 mb-6">
+                <div class="space-y-3 mb-6 print:hidden">
                     @foreach($globalPrompts as $prompt)
                         <div class="p-4 sm:p-5 rounded-2xl bg-slate-900 text-white border border-slate-800 shadow-sm">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -381,7 +381,7 @@
 
     <x-quick-add-modal />
 
-    <div id="toast-container" class="fixed bottom-20 md:bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-20 md:bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none print:hidden"></div>
 
     @if (session('success'))
         <script>document.addEventListener('DOMContentLoaded', () => window.showToast(@json(session('success')), 'success'));</script>

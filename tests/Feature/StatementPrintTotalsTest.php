@@ -47,6 +47,7 @@ class StatementPrintTotalsTest extends TestCase
 
         $this->assertStringNotContainsString('<tfoot', $html, 'a table footer repeats the total on every printed page');
         $this->assertStringNotContainsString('items changed since', $html);
+        $this->assertStringContainsString('id="toast-container" class="fixed bottom-20 md:bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none print:hidden"', $html, 'the "Statement created" message must not be printed over the rows');
     }
 
     public function test_personal_statement_uses_the_same_print_totals(): void
