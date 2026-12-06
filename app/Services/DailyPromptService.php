@@ -6,9 +6,18 @@ use App\Models\DailyRecord;
 use App\Models\FuelEntry;
 use App\Models\Setting;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 class DailyPromptService
 {
+    /**
+     * Cache key that hides the weekly petrol prompt for one user until that week ends.
+     */
+    public static function petrolDismissKey(int $userId, Carbon $weekStart): string
+    {
+        return "petrol_prompt_dismissed:{$userId}:{$weekStart->toDateString()}";
+    }
+
     public function getActivePrompts(int $userId): array
     {
         $prompts = [];
@@ -110,7 +119,7 @@ class DailyPromptService
                     ->where('date', '>=', $weekStart->toDateString())
                     ->exists();
 
-                if (! $hasFuelThisWeek) {
+                if (! $hasFuelThisWeek && ! Cache::has(self::petrolDismissKey($userId, $weekStart))) {
                     $prompts[] = [
                         'id' => 'petrol',
                         'type' => 'petrol',
@@ -118,6 +127,7 @@ class DailyPromptService
                         'title' => 'Weekly Petrol Check',
                         'message' => 'Did you fill petrol this week?',
                         'actionUrl' => route('petrol.index'),
+                        'dismissUrl' => route('daily.dismiss', ['type' => 'petrol']),
                     ];
                 }
             }

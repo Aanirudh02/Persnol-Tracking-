@@ -251,7 +251,15 @@
                                         @endif
                                     </form>
                                 @elseif($prompt['type'] === 'petrol')
-                                    <a href="{{ route('petrol.index') }}" class="px-4 py-2 rounded-xl bg-white text-slate-900 font-bold text-sm">Record Petrol</a>
+                                    <div class="flex items-center gap-2">
+                                        <a href="{{ route('petrol.index') }}" class="px-4 py-2 rounded-xl bg-white text-slate-900 font-bold text-sm">Record Petrol</a>
+                                        @if(isset($prompt['dismissUrl']))
+                                            <form action="{{ $prompt['dismissUrl'] }}" method="POST">
+                                                @csrf
+                                                <button type="submit" class="p-2 text-white/60 hover:text-white text-lg leading-none cursor-pointer" title="Hide for this week" aria-label="Hide petrol reminder for this week">&times;</button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 @endif
                             </div>
                         </div>

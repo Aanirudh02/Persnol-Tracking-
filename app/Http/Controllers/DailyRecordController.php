@@ -7,9 +7,12 @@ use App\Models\Expense;
 use App\Models\FoodEntry;
 use App\Models\Mistake;
 use App\Models\ScooterTrip;
+use App\Models\Setting;
+use App\Services\DailyPromptService;
 use App\Services\DayTimelineService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class DailyRecordController extends Controller
 {
@@ -73,10 +76,16 @@ class DailyRecordController extends Controller
 
     public function dismissPrompt(Request $request, string $type)
     {
+        if ($type === 'petrol') {
+            // Hidden until the week ends; it can come back next week if no petrol is recorded
+            $now = Carbon::now(Setting::getVal('app_timezone', 'Asia/Kolkata'));
+            Cache::put(DailyPromptService::petrolDismissKey($request->user()->id, $now->copy()->startOfWeek()), true, $now->copy()->endOfWeek());
+
+            return back()->with('info', 'Petrol reminder hidden for this week.');
+        }
+
         $date = $request->validate(['date' => 'nullable|date'])['date'] ?? Carbon::today()->toDateString();
-        $record = DailyRecord::firstOrCreate(
-            ['user_id' => $request->user()->id, 'record_date' => $date]
-        );
+        $record = DailyRecord::forUserOnDate($request->user()->id, $date);
 
         if ($type === 'wakeup') {
             $record->update(['wake_up_prompt_dismissed' => true]);
