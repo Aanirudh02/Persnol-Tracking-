@@ -15,8 +15,9 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 | 1 | "Other" text box, Family (all), multiple photos | ✅ Done (`258bd53`) |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense | ✅ Done (`930b697`) |
 | 3 | Personal income and tally, family transfers, personal cash register per person, link to normal income | ⏸ Later |
-| 4 | Notes page with folders, Bills with items | ⏸ Later |
+| 4 | Notes in folders, stored as JSON files | ⏸ Later |
 | 5 | Daily To-Do | ⏸ Later |
+| 4 or 5 | Bills: shopping list → tick while buying → add as expenses | ⏸ Phase decided when we get there |
 
 **After deploying Phases 1–2:**
 - Run `php artisan migrate`. Three migrations run: the `attachments` table, the new `vehicles` columns, and the petrol backfill.
@@ -141,43 +142,63 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 
 **Estimate:** about 6–8 hours. It is larger than first planned because personal income, the tally and per-person balances were added.
 
+**Ask before starting Phase 3:**
+1. Is the Family Members list complete and correct (Father, Mother, Abba, …)? Every person with a balance has to be in it.
+2. Besides Cash and UPI, should Card or Bank Transfer get their own balance per person, or be counted under UPI?
+3. Which day should the start date be: the deploy day, or a date you pick, such as the 1st of next month?
+
 ---
 
-## Phase 4 — Notes and Bills ⏸
+## Phase 4 — Notes in folders, stored as JSON files ⏸
+
+**Your decision (2026-12-06):** a note's content is stored as a **JSON file**, not in the database.
+- **Why:** to keep the database small, and because you may later move from Supabase to a stronger AWS setup.
+- **Trade-offs:** opening a note means fetching its file. Search covers titles and tags, not the full note text.
+- **How the trade-offs are kept small (proposed):**
+  - **One file per note**, so saving one note never rewrites the others. This avoids two saves overwriting each other.
+  - **A small index row in the database** for each note (title, folder, pinned, date, tags, file link, last updated). The list, the folder tabs and search work without opening every file.
+  - **Files go through Laravel's storage layer.** Today they're stored on Cloudinary as raw files. Moving to AWS S3 later means changing the configuration, not the code.
 
 ### 13. Notes page with folders
-- **Full add and edit form on the Notes page.** Today, "Add note" only opens the small Quick Record popup. The page gets its own full-size form, and existing notes can be edited in place. Quick Record keeps working as a shortcut.
-- **Folders, kept light:**
-  - **New table `note_folders`:** `name`.
-  - **Notes** get an optional `folder_id`.
-  - **Layout:** one Notes page with a folder list. The default folder is **"Normal notes"**.
-  - **New folders:** add one by typing its name.
-  - **Existing notes** have no folder, so they show under Normal notes without being changed.
-  - **No sidebar links** for folders.
-- **Storage:** note text stays in the database, because notes are tiny (about 1–2 KB each). Note photos go to Cloudinary, as today. Notes are **not** stored as Cloudinary JSON files: that would make every load and save a download or upload, risk losing notes when two saves overlap, and break search and folder filters.
+- **Full add and edit form on the Notes page.** Today, "Add note" only opens the small Quick Record popup. Quick Record keeps working as a shortcut.
+- **Folders:** one Notes page with a folder list. The default folder is **"Normal notes"**, and you add a folder by typing its name. No sidebar links.
+- **Photos** in notes go to Cloudinary, as today.
 - **The existing Lessons page stays separate.**
 
-### 14. Bills: store purchases with items
-- **Tables:**
-  - `bills`: store, date, total, status (ordered, obtained, received), bill category, optional link to an expense or personal expense
-  - `bill_items`: name, qty, unit price, amount
-- **Bill categories:** pick from the list, or type a new category while adding a bill. It is added to the list.
-- **Workflow:** add the bill and its items. Status moves from obtained to received. Once received, one click records it as an expense, with the total from the items.
-- **Where data lives (decided 2026-12-06):**
-  - Bills and bill items go in the **database**, because they are totalled, filtered by status, store, category and date, and linked to expenses.
-  - Notes also stay in the database.
-  - Only photos go to Cloudinary.
-  - JSON files are used only for backups, never as the main copy. Settings already has "Export JSON". An optional later step could save a dated JSON backup of notes and bills automatically, for example weekly.
-- **Storage (kept small):**
-  - Photos go to Cloudinary, as the existing uploads do.
-  - Before upload, the browser shrinks each photo to about 1600px wide in WebP, around 100–200 KB.
-  - Only the image URL is stored. The item rows are plain text.
+**Ask before starting Phase 4:**
+1. Should existing notes be **moved** into JSON files (with a backup, and reversible), or **stay as they are**, with only new notes saved as JSON?
+2. Is the small index row per note OK? Without it, every note has to be downloaded just to list them.
+3. Where should the JSON files live for now: Cloudinary raw files, or another store you already use?
 
-**Estimate:** about 3.5–5 hours (notes about 1.5–2 hours, bills about 2–3 hours).
+**Estimate:** about 2–3 hours.
 
 ---
 
 ## Phase 5 — Daily To-Do ⏸ (later)
 
-- Noted for after Phase 4. To be planned in detail then.
 - **First idea:** tasks for a date, ticked off when done, with unfinished tasks moving to the next day. Possibly shown on the Dashboard.
+
+**Ask before starting Phase 5:** do you want repeating tasks (daily or weekly)? Should tasks show on the Dashboard? Should unfinished tasks move to the next day on their own?
+
+---
+
+## Bills — shopping list → buy → expenses ⏸ (Phase 4 or 5, decided when we get there)
+
+**The idea:** a bill is written **before** shopping, as a plan of what to buy.
+1. **Draft:** list every item with an approximate cost. The draft shows the estimated total.
+2. **Purchasing:** each item has a checkbox. Tick an item as you buy it, and optionally enter its actual price.
+3. **End of the day:** from the bill, add the bought items as expenses, item by item. Items you didn't buy stay unticked.
+4. **Status:** Draft → Purchasing → Done.
+
+- **Storage:** the database for now. JSON may be considered later. Tables are planned as `bills` and `bill_items`, using plain columns only, so they move easily to AWS later.
+- **Bill categories:** pick from the list, or type a new one.
+- **Photos** of the shop's receipt (optional) go to Cloudinary, shrunk in the browser first.
+
+**Ask before starting Bills:**
+1. Phase 4 or Phase 5?
+2. Should bought items become **one expense per item**, or **one grouped expense** with the items under it? The app already has expense groups.
+3. Normal expense, personal expense, or a choice for each bill?
+4. Should unbought items move to a new draft for the next shopping trip?
+5. Should the actual price be required when ticking an item, or optional (falling back to the approximate cost)?
+
+**Estimate:** about 2–3 hours.

@@ -9,8 +9,9 @@ Last updated: 2026-12-06
 | 1 | "Other" text box, Family (all), multiple photos and gallery | ✅ Done | `258bd53` |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense, odometer photos | ✅ Done | `930b697` |
 | 3 | Personal income and tally, family transfers, personal cash register per person, link to normal income | ⏸ Pending | — |
-| 4 | Notes page with folders, Bills with items | ⏸ Pending | — |
+| 4 | Notes in folders, stored as JSON files | ⏸ Pending | — |
 | 5 | Daily To-Do | ⏸ Later | — |
+| 4 or 5 | Bills: shopping list → tick while buying → add as expenses | ⏸ Phase to decide | — |
 
 ## Done
 
@@ -46,22 +47,29 @@ Last updated: 2026-12-06
 - [ ] Personal Daily Cash Register per person (Option B), split into Cash and UPI, with carry-over. Everyone starts at 0, and openings can be entered later.
 - [ ] People Ledger: one card per person.
 - [ ] Data-safety check: main register, normal income tally and expense totals unchanged.
+- [ ] Ask first: Family Members list complete; Card/Bank Transfer balances; which start date.
 
-### Phase 4 — Notes and Bills (about 3.5–5 h)
+### Phase 4 — Notes as JSON files (about 2–3 h)
 - [ ] Full add/edit note form on the Notes page (not only Quick Record).
-- [ ] Note folders: default "Normal notes", add a folder by typing its name. Text stays in the database, not in Cloudinary JSON. The Lessons page stays separate.
-- [ ] Bills with items and bill categories (type a new one), obtained/received status, one click to record as an expense.
-- [ ] Bill photos compressed in the browser and uploaded to Cloudinary.
+- [ ] Folders, with "Normal notes" as the default. Add a folder by typing its name. The Lessons page stays separate.
+- [ ] Note content saved as one JSON file per note, through Laravel storage (Cloudinary now, AWS S3 later), with a small index row per note.
+- [ ] Ask first: move existing notes into JSON or keep them as they are; is the index row OK; where to store the files.
 
 ### Phase 5 — Daily To-Do (later)
-- [ ] To be planned after Phase 4.
+- [ ] Ask first: repeating tasks, Dashboard, moving unfinished tasks to the next day.
+
+### Bills (Phase 4 or 5, to decide)
+- [ ] Draft shopping list with approximate costs → tick items while buying (actual price) → add bought items as expenses at the end of the day.
+- [ ] Stored in the database for now (`bills`, `bill_items`).
+- [ ] Ask first: which phase; one expense per item or a grouped expense; normal or personal; move unbought items to a new draft; actual price required or optional.
 
 ## Decisions (2026-12-06)
 - "Father" (dad) and "Abba" (grandfather) are different people.
 - Personal Cash Register: everyone starts at 0; balances are split into Cash and UPI.
 - Transfers are separate; "+ Add to Main" is optional (money in → income, money out → expense).
-- Notes: folders with "Normal notes" as the default. Text stays in the database.
-- Bills and bill items are stored in the database, and only photos go to Cloudinary. JSON is used only for backups (optional automatic weekly backup later), not as the main copy.
+- Notes: folders with "Normal notes" as the default.
+- Bills: stored in the database for now (JSON may be considered later), and kept portable for a possible move to AWS. Bills are shopping lists first (draft → purchasing → done).
+- Notes: content is stored as JSON files (your choice), one file per note, with a small database index.
 - Daily To-Do moves to Phase 5.
 
 ## Before or after deploying
