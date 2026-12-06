@@ -29,22 +29,28 @@ class PetrolController extends Controller
 
         $vehicles = Vehicle::where('user_id', $user->id)->orderByDesc('is_default')->orderBy('name')->get();
 
-        $query = FuelEntry::where('user_id', $user->id)
-            ->with(['expense', 'vehicle']);
+        $selectedType = array_key_exists((string) $request->input('vehicle_type'), Vehicle::TYPES) ? (string) $request->input('vehicle_type') : null;
+        $selectedVehicleId = $request->filled('vehicle_id') ? $request->integer('vehicle_id') : null;
+        $vehicleIdsOfType = $selectedType ? $vehicles->where('vehicle_type', $selectedType)->pluck('id')->all() : null;
+        $filterByVehicle = function ($query) use ($selectedVehicleId, $vehicleIdsOfType) {
+            if ($selectedVehicleId) {
+                $query->where('vehicle_id', $selectedVehicleId);
+            } elseif ($vehicleIdsOfType !== null) {
+                $query->whereIn('vehicle_id', $vehicleIdsOfType);
+            }
 
-        if ($request->filled('vehicle_id')) {
-            $query->where('vehicle_id', $request->integer('vehicle_id'));
-        }
+            return $query;
+        };
+
+        $query = $filterByVehicle(FuelEntry::where('user_id', $user->id)->with(['expense', 'vehicle']));
 
         $entries = $query->orderByDesc('date')
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
 
-        $baseStatsQuery = FuelEntry::where('user_id', $user->id);
-        if ($request->filled('vehicle_id')) {
-            $baseStatsQuery->where('vehicle_id', $request->integer('vehicle_id'));
-        }
+        $baseStatsQuery = $filterByVehicle(FuelEntry::where('user_id', $user->id));
+        $activeVehicles = $vehicles->where('is_active', true)->values();
 
         $totalSpent = (float) (clone $baseStatsQuery)->sum('amount');
         $totalLitres = (float) (clone $baseStatsQuery)->sum('litres');
@@ -67,6 +73,9 @@ class PetrolController extends Controller
         return view('scooter.petrol.index', compact(
             'entries',
             'vehicles',
+            'activeVehicles',
+            'selectedType',
+            'selectedVehicleId',
             'defaultVehicle',
             'totalSpent',
             'totalLitres',
@@ -170,10 +179,7 @@ class PetrolController extends Controller
         }
 
         $fuel = DB::transaction(function () use ($request, $validated, $imagePath, $pricePerLitre, $vehicleId): FuelEntry {
-            $dailyRecord = DailyRecord::firstOrCreate([
-                'user_id' => $request->user()->id,
-                'record_date' => $validated['date'],
-            ]);
+            $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $validated['date']);
 
             $fuel = FuelEntry::create([
                 'user_id' => $request->user()->id,
@@ -218,7 +224,12 @@ class PetrolController extends Controller
             return redirect()->route('petrol.index')->with('error', '🔒 This petrol record is locked.');
         }
 
-        $vehicles = Vehicle::where('user_id', auth()->id())->orderByDesc('is_default')->orderBy('name')->get();
+        // Inactive vehicles are hidden, except the one this entry already belongs to
+        $vehicles = Vehicle::where('user_id', auth()->id())
+            ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $petrol->vehicle_id))
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get();
 
         return view('scooter.petrol.edit', compact('petrol', 'vehicles'));
     }

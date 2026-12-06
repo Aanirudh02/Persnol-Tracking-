@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasAttachments;
 use App\Services\CloudinaryService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class OdometerReading extends Model
 {
-    use SoftDeletes;
+    use HasAttachments, SoftDeletes;
 
     protected $fillable = [
         'user_id',
@@ -38,6 +39,11 @@ class OdometerReading extends Model
         'duration_minutes' => 'integer',
         'reading_date' => 'date',
     ];
+
+    public function legacyImageColumn(): string
+    {
+        return 'odometer_image';
+    }
 
     public function user(): BelongsTo
     {

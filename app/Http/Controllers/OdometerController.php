@@ -9,6 +9,7 @@ use App\Models\FuelEntry;
 use App\Models\OdometerGroup;
 use App\Models\OdometerReading;
 use App\Models\Vehicle;
+use App\Services\AttachmentService;
 use App\Services\CloudinaryService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -92,7 +93,7 @@ class OdometerController extends Controller
         // All readings for the log table, each with the previous reading of the same vehicle
         $readingsQuery = OdometerReading::where('user_id', $user->id)
             ->withPreviousReading()
-            ->with(['group', 'vehicle']);
+            ->with(['group', 'vehicle', 'attachments']);
 
         if ($request->filled('log_vehicle')) {
             $readingsQuery->where('vehicle_id', $request->integer('log_vehicle'));
@@ -143,7 +144,7 @@ class OdometerController extends Controller
     /**
      * Store a new reading (Source, Intermediate, or Ending).
      */
-    public function store(Request $request, CloudinaryService $cloudinary): RedirectResponse
+    public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments): RedirectResponse
     {
         $user = $request->user();
 
@@ -162,6 +163,7 @@ class OdometerController extends Controller
             'manual_fuel_cost' => 'nullable|numeric|min:0',
             'duration_minutes' => 'nullable|integer|min:1|max:1440',
             'odometer_image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:16384',
+            ...AttachmentService::rules(),
             'group_title' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
         ]);
@@ -228,7 +230,7 @@ class OdometerController extends Controller
                     'notes' => $validated['notes'] ?? null,
                 ]);
 
-                OdometerReading::create([
+                $reading = OdometerReading::create([
                     'user_id' => $user->id,
                     'vehicle_id' => $vehicleId,
                     'odometer_group_id' => $group->id,
@@ -243,6 +245,7 @@ class OdometerController extends Controller
                     'odometer_image' => $imagePath,
                     'notes' => $validated['notes'] ?? null,
                 ]);
+                $attachments->syncFromRequest($request, $reading, 'odometer', 'odometer');
 
                 return redirect()->route('odometer.index', ['vehicle_id' => $vehicleId])->with(
                     'success',
@@ -284,7 +287,7 @@ class OdometerController extends Controller
             // 2. INTERMEDIATE READING (Trip leg inside the active group)
             // -------------------------------------------------------------
             if ($validated['reading_type'] === 'intermediate') {
-                OdometerReading::create([
+                $reading = OdometerReading::create([
                     'user_id' => $user->id,
                     'vehicle_id' => $vehicleId,
                     'odometer_group_id' => $group->id,
@@ -301,6 +304,7 @@ class OdometerController extends Controller
                     'odometer_image' => $imagePath,
                     'notes' => $validated['notes'] ?? null,
                 ]);
+                $attachments->syncFromRequest($request, $reading, 'odometer', 'odometer');
 
                 $group->recalculateSummary();
 
@@ -314,7 +318,7 @@ class OdometerController extends Controller
             // 3. ENDING READING (Closes cycle & computes mileage)
             // -------------------------------------------------------------
             if ($validated['reading_type'] === 'ending') {
-                OdometerReading::create([
+                $reading = OdometerReading::create([
                     'user_id' => $user->id,
                     'vehicle_id' => $vehicleId,
                     'odometer_group_id' => $group->id,
@@ -331,6 +335,7 @@ class OdometerController extends Controller
                     'odometer_image' => $imagePath,
                     'notes' => $validated['notes'] ?? null,
                 ]);
+                $attachments->syncFromRequest($request, $reading, 'odometer', 'odometer');
 
                 // Mark group completed and calculate totals
                 $group->status = 'completed';
@@ -413,7 +418,7 @@ class OdometerController extends Controller
     /**
      * Update an existing odometer reading.
      */
-    public function updateReading(Request $request, OdometerReading $reading, CloudinaryService $cloudinary): RedirectResponse
+    public function updateReading(Request $request, OdometerReading $reading, CloudinaryService $cloudinary, AttachmentService $attachments): RedirectResponse
     {
         if ($reading->user_id !== $request->user()->id) {
             abort(403);
@@ -445,6 +450,8 @@ class OdometerController extends Controller
             }
 
             $reading->update($validated);
+            $request->validate(AttachmentService::rules());
+            $attachments->syncFromRequest($request, $reading, 'odometer', 'odometer');
 
             if ($reading->group) {
                 $reading->group->recalculateSummary();

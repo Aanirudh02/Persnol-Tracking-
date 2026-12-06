@@ -55,24 +55,9 @@
             </div>
         @endif
 
-        <!-- Vehicle Switcher -->
+        <!-- Vehicle Switcher: type tabs, then each vehicle of that type -->
         @if($vehicles->count() > 1)
-            <div class="flex items-center gap-2 overflow-x-auto pb-1">
-                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider shrink-0">Vehicle</span>
-                @foreach($vehicles as $vehicle)
-                    @php $snapshot = $vehicleSnapshots[$vehicle->id] ?? null; @endphp
-                    <a href="{{ route('odometer.index', ['vehicle_id' => $vehicle->id]) }}"
-                        class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition {{ $selectedVehicle?->id === $vehicle->id ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700' }}">
-                        🛵 {{ $vehicle->name }}
-                        @if($snapshot && $snapshot['last_km'] !== null)
-                            <span class="ml-1 font-mono opacity-75">{{ number_format($snapshot['last_km'], 1) }} km</span>
-                        @endif
-                        @if($snapshot['has_active_cycle'] ?? false)
-                            <span class="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 align-middle" title="Active cycle"></span>
-                        @endif
-                    </a>
-                @endforeach
-            </div>
+            <x-vehicle-tabs :vehicles="$vehicles" route="odometer.index" :allow-all="false" :selected-type="$selectedVehicle?->vehicle_type" :selected-vehicle-id="$selectedVehicle?->id" />
         @endif
 
         <!-- High-level Metric Cards -->
@@ -299,9 +284,9 @@
                         </label>
                         <select name="vehicle_id" id="vehicle_id" onchange="window.refreshOdometerPreview(true)"
                             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-                            @foreach($vehicles as $vehicle)
+                            @foreach($vehicles->filter(fn ($vehicle) => $vehicle->is_active || $vehicle->id === $selectedVehicle?->id) as $vehicle)
                                 <option value="{{ $vehicle->id }}" @selected((int) old('vehicle_id', $selectedVehicle?->id) === $vehicle->id)>
-                                    {{ $vehicle->name }} ({{ $vehicle->model ?? 'Scooter' }})
+                                    {{ $vehicle->typeIcon() }} {{ $vehicle->label() }}{{ $vehicle->model ? ' ('.$vehicle->model.')' : '' }}
                                 </option>
                             @endforeach
                         </select>
@@ -474,6 +459,7 @@
                             class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-950 dark:file:text-indigo-300">
                         <div id="odometer-image-preview" class="hidden"></div>
                         <p class="text-[11px] text-slate-400 mt-1">Saved directly to your Cloudinary `odometer` folder. Auto-optimized for fast mobile upload.</p>
+                        <x-attachments-field class="mt-3" />
                     </div>
 
                     <div>
@@ -627,8 +613,8 @@
                                             data-total-km="{{ $reading->group->total_km ?? 0 }}"
                                             class="mr-2 text-emerald-600 dark:text-emerald-400 font-semibold cursor-pointer" title="Add / Edit Petrol for Cycle">⛽ Petrol</button>
                                     @endif
-                                    @if($reading->image_url)
-                                        <button type="button" onclick="openPhotoModal('{{ $reading->image_url }}', '{{ addslashes($reading->trip_name ?: 'Odometer Reading') }}', '{{ number_format($reading->odometer_km, 1) }} km', '{{ $reading->reading_date?->format('d M Y') }}')" class="mr-2 text-indigo-600 dark:text-indigo-400 font-semibold cursor-pointer">Photo</button>
+                                    @if($reading->image_url || $reading->attachments->isNotEmpty())
+                                        <x-image-gallery-button class="mr-2 text-indigo-600! dark:text-indigo-400! font-semibold text-xs! no-underline!" label="Photo" :urls="$reading->imageUrls()" :title="$reading->trip_name ?: 'Odometer Reading'" :subtitle="number_format($reading->odometer_km, 1).' km · '.$reading->reading_date?->format('d M Y')" />
                                     @endif
                                     <button type="button" onclick='openEditReadingModal(@json($editPayload))' class="mr-2 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer">Edit</button>
                                     <form action="{{ route('odometer.readings.destroy', $reading) }}" method="POST" class="inline" onsubmit="return confirm('Delete this reading?');">
@@ -1107,6 +1093,7 @@
                             onchange="handleImageOptimization(this, 'edit-odometer-image-preview')"
                             class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-950 dark:file:text-indigo-300">
                         <div id="edit-odometer-image-preview" class="hidden"></div>
+                        <x-attachments-field class="mt-3" label="Add more photos (optional)" />
                     </div>
                 </div>
 

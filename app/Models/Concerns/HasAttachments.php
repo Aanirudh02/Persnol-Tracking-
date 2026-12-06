@@ -7,8 +7,8 @@ use App\Services\CloudinaryService;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
- * Lets a record keep several photos. The older single `receipt_image` column, when the
- * record has one, is always listed first so nothing saved before is lost.
+ * Lets a record keep several photos. The older single photo column (`receipt_image`, or
+ * the one named by legacyImageColumn()) is always listed first so nothing saved before is lost.
  */
 trait HasAttachments
 {
@@ -24,7 +24,8 @@ trait HasAttachments
      */
     public function imageUrls(): array
     {
-        $legacyImage = $this->getAttribute('receipt_image');
+        $legacyColumn = method_exists($this, 'legacyImageColumn') ? $this->legacyImageColumn() : 'receipt_image';
+        $legacyImage = $this->getAttribute($legacyColumn);
 
         return collect([$legacyImage ? CloudinaryService::url($legacyImage) : null])
             ->merge($this->attachments->map(fn (Attachment $attachment): ?string => $attachment->url()))

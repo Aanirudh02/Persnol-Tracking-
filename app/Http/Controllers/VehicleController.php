@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Vehicle;
 use App\Services\MileageService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class VehicleController extends Controller
 {
@@ -31,6 +33,7 @@ class VehicleController extends Controller
             'odometer_start' => 'nullable|integer|min:0',
             'is_default' => 'nullable|boolean',
             'notes' => 'nullable|string',
+            'vehicle_type' => ['nullable', Rule::in(array_keys(Vehicle::TYPES))],
         ]);
 
         if ($request->boolean('is_default')) {
@@ -42,6 +45,8 @@ class VehicleController extends Controller
             'user_id' => $request->user()->id,
             'is_default' => $request->boolean('is_default'),
             'fuel_type' => $validated['fuel_type'] ?? 'Petrol',
+            'vehicle_type' => $validated['vehicle_type'] ?? 'scooty',
+            'is_active' => true,
         ]);
 
         return back()->with('success', 'Vehicle saved.');
@@ -67,6 +72,7 @@ class VehicleController extends Controller
             'odometer_start' => 'nullable|integer|min:0',
             'is_default' => 'nullable|boolean',
             'notes' => 'nullable|string',
+            'vehicle_type' => ['nullable', Rule::in(array_keys(Vehicle::TYPES))],
         ]);
 
         if ($request->boolean('is_default')) {
@@ -76,11 +82,26 @@ class VehicleController extends Controller
         $vehicle->update([
             ...$validated,
             'is_default' => $request->boolean('is_default'),
+            'vehicle_type' => $validated['vehicle_type'] ?? $vehicle->vehicle_type,
         ]);
 
         $mileageService->recompute($vehicle);
 
         return back()->with('success', 'Vehicle updated.');
+    }
+
+    /**
+     * Switch a vehicle off (hidden from new entries, history kept) or back on.
+     */
+    public function toggleActive(Request $request, Vehicle $vehicle): RedirectResponse
+    {
+        if ($vehicle->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $vehicle->update(['is_active' => ! $vehicle->is_active]);
+
+        return back()->with('success', $vehicle->is_active ? "{$vehicle->name} is active again." : "{$vehicle->name} is now inactive. Its history is kept.");
     }
 
     public function destroy(Request $request, Vehicle $vehicle)

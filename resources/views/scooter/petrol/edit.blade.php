@@ -43,7 +43,7 @@
                     >
                         @foreach($vehicles as $veh)
                             <option value="{{ $veh->id }}" {{ old('vehicle_id', $petrol->vehicle_id) == $veh->id ? 'selected' : '' }}>
-                                {{ $veh->name }} {{ $veh->is_default ? '(Default)' : '' }}
+                                {{ $veh->typeIcon() }} {{ $veh->label() }} {{ $veh->is_default ? '(Default)' : '' }}
                             </option>
                         @endforeach
                     </select>

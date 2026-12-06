@@ -317,6 +317,7 @@
                             onchange="handleImageOptimization(this, 'show-edit-odometer-image-preview')"
                             class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-950 dark:file:text-indigo-300">
                         <div id="show-edit-odometer-image-preview" class="hidden"></div>
+                        <x-attachments-field class="mt-3" label="Add more photos (optional)" />
                     </div>
                 </div>
 

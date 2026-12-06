@@ -11,6 +11,7 @@ use App\Models\FoodEntry;
 use App\Models\Friend;
 use App\Models\FriendSplit;
 use App\Models\FuelEntry;
+use App\Models\Vehicle;
 use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\CloudinaryService;
@@ -313,13 +314,21 @@ class ExpenseController extends Controller
             $paymentMethods[] = 'Split';
         }
         $parents = Expense::query()->where('user_id', auth()->id())->whereNull('parent_id')->latest()->take(30)->get();
+        $fuelVehicles = Vehicle::query()->where('user_id', auth()->id())->active()->orderByDesc('is_default')->orderBy('name')->get();
+        $defaultFuelVehicle = Vehicle::defaultFor(auth()->id());
 
-        return view('finance.expenses.create', compact('categories', 'friends', 'paymentMethods', 'parents'));
+        return view('finance.expenses.create', compact('categories', 'friends', 'paymentMethods', 'parents', 'fuelVehicles', 'defaultFuelVehicle'));
     }
 
     public function store(Request $request, FinanceLinkService $linkService, AttachmentService $attachments): RedirectResponse
     {
         $validated = $this->validateExpense($request);
+        $fuelLog = $request->boolean('log_fuel') ? $request->validate([
+            'fuel_vehicle_id' => ['nullable', 'integer', Rule::exists('vehicles', 'id')->where('user_id', $request->user()->id)],
+            'fuel_litres' => ['required', 'numeric', 'min:0.1'],
+            'fuel_odometer' => ['nullable', 'integer', 'min:0'],
+            'fuel_station' => ['nullable', 'string', 'max:150'],
+        ]) : null;
         $isGrouped = $request->boolean('add_group_expense') && empty($validated['parent_id']);
         $gstAmount = round((float) ($validated['gst_amount'] ?? 0), 2);
         $groupLines = collect($validated['group_expenses'] ?? [])
@@ -526,6 +535,10 @@ class ExpenseController extends Controller
 
         if ($expenses->isNotEmpty()) {
             $attachments->syncFromRequest($request, $expenses->first());
+        }
+
+        if ($fuelLog && ! $parentId && $expenses->count() === 1) {
+            $this->logFuelForExpense($expenses->first(), $fuelLog);
         }
 
         if ($parentId) {
@@ -1054,6 +1067,37 @@ class ExpenseController extends Controller
     /**
      * @return array<string, mixed>
      */
+    /**
+     * "Also log fuel" on a Petrol expense: add the linked petrol entry in the same save.
+     *
+     * @param  array{fuel_vehicle_id?: int|null, fuel_litres: float|string, fuel_odometer?: int|null, fuel_station?: string|null}  $fuelLog
+     */
+    private function logFuelForExpense(Expense $expense, array $fuelLog): FuelEntry
+    {
+        $litres = (float) $fuelLog['fuel_litres'];
+        $amount = (float) $expense->amount + (float) $expense->gst_amount;
+
+        $fuel = FuelEntry::create([
+            'user_id' => $expense->user_id,
+            'vehicle_id' => $fuelLog['fuel_vehicle_id'] ?? Vehicle::defaultFor($expense->user_id)?->id,
+            'daily_record_id' => $expense->daily_record_id,
+            'expense_id' => $expense->id,
+            'date' => $expense->date,
+            'time' => $expense->time,
+            'amount' => $amount,
+            'litres' => $litres,
+            'price_per_litre' => round($amount / $litres, 2),
+            'odometer' => $fuelLog['fuel_odometer'] ?? null,
+            'petrol_station' => $fuelLog['fuel_station'] ?? null,
+            'payment_method' => $expense->payment_method,
+            'notes' => $expense->notes,
+        ]);
+
+        AuditService::log('fuel', $fuel->id, 'created', null, $fuel->toArray(), 'Petrol record created from expense');
+
+        return $fuel;
+    }
+
     private function validateExpense(Request $request, bool $isCreate = true): array
     {
         if ($request->filled('time')) {

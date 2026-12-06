@@ -56,13 +56,32 @@
                                 $defaultCatId = $snacksCat?->id ?? $categories->first()?->id;
                             }
                         @endphp
-                        <select name="category_id" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
+                        <select name="category_id" id="expense-category-input" onchange="window.toggleExpenseFuelLog()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
                             @foreach($categories as $category)
-                                <option value="{{ $category->id }}" @selected($defaultCatId == $category->id)>{{ $category->name }}{{ $category->is_voluntary ? ' (Voluntary)' : '' }}</option>
+                                <option value="{{ $category->id }}" data-is-fuel="{{ preg_match('/petrol|fuel|diesel/i', $category->name) ? '1' : '0' }}" @selected(old('category_id', $defaultCatId) == $category->id)>{{ $category->name }}{{ $category->is_voluntary ? ' (Voluntary)' : '' }}</option>
                             @endforeach
                         </select>
                         <a href="{{ route('settings.index') }}#expense-categories" class="mt-1 inline-block text-[11px] font-semibold text-indigo-600 hover:underline">Manage dynamic categories</a>
                     </div>
+                    @if($fuelVehicles->isNotEmpty())
+                        {{-- Shown only for a Petrol/Fuel category: also adds the linked petrol entry --}}
+                        <div id="expense-fuel-log" class="hidden sm:col-span-2 rounded-xl border border-teal-200 bg-teal-50/60 p-3 space-y-2">
+                            <label class="flex items-center gap-2 text-xs font-semibold text-teal-800">
+                                <input type="checkbox" name="log_fuel" value="1" id="expense-log-fuel" @checked(old('log_fuel', true)) onchange="window.toggleExpenseFuelLog()">
+                                ⛽ Also log this fill in Petrol
+                            </label>
+                            <div id="expense-fuel-fields" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                                <select name="fuel_vehicle_id" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+                                    @foreach($fuelVehicles as $vehicle)
+                                        <option value="{{ $vehicle->id }}" @selected((int) old('fuel_vehicle_id', $defaultFuelVehicle?->id) === $vehicle->id)>{{ $vehicle->typeIcon() }} {{ $vehicle->label() }}</option>
+                                    @endforeach
+                                </select>
+                                <input type="number" step="0.01" min="0.1" name="fuel_litres" value="{{ old('fuel_litres') }}" placeholder="Litres *" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+                                <input type="number" min="0" name="fuel_odometer" value="{{ old('fuel_odometer') }}" placeholder="Odometer km" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+                                <input type="text" name="fuel_station" value="{{ old('fuel_station') }}" maxlength="150" placeholder="Petrol bunk" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+                            </div>
+                        </div>
+                    @endif
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Your payment method</label>
                         <select name="payment_method" id="main-payment-method" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
@@ -224,6 +243,22 @@
     </div>
 
     <script>
+        window.toggleExpenseFuelLog = function () {
+            const box = document.getElementById('expense-fuel-log');
+            const category = document.getElementById('expense-category-input');
+            if (!box || !category) return;
+            const isFuel = category.options[category.selectedIndex]?.dataset.isFuel === '1';
+            const logFuel = document.getElementById('expense-log-fuel');
+            box.classList.toggle('hidden', !isFuel);
+            logFuel.disabled = !isFuel;
+            document.querySelectorAll('#expense-fuel-fields input, #expense-fuel-fields select').forEach((field) => {
+                field.disabled = !isFuel || !logFuel.checked;
+            });
+            const litres = document.querySelector('#expense-fuel-fields [name=fuel_litres]');
+            if (litres) litres.required = isFuel && logFuel.checked;
+        };
+        document.addEventListener('DOMContentLoaded', window.toggleExpenseFuelLog);
+
         const friendsList = @json($friends);
         const paymentMethods = @json(collect($paymentMethods)->values());
         const payerMethods = paymentMethods.filter(method => method.toLowerCase() !== 'split');

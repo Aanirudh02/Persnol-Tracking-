@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,6 +25,15 @@ class Vehicle extends Model
         'odometer_start',
         'is_default',
         'notes',
+        'vehicle_type',
+        'is_active',
+    ];
+
+    /** @var array<string, array{label: string, icon: string}> */
+    public const TYPES = [
+        'scooty' => ['label' => 'Scooty', 'icon' => '🛵'],
+        'bike' => ['label' => 'Bike', 'icon' => '🏍️'],
+        'car' => ['label' => 'Car', 'icon' => '🚗'],
     ];
 
     protected $casts = [
@@ -35,6 +45,7 @@ class Vehicle extends Model
         'purchase_price' => 'decimal:2',
         'odometer_start' => 'integer',
         'is_default' => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function user(): BelongsTo
@@ -57,9 +68,32 @@ class Vehicle extends Model
         return (float) ($this->actual_mileage_kmpl ?: $this->default_mileage_kmpl ?: 40);
     }
 
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
+    }
+
+    public function typeIcon(): string
+    {
+        return self::TYPES[$this->vehicle_type]['icon'] ?? '🛵';
+    }
+
+    /**
+     * "TVS Pep+ · TN01AB1234", or only the name when there is no registration number.
+     */
+    public function label(): string
+    {
+        return $this->registration_number ? "{$this->name} · {$this->registration_number}" : $this->name;
+    }
+
+    /**
+     * The default vehicle, preferring ones that are switched on.
+     */
     public static function defaultFor(int $userId): ?self
     {
-        return static::where('user_id', $userId)->where('is_default', true)->first()
+        return static::where('user_id', $userId)->where('is_default', true)->where('is_active', true)->first()
+            ?? static::where('user_id', $userId)->where('is_active', true)->oldest()->first()
+            ?? static::where('user_id', $userId)->where('is_default', true)->first()
             ?? static::where('user_id', $userId)->oldest()->first();
     }
 }
