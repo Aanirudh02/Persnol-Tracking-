@@ -45,6 +45,7 @@ class ExpenseController extends Controller
                 'subItems',
                 'paidByFriend',
                 'expenseGroup.expenses.category',
+                'expenseGroup.expenses.attachments',
                 'expenseGroup.expenses.parent',
                 'expenseGroup.expenses.friendSplits.friend',
                 'expenseGroup.expenses.friendSplit.friend',

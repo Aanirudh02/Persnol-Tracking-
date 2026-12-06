@@ -78,6 +78,38 @@ class ExpenseAttachmentsTest extends TestCase
         $this->assertSame(['receipts/new.jpg'], $expense->fresh()->attachments->pluck('path')->all());
     }
 
+    public function test_receipt_buttons_open_the_gallery_on_every_expense_list(): void
+    {
+        $user = User::factory()->create();
+        $category = PersonalExpenseCategory::create(['user_id' => $user->id, 'name' => 'Shopping', 'color' => '#ec4899']);
+        PersonalExpense::create([
+            'user_id' => $user->id,
+            'category_id' => $category->id,
+            'amount' => 1000,
+            'date' => now()->toDateString(),
+            'description' => 'New scooty advance',
+            'receipt_image' => 'https://res.cloudinary.com/demo/receipts/advance.jpg',
+        ]);
+        Expense::create([
+            'user_id' => $user->id,
+            'amount' => 80,
+            'date' => now()->toDateString(),
+            'description' => 'Bus ticket',
+            'payment_method' => 'Cash',
+            'receipt_image' => 'https://res.cloudinary.com/demo/receipts/bus.jpg',
+        ]);
+
+        foreach ([route('personal-expenses.index'), route('expenses.index'), route('all-expenses.index')] as $page) {
+            $this->actingAs($user)->get($page)
+                ->assertOk()
+                ->assertSee('data-lightbox-gallery', false)
+                ->assertSee('window.openImageGallery = function', false);
+        }
+
+        $this->actingAs($user)->get(route('personal-expenses.index'))->assertSee('advance.jpg', false);
+        $this->actingAs($user)->get(route('expenses.index'))->assertSee('bus.jpg', false);
+    }
+
     public function test_photos_of_another_record_cannot_be_removed(): void
     {
         $user = User::factory()->create();

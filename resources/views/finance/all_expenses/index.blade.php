@@ -167,6 +167,7 @@
                                     </td>
                                     <td class="py-3 px-4 font-semibold text-slate-900">
                                         {{ $item['description'] }}
+                                        <x-image-gallery-button class="ml-1" :urls="$item['image_urls'] ?? []" :title="'Receipt: '.$item['description']" :subtitle="'₹'.number_format($item['amount'], 2)" />
                                     </td>
                                     <td class="py-3 px-4 whitespace-nowrap">
                                         <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">

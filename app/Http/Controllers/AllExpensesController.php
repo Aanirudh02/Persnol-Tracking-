@@ -34,7 +34,7 @@ class AllExpensesController extends Controller
         $normalQuery = Expense::query()
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
-            ->with('category');
+            ->with(['category', 'attachments']);
 
         if ($startDate && $endDate) {
             $normalQuery->whereBetween('date', [$startDate, $endDate]);
@@ -57,7 +57,7 @@ class AllExpensesController extends Controller
         if ($typeFilter === 'all' || $typeFilter === 'personal' || $typeFilter === 'voluntary') {
             $pQuery = PersonalExpense::query()
                 ->where('user_id', $user->id)
-                ->with('category');
+                ->with(['category', 'attachments']);
 
             if ($startDate && $endDate) {
                 $pQuery->whereBetween('date', [$startDate, $endDate]);
@@ -99,6 +99,7 @@ class AllExpensesController extends Controller
                     'item_type' => 'normal',
                     'date' => $exp->date->toDateString(),
                     'description' => $exp->description ?: ($exp->category?->name ?? 'Expense'),
+                    'image_urls' => $exp->imageUrls(),
                     'category' => $exp->category?->name ?? 'Uncategorized',
                     'category_color' => $exp->category?->color ?? '#3b82f6',
                     'amount' => $exp->totalAmount(),
@@ -117,6 +118,7 @@ class AllExpensesController extends Controller
                     'item_type' => 'personal',
                     'date' => $pexp->date->toDateString(),
                     'description' => $pexp->description ?: ($pexp->category?->name ?? 'Personal Expense'),
+                    'image_urls' => $pexp->imageUrls(),
                     'category' => $pexp->category?->name ?? 'Personal',
                     'category_color' => $pexp->category?->color ?? '#ec4899',
                     'amount' => $pexp->totalAmount(),

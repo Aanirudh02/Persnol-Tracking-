@@ -398,61 +398,14 @@
                 </div>
             </div>
             <!-- Image Area -->
-            <div class="relative p-3 sm:p-5 bg-black/60 flex items-center justify-center overflow-auto max-h-[calc(92vh-75px)]">
+            <div class="p-3 sm:p-5 bg-black/60 flex items-center justify-center overflow-auto max-h-[calc(92vh-75px)]">
                 <img id="global-image-modal-img" src="" alt="Preview" class="max-w-full max-h-[75vh] w-auto h-auto object-contain rounded-xl shadow-lg border border-slate-800">
-                <button type="button" id="global-image-modal-prev" onclick="window.stepImageGallery(-1)" class="hidden absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-slate-800/90 hover:bg-slate-700 text-white text-xl font-bold cursor-pointer" title="Previous image">&lsaquo;</button>
-                <button type="button" id="global-image-modal-next" onclick="window.stepImageGallery(1)" class="hidden absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-slate-800/90 hover:bg-slate-700 text-white text-xl font-bold cursor-pointer" title="Next image">&rsaquo;</button>
-                <span id="global-image-modal-counter" class="hidden absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-slate-800/90 px-3 py-1 text-xs font-semibold text-white"></span>
             </div>
         </div>
     </div>
 
     <script>
-        let galleryUrls = [];
-        let galleryIndex = 0;
-
-        const showGalleryControls = function() {
-            const many = galleryUrls.length > 1;
-            ['global-image-modal-prev', 'global-image-modal-next', 'global-image-modal-counter'].forEach(function(id) {
-                document.getElementById(id)?.classList.toggle('hidden', !many);
-            });
-            const counter = document.getElementById('global-image-modal-counter');
-            if (counter) {
-                counter.textContent = (galleryIndex + 1) + ' / ' + galleryUrls.length;
-            }
-        };
-
-        // Several photos of one record: swipe with the arrows or the keyboard.
-        window.openImageGallery = function(urls, title = 'Images', subtitle = '', startAt = 0) {
-            galleryUrls = (Array.isArray(urls) ? urls : []).filter(Boolean);
-            if (galleryUrls.length === 0) return;
-            galleryIndex = Math.min(Math.max(startAt, 0), galleryUrls.length - 1);
-            window.openImageModal(galleryUrls[galleryIndex], title, subtitle, true);
-            showGalleryControls();
-        };
-
-        window.stepImageGallery = function(step) {
-            if (galleryUrls.length < 2) return;
-            galleryIndex = (galleryIndex + step + galleryUrls.length) % galleryUrls.length;
-            document.getElementById('global-image-modal-img').src = galleryUrls[galleryIndex];
-            document.getElementById('global-image-modal-external').href = galleryUrls[galleryIndex];
-            showGalleryControls();
-        };
-
-        document.addEventListener('keydown', function(e) {
-            const modal = document.getElementById('global-image-modal');
-            if (!modal || modal.classList.contains('hidden')) return;
-            if (e.key === 'ArrowLeft') window.stepImageGallery(-1);
-            if (e.key === 'ArrowRight') window.stepImageGallery(1);
-            if (e.key === 'Escape') window.closeImageModal();
-        });
-
-        window.openImageModal = function(url, title = 'Image Preview', subtitle = '', fromGallery = false) {
-            if (!fromGallery) {
-                galleryUrls = [url];
-                galleryIndex = 0;
-                showGalleryControls();
-            }
+        window.openImageModal = function(url, title = 'Image Preview', subtitle = '') {
             const modal = document.getElementById('global-image-modal');
             const img = document.getElementById('global-image-modal-img');
             const titleEl = document.getElementById('global-image-modal-title');
@@ -484,14 +437,6 @@
 
         // Auto-delegate any clicks on elements with [data-lightbox-img]
         document.addEventListener('click', function(e) {
-            const galleryTrigger = e.target.closest('[data-lightbox-gallery]');
-            if (galleryTrigger) {
-                e.preventDefault();
-                let urls = [];
-                try { urls = JSON.parse(galleryTrigger.getAttribute('data-lightbox-gallery') || '[]'); } catch (err) { urls = []; }
-                window.openImageGallery(urls, galleryTrigger.getAttribute('data-lightbox-title') || 'Images', galleryTrigger.getAttribute('data-lightbox-sub') || '');
-                return;
-            }
             const trigger = e.target.closest('[data-lightbox-img]');
             if (trigger) {
                 e.preventDefault();

@@ -499,6 +499,7 @@
                                                                     </td>
                                                                     <td class="py-2 px-3 font-medium text-slate-900 dark:text-white">
                                                                         {{ $child->description }}
+                                                                        <x-image-gallery-button class="ml-1" :urls="$child->imageUrls()" :title="'Receipt: '.$child->description" :subtitle="'₹'.number_format($child->amount, 2).' · '.$child->date?->format('d M Y')" />
                                                                         @if($child->notes)<span class="block text-[10px] text-slate-400">{{ $child->notes }}</span>@endif
                                                                         @if($child->friendSplits->isNotEmpty())
                                                                             <span class="block text-[10px] text-indigo-600 dark:text-indigo-400">
