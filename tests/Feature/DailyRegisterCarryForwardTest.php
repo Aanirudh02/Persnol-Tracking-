@@ -133,22 +133,30 @@ class DailyRegisterCarryForwardTest extends TestCase
     public function test_statement_shows_page_month_and_grand_totals_once_each(): void
     {
         $user = $this->registerUser();
-        $this->incomeFor($user, 1000, '2026-11-02');
-        $this->incomeFor($user, 500, '2026-11-25');
+        $this->incomeFor($user, 1000, '2026-10-02');
+        $this->incomeFor($user, 500, '2026-10-31');
         $this->incomeFor($user, 300, '2026-12-02');
         Expense::create(['user_id' => $user->id, 'amount' => 100, 'date' => '2026-12-03', 'description' => 'Recharge', 'payment_method' => 'UPI']);
 
         $html = $this->actingAs($user)
-            ->get(route('daily-balances.statement', ['from' => '2026-11-01', 'to' => '2026-12-06', 'types' => ['UPI']]))
+            ->get(route('daily-balances.statement', ['from' => '2026-10-01', 'to' => '2026-12-06', 'types' => ['UPI']]))
             ->assertOk()
             ->assertSeeInOrder([
-                'UPI · November 2026', 'page 1 of 3', 'Page 1 total', '₹1,000.00',
-                'UPI · November 2026', 'page 2 of 3', 'Page 2 total', '₹500.00',
-                'Month total · November 2026', '₹1,500.00',
-                'UPI · December 2026 (till 04 Dec)', 'page 3 of 3',
+                'UPI · October 2026', 'page 1 of 4', 'Page 1 total', '₹1,000.00',
+                'UPI · October 2026', 'page 2 of 4', 'Page 2 total', '₹500.00',
+                'Month total · October 2026', '₹1,500.00',
+                'UPI · November 2026', 'page 3 of 4', 'Page &amp; month total · November 2026',
+                'UPI · December 2026 (till 04 Dec)', 'page 4 of 4',
                 'Page &amp; month total · December 2026 (till 04 Dec)', '₹300.00', '₹100.00',
-                'Grand total · 01 Nov 2026 – 04 Dec 2026', '₹1,800.00', '₹100.00', '₹1,700.00',
-                'UPI — month-wise totals', 'November 2026', 'December 2026 (till 04 Dec)',
+                'Grand total · 01 Oct 2026 – 04 Dec 2026', '₹1,800.00', '₹100.00', '₹200.00',
+                'UPI — month-wise totals', 'October 2026', 'November 2026', 'December 2026 (till 04 Dec)',
+                'Income · October 2026', 'Page &amp; month total · October 2026 (2)', '₹1,500.00',
+                'Income · December 2026 (till 04 Dec)', 'Page &amp; month total · December 2026 (till 04 Dec) (1)', '₹300.00',
+                'Income total · 01 Oct 2026 – 04 Dec 2026 (3)', '₹1,800.00',
+                'Income — month-wise totals',
+                '✓ Income total ₹1,800.00 matches the register above.',
+                'Expense total · 01 Oct 2026 – 04 Dec 2026 (1)', '₹100.00',
+                '✓ Expense total ₹100.00 matches the register above.',
             ], false)
             ->getContent();
 
@@ -164,8 +172,48 @@ class DailyRegisterCarryForwardTest extends TestCase
         $this->actingAs($user)
             ->get(route('daily-balances.statement', ['from' => '2026-11-01', 'to' => '2026-11-30', 'types' => ['UPI']]))
             ->assertOk()
-            ->assertSee('Month total · November 2026', false)
+            ->assertSee('Page &amp; month total · November 2026', false)
             ->assertDontSee('(till 30 Nov)');
+    }
+
+    public function test_statement_lists_add_up_to_the_register_including_closed_and_split_payments(): void
+    {
+        $user = $this->registerUser();
+        $this->incomeFor($user, 2000, '2026-11-02');
+        Expense::create(['user_id' => $user->id, 'amount' => 300, 'date' => '2026-11-03', 'description' => 'Closed but paid', 'payment_method' => 'UPI', 'is_closed' => true]);
+        Expense::create(['user_id' => $user->id, 'amount' => 450, 'date' => '2026-11-04', 'description' => 'Groceries', 'payment_method' => 'UPI']);
+        Expense::create(['user_id' => $user->id, 'amount' => 99, 'date' => '2026-11-05', 'description' => 'Old unlogged', 'payment_method' => 'UPI', 'is_unlogged' => true]);
+        Expense::create(['user_id' => $user->id, 'amount' => 70, 'date' => '2026-11-06', 'description' => 'Archived', 'payment_method' => 'UPI', 'is_archived' => true]);
+
+        $response = $this->actingAs($user)
+            ->get(route('daily-balances.statement', ['from' => '2026-11-01', 'to' => '2026-11-30', 'types' => ['UPI']]))
+            ->assertOk()
+            ->assertSee('✓ Income total ₹2,000.00 matches the register above.', false)
+            ->assertSee('✓ Expense total ₹750.00 matches the register above.', false)
+            ->assertSee('Closed but paid')
+            ->assertDontSee('Old unlogged')
+            ->assertDontSee('differs from the register');
+
+        $this->assertEqualsWithDelta(750, $response->viewData('registerExpense'), 0.001);
+        $this->assertEqualsWithDelta(750, $response->viewData('expenseList')['total'], 0.001);
+    }
+
+    public function test_statement_days_with_long_adjustment_notes_take_more_room_on_the_page(): void
+    {
+        $user = $this->registerUser();
+        foreach (range(1, 10) as $day) {
+            DailyBalance::create([
+                'user_id' => $user->id,
+                'record_date' => sprintf('2026-11-%02d', $day),
+                'categories_data' => ['UPI' => ['opening' => 0, 'adjustment' => 1, 'adjustment_note' => str_repeat('Counted wallet and found a small difference. ', 3), 'closing' => 0]],
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get(route('daily-balances.statement', ['from' => '2026-11-01', 'to' => '2026-11-30', 'types' => ['UPI']]))
+            ->assertOk()
+            ->assertSee('page 2 of 2')
+            ->assertSee('Month total · November 2026', false);
     }
 
     public function test_today_page_uses_the_carried_balance(): void

@@ -215,4 +215,27 @@ class StatementPrintTotalsTest extends TestCase
         $this->assertEqualsWithDelta(3020, (float) $old->fresh()->total_amount, 0.001);
         $this->assertSame(0, AuditLog::query()->where('module', 'expense_statement')->count());
     }
+
+    public function test_personal_statement_has_the_same_print_pages_and_leave_out(): void
+    {
+        $user = User::factory()->create();
+        $category = PersonalExpenseCategory::create(['user_id' => $user->id, 'name' => 'Family', 'color' => '#ec4899']);
+        $ids = [];
+        foreach (range(1, 14) as $day) {
+            $ids[] = PersonalExpense::create(['user_id' => $user->id, 'category_id' => $category->id, 'amount' => 10, 'date' => sprintf('2026-11-%02d', $day), 'description' => "Item {$day}", 'done_by' => 'Father', 'done_to' => 'Mother'])->id;
+        }
+        $statement = ExpenseStatement::create(['user_id' => $user->id, 'title' => 'Personal Nov', 'type' => 'personal', 'period_type' => 'custom', 'start_date' => '2026-11-01', 'end_date' => '2026-11-30', 'custom_expense_ids' => $ids, 'total_amount' => 140]);
+
+        $this->actingAs($user)->get(route('statements.show', $statement))
+            ->assertOk()
+            ->assertSee('Page 1 total (7 items)')
+            ->assertSee('Page 2 total (7 items)')
+            ->assertSee('Month total · November 2026 (14 items)', false)
+            ->assertSee('Edit items')
+            ->assertSee('100%');
+
+        $this->actingAs($user)->patch(route('statements.update-items', $statement), ['leave_out' => [$ids[0]]])->assertRedirect();
+        $this->assertEqualsWithDelta(130, (float) $statement->fresh()->total_amount, 0.001);
+        $this->assertSame([$ids[0]], $statement->fresh()->excluded_expense_ids);
+    }
 }

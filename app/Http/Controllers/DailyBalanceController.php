@@ -12,12 +12,16 @@ use App\Services\WalletService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class DailyBalanceController extends Controller
 {
-    /** Days per printed page of the register statement; a month longer than this continues on the next page. */
-    private const STATEMENT_ROWS_PER_PAGE = 22;
+    /** Printed lines that fit on one A4 page of the statement (a plain row is one line). */
+    private const STATEMENT_LINES_PER_PAGE = 40;
+
+    /** The first page of each section also carries its heading and summary cards. */
+    private const STATEMENT_LINES_FIRST_PAGE = 30;
 
     public function __construct(
         private readonly OptionsService $options,
@@ -328,6 +332,27 @@ class DailyBalanceController extends Controller
             'note' => $day['notes'],
         ])->values();
 
+        $typeIncomes = $incomes->filter(fn (Income $income): bool => in_array($income->payment_method ?: 'Cash', $types, true))->values();
+        $typeExpenses = $expenses->filter(fn (Expense $expense): bool => array_intersect(array_keys($expense->paymentBreakdownAmounts()), $types) !== [])->values();
+        $ledgers = collect($types)->mapWithKeys(fn (string $type): array => [$type => $this->statementLedger($range['days'], $type, $to)])->all();
+
+        $incomeList = $this->statementList(
+            $typeIncomes,
+            $to,
+            fn (Income $income): float => (float) $income->amount,
+            fn (Income $income): int => 1 + $income->tallies->count() + (mb_strlen((string) $income->source.' '.$income->description) > 60 ? 1 : 0),
+        );
+        $expenseList = $this->statementList(
+            $typeExpenses,
+            $to,
+            fn (Expense $expense): float => (float) collect($expense->paymentBreakdownAmounts())->only($types)->sum(),
+            fn (Expense $expense): int => max(1, $expense->incomeTallies->count()) + (mb_strlen((string) $expense->description) > 50 ? 1 : 0),
+        );
+
+        // The lists must add up to the register's own income and expense for the same types.
+        $registerIncome = round(collect($ledgers)->sum(fn (array $ledger): float => $ledger['grand_total']['inflow']), 2);
+        $registerExpense = round(collect($ledgers)->sum(fn (array $ledger): float => $ledger['grand_total']['outflow']), 2);
+
         return view('finance.daily_balances.statement', [
             'from' => $from,
             'to' => $to,
@@ -337,14 +362,18 @@ class DailyBalanceController extends Controller
             'expenses' => $expenses,
             'adjustments' => $adjustments,
             'dayNotes' => $dayNotes,
-            'ledgers' => collect($types)->mapWithKeys(fn (string $type): array => [$type => $this->statementLedger($range['days'], $type, $to)])->all(),
+            'ledgers' => $ledgers,
+            'incomeList' => $incomeList,
+            'expenseList' => $expenseList,
+            'registerIncome' => $registerIncome,
+            'registerExpense' => $registerExpense,
         ]);
     }
 
     /**
-     * One payment type's register for printing: each month starts a new page, a month longer than
-     * STATEMENT_ROWS_PER_PAGE days is split into more pages, and every page, month and the whole
-     * range get their own total (before, income, expense, adjustment, after).
+     * One payment type's register for printing: each month starts a new page, a month that does
+     * not fit on one sheet (STATEMENT_LINES_PER_PAGE) continues on the next, and every page, month
+     * and the whole range get their own total (before, income, expense, adjustment, after).
      *
      * @param  array<string, array<string, mixed>>  $days
      * @return array{pages: array<int, array{month: string, rows: array<int, array<string, mixed>>, page_total: array<string, float>, month_total: array<string, mixed>|null}>, months: array<int, array<string, mixed>>, grand_total: array<string, float>}
@@ -372,8 +401,15 @@ class DailyBalanceController extends Controller
             ->values();
 
         $pages = [];
-        foreach ($months as $month) {
-            $chunks = array_chunk($month['rows'], self::STATEMENT_ROWS_PER_PAGE);
+        foreach ($months as $monthIndex => $month) {
+            $chunks = $this->chunkByPrintedLines(
+                $month['rows'],
+                fn (array $row): int => 1
+                    + ((float) ($row['separate_inflow'] ?? 0) > 0 ? 1 : 0)
+                    + (abs((float) ($row['carry_forward'] ?? $row['closing']) - (float) $row['closing']) >= 0.01 ? 1 : 0)
+                    + max(0, (int) ceil(mb_strlen((string) ($row['adjustment_note'] ?? '')) / 30) - 1),
+                $monthIndex === 0 ? self::STATEMENT_LINES_FIRST_PAGE : self::STATEMENT_LINES_PER_PAGE,
+            );
             foreach ($chunks as $index => $chunk) {
                 $pages[] = [
                     'month' => $month['label'],
@@ -389,6 +425,83 @@ class DailyBalanceController extends Controller
             'months' => $months->map(fn (array $month): array => collect($month)->except('rows')->all())->all(),
             'grand_total' => $this->statementTotals($rows->all()),
         ];
+    }
+
+    /**
+     * Income or expense list for printing, split like the register: each month starts a new page,
+     * a page ends when it is full, and every page and month gets its own total.
+     *
+     * @param  Collection<int, Income|Expense>  $items
+     * @param  callable(Income|Expense): float  $amount
+     * @param  callable(Income|Expense): int  $lines
+     * @return array{pages: array<int, array{month: string, items: array<int, Income|Expense>, page_total: float, page_count: int, month_total: array{label: string, count: int, total: float, is_partial: bool, is_single_page: bool}|null}>, months: array<int, array{label: string, count: int, total: float, is_partial: bool}>, total: float, count: int}
+     */
+    private function statementList(Collection $items, Carbon $to, callable $amount, callable $lines): array
+    {
+        $pages = [];
+        $months = [];
+        foreach ($items->groupBy(fn ($item): string => $item->date->format('Y-m'))->values() as $monthIndex => $monthItems) {
+            $lastDate = $monthItems->last()->date;
+            $isPartial = $lastDate->isSameMonth($to) && $to->day < $to->daysInMonth;
+            $month = [
+                'label' => $lastDate->format('F Y').($isPartial ? ' (till '.$to->format('d M').')' : ''),
+                'count' => $monthItems->count(),
+                'total' => round($monthItems->sum($amount), 2),
+                'is_partial' => $isPartial,
+            ];
+            $months[] = $month;
+
+            $chunks = $this->chunkByPrintedLines($monthItems->all(), $lines, $monthIndex === 0 ? self::STATEMENT_LINES_FIRST_PAGE : self::STATEMENT_LINES_PER_PAGE);
+            foreach ($chunks as $index => $chunk) {
+                $pages[] = [
+                    'month' => $month['label'],
+                    'items' => $chunk,
+                    'page_total' => round(collect($chunk)->sum($amount), 2),
+                    'page_count' => count($chunk),
+                    'month_total' => $index === array_key_last($chunks) ? [...$month, 'is_single_page' => count($chunks) === 1] : null,
+                ];
+            }
+        }
+
+        return [
+            'pages' => $pages,
+            'months' => $months,
+            'total' => round($items->sum($amount), 2),
+            'count' => $items->count(),
+        ];
+    }
+
+    /**
+     * Split rows into printed pages: a page ends when the next row would not fit. The first page
+     * has room for $firstPageLines, the next ones for STATEMENT_LINES_PER_PAGE.
+     *
+     * @template TRow
+     *
+     * @param  array<int, TRow>  $rows
+     * @param  callable(TRow): int  $lines
+     * @return array<int, array<int, TRow>>
+     */
+    private function chunkByPrintedLines(array $rows, callable $lines, int $firstPageLines): array
+    {
+        $chunks = [];
+        $chunk = [];
+        $used = 0;
+        foreach (array_values($rows) as $row) {
+            $budget = $chunks === [] ? $firstPageLines : self::STATEMENT_LINES_PER_PAGE;
+            $weight = max(1, $lines($row));
+            if ($chunk !== [] && $used + $weight > $budget) {
+                $chunks[] = $chunk;
+                $chunk = [];
+                $used = 0;
+            }
+            $chunk[] = $row;
+            $used += $weight;
+        }
+        if ($chunk !== []) {
+            $chunks[] = $chunk;
+        }
+
+        return $chunks;
     }
 
     /**
