@@ -609,3 +609,94 @@ window.closeImageModal = window.closeImageModal || function() {
 window.openPhotoModal = window.openImageModal;
 window.closePhotoModal = window.closeImageModal;
 
+
+// "Other" in any dropdown of a saving form opens an optional text box under it.
+// What you type replaces "Other" (see ResolveOtherChoices); leave it empty to keep "Other".
+(function () {
+    let otherBoxCounter = 0;
+
+    const isOtherOption = (option) => !!option && option.textContent.replace(/[^a-z]/gi, '').toLowerCase() === 'other';
+
+    const isSavingForm = (form) => {
+        if (!form) return false;
+        const method = (form.getAttribute('method') || 'GET').toUpperCase();
+        return method === 'POST';
+    };
+
+    const boxFor = (select) => {
+        const next = select.nextElementSibling;
+        return next && next.dataset.otherBoxFor === select.name ? next : null;
+    };
+
+    const buildBox = (select) => {
+        const index = otherBoxCounter++;
+        const isCategory = /(^|\[)category_id\]?$/.test(select.name);
+        const box = document.createElement('div');
+        box.dataset.otherBoxFor = select.name;
+        box.className = 'mt-1.5 space-y-1';
+
+        const field = document.createElement('input');
+        field.type = 'hidden';
+        field.name = `_other[${index}][field]`;
+        field.value = select.name;
+
+        const text = document.createElement('input');
+        text.type = 'text';
+        text.name = `_other[${index}][value]`;
+        text.maxLength = 100;
+        text.placeholder = isCategory ? 'Type the category (optional)' : 'Type it (optional)';
+        text.className = 'w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white';
+
+        box.append(field, text);
+
+        if (isCategory) {
+            const hint = document.createElement('p');
+            hint.className = 'text-[11px] text-slate-500';
+            hint.textContent = 'A new category is added if it is not in the list yet.';
+            box.append(hint);
+        } else {
+            const label = document.createElement('label');
+            label.className = 'flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400';
+            const save = document.createElement('input');
+            save.type = 'checkbox';
+            save.name = `_other[${index}][save]`;
+            save.value = '1';
+            label.append(save, document.createTextNode('Add to list for next time'));
+            box.append(label);
+        }
+
+        select.insertAdjacentElement('afterend', box);
+
+        return box;
+    };
+
+    const syncOtherBox = (select) => {
+        if (!(select instanceof HTMLSelectElement) || !select.name || select.multiple || select.name.startsWith('_other')) return;
+        if (!isSavingForm(select.form)) return;
+
+        const showBox = isOtherOption(select.options[select.selectedIndex]);
+        let box = boxFor(select);
+
+        if (showBox && !box) {
+            box = buildBox(select);
+        }
+        if (!box) return;
+
+        box.classList.toggle('hidden', !showBox);
+        box.querySelectorAll('input').forEach((input) => { input.disabled = !showBox; });
+    };
+
+    document.addEventListener('change', (event) => syncOtherBox(event.target));
+
+    // A saved value that is no longer in the list (typed earlier with "Other") is shown, not lost.
+    const keepCurrentValue = (select) => {
+        const current = select.dataset.current;
+        if (!current || Array.from(select.options).some((option) => option.value === current)) return;
+        select.add(new Option(current, current, true, true));
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('select[data-current]').forEach(keepCurrentValue);
+        document.querySelectorAll('form select').forEach(syncOtherBox);
+    });
+})();

@@ -7,6 +7,7 @@ use App\Models\FamilyMember;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\PersonalExpenseGroup;
+use App\Services\AttachmentService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\OptionsService;
@@ -35,6 +36,7 @@ class PersonalExpenseController extends Controller
             ->where('user_id', $user->id)
             ->with([
                 'category',
+                'attachments',
                 'linkedExpense',
                 'personalExpenseGroup.personalExpenses.category',
             ]);
@@ -155,7 +157,7 @@ class PersonalExpenseController extends Controller
         ));
     }
 
-    public function store(Request $request, CloudinaryService $cloudinary): RedirectResponse
+    public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments): RedirectResponse
     {
         $user = $request->user();
 
@@ -171,6 +173,7 @@ class PersonalExpenseController extends Controller
             'done_to' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'receipt_image' => 'nullable|image|max:5120',
+            ...AttachmentService::rules(),
             'classification' => 'nullable|string|in:necessary,unwanted,emergency',
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
@@ -198,6 +201,8 @@ class PersonalExpenseController extends Controller
             'is_archived' => false,
         ]);
 
+        $attachments->syncFromRequest($request, $personalExpense);
+
         if ($request->boolean('record_as_normal_expense')) {
             $personalExpense->syncLinkedNormalExpense();
         }
@@ -205,7 +210,7 @@ class PersonalExpenseController extends Controller
         return redirect()->route('personal-expenses.index')->with('success', 'Personal expense recorded successfully!');
     }
 
-    public function update(Request $request, PersonalExpense $personalExpense, CloudinaryService $cloudinary, CreditDebtLinkService $creditLinkService): RedirectResponse
+    public function update(Request $request, PersonalExpense $personalExpense, CloudinaryService $cloudinary, CreditDebtLinkService $creditLinkService, AttachmentService $attachments): RedirectResponse
     {
         abort_if($personalExpense->user_id !== auth()->id(), 403);
 
@@ -227,6 +232,7 @@ class PersonalExpenseController extends Controller
             'done_to' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'receipt_image' => 'nullable|image|max:5120',
+            ...AttachmentService::rules(),
             'classification' => 'nullable|string|in:necessary,unwanted,emergency',
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
@@ -251,6 +257,8 @@ class PersonalExpenseController extends Controller
             'classification' => $validated['classification'] ?? $personalExpense->classification ?? 'necessary',
             'is_voluntary' => $request->boolean('is_voluntary'),
         ]);
+
+        $attachments->syncFromRequest($request, $personalExpense);
 
         if ($request->boolean('record_as_normal_expense')) {
             $personalExpense->syncLinkedNormalExpense();

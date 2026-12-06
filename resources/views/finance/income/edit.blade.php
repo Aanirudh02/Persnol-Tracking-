@@ -56,6 +56,7 @@
                         <label class="block font-semibold text-slate-700 mb-1">Payment Method *</label>
                         <select
                             name="payment_method"
+                            data-current="{{ old('payment_method', $income->payment_method) }}"
                             class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
                         >
                             @foreach($paymentMethods as $pm)

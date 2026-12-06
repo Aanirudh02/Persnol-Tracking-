@@ -69,7 +69,7 @@
                     </div>
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Your payment method</label>
-                        <select name="payment_method" id="main-payment-method" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
+                        <select name="payment_method" id="main-payment-method" data-current="{{ old('payment_method', $expense->payment_method) }}" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
                             @php
                                 $hasSplitOption = in_array('Split', (array) $paymentMethods);
                             @endphp
@@ -214,6 +214,7 @@
                             </button>
                         </div>
                     @endif
+                    <x-attachments-field class="mt-3" :record="$expense" />
                 </div>
 
                 <div>

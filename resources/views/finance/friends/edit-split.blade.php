@@ -72,7 +72,7 @@
 
                 <div>
                     <label class="mb-1 block font-semibold text-slate-700">Payment method</label>
-                    <select name="payment_method" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5">
+                    <select name="payment_method" data-current="{{ old('payment_method', $friendSplit->payment_method) }}" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5">
                         @foreach($paymentMethods as $method)
                             <option value="{{ $method }}" @selected(old('payment_method', $friendSplit->payment_method) === $method)>{{ $method }}</option>
                         @endforeach

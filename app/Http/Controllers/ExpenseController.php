@@ -11,6 +11,7 @@ use App\Models\FoodEntry;
 use App\Models\Friend;
 use App\Models\FriendSplit;
 use App\Models\FuelEntry;
+use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
@@ -38,6 +39,7 @@ class ExpenseController extends Controller
             ->where('user_id', $user->id)
             ->with([
                 'category',
+                'attachments',
                 'parent',
                 'subItems',
                 'paidByFriend',
@@ -315,7 +317,7 @@ class ExpenseController extends Controller
         return view('finance.expenses.create', compact('categories', 'friends', 'paymentMethods', 'parents'));
     }
 
-    public function store(Request $request, FinanceLinkService $linkService): RedirectResponse
+    public function store(Request $request, FinanceLinkService $linkService, AttachmentService $attachments): RedirectResponse
     {
         $validated = $this->validateExpense($request);
         $isGrouped = $request->boolean('add_group_expense') && empty($validated['parent_id']);
@@ -522,6 +524,10 @@ class ExpenseController extends Controller
             $linkService->syncExpenseFriendLink($expenses->first(), $splitData);
         }
 
+        if ($expenses->isNotEmpty()) {
+            $attachments->syncFromRequest($request, $expenses->first());
+        }
+
         if ($parentId) {
             return redirect()->route('expenses.show', $parentId)->with('success', 'Sub-item added under parent expense.');
         }
@@ -666,7 +672,7 @@ class ExpenseController extends Controller
             abort(403);
         }
 
-        $expense->load(['category', 'subItems.category', 'foodEntries.category', 'paidByFriend', 'splitWithFriend', 'expenseGroup.expenses', 'friendSplit.friend', 'friendSplits.friend']);
+        $expense->load(['category', 'attachments', 'subItems.category', 'foodEntries.category', 'paidByFriend', 'splitWithFriend', 'expenseGroup.expenses', 'friendSplit.friend', 'friendSplits.friend']);
         $unlinkableFoods = FoodEntry::query()
             ->where('user_id', auth()->id())
             ->whereDate('date', $expense->date)
@@ -757,7 +763,7 @@ class ExpenseController extends Controller
         return view('finance.expenses.edit', compact('expense', 'categories', 'friends', 'paymentMethods', 'isCombination', 'originalBillTotal', 'creditLinked'));
     }
 
-    public function update(Request $request, Expense $expense, FinanceService $financeService, FinanceLinkService $linkService, CreditDebtLinkService $creditLinkService): RedirectResponse
+    public function update(Request $request, Expense $expense, FinanceService $financeService, FinanceLinkService $linkService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments): RedirectResponse
     {
         if ($expense->user_id !== auth()->id()) {
             abort(403);
@@ -866,6 +872,8 @@ class ExpenseController extends Controller
         } else {
             $linkService->removeExpenseFriendLink($expense);
         }
+
+        $attachments->syncFromRequest($request, $expense);
 
         AuditService::log(
             module: 'expense',
@@ -1086,6 +1094,7 @@ class ExpenseController extends Controller
             'description' => ['required', 'string', 'max:255'],
             'payment_method' => ['required', 'string', 'max:50'],
             'receipt_image' => ['nullable', 'image', 'max:5120'],
+            ...AttachmentService::rules(),
             'notes' => ['nullable', 'string'],
             'classification' => ['nullable', 'string', 'in:necessary,unwanted,emergency'],
             'is_voluntary' => ['nullable', 'boolean'],

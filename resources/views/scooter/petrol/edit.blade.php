@@ -117,6 +117,7 @@
                         <select
                             name="payment_method"
                             id="payment_method"
+                            data-current="{{ old('payment_method', $petrol->payment_method) }}"
                             required
                             class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
                         >

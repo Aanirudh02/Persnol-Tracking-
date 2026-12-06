@@ -117,6 +117,7 @@
                         <select name="done_to" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
                             <option value="">All Recipients</option>
                             <option value="Me" {{ request('done_to') == 'Me' ? 'selected' : '' }}>Me</option>
+                            <option value="Family (all)" {{ request('done_to') == 'Family (all)' ? 'selected' : '' }}>Family (all)</option>
                             @foreach($familyMembers as $fm)
                                 <option value="{{ $fm->name }}" {{ request('done_to') == $fm->name ? 'selected' : '' }}>{{ $fm->name }}</option>
                             @endforeach
@@ -223,6 +224,9 @@
                                     <td class="py-3 px-4">
                                         <span class="font-semibold text-slate-900 dark:text-white block">
                                             {{ $isGroup ? $exp->personalExpenseGroup->name : ($exp->description ?: ($exp->category?->name ?? 'Personal Expense')) }}
+                                            @if(! $isGroup)
+                                                <x-image-gallery-button class="ml-1" :urls="$exp->imageUrls()" :title="'Receipt: '.($exp->description ?: 'Personal Expense')" :subtitle="'₹'.number_format($exp->totalAmount(), 2).' · '.$exp->date?->format('d M Y')" />
+                                            @endif
                                         </span>
                                         @if(!$isGroup && $exp->is_closed)
                                             <span class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">🔒 Closed{{ $exp->closed_reason === 'debt_closed' ? ' (debt closed)' : '' }}</span>
@@ -584,6 +588,8 @@
                         <label for="personal-receipt-input" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Receipt image (optional)</label>
                         <input type="file" name="receipt_image" id="personal-receipt-input" accept="image/*" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-pink-600 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white">
                         <a id="personal-current-receipt" href="#" target="_blank" rel="noopener" class="mt-2 hidden text-xs font-semibold text-pink-700 underline dark:text-pink-300">View current receipt</a>
+                        <x-attachments-field class="mt-3" />
+                        <div id="personal-saved-photos" class="mt-2 hidden flex-wrap gap-2"></div>
                     </div>
 
                     <div>
@@ -604,6 +610,7 @@
                                 @foreach($familyMembers as $fm)
                                     <option value="{{ $fm->name }}">{{ $fm->name }}{{ $fm->relationship ? ' ('.$fm->relationship.')' : '' }}</option>
                                 @endforeach
+                                <option value="Other">Other</option>
                             </select>
                         </div>
                         <div>
@@ -611,9 +618,11 @@
                             <select name="done_to" id="personal-done-to-input" class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-pink-500">
                                 <option value="">None / Self</option>
                                 <option value="Me">Me (Self)</option>
+                                <option value="Family (all)">Family (all)</option>
                                 @foreach($familyMembers as $fm)
                                     <option value="{{ $fm->name }}">{{ $fm->name }}{{ $fm->relationship ? ' ('.$fm->relationship.')' : '' }}</option>
                                 @endforeach
+                                <option value="Other">Other</option>
                             </select>
                         </div>
                     </div>
@@ -728,6 +737,34 @@
             }
         }
 
+        // Saved extra photos of the expense being edited; tick one to remove it on save.
+        function showPersonalSavedPhotos(attachments) {
+            const holder = document.getElementById('personal-saved-photos');
+            holder.replaceChildren();
+            document.querySelectorAll('#personal-expense-form input[type=file][name="images[]"]').forEach((input) => { input.value = ''; });
+            attachments.filter((attachment) => attachment.url).forEach((attachment) => {
+                const item = document.createElement('label');
+                item.className = 'block';
+                const img = document.createElement('img');
+                img.src = attachment.url;
+                img.alt = 'Saved photo';
+                img.loading = 'lazy';
+                img.className = 'h-16 w-16 rounded-lg border border-slate-200 object-cover cursor-zoom-in';
+                img.setAttribute('data-lightbox-img', attachment.url);
+                const remove = document.createElement('span');
+                remove.className = 'mt-1 flex items-center gap-1 text-[10px] text-rose-600';
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'remove_attachment_ids[]';
+                checkbox.value = attachment.id;
+                remove.append(checkbox, document.createTextNode(' Remove'));
+                item.append(img, remove);
+                holder.append(item);
+            });
+            holder.classList.toggle('hidden', attachments.length === 0);
+            holder.classList.toggle('flex', attachments.length > 0);
+        }
+
         function openPersonalModal() {
             document.getElementById('personal-modal-title').textContent = 'Add Personal Expense';
             document.getElementById('personal-expense-form').action = "{{ route('personal-expenses.store') }}";
@@ -739,6 +776,7 @@
             document.getElementById('personal-gst-field').classList.add('hidden');
             document.getElementById('personal-receipt-input').value = '';
             document.getElementById('personal-current-receipt').classList.add('hidden');
+            showPersonalSavedPhotos([]);
             document.getElementById('personal-desc-input').value = '';
             setSelectValueOrAdd(document.getElementById('personal-done-by-input'), 'Me', 'Me');
             setSelectValueOrAdd(document.getElementById('personal-done-to-input'), '', '');
@@ -779,6 +817,7 @@
             } else {
                 currentReceipt.classList.add('hidden');
             }
+            showPersonalSavedPhotos(exp.attachments || []);
             document.getElementById('personal-date-input').value = exp.date ? exp.date.substring(0, 10) : "{{ date('Y-m-d') }}";
             document.getElementById('personal-time-input').value = exp.time ? exp.time.substring(0, 5) : "{{ date('H:i') }}";
             document.getElementById('personal-desc-input').value = exp.description || '';
