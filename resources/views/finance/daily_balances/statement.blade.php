@@ -52,6 +52,8 @@
             .page { margin: 0; padding: 0; box-shadow: none; border-radius: 0; max-width: none; }
             tr { break-inside: avoid; }
             .ledger-page + .ledger-page { break-before: page; }
+            section.type-ledger + section.type-ledger { break-before: page; }
+            .ledger-page { break-inside: avoid; }
             .month-summary { break-inside: avoid; }
             section.type-ledger { break-inside: auto; }
         }
