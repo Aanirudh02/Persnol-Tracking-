@@ -12,6 +12,7 @@ Last updated: 2026-12-06
 | 4 | Notes in folders, stored as JSON files | ⏸ Pending | — |
 | 5 | Daily To-Do | ⏸ Later | — |
 | 4 or 5 | Bills: shopping list → tick while buying → add as expenses | ⏸ Phase to decide | — |
+| — | Sort order for statements and lists | 💬 To discuss | — |
 
 ## Done
 
@@ -62,6 +63,22 @@ Last updated: 2026-12-06
 - [ ] Draft shopping list with approximate costs → tick items while buying (actual price) → add bought items as expenses at the end of the day.
 - [ ] Stored in the database for now (`bills`, `bill_items`).
 - [ ] Ask first: which phase; one expense per item or a grouped expense; normal or personal; move unbought items to a new draft; actual price required or optional.
+
+## Pending request — sort order for statements and lists (to discuss, not started)
+
+**Your intent (2026-12-06):** choose how entries are ordered, so a statement or list is easy to read and short.
+- **Sort options:** date oldest → newest, date newest → oldest, amount high → low, amount low → high.
+- **Expense and personal expense statements:** pick the order when generating a statement, and be able to edit a saved statement to change its format or order later.
+- **Daily Cash Register statement:** pick the order when it is first generated.
+- **Lists:** the same sort choice on the Notes list and the future Daily To-Do list.
+
+**Questions to answer before building:**
+1. Default order: newest first (as now), or oldest first?
+2. When sorting by amount, should a statement still be split month by month with page and month totals, or become one list across all months?
+3. Daily Cash Register: the running balance only makes sense in date order. Should amount sorting there apply only to the income and expense lists below the register, not the day-by-day register?
+4. Should the chosen order be saved with each statement, so it prints the same way every time?
+5. Besides order, what else does "change the format" of a saved statement mean: title, columns shown, grouping by category or person?
+6. Notes and To-Do: sort by date only, or also by title, pinned first, or done/not done?
 
 ## Decisions (2026-12-06)
 - "Father" (dad) and "Abba" (grandfather) are different people.

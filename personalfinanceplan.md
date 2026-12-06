@@ -18,6 +18,7 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 | 4 | Notes in folders, stored as JSON files | ⏸ Later |
 | 5 | Daily To-Do | ⏸ Later |
 | 4 or 5 | Bills: shopping list → tick while buying → add as expenses | ⏸ Phase decided when we get there |
+| — | Sort order for statements and lists | 💬 To discuss (see `progress.md`) |
 
 **After deploying Phases 1–2:**
 - Run `php artisan migrate`. Three migrations run: the `attachments` table, the new `vehicles` columns, and the petrol backfill.
