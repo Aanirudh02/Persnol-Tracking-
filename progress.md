@@ -12,6 +12,7 @@ Last updated: 2026-12-06
 | 4 | Notes in folders, stored as JSON files | ⏸ Pending | — |
 | 5 | Daily To-Do | ⏸ Later | — |
 | 4 or 5 | Bills: shopping list → tick while buying → add as expenses | ⏸ Phase to decide | — |
+| — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
 
 ## Done
@@ -36,11 +37,11 @@ Last updated: 2026-12-06
 - [x] Expense and personal expense statements (print): the same page totals, month totals ("till <date>" for the current month), month-wise summary and a single statement total. A note appears if the items changed after the statement was taken. A month that ends on its last day is no longer marked "till".
 - [x] Weekly Petrol Check reminder has an × that hides it for the rest of the week. It comes back the next week if no petrol is recorded.
 - [x] Pop-up messages ("Statement created successfully!") and reminder banners are no longer printed over statements.
-- [x] Statement total now matches the Expenses page. Cause: the page leaves out **closed** (settled) and **archived** expenses, but the statement counted them (Nov: ₹3,020 vs ₹2,760 = 4 closed items, ₹260). They stay listed, marked "Closed · not counted", with a "Total including closed/archived" line. Personal statements follow the Personal Expenses page (archived not counted, closed counted). Saved totals are recounted by a data fix (backed up, can be undone).
+- [x] `9c4be23`: statement total now matches the Expenses page. Cause: the page leaves out **closed** (settled) and **archived** expenses, but the statement counted them (Nov: ₹3,020 vs ₹2,760 = 4 closed items, ₹260). They stay listed, marked "Closed · not counted", with a "Total including closed/archived" line. Personal statements follow the Personal Expenses page (archived not counted, closed counted). Saved totals are recounted by a data fix (backed up, can be undone).
 - [x] Statement print: pages break by row height (long notes take more room), so every printed sheet ends with its own total, with no total-only pages and no rows cut across sheets. Smaller print layout, wider description, category and method in one column, A4 margins.
 - [x] Category breakdown sorted largest first, with % share. A ₹0.00 row says who paid ("Paid by Dharaneesh J").
 - [x] Personal expense statements use the same page, so they have all of the above (tested).
-- [x] Daily Cash Register PDF: pages break by row height (long adjustment notes take more room), A4 margins. The income and expense lists now have page, month and grand totals and a month-wise table, each list starts on a new page, and a check line confirms each list adds up to the register ("✓ matches the register above", or the difference in red). The register counts money that left your wallet: closed expenses are included, friend-paid and unlogged ones are not.
+- [x] `a498e81`: Daily Cash Register PDF: pages break by row height (long adjustment notes take more room), A4 margins. The income and expense lists now have page, month and grand totals and a month-wise table, each list starts on a new page, and a check line confirms each list adds up to the register ("✓ matches the register above", or the difference in red). The register counts money that left your wallet: closed expenses are included; friend-paid, unlogged and archived ones are not. Note: before 1 Dec 2026 a month's closing doesn't carry into the next month (existing register rule), so a range starting earlier shows a smaller "After".
 - [x] **Edit items** on a saved statement: tick items to leave out (for example "Sent to dad"), Save items. They are not deleted: listed under "Left out of this statement" and can be put back. The total is recounted.
 
 ## Pending
