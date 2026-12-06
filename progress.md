@@ -61,6 +61,7 @@ Last updated: 2026-12-06
 - Personal Cash Register: everyone starts at 0; balances are split into Cash and UPI.
 - Transfers are separate; "+ Add to Main" is optional (money in → income, money out → expense).
 - Notes: folders with "Normal notes" as the default. Text stays in the database.
+- Bills and bill items are stored in the database, and only photos go to Cloudinary. JSON is used only for backups (optional automatic weekly backup later), not as the main copy.
 - Daily To-Do moves to Phase 5.
 
 ## Before or after deploying

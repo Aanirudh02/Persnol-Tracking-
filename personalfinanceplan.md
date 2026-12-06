@@ -163,6 +163,11 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
   - `bill_items`: name, qty, unit price, amount
 - **Bill categories:** pick from the list, or type a new category while adding a bill. It is added to the list.
 - **Workflow:** add the bill and its items. Status moves from obtained to received. Once received, one click records it as an expense, with the total from the items.
+- **Where data lives (decided 2026-12-06):**
+  - Bills and bill items go in the **database**, because they are totalled, filtered by status, store, category and date, and linked to expenses.
+  - Notes also stay in the database.
+  - Only photos go to Cloudinary.
+  - JSON files are used only for backups, never as the main copy. Settings already has "Export JSON". An optional later step could save a dated JSON backup of notes and bills automatically, for example weekly.
 - **Storage (kept small):**
   - Photos go to Cloudinary, as the existing uploads do.
   - Before upload, the browser shrinks each photo to about 1600px wide in WebP, around 100–200 KB.
