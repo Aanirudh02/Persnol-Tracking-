@@ -15,7 +15,8 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 | 1 | "Other" text box, Family (all), multiple photos | ✅ Done (`258bd53`) |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense | ✅ Done (`930b697`) |
 | 3 | Personal income and tally, family transfers, personal cash register per person, link to normal income | ⏸ Later |
-| 4 | Notes page with its own form and sections, Bills with items | ⏸ Later |
+| 4 | Notes page with folders, Bills with items | ⏸ Later |
+| 5 | Daily To-Do | ⏸ Later |
 
 **After deploying Phases 1–2:**
 - Run `php artisan migrate`. Three migrations run: the `attachments` table, the new `vehicles` columns, and the petrol backfill.
@@ -106,7 +107,12 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
   - I give Mother ₹500
   - Father takes ₹200 from Mother
   - Father takes ₹100 from Me
-- **Each transfer moves money for exactly two people:** it goes out of `from_person` and into `to_person`. Nothing is counted twice, and a transfer never shows up as spending.
+- **Each transfer moves money for exactly two people:** it goes out of `from_person` and into `to_person`. Nothing is counted twice, and on the personal side a transfer never shows up as spending.
+- **Optional "+ Add to Main" for transfers that involve Me.** The default is "Separate": the transfer stays only in Family Transfers and the Personal Cash Register.
+  - **Money in** (Father → Me ₹1000): "+ Add to Main" also records a **normal income** in the "Family Transfer" category, so it shows in the main register.
+  - **Money out** (Me → Father ₹10 change): "+ Add to Main" also records a **normal expense** in the "Family Transfer" category.
+  - **Kept in sync:** editing or deleting the transfer updates or removes its linked entry. Removing the link leaves the transfer as it is.
+- **Names are separate people:** "Father" (dad) and "Abba" (grandfather) are two family members with their own balances.
 - **Personal expenses (new entries only):** they get `paid_by_member_id`, so the "Done by" person's balance goes down. Older entries keep their text name and aren't re-counted.
 
 ### 11. Personal Daily Cash Register (per person, Option B)
@@ -119,7 +125,8 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
   - − personal expenses they paid
   - = closing
 - **Carry-over:** the closing carries into the next day's opening, the same way the main register does. Cash and UPI are shown separately.
-- **Starting point:** on the start date you enter each person's opening balance, or leave it at 0. Nothing before that date is counted.
+- **Starting point:** every person starts at 0 on the start date. You can enter an opening balance for anyone later. Nothing before that date is counted.
+- **Cash and UPI are split:** each person shows a Cash balance and a UPI balance, like the main register.
 - **Option B:** a personal expense paid with someone else's money shows only in this register, never in the main one.
 - **Independent registers:** the main register and this one each work on their own, even when nothing is linked.
 
@@ -138,16 +145,17 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 
 ## Phase 4 — Notes and Bills ⏸
 
-### 13. Notes page with its own form and sections
-- **Proper add form on the Notes page.** Today, "Add note" only opens the small Quick Record popup. The page gets its own full-size form, and existing notes can be edited in place. Quick Record keeps working as a shortcut.
-- **Sections (note categories), kept simple:**
-  - **New table `note_categories`:** `name`, `icon`.
-  - **Notes** get an optional `category_id`.
-  - **Tabs** at the top of the Notes page: All, then each section.
-  - **New sections:** you can add one by typing its name.
-- **Optional sidebar links:** a section can be pinned to the sidebar (`show_in_nav`), for example 📘 Lesson or 🏋️ Exercise.
+### 13. Notes page with folders
+- **Full add and edit form on the Notes page.** Today, "Add note" only opens the small Quick Record popup. The page gets its own full-size form, and existing notes can be edited in place. Quick Record keeps working as a shortcut.
+- **Folders, kept light:**
+  - **New table `note_folders`:** `name`.
+  - **Notes** get an optional `folder_id`.
+  - **Layout:** one Notes page with a folder list. The default folder is **"Normal notes"**.
+  - **New folders:** add one by typing its name.
+  - **Existing notes** have no folder, so they show under Normal notes without being changed.
+  - **No sidebar links** for folders.
+- **Storage:** note text stays in the database, because notes are tiny (about 1–2 KB each). Note photos go to Cloudinary, as today. Notes are **not** stored as Cloudinary JSON files: that would make every load and save a download or upload, risk losing notes when two saves overlap, and break search and folder filters.
 - **The existing Lessons page stays separate.**
-- **Existing notes** have no section and show under All.
 
 ### 14. Bills: store purchases with items
 - **Tables:**
@@ -161,3 +169,10 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
   - Only the image URL is stored. The item rows are plain text.
 
 **Estimate:** about 3.5–5 hours (notes about 1.5–2 hours, bills about 2–3 hours).
+
+---
+
+## Phase 5 — Daily To-Do ⏸ (later)
+
+- Noted for after Phase 4. To be planned in detail then.
+- **First idea:** tasks for a date, ticked off when done, with unfinished tasks moving to the next day. Possibly shown on the Dashboard.

@@ -9,7 +9,8 @@ Last updated: 2026-12-06
 | 1 | "Other" text box, Family (all), multiple photos and gallery | ✅ Done | `258bd53` |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense, odometer photos | ✅ Done | `930b697` |
 | 3 | Personal income and tally, family transfers, personal cash register per person, link to normal income | ⏸ Pending | — |
-| 4 | Notes page form and sections, Bills with items | ⏸ Pending | — |
+| 4 | Notes page with folders, Bills with items | ⏸ Pending | — |
+| 5 | Daily To-Do | ⏸ Later | — |
 
 ## Done
 
@@ -36,17 +37,28 @@ Last updated: 2026-12-06
 - [ ] Start date setting (`personal_ledger_start_date`): history before it stays as it is.
 - [ ] Personal income using the personal expense categories, with "Separate" or "+ Add to Main" (optional link to a normal income).
 - [ ] Personal tally by category (personal income vs personal expense).
-- [ ] Family transfers in any direction (Father → Me, Me → Mother, Mother → Father, Me → Father …). Not counted as expense or income.
+- [ ] Family transfers in any direction (Father → Me, Me → Mother, Mother → Father, Me → Father …). On the personal side they are never expense or income.
+- [ ] Optional "+ Add to Main" on transfers involving Me: money in becomes a normal income, money out a normal expense, both in the "Family Transfer" category.
 - [ ] `paid_by_member_id` on new personal expenses.
-- [ ] Personal Daily Cash Register per person (Option B), with carry-over and opening balances on the start date.
+- [ ] Personal Daily Cash Register per person (Option B), split into Cash and UPI, with carry-over. Everyone starts at 0, and openings can be entered later.
 - [ ] People Ledger: one card per person.
 - [ ] Data-safety check: main register, normal income tally and expense totals unchanged.
 
 ### Phase 4 — Notes and Bills (about 3.5–5 h)
 - [ ] Full add/edit note form on the Notes page (not only Quick Record).
-- [ ] Note sections: tabs, add a section by typing its name, optional sidebar link. The Lessons page stays separate.
+- [ ] Note folders: default "Normal notes", add a folder by typing its name. Text stays in the database, not in Cloudinary JSON. The Lessons page stays separate.
 - [ ] Bills with items and bill categories (type a new one), obtained/received status, one click to record as an expense.
 - [ ] Bill photos compressed in the browser and uploaded to Cloudinary.
+
+### Phase 5 — Daily To-Do (later)
+- [ ] To be planned after Phase 4.
+
+## Decisions (2026-12-06)
+- "Father" (dad) and "Abba" (grandfather) are different people.
+- Personal Cash Register: everyone starts at 0; balances are split into Cash and UPI.
+- Transfers are separate; "+ Add to Main" is optional (money in → income, money out → expense).
+- Notes: folders with "Normal notes" as the default. Text stays in the database.
+- Daily To-Do moves to Phase 5.
 
 ## Before or after deploying
 - [ ] Run `php artisan migrate` (Phases 1–2 add `attachments`, the vehicle columns, and the petrol backfill).
