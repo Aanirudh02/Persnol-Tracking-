@@ -1,6 +1,6 @@
 # Personal Finance, Vehicles & Bills Plan — LifeTracker
 
-Plan agreed 2026-12-06. Built phase by phase: each phase is one commit pushed to `main`, and each phase ends with a data-safety check.
+Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked in [`progress.md`](progress.md). Built phase by phase: each phase is one commit pushed to `main`, and each phase ends with a data-safety check.
 
 **Ground rule:** every change is additive. New columns are optional or have a default, and new screens are separate. Normal expenses, the Daily Cash Register (`DailyRegisterService`) and the income tally keep working exactly as before.
 
@@ -14,8 +14,8 @@ Plan agreed 2026-12-06. Built phase by phase: each phase is one commit pushed to
 | --- | --- | --- |
 | 1 | "Other" text box, Family (all), multiple photos | ✅ Done (`258bd53`) |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense | ✅ Done (`930b697`) |
-| 3 | Family money flow, Personal Cash Register, People Ledger | ⏸ Later |
-| 4 | Note categories in the sidebar, Bills with items | ⏸ Later |
+| 3 | Personal income and tally, family transfers, personal cash register per person, link to normal income | ⏸ Later |
+| 4 | Notes page with its own form and sections, Bills with items | ⏸ Later |
 
 **After deploying Phases 1–2:**
 - Run `php artisan migrate`. Three migrations run: the `attachments` table, the new `vehicles` columns, and the petrol backfill.
@@ -70,44 +70,86 @@ Plan agreed 2026-12-06. Built phase by phase: each phase is one commit pushed to
 
 ---
 
-## Phase 3 — Family money flow and a separate cash register ⏸
+## Phase 3 — Personal money: income, tally, family transfers, cash register ⏸
 
-### 8. Money between family members (Dad → Mom → Me)
+**Main rules for this phase:**
+- **History stays as it is.** Nothing saved before the **start date** is changed or re-counted. The start date is the day Phase 3 is deployed, kept as a setting (`personal_ledger_start_date`). New entries from that day on follow the new pattern. Older personal expenses stay listed as they are today.
+- **Your current setup is untouched.** The normal expense and income categories, the main Daily Cash Register (`DailyRegisterService`) and the income tally don't change.
+- **Personal and normal work on their own.** A personal entry can optionally be linked to a normal one, the same way personal expenses already have "Separate" or "+ Add to Main". Without a link, each side still works fully.
+
+### 8. Personal income
+- **New table `personal_incomes`:**
+  - `date`, `time`, `amount`, `payment_method`, `description`
+  - `category_id`: uses the **same category list as personal expenses** (`personal_expense_categories`), so income and spending line up category by category
+  - `received_by`: the family member who got the money, or Me
+  - `source`: where the money came from, for example "Father's salary"
+  - `income_id`: optional link to a normal income
+- **Linking to normal income is optional.**
+  - **"Separate" (default):** it exists only in personal.
+  - **"+ Add to Main":** it creates or updates a linked normal income, the same way "+ Add to Main" already works for personal expenses.
+  - A normal income can also be linked to an existing personal income. Removing the link leaves both entries in place.
+- **The normal income categories don't change.** A linked normal income uses a category matching the personal category's name, as personal expenses already do.
+
+### 9. Personal tally (by category)
+- **New page:** for each personal category, it shows personal income, personal expense and the difference, for a chosen month or date range.
+- **It counts only personal entries** from the start date on. It is a separate page from the normal income tally and doesn't affect it.
+
+### 10. Family transfers (cash moving between us)
+- **A transfer is neither an expense nor an income.** It only moves money from one person to another, so the family's total stays the same.
 - **New table `family_transfers`:**
-  - `date`
-  - `from_person` and `to_person`
-  - `amount`
-  - `origin_source`, for example "Dad's salary"
-  - `parent_transfer_id`, which chains the hand-offs
+  - `date`, `time`
+  - `from_person` and `to_person` (Me or a family member)
+  - `amount`, `payment_method` (cash, UPI and so on)
   - `notes`
-- **Personal expenses** get two optional fields:
-  - `funded_by`: whose money paid for it
-  - `funded_transfer_id`: which transfer it came from
-- **"Mom gave me money"** can be linked to an income entry.
-- **No family logins for now.** You enter everything yourself.
+- **Every direction works.** For example:
+  - Father gives Me ₹1000
+  - I give Mother ₹500
+  - Father takes ₹200 from Mother
+  - Father takes ₹100 from Me
+- **Each transfer moves money for exactly two people:** it goes out of `from_person` and into `to_person`. Nothing is counted twice, and a transfer never shows up as spending.
+- **Personal expenses (new entries only):** they get `paid_by_member_id`, so the "Done by" person's balance goes down. Older entries keep their text name and aren't re-counted.
 
-### 9. Separate Personal Daily Cash Register (Option B)
-- **New, separate parts:** a `PersonalRegisterService` and a `personal_daily_balances` table.
-- **Each day shows:** opening, money received from transfers, money spent on personal expenses, and closing. The closing carries into the next day.
-- **Option B:** a personal expense paid with someone else's money shows only in the Personal Register, not in the main one.
-- **Independent registers:** the main register and the personal register each work on their own, even when nothing is linked.
-- **Untouched:** `DailyRegisterService` and existing data are not changed.
+### 11. Personal Daily Cash Register (per person, Option B)
+- **New, separate parts:** a `PersonalRegisterService` and a `personal_daily_balances` table, with one row per person per day.
+- **Each person's day:**
+  - opening
+  - \+ personal income received
+  - \+ transfers in
+  - − transfers out
+  - − personal expenses they paid
+  - = closing
+- **Carry-over:** the closing carries into the next day's opening, the same way the main register does. Cash and UPI are shown separately.
+- **Starting point:** on the start date you enter each person's opening balance, or leave it at 0. Nothing before that date is counted.
+- **Option B:** a personal expense paid with someone else's money shows only in this register, never in the main one.
+- **Independent registers:** the main register and this one each work on their own, even when nothing is linked.
 
-### 10. People Ledger
-- One card per person.
-- **Each card shows:** money received (and from whom), money given (and to whom), money spent, and the balance still with that person.
-- A card opens the full chain of transfers.
+### 12. People Ledger
+- **One card per person:** received from outside, transfers in (from whom), transfers out (to whom), spent, and the balance they hold now.
+- A card opens that person's full day-by-day history.
+
+**Data-safety check for Phase 3:**
+- Only new tables, nullable columns and one setting are added.
+- No existing row is updated.
+- Tests check that the main register, the normal income tally and the expense totals are exactly the same before and after.
+
+**Estimate:** about 6–8 hours. It is larger than first planned because personal income, the tally and per-person balances were added.
 
 ---
 
 ## Phase 4 — Notes and Bills ⏸
 
-### 11. Note categories with their own sidebar link
-- **New table `note_categories`:** `name`, `icon`, `color`, `show_in_nav`. Notes get an optional category (`notes.category_id`).
-- **Sidebar:** each category with `show_in_nav` on gets its own link (for example 📘 Lesson, 🏋️ Exercise), which opens the notes filtered to that category.
-- The existing **Lessons** page stays separate.
+### 13. Notes page with its own form and sections
+- **Proper add form on the Notes page.** Today, "Add note" only opens the small Quick Record popup. The page gets its own full-size form, and existing notes can be edited in place. Quick Record keeps working as a shortcut.
+- **Sections (note categories), kept simple:**
+  - **New table `note_categories`:** `name`, `icon`.
+  - **Notes** get an optional `category_id`.
+  - **Tabs** at the top of the Notes page: All, then each section.
+  - **New sections:** you can add one by typing its name.
+- **Optional sidebar links:** a section can be pinned to the sidebar (`show_in_nav`), for example 📘 Lesson or 🏋️ Exercise.
+- **The existing Lessons page stays separate.**
+- **Existing notes** have no section and show under All.
 
-### 12. Bills: store purchases with items
+### 14. Bills: store purchases with items
 - **Tables:**
   - `bills`: store, date, total, status (ordered, obtained, received), bill category, optional link to an expense or personal expense
   - `bill_items`: name, qty, unit price, amount
@@ -117,3 +159,5 @@ Plan agreed 2026-12-06. Built phase by phase: each phase is one commit pushed to
   - Photos go to Cloudinary, as the existing uploads do.
   - Before upload, the browser shrinks each photo to about 1600px wide in WebP, around 100–200 KB.
   - Only the image URL is stored. The item rows are plain text.
+
+**Estimate:** about 3.5–5 hours (notes about 1.5–2 hours, bills about 2–3 hours).
