@@ -11,7 +11,7 @@ Local DB: MySQL. Production: PostgreSQL (Supabase). Tests: SQLite in memory.
 | Routes | `routes/web.php` (everything behind `auth`) |
 | Controllers | `app/Http/Controllers` (fat controllers, no Form Requests) |
 | Business logic | `app/Services` (`FinanceLinkService`, `CreditDebtLinkService`, `FinanceService`, `WalletService`, …) |
-| Active layout | `resources/views/components/app-layout.blade.php` (`<x-app-layout>`). `layouts/app.blade.php` is **unused**. |
+| Active layout | `resources/views/components/app-layout.blade.php` (`<x-app-layout>`), the only page layout. The old unused `layouts/app.blade.php` was deleted on 2026-12-06. |
 | Shared JS | `resources/js/app.js` (trip planner, autocomplete, toasts) |
 | Tests | `tests/Feature/*` (PHPUnit) |
 
