@@ -359,7 +359,7 @@ class DailyBalanceController extends Controller
         $months = $rows->groupBy(fn (array $row): string => $row['date']->format('Y-m'))
             ->map(function ($monthRows, string $monthKey) use ($to): array {
                 $lastDate = $monthRows->last()['date'];
-                $isPartial = $lastDate->isSameMonth($to) && $to->lt($to->copy()->endOfMonth());
+                $isPartial = $lastDate->isSameMonth($to) && $to->day < $to->daysInMonth;
 
                 return [
                     'key' => $monthKey,

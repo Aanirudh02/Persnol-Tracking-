@@ -6,6 +6,9 @@
             main { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
             .print-card { border: 1px solid #e2e8f0 !important; box-shadow: none !important; }
             strong, .statement-friend-paid { font-weight: 700 !important; color: #000000 !important; }
+            .statement-page + .statement-page { break-before: page; }
+            .statement-page, .month-summary { break-inside: avoid; }
+            .overflow-x-auto { overflow: visible !important; }
         }
     </style>
 
@@ -127,125 +130,90 @@
             <!-- Line Items Table -->
             <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Statement Line Items</h3>
-                <div class="overflow-x-auto rounded-2xl border border-slate-200">
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-200">
-                            <tr>
-                                <th class="py-3 px-4">#</th>
-                                <th class="py-3 px-4">Date</th>
-                                <th class="py-3 px-4">Description</th>
-                                <th class="py-3 px-4">Category</th>
-                                <th class="py-3 px-4">Method</th>
-                                <th class="py-3 px-4 text-right">Amount</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            @forelse($items as $index => $item)
-                                @php
-                                    $itemAmount = $item->totalAmount();
-                                    $itemDate = $statement->isNormal() ? $item->date : ($item->date ?? $item->created_at);
-                                @endphp
-                                <tr class="hover:bg-slate-50/70">
-                                    <td class="py-3 px-4 text-slate-400 font-mono text-[10px]">{{ $index + 1 }}</td>
-                                    <td class="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">{{ $itemDate ? \Carbon\Carbon::parse($itemDate)->format('d M Y') : '-' }}</td>
-                                    <td class="py-3 px-4">
-                                        <span class="font-semibold text-slate-900">{{ $item->description ?: ($item->title ?? ($item->category?->name ?? 'Expense Item')) }}</span>
-                                        @if($statement->isPersonal())
-                                            <div class="flex items-center gap-2 mt-1 text-[11px]">
-                                                <span class="font-bold text-pink-700">Done by: {{ $item->done_by ?: 'Me' }}</span>
-                                                @if(!empty($item->done_to))
-                                                    <span class="text-slate-400">&bull;</span>
-                                                    <span class="font-medium text-slate-600">Done to: <strong class="font-bold text-slate-800">{{ $item->done_to }}</strong></span>
-                                                @endif
-                                            </div>
+                {{-- One table per printed page: a month starts a new page, every page and month has its own total --}}
+                @php $totalColor = $statement->isPersonal() ? 'text-pink-600' : 'text-slate-900'; @endphp
+                @forelse($printPages as $pageIndex => $page)
+                    @php $monthTotal = $page['month_total']; @endphp
+                    <div class="statement-page {{ $loop->first ? '' : 'mt-4' }}">
+                        <p class="mb-1.5 text-[11px] font-bold text-slate-600">{{ $page['month'] }} <span class="font-normal text-slate-400">· page {{ $pageIndex + 1 }} of {{ count($printPages) }}</span></p>
+                        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-200">
+                                    <tr>
+                                        <th class="py-3 px-4">#</th>
+                                        <th class="py-3 px-4">Date</th>
+                                        <th class="py-3 px-4">Description</th>
+                                        <th class="py-3 px-4">Category</th>
+                                        <th class="py-3 px-4">Method</th>
+                                        <th class="py-3 px-4 text-right">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach($page['items'] as $item)
+                                        @include('finance.statements._item_row', ['rowNumber' => $page['first_number'] + $loop->index])
+                                    @endforeach
+                                    @unless($monthTotal && $monthTotal['is_single_page'])
+                                        <tr class="bg-slate-50 font-bold page-total">
+                                            <td colspan="5" class="py-2.5 px-4 text-right text-xs uppercase tracking-wider text-slate-500">Page {{ $pageIndex + 1 }} total ({{ $page['items']->count() }} {{ Str::plural('item', $page['items']->count()) }})</td>
+                                            <td class="py-2.5 px-4 text-right font-black text-slate-800 whitespace-nowrap">₹{{ number_format($page['page_total'], 2) }}</td>
+                                        </tr>
+                                    @endunless
+                                    @if($monthTotal)
+                                        <tr class="bg-slate-50 font-bold border-t-2 border-slate-900 month-total">
+                                            <td colspan="5" class="py-2.5 px-4 text-right text-xs uppercase tracking-wider text-slate-600">{{ $monthTotal['is_single_page'] ? 'Page & month total' : 'Month total' }} · {{ $monthTotal['label'] }} ({{ $monthTotal['count'] }} {{ Str::plural('item', $monthTotal['count']) }})</td>
+                                            <td class="py-2.5 px-4 text-right font-black whitespace-nowrap {{ $totalColor }}">₹{{ number_format($monthTotal['total'], 2) }}</td>
+                                        </tr>
+                                    @endif
+                                    @if($loop->last)
+                                        <tr class="bg-indigo-50 font-bold border-t-2 border-slate-900 grand-total">
+                                            <td colspan="5" class="py-3 px-4 text-right text-xs uppercase tracking-wider text-slate-700">Statement total ({{ $items->count() }} {{ Str::plural('item', $items->count()) }})</td>
+                                            <td class="py-3 px-4 text-right text-base font-black whitespace-nowrap {{ $totalColor }}">₹{{ number_format($itemsTotal, 2) }}</td>
+                                        </tr>
+                                        @if(abs($itemsTotal - (float) $statement->total_amount) >= 0.01)
+                                            <tr>
+                                                <td colspan="6" class="py-2 px-4 text-right text-[11px] text-slate-500">Value saved when the statement was taken: ₹{{ number_format($statement->total_amount, 2) }} (items changed since).</td>
+                                            </tr>
                                         @endif
-                                        @if(!empty($item->notes))
-                                            @php
-                                                $rawNotes = $item->notes;
-                                                $formattedNotes = e($rawNotes);
+                                    @endif
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @empty
+                    <div class="rounded-2xl border border-slate-200 py-8 text-center text-xs text-slate-400">No items found matching this statement criteria.</div>
+                @endforelse
 
-                                                $friendContributions = [];
-                                                if ($statement->isNormal()) {
-                                                    if ($item->relationLoaded('friendSplits') && $item->friendSplits->isNotEmpty()) {
-                                                        foreach ($item->friendSplits as $s) {
-                                                            if ((float) $s->paid_by_friend_amount > 0 && $s->friend?->name) {
-                                                                $friendContributions[$s->friend->name] = (float) $s->paid_by_friend_amount;
-                                                            }
-                                                        }
-                                                    }
-                                                    if (empty($friendContributions) && $item->relationLoaded('friendSplit') && $item->friendSplit?->friend?->name) {
-                                                        if ((float) $item->friendSplit->paid_by_friend_amount > 0) {
-                                                            $friendContributions[$item->friendSplit->friend->name] = (float) $item->friendSplit->paid_by_friend_amount;
-                                                        }
-                                                    }
-                                                    if (empty($friendContributions) && $item->relationLoaded('paidByFriend') && $item->paidByFriend?->name) {
-                                                        $friendContributions[$item->paidByFriend->name] = (float) $item->totalAmount();
-                                                    }
-                                                    if (empty($friendContributions) && !empty($item->paid_by) && $item->paid_by !== 'Me') {
-                                                        $friendContributions[$item->paid_by] = (float) $item->totalAmount();
-                                                    }
-                                                }
-
-                                                if (preg_match('/Friend\(s\)\s*paid:\s*(?:₹|Rs\.?)?\s*([0-9.,]+)/i', $rawNotes, $matches)) {
-                                                    $amountVal = $matches[1];
-                                                    if (!empty($friendContributions)) {
-                                                        $friendStr = collect($friendContributions)
-                                                            ->map(fn($amt, $name) => '<strong class="font-bold text-slate-900 statement-friend-paid">' . e($name) . ':</strong> ₹' . number_format($amt, 2))
-                                                            ->implode(', ');
-                                                    } else {
-                                                        $fallbackName = (!empty($item->paid_by) && $item->paid_by !== 'Me') ? $item->paid_by : 'Friend';
-                                                        $friendStr = '<strong class="font-bold text-slate-900 statement-friend-paid">' . e($fallbackName) . ':</strong> ₹' . $amountVal;
-                                                    }
-                                                    $formattedNotes = preg_replace('/Friend\(s\)\s*paid:\s*(?:₹|Rs\.?)?\s*[0-9.,]+/i', $friendStr, $formattedNotes);
-                                                } else {
-                                                    $formattedNotes = preg_replace_callback('/([A-Za-z0-9\s]+):\s*(₹\s*[0-9.,]+)/', function($m) {
-                                                        $label = trim($m[1]);
-                                                        if (strcasecmp($label, 'Total bill') === 0 || strcasecmp($label, 'Payment breakdown') === 0) {
-                                                            return $m[0];
-                                                        }
-                                                        if (strcasecmp($label, 'You paid') === 0) {
-                                                            return '<span class="text-slate-600">' . $label . ':</span> ' . $m[2];
-                                                        }
-                                                        return '<strong class="font-bold text-slate-900 statement-friend-paid">' . e($label) . ':</strong> ' . $m[2];
-                                                    }, $formattedNotes);
-                                                }
-                                            @endphp
-                                            <span class="block text-[11px] text-slate-500 italic mt-0.5">{!! $formattedNotes !!}</span>
-                                        @endif
-                                        @if($statement->isNormal() && $item->relationLoaded('friendSplits'))
-                                            @foreach($item->friendSplits->filter(fn ($split) => (float) $split->paid_by_friend_amount > 0 && filled($split->payment_method)) as $split)
-                                                <span class="block text-[11px] text-slate-500 mt-0.5"><strong>{{ $split->friend?->name ?? 'Payer' }}</strong> paid via {{ $split->payment_method }}</span>
-                                            @endforeach
-                                        @elseif($statement->isNormal() && $item->relationLoaded('friendSplit') && (float) $item->friendSplit?->paid_by_friend_amount > 0 && filled($item->friendSplit?->payment_method))
-                                            <span class="block text-[11px] text-slate-500 mt-0.5"><strong>{{ $item->friendSplit->friend?->name ?? 'Payer' }}</strong> paid via {{ $item->friendSplit->payment_method }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="py-3 px-4 whitespace-nowrap">
-                                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
-                                            {{ $item->category?->name ?? 'Uncategorized' }}
-                                        </span>
-                                    </td>
-                                    <td class="py-3 px-4 text-slate-600 font-medium whitespace-nowrap">{{ $item->payment_method ?: 'Cash' }}</td>
-                                    <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap">
-                                        ₹{{ number_format($itemAmount, 2) }}
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="6"class="text-center py-8 text-slate-400">No items found matching this statement criteria.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                        <tfoot class="bg-slate-50 font-bold border-t border-slate-200">
-                            <tr>
-                                <td colspan="5" class="py-3 px-4 text-right text-xs uppercase tracking-wider text-slate-500">Statement Total:</td>
-                                <td class="py-3 px-4 text-right text-base font-black {{ $statement->isPersonal() ? 'text-pink-600' : 'text-slate-900' }}">
-                                    ₹{{ number_format($statement->total_amount, 2) }}
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
+                {{-- Month-wise totals, then the whole statement --}}
+                @if($monthTotals->count() > 1)
+                    <div class="month-summary mt-6">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Month-wise totals</h3>
+                        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-200">
+                                    <tr>
+                                        <th class="py-3 px-4">Month</th>
+                                        <th class="py-3 px-4 text-right">Items</th>
+                                        <th class="py-3 px-4 text-right">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach($monthTotals as $month)
+                                        <tr class="{{ $month['is_partial'] ? 'bg-amber-50' : '' }}">
+                                            <td class="py-2.5 px-4 font-semibold text-slate-800">{{ $month['label'] }}</td>
+                                            <td class="py-2.5 px-4 text-right text-slate-600">{{ $month['count'] }}</td>
+                                            <td class="py-2.5 px-4 text-right font-bold text-slate-900">₹{{ number_format($month['total'], 2) }}</td>
+                                        </tr>
+                                    @endforeach
+                                    <tr class="bg-indigo-50 font-bold border-t-2 border-slate-900">
+                                        <td class="py-3 px-4 text-xs uppercase tracking-wider text-slate-700">Statement total</td>
+                                        <td class="py-3 px-4 text-right text-slate-700">{{ $items->count() }}</td>
+                                        <td class="py-3 px-4 text-right font-black {{ $totalColor }}">₹{{ number_format($itemsTotal, 2) }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
     </div>

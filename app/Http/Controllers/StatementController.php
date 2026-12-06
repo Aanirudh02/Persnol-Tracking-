@@ -11,11 +11,15 @@ use App\Models\Setting;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class StatementController extends Controller
 {
+    /** Line items per printed page; a month with more items continues on the next page. */
+    private const ROWS_PER_PRINTED_PAGE = 15;
+
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -299,7 +303,51 @@ class StatementController extends Controller
 
         $allowStatementDeletion = (bool) Setting::getVal('allow_statement_deletion', true);
 
-        return view('finance.statements.show', compact('statement', 'items', 'categoryBreakdown', 'allowStatementDeletion', 'doneByBreakdown'));
+        $printPages = $this->printPages($items, $statement);
+        $monthTotals = collect($printPages)->pluck('month_total')->filter()->values();
+        $itemsTotal = round($items->sum(fn ($item) => $item->totalAmount()), 2);
+
+        return view('finance.statements.show', compact('statement', 'items', 'categoryBreakdown', 'allowStatementDeletion', 'doneByBreakdown', 'printPages', 'monthTotals', 'itemsTotal'));
+    }
+
+    /**
+     * Line items split for printing: each month starts a new page, a month with more than
+     * ROWS_PER_PRINTED_PAGE items continues on the next page, and every page and month has its own total.
+     *
+     * @return array<int, array{month: string, items: Collection<int, Expense|PersonalExpense>, first_number: int, page_total: float, month_total: array{label: string, count: int, total: float, is_partial: bool, is_single_page: bool}|null}>
+     */
+    private function printPages(Collection $items, ExpenseStatement $statement): array
+    {
+        $itemDate = fn ($item): Carbon => Carbon::parse($statement->isNormal() ? $item->date : ($item->date ?? $item->created_at));
+        $periodEnd = $statement->end_date ? Carbon::parse($statement->end_date) : null;
+
+        $pages = [];
+        $number = 1;
+        foreach ($items->groupBy(fn ($item): string => $itemDate($item)->format('Y-m')) as $monthItems) {
+            $monthStart = $itemDate($monthItems->first())->startOfMonth();
+            $isPartial = $periodEnd !== null && $periodEnd->isSameMonth($monthStart) && $periodEnd->day < $periodEnd->daysInMonth;
+            $label = $monthStart->format('F Y').($isPartial ? ' (till '.$periodEnd->format('d M').')' : '');
+            $chunks = $monthItems->values()->chunk(self::ROWS_PER_PRINTED_PAGE);
+
+            foreach ($chunks as $index => $chunk) {
+                $pages[] = [
+                    'month' => $label,
+                    'items' => $chunk->values(),
+                    'first_number' => $number,
+                    'page_total' => round($chunk->sum(fn ($item) => $item->totalAmount()), 2),
+                    'month_total' => $index === $chunks->keys()->last() ? [
+                        'label' => $label,
+                        'count' => $monthItems->count(),
+                        'total' => round($monthItems->sum(fn ($item) => $item->totalAmount()), 2),
+                        'is_partial' => $isPartial,
+                        'is_single_page' => $chunks->count() === 1,
+                    ] : null,
+                ];
+                $number += $chunk->count();
+            }
+        }
+
+        return $pages;
     }
 
     public function update(Request $request, ExpenseStatement $statement): RedirectResponse

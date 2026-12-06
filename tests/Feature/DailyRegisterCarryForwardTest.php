@@ -156,6 +156,18 @@ class DailyRegisterCarryForwardTest extends TestCase
         $this->assertSame(2, substr_count($html, 'Grand total ·') + substr_count($html, '<td>Total · '));
     }
 
+    public function test_statement_month_ending_on_its_last_day_is_not_marked_till_now(): void
+    {
+        $user = $this->registerUser();
+        $this->incomeFor($user, 200, '2026-11-10');
+
+        $this->actingAs($user)
+            ->get(route('daily-balances.statement', ['from' => '2026-11-01', 'to' => '2026-11-30', 'types' => ['UPI']]))
+            ->assertOk()
+            ->assertSee('Month total · November 2026', false)
+            ->assertDontSee('(till 30 Nov)');
+    }
+
     public function test_today_page_uses_the_carried_balance(): void
     {
         $user = $this->registerUser();
