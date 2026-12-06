@@ -19,6 +19,7 @@ class ExpenseStatement extends Model
         'end_date',
         'category_ids',
         'custom_expense_ids',
+        'excluded_expense_ids',
         'total_amount',
         'notes',
     ];
@@ -28,6 +29,7 @@ class ExpenseStatement extends Model
         'end_date' => 'date',
         'category_ids' => 'array',
         'custom_expense_ids' => 'array',
+        'excluded_expense_ids' => 'array',
         'total_amount' => 'decimal:2',
     ];
 
@@ -44,5 +46,22 @@ class ExpenseStatement extends Model
     public function isNormal(): bool
     {
         return $this->type === 'normal';
+    }
+
+    /**
+     * Why an item is listed but not counted, matching the totals on its own page: the
+     * Expenses page leaves out closed and archived items, the Personal Expenses page
+     * leaves out archived items. Null when the item is counted.
+     */
+    public function notCountedReason(Expense|PersonalExpense $item): ?string
+    {
+        if ($item->is_archived) {
+            return 'Archived';
+        }
+        if ($this->isNormal() && $item->is_closed) {
+            return 'Closed';
+        }
+
+        return null;
     }
 }

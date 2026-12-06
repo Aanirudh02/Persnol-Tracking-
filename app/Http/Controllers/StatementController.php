@@ -8,7 +8,9 @@ use App\Models\ExpenseStatement;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Setting;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -17,8 +19,14 @@ use Illuminate\View\View;
 
 class StatementController extends Controller
 {
-    /** Line items per printed page; a month with more items continues on the next page. */
-    private const ROWS_PER_PRINTED_PAGE = 15;
+    /**
+     * Printed lines that fit on one A4 page. A plain row uses 2 lines; long descriptions,
+     * notes and "paid by" lines add more, so a page holds fewer tall rows.
+     */
+    private const PRINT_LINES_PER_PAGE = 46;
+
+    /** The first page also carries the header and summary cards. */
+    private const PRINT_LINES_FIRST_PAGE = 22;
 
     public function index(Request $request): View
     {
@@ -159,14 +167,14 @@ class StatementController extends Controller
                     ->whereNull('parent_id')
                     ->where('is_voluntary', false);
                 $customExpenseIds = $query->pluck('id')->map('intval')->all();
-                $totalAmount = (float) $query->sum(DB::raw('amount + gst_amount'));
+                $totalAmount = (float) $this->countedQuery(clone $query, $type)->sum(DB::raw('amount + gst_amount'));
             } else {
                 $query = PersonalExpense::query()
                     ->where('user_id', $user->id)
                     ->whereIn('id', array_map('intval', $validated['custom_expense_ids']))
                     ->where('is_voluntary', false);
                 $customExpenseIds = $query->pluck('id')->map('intval')->all();
-                $totalAmount = (float) $query->sum(DB::raw('amount + gst_amount'));
+                $totalAmount = (float) $this->countedQuery(clone $query, $type)->sum(DB::raw('amount + gst_amount'));
             }
         } else {
             if ($type === 'normal') {
@@ -181,7 +189,7 @@ class StatementController extends Controller
                     $q->whereIn('category_id', $validated['category_ids']);
                 }
                 $customExpenseIds = $q->pluck('id')->map('intval')->toArray();
-                $totalAmount = (float) $q->sum(DB::raw('amount + gst_amount'));
+                $totalAmount = (float) $this->countedQuery(clone $q, $type)->sum(DB::raw('amount + gst_amount'));
             } else {
                 $q = PersonalExpense::query()
                     ->where('user_id', $user->id)
@@ -193,7 +201,7 @@ class StatementController extends Controller
                     $q->whereIn('category_id', $validated['category_ids']);
                 }
                 $customExpenseIds = $q->pluck('id')->map('intval')->toArray();
-                $totalAmount = (float) $q->sum(DB::raw('amount + gst_amount'));
+                $totalAmount = (float) $this->countedQuery(clone $q, $type)->sum(DB::raw('amount + gst_amount'));
             }
         }
 
@@ -222,8 +230,79 @@ class StatementController extends Controller
     {
         abort_if($statement->user_id !== auth()->id(), 403);
 
+        $items = $this->statementItems($statement, $request->user());
+        $excludedItems = $this->itemsByIds($statement, $request->user(), $statement->excluded_expense_ids ?? []);
+
+        // Closed (settled) items stay listed but are not counted, as on the Expenses page.
+        $countedItems = $items->reject(fn ($item): bool => $statement->notCountedReason($item) !== null);
+        $itemsTotal = round($countedItems->sum(fn ($item) => $item->totalAmount()), 2);
+        $closedItems = $items->filter(fn ($item): bool => $statement->notCountedReason($item) !== null);
+        $closedTotal = round($closedItems->sum(fn ($item) => $item->totalAmount()), 2);
+
+        // Category breakdown, largest first, with each category's share of the total
+        $categoryBreakdown = $countedItems->groupBy(fn ($item) => $item->category?->name ?? 'Uncategorized')
+            ->map(function ($group) use ($itemsTotal) {
+                $sum = round($group->sum(fn ($i) => $i->totalAmount()), 2);
+
+                return [
+                    'count' => $group->count(),
+                    'total' => $sum,
+                    'share' => $itemsTotal > 0 ? round($sum / $itemsTotal * 100, 1) : 0.0,
+                ];
+            })
+            ->sortByDesc('total');
+
+        // Personal expense Done By & Done To breakdown
+        $doneByBreakdown = collect();
+        if ($statement->isPersonal()) {
+            $doneByBreakdown = $countedItems->groupBy(fn ($item) => $item->done_by ?: 'Me')
+                ->map(function ($group) {
+                    $doneToList = $group->pluck('done_to')->filter()->unique()->values();
+
+                    return [
+                        'count' => $group->count(),
+                        'total' => round($group->sum(fn ($i) => $i->totalAmount()), 2),
+                        'done_to' => $doneToList->isNotEmpty() ? $doneToList->implode(', ') : 'Self',
+                    ];
+                });
+        }
+
+        $allowStatementDeletion = (bool) Setting::getVal('allow_statement_deletion', true);
+
+        $printPages = $this->printPages($items, $statement);
+        $monthTotals = collect($printPages)->pluck('month_total')->filter()->values();
+        $closedCount = $closedItems->count();
+        $savedTotal = (float) $statement->total_amount;
+        $savedTotalDiffers = abs($itemsTotal - $savedTotal) >= 0.01 && abs($itemsTotal + $closedTotal - $savedTotal) >= 0.01;
+
+        return view('finance.statements.show', compact('statement', 'items', 'categoryBreakdown', 'allowStatementDeletion', 'doneByBreakdown', 'printPages', 'monthTotals', 'itemsTotal', 'closedCount', 'closedTotal', 'savedTotalDiffers', 'excludedItems'));
+    }
+
+    /**
+     * Narrow a statement query to the items its total counts (see ExpenseStatement::notCountedReason).
+     *
+     * @param  Builder<Expense>|Builder<PersonalExpense>  $query
+     * @return Builder<Expense>|Builder<PersonalExpense>
+     */
+    private function countedQuery(Builder $query, string $type): Builder
+    {
+        $query->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false));
+        if ($type === 'normal') {
+            $query->where('is_closed', false);
+        }
+
+        return $query;
+    }
+
+    /**
+     * The statement's current line items: its saved list of ids, or (older statements
+     * without a list) everything in its period and categories taken before it was made.
+     *
+     * @return Collection<int, Expense|PersonalExpense>
+     */
+    private function statementItems(ExpenseStatement $statement, User $user): Collection
+    {
         $items = collect();
-        $user = $request->user();
 
         if (is_array($statement->custom_expense_ids)) {
             $ids = array_map('intval', $statement->custom_expense_ids);
@@ -275,51 +354,80 @@ class StatementController extends Controller
             }
         }
 
-        // Category breakdown calculation
-        $categoryBreakdown = $items->groupBy(fn ($item) => $item->category?->name ?? 'Uncategorized')
-            ->map(function ($group) {
-                $sum = $group->sum(fn ($i) => $i->totalAmount());
-
-                return [
-                    'count' => $group->count(),
-                    'total' => round($sum, 2),
-                ];
-            });
-
-        // Personal expense Done By & Done To breakdown
-        $doneByBreakdown = collect();
-        if ($statement->isPersonal()) {
-            $doneByBreakdown = $items->groupBy(fn ($item) => $item->done_by ?: 'Me')
-                ->map(function ($group) {
-                    $doneToList = $group->pluck('done_to')->filter()->unique()->values();
-
-                    return [
-                        'count' => $group->count(),
-                        'total' => round($group->sum(fn ($i) => $i->totalAmount()), 2),
-                        'done_to' => $doneToList->isNotEmpty() ? $doneToList->implode(', ') : 'Self',
-                    ];
-                });
-        }
-
-        $allowStatementDeletion = (bool) Setting::getVal('allow_statement_deletion', true);
-
-        $printPages = $this->printPages($items, $statement);
-        $monthTotals = collect($printPages)->pluck('month_total')->filter()->values();
-        $itemsTotal = round($items->sum(fn ($item) => $item->totalAmount()), 2);
-
-        return view('finance.statements.show', compact('statement', 'items', 'categoryBreakdown', 'allowStatementDeletion', 'doneByBreakdown', 'printPages', 'monthTotals', 'itemsTotal'));
+        return $items;
     }
 
     /**
-     * Line items split for printing: each month starts a new page, a month with more than
-     * ROWS_PER_PRINTED_PAGE items continues on the next page, and every page and month has its own total.
+     * @param  array<int, int|string>  $ids
+     * @return Collection<int, Expense|PersonalExpense>
+     */
+    private function itemsByIds(ExpenseStatement $statement, User $user, array $ids): Collection
+    {
+        if ($ids === []) {
+            return collect();
+        }
+
+        $query = $statement->isNormal()
+            ? Expense::query()->with(['category', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend'])
+            : PersonalExpense::query()->with('category');
+
+        return $query->where('user_id', $user->id)
+            ->whereIn('id', array_map('intval', $ids))
+            ->orderByDesc('date')
+            ->get();
+    }
+
+    /**
+     * Leave chosen items out of a saved statement, or put left-out items back.
+     * Left-out ids are kept, so nothing is lost; the saved total is recalculated.
+     */
+    public function updateItems(Request $request, ExpenseStatement $statement): RedirectResponse
+    {
+        abort_if($statement->user_id !== auth()->id(), 403);
+
+        $validated = $request->validate([
+            'leave_out' => 'nullable|array',
+            'leave_out.*' => 'integer',
+            'put_back' => 'nullable|array',
+            'put_back.*' => 'integer',
+        ]);
+
+        $user = $request->user();
+        $currentIds = $this->statementItems($statement, $user)->pluck('id')->map('intval')->all();
+        $excludedIds = array_map('intval', $statement->excluded_expense_ids ?? []);
+        $leaveOut = array_values(array_intersect(array_map('intval', $validated['leave_out'] ?? []), $currentIds));
+        $putBack = array_values(array_intersect(array_map('intval', $validated['put_back'] ?? []), $excludedIds));
+
+        $includedIds = array_values(array_unique(array_merge(array_diff($currentIds, $leaveOut), $putBack)));
+        $excludedIds = array_values(array_unique(array_merge(array_diff($excludedIds, $putBack), $leaveOut)));
+
+        $statement->custom_expense_ids = $includedIds;
+        $statement->excluded_expense_ids = $excludedIds === [] ? null : $excludedIds;
+        $statement->total_amount = round($this->itemsByIds($statement, $user, $includedIds)
+            ->reject(fn ($item): bool => $statement->notCountedReason($item) !== null)
+            ->sum(fn ($item) => $item->totalAmount()), 2);
+        $statement->save();
+
+        $message = collect([
+            $leaveOut !== [] ? count($leaveOut).' left out' : null,
+            $putBack !== [] ? count($putBack).' put back' : null,
+        ])->filter()->implode(', ');
+
+        return back()->with('success', $message !== '' ? "Statement items updated: {$message}." : 'No items changed.');
+    }
+
+    /**
+     * Line items split for printing: each month starts a new page, and a page ends when its
+     * rows would no longer fit on paper (see PRINT_LINES_PER_PAGE). Every page and month has
+     * its own total; closed items are listed but not counted.
      *
-     * @return array<int, array{month: string, items: Collection<int, Expense|PersonalExpense>, first_number: int, page_total: float, month_total: array{label: string, count: int, total: float, is_partial: bool, is_single_page: bool}|null}>
+     * @return array<int, array{month: string, items: Collection<int, Expense|PersonalExpense>, first_number: int, page_total: float, page_count: int, month_total: array{label: string, count: int, total: float, closed_count: int, closed_total: float, is_partial: bool, is_single_page: bool}|null}>
      */
     private function printPages(Collection $items, ExpenseStatement $statement): array
     {
         $itemDate = fn ($item): Carbon => Carbon::parse($statement->isNormal() ? $item->date : ($item->date ?? $item->created_at));
         $periodEnd = $statement->end_date ? Carbon::parse($statement->end_date) : null;
+        $counted = fn (Collection $group): Collection => $group->reject(fn ($item): bool => $statement->notCountedReason($item) !== null);
 
         $pages = [];
         $number = 1;
@@ -327,27 +435,69 @@ class StatementController extends Controller
             $monthStart = $itemDate($monthItems->first())->startOfMonth();
             $isPartial = $periodEnd !== null && $periodEnd->isSameMonth($monthStart) && $periodEnd->day < $periodEnd->daysInMonth;
             $label = $monthStart->format('F Y').($isPartial ? ' (till '.$periodEnd->format('d M').')' : '');
-            $chunks = $monthItems->values()->chunk(self::ROWS_PER_PRINTED_PAGE);
 
-            foreach ($chunks as $index => $chunk) {
+            $chunks = [];
+            $chunk = collect();
+            $lines = 0;
+            foreach ($monthItems->values() as $item) {
+                $budget = $pages === [] && $chunks === [] ? self::PRINT_LINES_FIRST_PAGE : self::PRINT_LINES_PER_PAGE;
+                $weight = $this->printLines($item, $statement);
+                if ($chunk->isNotEmpty() && $lines + $weight > $budget) {
+                    $chunks[] = $chunk;
+                    $chunk = collect();
+                    $lines = 0;
+                }
+                $chunk->push($item);
+                $lines += $weight;
+            }
+            $chunks[] = $chunk;
+
+            $monthCounted = $counted($monthItems);
+            $monthClosed = $monthItems->filter(fn ($item): bool => $statement->notCountedReason($item) !== null);
+            foreach ($chunks as $index => $pageItems) {
+                $pageCounted = $counted($pageItems);
                 $pages[] = [
                     'month' => $label,
-                    'items' => $chunk->values(),
+                    'items' => $pageItems,
                     'first_number' => $number,
-                    'page_total' => round($chunk->sum(fn ($item) => $item->totalAmount()), 2),
-                    'month_total' => $index === $chunks->keys()->last() ? [
+                    'page_total' => round($pageCounted->sum(fn ($item) => $item->totalAmount()), 2),
+                    'page_count' => $pageCounted->count(),
+                    'month_total' => $index === count($chunks) - 1 ? [
                         'label' => $label,
-                        'count' => $monthItems->count(),
-                        'total' => round($monthItems->sum(fn ($item) => $item->totalAmount()), 2),
+                        'count' => $monthCounted->count(),
+                        'total' => round($monthCounted->sum(fn ($item) => $item->totalAmount()), 2),
+                        'closed_count' => $monthClosed->count(),
+                        'closed_total' => round($monthClosed->sum(fn ($item) => $item->totalAmount()), 2),
                         'is_partial' => $isPartial,
-                        'is_single_page' => $chunks->count() === 1,
+                        'is_single_page' => count($chunks) === 1,
                     ] : null,
                 ];
-                $number += $chunk->count();
+                $number += $pageItems->count();
             }
         }
 
         return $pages;
+    }
+
+    /**
+     * Estimated printed height of one row, in lines: 2 for the row itself, plus wrapped
+     * description and note lines, the "Done by" line and any "paid via" lines.
+     */
+    private function printLines(Expense|PersonalExpense $item, ExpenseStatement $statement): int
+    {
+        $description = (string) ($item->description ?: ($item->title ?? ''));
+        $lines = 2 + max(0, (int) ceil(mb_strlen($description) / 55) - 1);
+        if (filled($item->notes)) {
+            $lines += (int) ceil(mb_strlen((string) $item->notes) / 80);
+        }
+        if ($statement->isPersonal()) {
+            $lines++;
+        }
+        if ($statement->isNormal() && $item->relationLoaded('friendSplits')) {
+            $lines += $item->friendSplits->filter(fn ($split): bool => (float) $split->paid_by_friend_amount > 0 && filled($split->payment_method))->count();
+        }
+
+        return $lines;
     }
 
     public function update(Request $request, ExpenseStatement $statement): RedirectResponse

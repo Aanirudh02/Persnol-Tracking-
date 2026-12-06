@@ -36,6 +36,10 @@ Last updated: 2026-12-06
 - [x] Expense and personal expense statements (print): the same page totals, month totals ("till <date>" for the current month), month-wise summary and a single statement total. A note appears if the items changed after the statement was taken. A month that ends on its last day is no longer marked "till".
 - [x] Weekly Petrol Check reminder has an × that hides it for the rest of the week. It comes back the next week if no petrol is recorded.
 - [x] Pop-up messages ("Statement created successfully!") and reminder banners are no longer printed over statements.
+- [x] Statement total now matches the Expenses page. Cause: the page leaves out **closed** (settled) and **archived** expenses, but the statement counted them (Nov: ₹3,020 vs ₹2,760 = 4 closed items, ₹260). They stay listed, marked "Closed · not counted", with a "Total including closed/archived" line. Personal statements follow the Personal Expenses page (archived not counted, closed counted). Saved totals are recounted by a data fix (backed up, can be undone).
+- [x] Statement print: pages break by row height (long notes take more room), so every printed sheet ends with its own total, with no total-only pages and no rows cut across sheets. Smaller print layout, wider description, category and method in one column, A4 margins.
+- [x] Category breakdown sorted largest first, with % share. A ₹0.00 row says who paid ("Paid by Dharaneesh J").
+- [x] **Edit items** on a saved statement: tick items to leave out (for example "Sent to dad"), Save items. They are not deleted: listed under "Left out of this statement" and can be put back. The total is recounted.
 
 ## Pending
 
@@ -91,6 +95,7 @@ Last updated: 2026-12-06
 - Daily To-Do moves to Phase 5.
 
 ## Before or after deploying
-- [ ] Run `php artisan migrate` (Phases 1–2 add `attachments`, the vehicle columns, and the petrol backfill).
+- [ ] Run `php artisan migrate` (Phases 1–2 add `attachments`, the vehicle columns, and the petrol backfill; statements add `excluded_expense_ids` and recount saved totals).
+- [ ] When printing, untick "Headers and footers" in the browser's print dialog to drop the date/URL lines.
 - [ ] On the Vehicles page, change the type of any vehicle that isn't a scooty.
 - [ ] Known existing issue (not from this work): 4 `GPayAuditorTest` tests fail because their role setup misses `display_name`.

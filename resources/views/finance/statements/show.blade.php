@@ -7,12 +7,25 @@
             .print-card { border: 1px solid #e2e8f0 !important; box-shadow: none !important; }
             strong, .statement-friend-paid { font-weight: 700 !important; color: #000000 !important; }
             .statement-page + .statement-page { break-before: page; }
-            .statement-page, .month-summary { break-inside: avoid; }
+            .month-summary { break-inside: avoid; }
+            .statement-table tr { break-inside: avoid; }
+            .statement-table th, .statement-table td { padding: 3px 6px !important; font-size: 10px !important; line-height: 1.3 !important; }
+            .statement-table .row-note { font-size: 9px !important; font-style: normal !important; }
             .overflow-x-auto { overflow: visible !important; }
+            .print-card { padding: 0 !important; border: 0 !important; border-radius: 0 !important; }
+            .print-card > * + * { margin-top: 12px !important; }
         }
+        @page { size: A4; margin: 10mm; }
+        .edit-items-only { display: none; }
+        .editing-items .edit-items-only { display: inline-block; }
+        .editing-items div.edit-items-only { display: block; }
     </style>
 
-    <div class="space-y-6">
+    <div class="space-y-6" id="statement-view">
+        <form id="statement-items-form" action="{{ route('statements.update-items', $statement) }}" method="POST" class="hidden">
+            @csrf
+            @method('PATCH')
+        </form>
         <!-- Top Toolbar -->
         <div class="flex items-center justify-between no-print">
             <a href="{{ route('statements.index', ['tab' => $statement->type]) }}" class="px-3.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl shadow-xs transition flex items-center gap-1.5">
@@ -28,6 +41,9 @@
                         </button>
                     </form>
                 @endif
+                <button type="button" onclick="document.getElementById('statement-view').classList.toggle('editing-items')" class="px-3.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer">
+                    ✏️ Edit items
+                </button>
                 <button type="button" onclick="window.print()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     Print Statement
@@ -56,8 +72,11 @@
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 sm:text-right">
                     <span class="text-[10px] uppercase font-semibold text-slate-400 block">Total Statement Value</span>
                     <span class="text-2xl font-bold {{ $statement->isPersonal() ? 'text-pink-600' : 'text-slate-900' }}">
-                        ₹{{ number_format($statement->total_amount, 2) }}
+                        ₹{{ number_format($itemsTotal, 2) }}
                     </span>
+                    @if($closedCount > 0)
+                        <span class="text-[10px] text-slate-500 block">Closed/archived, not counted: ₹{{ number_format($closedTotal, 2) }} ({{ $closedCount }}) · total with them ₹{{ number_format($itemsTotal + $closedTotal, 2) }}</span>
+                    @endif
                 </div>
             </div>
 
@@ -90,7 +109,10 @@
                     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                         @foreach($categoryBreakdown as $catName => $catData)
                             <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
-                                <span class="text-xs font-semibold text-slate-700 truncate block">{{ $catName }}</span>
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-semibold text-slate-700 truncate">{{ $catName }}</span>
+                                    <span class="text-[10px] font-bold text-slate-500">{{ $catData['share'] }}%</span>
+                                </div>
                                 <div class="flex items-center justify-between mt-1">
                                     <span class="text-[10px] text-slate-400">{{ $catData['count'] }} {{ Str::plural('item', $catData['count']) }}</span>
                                     <span class="text-xs font-bold text-slate-900">₹{{ number_format($catData['total'], 2) }}</span>
@@ -130,6 +152,11 @@
             <!-- Line Items Table -->
             <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Statement Line Items</h3>
+                <div class="edit-items-only no-print mb-3 p-3 rounded-2xl border border-amber-200 bg-amber-50 text-xs text-amber-900">
+                    Tick the items to leave out of this statement, then
+                    <button type="submit" form="statement-items-form" class="ml-1 px-3 py-1 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">Save items</button>
+                    <span class="block mt-1 text-amber-800">Left-out items are not deleted. They are listed at the end and can be put back.</span>
+                </div>
                 {{-- One table per printed page: a month starts a new page, every page and month has its own total --}}
                 @php $totalColor = $statement->isPersonal() ? 'text-pink-600' : 'text-slate-900'; @endphp
                 @forelse($printPages as $pageIndex => $page)
@@ -137,15 +164,14 @@
                     <div class="statement-page {{ $loop->first ? '' : 'mt-4' }}">
                         <p class="mb-1.5 text-[11px] font-bold text-slate-600">{{ $page['month'] }} <span class="font-normal text-slate-400">· page {{ $pageIndex + 1 }} of {{ count($printPages) }}</span></p>
                         <div class="overflow-x-auto rounded-2xl border border-slate-200">
-                            <table class="w-full text-left text-xs">
+                            <table class="statement-table w-full text-left text-xs">
                                 <thead class="bg-slate-50 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-200">
                                     <tr>
-                                        <th class="py-3 px-4">#</th>
-                                        <th class="py-3 px-4">Date</th>
+                                        <th class="py-3 px-4 w-8">#</th>
+                                        <th class="py-3 px-4 w-16">Date</th>
                                         <th class="py-3 px-4">Description</th>
-                                        <th class="py-3 px-4">Category</th>
-                                        <th class="py-3 px-4">Method</th>
-                                        <th class="py-3 px-4 text-right">Amount</th>
+                                        <th class="py-3 px-4 w-32">Category · Method</th>
+                                        <th class="py-3 px-4 w-24 text-right">Amount</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
@@ -154,24 +180,36 @@
                                     @endforeach
                                     @unless($monthTotal && $monthTotal['is_single_page'])
                                         <tr class="bg-slate-50 font-bold page-total">
-                                            <td colspan="5" class="py-2.5 px-4 text-right text-xs uppercase tracking-wider text-slate-500">Page {{ $pageIndex + 1 }} total ({{ $page['items']->count() }} {{ Str::plural('item', $page['items']->count()) }})</td>
+                                            <td colspan="4" class="py-2.5 px-4 text-right text-xs uppercase tracking-wider text-slate-500">Page {{ $pageIndex + 1 }} total ({{ $page['page_count'] }} {{ Str::plural('item', $page['page_count']) }})</td>
                                             <td class="py-2.5 px-4 text-right font-black text-slate-800 whitespace-nowrap">₹{{ number_format($page['page_total'], 2) }}</td>
                                         </tr>
                                     @endunless
                                     @if($monthTotal)
                                         <tr class="bg-slate-50 font-bold border-t-2 border-slate-900 month-total">
-                                            <td colspan="5" class="py-2.5 px-4 text-right text-xs uppercase tracking-wider text-slate-600">{{ $monthTotal['is_single_page'] ? 'Page & month total' : 'Month total' }} · {{ $monthTotal['label'] }} ({{ $monthTotal['count'] }} {{ Str::plural('item', $monthTotal['count']) }})</td>
+                                            <td colspan="4" class="py-2.5 px-4 text-right text-xs uppercase tracking-wider text-slate-600">{{ $monthTotal['is_single_page'] ? 'Page & month total' : 'Month total' }} · {{ $monthTotal['label'] }} ({{ $monthTotal['count'] }} {{ Str::plural('item', $monthTotal['count']) }})</td>
                                             <td class="py-2.5 px-4 text-right font-black whitespace-nowrap {{ $totalColor }}">₹{{ number_format($monthTotal['total'], 2) }}</td>
                                         </tr>
+                                        @if($monthTotal['closed_count'] > 0)
+                                            <tr>
+                                                <td colspan="4" class="py-1.5 px-4 text-right text-[11px] text-slate-500">Closed/archived, not counted: {{ $monthTotal['closed_count'] }} {{ Str::plural('item', $monthTotal['closed_count']) }}</td>
+                                                <td class="py-1.5 px-4 text-right text-[11px] text-slate-500 whitespace-nowrap">₹{{ number_format($monthTotal['closed_total'], 2) }}</td>
+                                            </tr>
+                                        @endif
                                     @endif
                                     @if($loop->last)
                                         <tr class="bg-indigo-50 font-bold border-t-2 border-slate-900 grand-total">
-                                            <td colspan="5" class="py-3 px-4 text-right text-xs uppercase tracking-wider text-slate-700">Statement total ({{ $items->count() }} {{ Str::plural('item', $items->count()) }})</td>
+                                            <td colspan="4" class="py-3 px-4 text-right text-xs uppercase tracking-wider text-slate-700">Statement total ({{ $items->count() - $closedCount }} {{ Str::plural('item', $items->count() - $closedCount) }})</td>
                                             <td class="py-3 px-4 text-right text-base font-black whitespace-nowrap {{ $totalColor }}">₹{{ number_format($itemsTotal, 2) }}</td>
                                         </tr>
-                                        @if(abs($itemsTotal - (float) $statement->total_amount) >= 0.01)
+                                        @if($closedCount > 0)
                                             <tr>
-                                                <td colspan="6" class="py-2 px-4 text-right text-[11px] text-slate-500">Value saved when the statement was taken: ₹{{ number_format($statement->total_amount, 2) }} (items changed since).</td>
+                                                <td colspan="4" class="py-2 px-4 text-right text-[11px] text-slate-500">Total including closed/archived ({{ $items->count() }} items, {{ $closedCount }} not counted ₹{{ number_format($closedTotal, 2) }})</td>
+                                                <td class="py-2 px-4 text-right text-xs font-bold text-slate-600 whitespace-nowrap">₹{{ number_format($itemsTotal + $closedTotal, 2) }}</td>
+                                            </tr>
+                                        @endif
+                                        @if($savedTotalDiffers)
+                                            <tr>
+                                                <td colspan="5" class="py-2 px-4 text-right text-[11px] text-slate-500">Value saved when the statement was taken: ₹{{ number_format($statement->total_amount, 2) }} (items changed since).</td>
                                             </tr>
                                         @endif
                                     @endif
@@ -194,6 +232,7 @@
                                         <th class="py-3 px-4">Month</th>
                                         <th class="py-3 px-4 text-right">Items</th>
                                         <th class="py-3 px-4 text-right">Total</th>
+                                        @if($closedCount > 0)<th class="py-3 px-4 text-right">Closed/archived (not counted)</th>@endif
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
@@ -202,16 +241,35 @@
                                             <td class="py-2.5 px-4 font-semibold text-slate-800">{{ $month['label'] }}</td>
                                             <td class="py-2.5 px-4 text-right text-slate-600">{{ $month['count'] }}</td>
                                             <td class="py-2.5 px-4 text-right font-bold text-slate-900">₹{{ number_format($month['total'], 2) }}</td>
+                                            @if($closedCount > 0)<td class="py-2.5 px-4 text-right text-slate-500">{{ $month['closed_count'] ? '₹'.number_format($month['closed_total'], 2).' ('.$month['closed_count'].')' : '—' }}</td>@endif
                                         </tr>
                                     @endforeach
                                     <tr class="bg-indigo-50 font-bold border-t-2 border-slate-900">
                                         <td class="py-3 px-4 text-xs uppercase tracking-wider text-slate-700">Statement total</td>
-                                        <td class="py-3 px-4 text-right text-slate-700">{{ $items->count() }}</td>
+                                        <td class="py-3 px-4 text-right text-slate-700">{{ $items->count() - $closedCount }}</td>
                                         <td class="py-3 px-4 text-right font-black {{ $totalColor }}">₹{{ number_format($itemsTotal, 2) }}</td>
+                                        @if($closedCount > 0)<td class="py-3 px-4 text-right text-slate-500">₹{{ number_format($closedTotal, 2) }} ({{ $closedCount }})</td>@endif
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
+                    </div>
+                @endif
+
+                @if($excludedItems->isNotEmpty())
+                    <div class="no-print mt-6 p-4 rounded-2xl border border-slate-200 bg-slate-50">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Left out of this statement ({{ $excludedItems->count() }} · ₹{{ number_format($excludedItems->sum(fn ($item) => $item->totalAmount()), 2) }})</h3>
+                        <ul class="divide-y divide-slate-200 text-xs">
+                            @foreach($excludedItems as $excluded)
+                                <li class="py-1.5 flex items-center gap-3">
+                                    <input type="checkbox" form="statement-items-form" name="put_back[]" value="{{ $excluded->id }}" class="edit-items-only" aria-label="Put back">
+                                    <span class="font-mono text-slate-500 w-14">{{ \Carbon\Carbon::parse($excluded->date ?? $excluded->created_at)->format('d M') }}</span>
+                                    <span class="flex-1 text-slate-700">{{ $excluded->description ?: ($excluded->category?->name ?? 'Expense Item') }}</span>
+                                    <span class="font-semibold text-slate-700">₹{{ number_format($excluded->totalAmount(), 2) }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <p class="edit-items-only mt-2 text-[11px] text-slate-500">Tick an item and press Save items to put it back.</p>
                     </div>
                 @endif
             </div>

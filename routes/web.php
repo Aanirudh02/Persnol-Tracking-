@@ -93,6 +93,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('personal-expenses', PersonalExpenseController::class)->names('personal-expenses');
 
         // Statements Module
+        Route::patch('statements/{statement}/items', [StatementController::class, 'updateItems'])->name('statements.update-items');
         Route::resource('statements', StatementController::class)->names('statements');
 
         // Expense Classification Module
