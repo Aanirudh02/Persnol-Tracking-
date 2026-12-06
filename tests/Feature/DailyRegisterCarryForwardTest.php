@@ -130,6 +130,32 @@ class DailyRegisterCarryForwardTest extends TestCase
         $this->assertEquals(480.0, $this->upiOn($user, '2026-12-03')['opening']);
     }
 
+    public function test_statement_shows_page_month_and_grand_totals_once_each(): void
+    {
+        $user = $this->registerUser();
+        $this->incomeFor($user, 1000, '2026-11-02');
+        $this->incomeFor($user, 500, '2026-11-25');
+        $this->incomeFor($user, 300, '2026-12-02');
+        Expense::create(['user_id' => $user->id, 'amount' => 100, 'date' => '2026-12-03', 'description' => 'Recharge', 'payment_method' => 'UPI']);
+
+        $html = $this->actingAs($user)
+            ->get(route('daily-balances.statement', ['from' => '2026-11-01', 'to' => '2026-12-06', 'types' => ['UPI']]))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'UPI · November 2026', 'page 1 of 3', 'Page 1 total', '₹1,000.00',
+                'UPI · November 2026', 'page 2 of 3', 'Page 2 total', '₹500.00',
+                'Month total · November 2026', '₹1,500.00',
+                'UPI · December 2026 (till 04 Dec)', 'page 3 of 3',
+                'Page &amp; month total · December 2026 (till 04 Dec)', '₹300.00', '₹100.00',
+                'Grand total · 01 Nov 2026 – 04 Dec 2026', '₹1,800.00', '₹100.00', '₹1,700.00',
+                'UPI — month-wise totals', 'November 2026', 'December 2026 (till 04 Dec)',
+            ], false)
+            ->getContent();
+
+        $this->assertStringNotContainsString('<tfoot>', $html, 'a table footer repeats the full total on every printed page');
+        $this->assertSame(2, substr_count($html, 'Grand total ·') + substr_count($html, '<td>Total · '));
+    }
+
     public function test_today_page_uses_the_carried_balance(): void
     {
         $user = $this->registerUser();

@@ -24,6 +24,13 @@
         th { background: #f8fafc; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #475569; }
         td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
         tfoot td { font-weight: 800; border-top: 2px solid #0f172a; background: #f8fafc; }
+        tr.total-row td { font-weight: 800; background: #f8fafc; }
+        tr.page-total td { border-top: 1px solid #94a3b8; color: #334155; }
+        tr.month-total td { border-top: 2px solid #0f172a; }
+        tr.grand-total td { border-top: 2px solid #0f172a; border-bottom: 2px solid #0f172a; background: #eef2ff; }
+        tr.month-till-now td { background: #fffbeb; }
+        .page-caption { margin: 12px 0 4px; font-size: 11px; font-weight: 700; color: #334155; }
+        .month-summary { margin-top: 14px; }
         .in { color: #047857; }
         .out { color: #be123c; }
         .adj { color: #b45309; }
@@ -44,6 +51,8 @@
             .no-print { display: none !important; }
             .page { margin: 0; padding: 0; box-shadow: none; border-radius: 0; max-width: none; }
             tr { break-inside: avoid; }
+            .ledger-page + .ledger-page { break-before: page; }
+            .month-summary { break-inside: avoid; }
             section.type-ledger { break-inside: auto; }
         }
         @media (max-width: 640px) {
@@ -98,57 +107,111 @@
                 @if($sumSeparate > 0)
                     <p class="small muted">Includes {{ $money($sumSeparate) }} separate income, shown on its own day and not carried to the next day.</p>
                 @endif
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th class="num">Before</th>
-                                <th class="num">Income (+)</th>
-                                <th class="num">Expense (−)</th>
-                                <th class="num">Adjustment</th>
-                                <th class="num">After</th>
-                                <th>Adjustment note</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach($days as $dateStr => $day)
-                                @php $cat = $day['categories'][$type] ?? null; @endphp
-                                @continue(! $cat)
+                @php
+                    $ledger = $ledgers[$type];
+                    $pageCount = count($ledger['pages']);
+                    $totalCells = fn (array $total): string => '<td class="num">'.e($money($total['opening'])).'</td>'
+                        .'<td class="num in">'.e($money($total['inflow'])).'</td>'
+                        .'<td class="num out">'.e($money($total['outflow'])).'</td>'
+                        .'<td class="num adj">'.e($signed($total['adjustment'])).'</td>'
+                        .'<td class="num">'.e($money($total['closing'])).'</td><td></td>';
+                @endphp
+                {{-- One table per printed page: a month starts a new page, every page and month has its own total --}}
+                @foreach($ledger['pages'] as $pageIndex => $page)
+                    @php
+                        $monthTotal = $page['month_total'];
+                        $isOnlyPageOfMonth = $monthTotal && count($monthTotal['rows']) === count($page['rows']);
+                    @endphp
+                    <div class="table-wrap ledger-page">
+                        <p class="page-caption">{{ $type }} · {{ $page['month'] }} <span class="muted">· page {{ $pageIndex + 1 }} of {{ $pageCount }}</span></p>
+                        <table>
+                            <thead>
                                 <tr>
-                                    <td style="white-space:nowrap">{{ $day['date']->format('d M Y, D') }}</td>
-                                    <td class="num">{{ $money((float) $cat['opening']) }}</td>
-                                    <td class="num in">
-                                        {{ $cat['inflow'] > 0 ? $money((float) $cat['inflow']) : '—' }}
-                                        @if(($cat['separate_inflow'] ?? 0) > 0)
-                                            <div class="small">incl. {{ $money((float) $cat['separate_inflow']) }} separate</div>
-                                        @endif
-                                    </td>
-                                    <td class="num out">{{ $cat['outflow'] > 0 ? $money((float) $cat['outflow']) : '—' }}</td>
-                                    <td class="num adj">{{ (float) $cat['adjustment'] !== 0.0 ? $signed((float) $cat['adjustment']) : '—' }}</td>
-                                    <td class="num">
-                                        <b>{{ $money((float) $cat['closing']) }}</b>
-                                        @if(abs((float) ($cat['carry_forward'] ?? $cat['closing']) - (float) $cat['closing']) >= 0.01)
-                                            <div class="small muted">carried {{ $money((float) $cat['carry_forward']) }}</div>
-                                        @endif
-                                    </td>
-                                    <td class="small">{{ $cat['adjustment_note'] }}</td>
+                                    <th>Date</th>
+                                    <th class="num">Before</th>
+                                    <th class="num">Income (+)</th>
+                                    <th class="num">Expense (−)</th>
+                                    <th class="num">Adjustment</th>
+                                    <th class="num">After</th>
+                                    <th>Adjustment note</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td>Total</td>
-                                <td class="num">{{ $money((float) ($firstDay['opening'] ?? 0)) }}</td>
-                                <td class="num in">{{ $money($sumIn) }}</td>
-                                <td class="num out">{{ $money($sumOut) }}</td>
-                                <td class="num adj">{{ $signed($sumAdj) }}</td>
-                                <td class="num">{{ $money((float) ($lastDay['closing'] ?? 0)) }}</td>
-                                <td></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach($page['rows'] as $cat)
+                                    <tr>
+                                        <td style="white-space:nowrap">{{ $cat['date']->format('d M Y, D') }}</td>
+                                        <td class="num">{{ $money((float) $cat['opening']) }}</td>
+                                        <td class="num in">
+                                            {{ $cat['inflow'] > 0 ? $money((float) $cat['inflow']) : '—' }}
+                                            @if(($cat['separate_inflow'] ?? 0) > 0)
+                                                <div class="small">incl. {{ $money((float) $cat['separate_inflow']) }} separate</div>
+                                            @endif
+                                        </td>
+                                        <td class="num out">{{ $cat['outflow'] > 0 ? $money((float) $cat['outflow']) : '—' }}</td>
+                                        <td class="num adj">{{ (float) $cat['adjustment'] !== 0.0 ? $signed((float) $cat['adjustment']) : '—' }}</td>
+                                        <td class="num">
+                                            <b>{{ $money((float) $cat['closing']) }}</b>
+                                            @if(abs((float) ($cat['carry_forward'] ?? $cat['closing']) - (float) $cat['closing']) >= 0.01)
+                                                <div class="small muted">carried {{ $money((float) $cat['carry_forward']) }}</div>
+                                            @endif
+                                        </td>
+                                        <td class="small">{{ $cat['adjustment_note'] }}</td>
+                                    </tr>
+                                @endforeach
+                                @unless($isOnlyPageOfMonth)
+                                    <tr class="total-row page-total">
+                                        <td>Page {{ $pageIndex + 1 }} total</td>
+                                        {!! $totalCells($page['page_total']) !!}
+                                    </tr>
+                                @endunless
+                                @if($monthTotal)
+                                    <tr class="total-row month-total">
+                                        <td>{{ $isOnlyPageOfMonth ? 'Page & month total' : 'Month total' }} · {{ $monthTotal['label'] }}</td>
+                                        {!! $totalCells($monthTotal) !!}
+                                    </tr>
+                                @endif
+                                @if($loop->last)
+                                    <tr class="total-row grand-total">
+                                        <td>Grand total · {{ $from->format('d M Y') }} – {{ $to->format('d M Y') }}</td>
+                                        {!! $totalCells($ledger['grand_total']) !!}
+                                    </tr>
+                                @endif
+                            </tbody>
+                        </table>
+                    </div>
+                @endforeach
+
+                {{-- Month-wise totals, then the whole range --}}
+                @if(count($ledger['months']) > 1)
+                    <div class="table-wrap month-summary">
+                        <h3>{{ $type }} — month-wise totals</h3>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Month</th>
+                                    <th class="num">Before</th>
+                                    <th class="num">Income (+)</th>
+                                    <th class="num">Expense (−)</th>
+                                    <th class="num">Adjustment</th>
+                                    <th class="num">After</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($ledger['months'] as $month)
+                                    <tr @class(['month-till-now' => $month['is_partial']])>
+                                        <td><b>{{ $month['label'] }}</b></td>
+                                        {!! $totalCells($month) !!}
+                                    </tr>
+                                @endforeach
+                                <tr class="total-row grand-total">
+                                    <td>Total · {{ $from->format('d M Y') }} – {{ $to->format('d M Y') }}</td>
+                                    {!! $totalCells($ledger['grand_total']) !!}
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </section>
         @endforeach
 

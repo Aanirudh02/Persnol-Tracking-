@@ -30,6 +30,7 @@ Last updated: 2026-12-06
 ### Fixes after Phases 1–2
 - [x] `9961e18`: the receipt button did nothing, because the gallery code was in a layout no page uses. Receipts now also show for grouped expenses and on All Expenses.
 - [x] `aca54da`: deleted the unused `resources/views/layouts/app.blade.php`.
+- [x] Daily Cash Register statement (PDF): every printed page has its own total, each month starts a new page with a month total ("till <date>" for the current month), a month-wise summary table follows, and the grand total appears once at the end. Before, the full total was repeated on every page.
 
 ## Pending
 

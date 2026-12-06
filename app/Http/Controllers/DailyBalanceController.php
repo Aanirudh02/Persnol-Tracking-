@@ -16,6 +16,9 @@ use Illuminate\View\View;
 
 class DailyBalanceController extends Controller
 {
+    /** Days per printed page of the register statement; a month longer than this continues on the next page. */
+    private const STATEMENT_ROWS_PER_PAGE = 22;
+
     public function __construct(
         private readonly OptionsService $options,
         private readonly WalletService $wallets,
@@ -334,7 +337,75 @@ class DailyBalanceController extends Controller
             'expenses' => $expenses,
             'adjustments' => $adjustments,
             'dayNotes' => $dayNotes,
+            'ledgers' => collect($types)->mapWithKeys(fn (string $type): array => [$type => $this->statementLedger($range['days'], $type, $to)])->all(),
         ]);
+    }
+
+    /**
+     * One payment type's register for printing: each month starts a new page, a month longer than
+     * STATEMENT_ROWS_PER_PAGE days is split into more pages, and every page, month and the whole
+     * range get their own total (before, income, expense, adjustment, after).
+     *
+     * @param  array<string, array<string, mixed>>  $days
+     * @return array{pages: array<int, array{month: string, rows: array<int, array<string, mixed>>, page_total: array<string, float>, month_total: array<string, mixed>|null}>, months: array<int, array<string, mixed>>, grand_total: array<string, float>}
+     */
+    private function statementLedger(array $days, string $type, Carbon $to): array
+    {
+        $rows = collect($days)
+            ->filter(fn (array $day): bool => isset($day['categories'][$type]))
+            ->map(fn (array $day): array => ['date' => $day['date'], ...$day['categories'][$type]])
+            ->values();
+
+        $months = $rows->groupBy(fn (array $row): string => $row['date']->format('Y-m'))
+            ->map(function ($monthRows, string $monthKey) use ($to): array {
+                $lastDate = $monthRows->last()['date'];
+                $isPartial = $lastDate->isSameMonth($to) && $to->lt($to->copy()->endOfMonth());
+
+                return [
+                    'key' => $monthKey,
+                    'label' => $lastDate->format('F Y').($isPartial ? ' (till '.$to->format('d M').')' : ''),
+                    'is_partial' => $isPartial,
+                    'rows' => $monthRows->values()->all(),
+                    ...$this->statementTotals($monthRows->all()),
+                ];
+            })
+            ->values();
+
+        $pages = [];
+        foreach ($months as $month) {
+            $chunks = array_chunk($month['rows'], self::STATEMENT_ROWS_PER_PAGE);
+            foreach ($chunks as $index => $chunk) {
+                $pages[] = [
+                    'month' => $month['label'],
+                    'rows' => $chunk,
+                    'page_total' => $this->statementTotals($chunk),
+                    'month_total' => $index === array_key_last($chunks) ? $month : null,
+                ];
+            }
+        }
+
+        return [
+            'pages' => $pages,
+            'months' => $months->map(fn (array $month): array => collect($month)->except('rows')->all())->all(),
+            'grand_total' => $this->statementTotals($rows->all()),
+        ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array{opening: float, inflow: float, outflow: float, adjustment: float, closing: float}
+     */
+    private function statementTotals(array $rows): array
+    {
+        $rows = collect($rows);
+
+        return [
+            'opening' => (float) ($rows->first()['opening'] ?? 0),
+            'inflow' => (float) $rows->sum('inflow'),
+            'outflow' => (float) $rows->sum('outflow'),
+            'adjustment' => (float) $rows->sum('adjustment'),
+            'closing' => (float) ($rows->last()['closing'] ?? 0),
+        ];
     }
 
     public function update(Request $request): RedirectResponse
