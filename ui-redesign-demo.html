@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Tracker UI redesign demo</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#fff;--line:#e2e8f0;--line2:#eef2f6;--ink:#0f172a;--ink2:#334155;--mute:#64748b;--faint:#94a3b8;
+  --pri:#4f46e5;--pri-soft:#eef2ff;--pri-ink:#3730a3;--warn:#d97706;--warn-soft:#fffbeb;--bad:#e11d48;--bad-soft:#fff1f2;--ok:#059669;--ok-soft:#ecfdf5;
+  --r:14px;--r-sm:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e9ecf1;color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+kbd{font:600 10px/1.2 ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--mute);white-space:nowrap}
+
+/* ---------- demo chrome ---------- */
+.demo-bar{position:sticky;top:0;z-index:50;background:#0f172a;color:#fff;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px}
+.demo-bar b{font-size:13px;margin-right:6px}
+.demo-bar .seg{display:flex;background:#1e293b;border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.demo-bar .seg button{background:none;border:0;color:#cbd5e1;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:600}
+.demo-bar .seg button.on{background:#fff;color:#0f172a}
+.demo-bar .sp{flex:1}
+.stage{padding:20px 12px 60px;display:flex;justify-content:center}
+.frame{width:100%;max-width:1180px;background:var(--bg);border-radius:18px;box-shadow:0 10px 40px rgba(15,23,42,.12);overflow:hidden;container-type:inline-size;container-name:app;transition:max-width .25s}
+.frame.phone{max-width:390px;border:10px solid #0f172a;border-radius:36px}
+.appbar{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 18px;gap:10px;font-weight:700}
+.appbar .logo{width:26px;height:26px;border-radius:8px;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:13px}
+.screen{padding:22px}
+@container app (max-width:760px){.screen{padding:12px}}
+
+/* ---------- shared ---------- */
+.h1{font-size:22px;font-weight:800;margin:0}
+.sub{color:var(--mute);margin:4px 0 0;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.card-h{padding:16px 18px;border-bottom:1px solid var(--line2);display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.card-h h2{font-size:16px;margin:0}
+.card-h p{margin:3px 0 0;color:var(--mute);font-size:12.5px}
+.card-b{padding:16px 18px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:var(--r-sm);padding:8px 14px;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:#f8fafc}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:#4338ca}
+.btn.pri kbd{background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.ghost{border-color:transparent;background:none}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn.warn{background:var(--warn);border-color:var(--warn);color:#fff}
+.inp{width:100%;border:1px solid #cbd5e1;background:#f8fafc;border-radius:var(--r-sm);padding:10px 12px;outline:none}
+.inp:focus{border-color:var(--pri);background:#fff;box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+.inp.sm{padding:7px 9px;font-size:13px}
+label.lbl{display:block;font-size:12.5px;font-weight:600;color:var(--ink2);margin-bottom:6px}
+.hint{font-size:11.5px;color:var(--mute);margin-top:5px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:var(--mute)}
+.pill.pri{background:var(--pri-soft);color:var(--pri-ink)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.dot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);display:inline-block}
+.segc{display:inline-flex;background:#eef1f5;border-radius:12px;padding:3px;gap:2px}
+.segc button{border:0;background:none;padding:7px 14px;border-radius:9px;font-weight:700;font-size:13px;color:var(--mute)}
+.segc button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.row{display:flex;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@container app (max-width:760px){.grid2{grid-template-columns:1fr}}
+.note{border-radius:var(--r-sm);padding:10px 12px;font-size:12.5px;background:#f8fafc;border:1px solid var(--line);color:var(--ink2)}
+.note.warn{background:var(--warn-soft);border-color:#fde68a;color:#92400e}
+.note.ok{background:var(--ok-soft);border-color:#a7f3d0;color:#065f46}
+.toggle{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line2)}
+.toggle:first-child{border-top:0}
+.toggle .t{flex:1}
+.toggle .t b{display:block;font-size:13.5px}
+.toggle .t span{font-size:12px;color:var(--mute)}
+.sw{appearance:none;width:40px;height:22px;border-radius:999px;background:#cbd5e1;position:relative;flex:none;cursor:pointer;transition:.15s;margin-top:2px}
+.sw:checked{background:var(--pri)}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.sw:checked::after{left:21px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.chip.add{border-style:dashed;color:var(--pri)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 14px;border-radius:12px;display:flex;gap:14px;align-items:center;font-size:13px;z-index:95;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.toast button{background:none;border:0;color:#a5b4fc;font-weight:700}
+
+/* ---------- settings layout ---------- */
+.set{display:grid;grid-template-columns:240px 1fr;gap:22px;align-items:start}
+.set-nav{position:sticky;top:70px}
+.set-nav .grp{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin:16px 10px 6px}
+.set-nav .grp:first-child{margin-top:0}
+.set-nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;color:var(--ink2);text-decoration:none;font-weight:600;font-size:13.5px;cursor:pointer}
+.set-nav a:hover{background:#fff}
+.set-nav a.on{background:#fff;color:var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.set-nav a .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#eef1f5;font-size:14px;flex:none}
+.set-nav a.on .ic{background:var(--pri-soft)}
+.set-nav a .chev,.set-nav a .desc{display:none}
+.set-main{min-width:0;display:flex;flex-direction:column;gap:16px}
+.back{display:none}
+@container app (max-width:760px){
+  .set{grid-template-columns:1fr}
+  .set-nav{position:static}
+  .set-nav a{background:#fff;border-radius:0;border-bottom:1px solid var(--line2);padding:12px 14px}
+  .set-nav a.on{box-shadow:none;color:var(--ink2)}
+  .set-nav a .chev{display:block;margin-left:auto;color:var(--faint)}
+  .set-nav a .desc{display:block;font-size:11.5px;color:var(--mute);font-weight:500}
+  .set-nav .blk{border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
+  .set-nav .blk a:last-child{border-bottom:0}
+  .set[data-view=list] .set-main{display:none}
+  .set[data-view=detail] .set-nav{display:none}
+  .back{display:inline-flex}
+}
+
+/* ---------- category tree ---------- */
+.cat-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cat-tools .search{flex:1;min-width:180px;position:relative}
+.cat-tools .search input{padding-left:34px}
+.cat-tools .search::before{content:"⌕";position:absolute;left:12px;top:8px;color:var(--faint);font-size:17px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin-top:10px}
+.tree{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.grpc{border:1px solid var(--line);border-radius:12px;background:#fff;transition:border-color .1s,box-shadow .1s}
+.grpc.drop-ok{border-color:var(--pri);box-shadow:0 0 0 3px rgba(79,70,229,.18);background:#fafaff}
+.grpc.drop-no{border-color:var(--bad);opacity:.7}
+.grpc.dragging{opacity:.45}
+.crow{display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:44px}
+.crow .handle{color:#cbd5e1;cursor:grab;font-size:16px;line-height:1;user-select:none;width:14px;text-align:center}
+.crow .handle.lock{cursor:not-allowed}
+.crow .exp{border:0;background:none;width:22px;height:22px;border-radius:6px;color:var(--mute);font-size:12px;display:grid;place-items:center;flex:none}
+.crow .exp:hover{background:#f1f5f9}
+.crow .exp.none{visibility:hidden}
+.dotbtn{border:0;background:none;padding:4px;border-radius:50%;display:grid;place-items:center;flex:none}
+.dotbtn:hover{background:#f1f5f9}
+.dotbtn .dot{width:13px;height:13px}
+.crow .nm{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .meta{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.crow .gap{flex:1}
+.plus-sub{color:var(--pri)!important;opacity:.55}
+.crow:hover .plus-sub,.plus-sub:focus{opacity:1;background:var(--pri-soft)!important}
+.crow .more{border:0;background:none;width:32px;height:32px;border-radius:8px;color:var(--mute);font-size:18px;line-height:1;flex:none}
+.crow .more:hover{background:#f1f5f9;color:var(--ink)}
+.subs{border-top:1px solid var(--line2);padding:4px 0 6px}
+.subs .crow{padding:5px 12px 5px 44px;min-height:38px}
+.subs .crow .nm{font-weight:600}
+.subs .crow.drag-sub{opacity:.45}
+.subs .crow .tw{color:#cbd5e1}
+.addsub{padding:2px 12px 2px 70px}
+.addsub button{border:0;background:none;color:var(--pri);font-weight:700;font-size:12.5px;padding:6px 0}
+.mainzone{border:2px dashed #c7d2fe;border-radius:12px;padding:14px;text-align:center;color:var(--pri-ink);font-weight:700;font-size:13px;background:var(--pri-soft)}
+.mainzone.over{background:#e0e7ff;border-color:var(--pri)}
+.arch{margin-top:14px}
+.arch summary{cursor:pointer;font-weight:700;color:var(--mute);font-size:13px;padding:6px 2px}
+.arch .grpc{opacity:.7}
+.menu{position:fixed;z-index:80;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(15,23,42,.18);padding:6px;min-width:210px}
+.menu button{display:flex;width:100%;gap:10px;align-items:center;border:0;background:none;padding:8px 10px;border-radius:8px;text-align:left;font-size:13px;font-weight:600}
+.menu button:hover{background:#f1f5f9}
+.menu button[disabled]{color:#cbd5e1;cursor:not-allowed;background:none}
+.menu button .why{margin-left:auto;font-size:10.5px;font-weight:500;color:var(--faint)}
+.menu hr{border:0;border-top:1px solid var(--line2);margin:4px 0}
+.menu .danger{color:var(--bad)}
+.menu.colors{min-width:0;padding:10px}
+.menu.colors .sws{grid-template-columns:repeat(8,26px)}
+@container app (max-width:760px){
+  .crow .handle{display:none}
+  .subs .crow{padding-left:34px}
+  .addsub{padding-left:56px}
+  .crow .meta .tot{display:none}
+  .plus-sub{opacity:1}
+}
+
+/* ---------- colour picker ---------- */
+.sws{display:grid;grid-template-columns:repeat(8,30px);gap:7px}
+.sw-c{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);padding:0;position:relative}
+.sw-c.on{box-shadow:0 0 0 2px var(--ink)}
+.sw-c.on::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px;text-shadow:0 0 2px rgba(0,0,0,.5)}
+.sw-same{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px 5px 6px;font-size:12.5px;font-weight:600}
+.sw-same.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.custom-c{display:flex;align-items:center;gap:8px;margin-top:10px}
+.custom-c input[type=color]{width:38px;height:34px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff}
+.custom-c input[type=text]{width:110px;font-family:ui-monospace,Consolas,monospace}
+.preview{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px dashed var(--line);font-weight:700;font-size:13px}
+.preview .par{color:var(--mute);font-weight:600}
+.err{color:var(--bad);font-size:12px;font-weight:600}
+@container app (max-width:760px){.sws{grid-template-columns:repeat(6,30px)}}
+
+/* ---------- modal ---------- */
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:85;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;border-radius:18px;width:100%;max-width:480px;max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal .mh{padding:14px 18px;border-bottom:1px solid var(--line2);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.modal .mh h3{margin:0;font-size:16px}
+.modal .mb{padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.modal .mf{padding:12px 18px;border-top:1px solid var(--line2);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.x{border:0;background:#f1f5f9;width:30px;height:30px;border-radius:50%;font-size:16px;flex:none}
+.pick-list{display:flex;flex-direction:column;gap:4px}
+.pick-list button{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left;font-weight:600}
+.pick-list button:hover{border-color:var(--pri);background:#fafaff}
+.pick-list button.main{border-style:dashed;color:var(--pri-ink);background:var(--pri-soft)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.facts div{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.facts b{display:block;font-size:16px}
+.facts span{font-size:11.5px;color:var(--mute)}
+.keys{width:100%;border-collapse:collapse;font-size:12.5px}
+.keys td{padding:6px 4px;border-bottom:1px solid var(--line2);vertical-align:top}
+.keys td:first-child{white-space:nowrap;width:1%;padding-right:14px}
+.keys tr.h td{font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);padding-top:12px}
+
+/* ---------- smart select ---------- */
+.ss{position:relative}
+.ss-btn{width:100%;text-align:left;display:flex;align-items:center;gap:8px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:var(--r-sm);padding:9px 12px;min-height:42px}
+.ss-btn:focus{outline:none;border-color:var(--pri);background:#fff;box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+.ss-btn .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ss-btn .ph{color:var(--faint)}
+.ss-btn .k{font-size:10px;color:var(--faint);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.ss-btn::after{content:"▾";color:var(--faint)}
+.ss.sm .ss-btn{min-height:34px;padding:6px 9px;font-size:13px}
+.ss.sm .ss-btn .k{display:none}
+.ss-pop{position:absolute;left:0;min-width:100%;width:max-content;max-width:320px;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(15,23,42,.16);z-index:60;overflow:hidden}
+.ss-pop input{border:0;border-bottom:1px solid var(--line2);width:100%;padding:10px 12px;outline:none}
+.ss-list{max-height:260px;overflow:auto;padding:4px}
+.ss-opt{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}
+.ss-opt.sub{padding-left:30px;font-size:13px}
+.ss-opt .par{color:var(--faint);font-size:11.5px}
+.ss-opt.act{background:var(--pri-soft);color:var(--pri-ink)}
+.ss-opt.sel::after{content:"✓";margin-left:auto;color:var(--pri);font-weight:800}
+.ss-opt mark{background:#fef08a;border-radius:3px;padding:0 1px}
+.ss-empty{padding:12px;color:var(--mute);font-size:12.5px}
+.ss-foot{border-top:1px solid var(--line2);padding:6px 10px;font-size:11px;color:var(--faint);display:flex;gap:12px}
+
+/* ---------- compact expense form ---------- */
+.fwrap{max-width:780px;margin:0 auto}
+.fwrap.as-modal{max-width:660px}
+.xtop{justify-content:space-between;flex-wrap:wrap;margin:4px 0 12px;gap:10px}
+.xf .xs{padding:12px 16px;border-top:1px solid var(--line2)}
+.xf .xs:first-child{border-top:0}
+.as-modal .xf{box-shadow:0 24px 70px rgba(15,23,42,.22);border-radius:22px}
+.mhead{display:none}
+.as-modal .mhead{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line2)}
+.as-modal .mhead h2{margin:0;font-size:17px}
+.xl{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--ink2);margin-bottom:5px}
+.xl .k{font-weight:500;color:var(--faint);font-size:11px;white-space:nowrap}
+.xgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;align-items:start}
+.xamt{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.amount{font-size:22px;font-weight:800;padding:8px 12px}
+.amount-w{position:relative}
+.amount-w::before{content:"₹";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:19px;font-weight:700;color:var(--faint)}
+.amount-w .amount{padding-left:32px}
+.tchip{display:inline-flex;align-items:center;gap:8px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:0 12px;height:46px;font-weight:700;font-size:13px;outline:none}
+.tchip:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+.tchip.on{border-color:var(--pri);background:var(--pri-soft);color:var(--pri-ink)}
+.tchip .box{width:16px;height:16px;border-radius:4px;border:2px solid #cbd5e1;display:grid;place-items:center;font-size:10px;color:transparent}
+.tchip.on .box{background:var(--pri);border-color:var(--pri);color:#fff}
+.keychips{display:flex;flex-wrap:wrap;gap:6px;padding:4px;margin:-4px;border-radius:12px;outline:none}
+.keychips:focus{box-shadow:0 0 0 2px rgba(79,70,229,.35);background:#fafaff}
+.kc{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px 4px 5px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.kc kbd{padding:0 5px;min-width:18px;text-align:center}
+.kc.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.kc.on kbd{background:rgba(255,255,255,.2);border-color:transparent;color:#fff}
+.kc.hl{outline:2px solid var(--pri);outline-offset:1px}
+.kc.add{border-style:dashed;color:var(--pri)}
+.kc.new{border-color:#a7f3d0;color:var(--ok)}
+.kc.new.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.keyhint{font-size:11px;color:var(--mute);margin-top:6px;display:none}
+.keychips:focus ~ .keyhint{display:block}
+.substrip{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
+.substrip .tag{font-size:11.5px;font-weight:700;color:var(--mute);padding-top:6px;white-space:nowrap}
+.tog{border:1px solid var(--line);border-radius:10px;margin-top:6px;overflow:hidden}
+.tog:first-child{margin-top:0}
+.tog-h{width:100%;display:flex;align-items:center;gap:10px;border:0;background:#fafbfc;padding:8px 12px;text-align:left;font-size:13px;outline:none}
+.tog-h:focus{box-shadow:inset 0 0 0 2px rgba(79,70,229,.45)}
+.tog-h b{font-weight:700;white-space:nowrap}
+.tog-h .s{color:var(--faint);font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tog-h:focus .s::after{content:" · Space opens, Enter skips";color:var(--pri)}
+.tog-h .swm{width:30px;height:17px;border-radius:999px;background:#cbd5e1;position:relative;flex:none}
+.tog-h .swm::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:.15s}
+.tog.open .tog-h{background:var(--pri-soft)}
+.tog.open .tog-h .swm{background:var(--pri)}
+.tog.open .tog-h .swm::after{left:15px}
+.tog-b{display:none;padding:10px 12px;border-top:1px solid var(--line2)}
+.tog.open .tog-b{display:block}
+.lines{display:flex;flex-direction:column;gap:6px}
+.line{display:grid;grid-template-columns:1fr 1fr .8fr 30px;gap:6px;align-items:center}
+.line.payer{grid-template-columns:1.3fr .8fr .8fr 1fr 30px}
+.line.me{grid-template-columns:1.3fr .8fr .8fr 1fr 30px;background:#f8fafc;border-radius:8px;padding:4px}
+.line.hd{font-size:10.5px;font-weight:700;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+.xbtn{border:0;background:#f1f5f9;border-radius:8px;height:30px;color:var(--mute)}
+.mini{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.mini button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 9px;font-size:11.5px;font-weight:600}
+.sumline{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin-top:8px;padding:7px 10px;border-radius:8px;background:#f8fafc}
+.ok-t{color:var(--ok);font-weight:700}.warn-t{color:var(--warn);font-weight:700}
+.checkline{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;padding:5px 0;cursor:pointer}
+.checkline small{display:block;color:var(--faint);font-size:11px}
+.fuel{margin-top:8px;padding:10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa}
+.fuel .g4{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:6px;margin-top:6px}
+.savebar{position:sticky;bottom:0;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center;border-radius:0 0 var(--r) var(--r)}
+.savebar .keys-h{margin-right:auto;font-size:11.5px;color:var(--mute)}
+.personal-only{display:none}
+.is-personal .personal-only{display:block}
+.is-personal .xgrid.personal-only{display:grid}
+.is-personal .normal-only{display:none}
+@container app (max-width:760px){
+  .xgrid{grid-template-columns:1fr}
+  .line{grid-template-columns:1fr 1fr 30px}.line .lc{grid-column:1/3}
+  .line.payer,.line.me{grid-template-columns:1fr 1fr}.line.payer .xbtn{grid-column:2}
+  .line.hd{display:none}
+  .fuel .g4{grid-template-columns:1fr 1fr}
+  .kc kbd,.tog-h kbd,.tchip kbd,.xl .k,.savebar .keys-h,.btn kbd{display:none}
+  .savebar .btn{flex:1;justify-content:center}
+}
+
+.pcard{border:1px solid #c7d2fe;border-radius:12px;padding:10px 12px;background:#fff}
+.pcard.me{margin-top:8px;background:#f8fafc;border-color:var(--line)}
+.pc-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px}
+.pc-h b{color:var(--pri-ink)}
+.pc-x{border:0;background:none;color:var(--bad);font-weight:700;font-size:12.5px}
+.pc-x:disabled{color:#cbd5e1;cursor:not-allowed}
+.xbtn:disabled{opacity:.35;cursor:not-allowed}
+.pc-g{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:8px}
+.pc-g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pc-g label,.pc-g2 label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:600;color:var(--ink2)}
+.pc-g i,.pc-g2 i{font-style:normal;color:#9333ea;font-weight:500}
+#payers{gap:8px}
+@container app (max-width:760px){.pc-g{grid-template-columns:1fr 1fr}}
+/* ---------- bulk add ---------- */
+.bk .c-tally{width:178px}
+.tally-note{margin:10px 14px 0;padding:9px 12px;border-radius:10px;background:var(--ok-soft);border:1px solid #a7f3d0;color:#065f46;font-size:12.5px}
+
+.bk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#f8fafc;border-bottom:1px solid var(--line2);font-size:12.5px}
+.bk-wrap{overflow-x:auto}
+.bk{width:100%;border-collapse:separate;border-spacing:0;min-width:860px}
+.bk th{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint);text-align:left;padding:8px 5px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bk td{padding:5px 3px;border-bottom:1px solid var(--line2);vertical-align:top}
+.bk .c-num{color:var(--faint);font-size:12px;text-align:center;width:30px;padding-top:12px}
+.bk .c-num.badrow{color:var(--bad);font-weight:800}
+.bk .c-t{width:42px}
+.bk .c-date{width:132px}
+.bk .c-amt{width:100px}
+.bk .c-pay{width:116px}
+.bk .c-cat{width:190px}
+.bk .c-opt{width:70px}
+.bk .c-x{width:34px}
+.bk .inp.sm{padding:6px 8px}
+.tbtn{width:36px;height:34px;border-radius:8px;border:1px solid var(--line);font-weight:800;font-size:12.5px;outline:none}
+.tbtn:focus{box-shadow:0 0 0 3px rgba(79,70,229,.25)}
+.tbtn.E{background:#eef2ff;color:#3730a3}.tbtn.P{background:#fdf2f8;color:#be185d}.tbtn.I{background:#ecfdf5;color:#047857}
+.obtn{height:34px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:700;color:var(--mute);padding:0 8px;width:100%;outline:none}
+.obtn:focus{box-shadow:0 0 0 3px rgba(79,70,229,.25)}
+.obtn.has{color:var(--pri);border-color:#c7d2fe;background:var(--pri-soft)}
+.bk tr.drawer td{background:#fafbfc;padding:8px 10px 10px 76px}
+.drw{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:12.5px}
+.drw .f{display:flex;align-items:center;gap:6px}
+.drw .f .inp,.drw .f .ss{width:150px}
+.bk-foot{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 14px;background:rgba(255,255,255,.96);border-top:1px solid var(--line);border-radius:0 0 var(--r) var(--r)}
+.bk-foot .t{font-size:12px;color:var(--mute)}
+.bk-foot .t b{display:block;font-size:15px;color:var(--ink)}
+@container app (max-width:760px){
+  .bk{min-width:0}
+  .bk thead{display:none}
+  .bk,.bk tbody,.bk td{display:block}
+  .bk tr.data{display:grid;grid-template-columns:42px 1fr 1fr 34px;grid-template-areas:"t desc desc x" "amt amt pay pay" "cat cat cat cat" "tally tally tally tally" "date date opt opt";gap:6px;padding:10px;border:1px solid var(--line);border-radius:12px;margin:8px;background:#fff}
+  .bk tr.data td{border:0;padding:0;width:auto}
+  .bk .c-num{display:none}.bk .c-t{grid-area:t}.bk .c-desc{grid-area:desc}.bk .c-x{grid-area:x}.bk .c-amt{grid-area:amt}.bk .c-pay{grid-area:pay}.bk .c-cat{grid-area:cat}.bk .c-date{grid-area:date}.bk .c-tally{grid-area:tally}.bk .c-tally.na{display:none}.bk .c-opt{grid-area:opt}
+  .bk tr.drawer{display:block;margin:-6px 8px 8px}
+  .bk tr.drawer td{padding:10px;border-radius:0 0 12px 12px}
+  .bk-bar kbd{display:none}
+}
+
+/* ---------- income close-out ---------- */
+.inc-list{display:flex;flex-direction:column;gap:10px}
+.inc{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.inc .t{font-weight:700}
+.inc .m{font-size:12px;color:var(--mute)}
+.bar{height:7px;background:#eef1f5;border-radius:999px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--pri);background:#fafaff}
+.opt input{margin-top:3px}
+.opt b{display:block;font-size:13.5px}
+.opt span{font-size:12px;color:var(--mute)}
+.flow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.flow .st{flex:1;min-width:120px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+.flow .st b{display:block;font-size:13px}
+.flow .st span{font-size:11.5px;color:var(--mute)}
+.flow .ar{align-self:center;color:var(--faint)}
+
+/* ---------- plan doc ---------- */
+.doc{max-width:860px;margin:0 auto}
+.doc h2{font-size:18px;margin:26px 0 8px}
+.doc p,.doc li{color:var(--ink2);font-size:13.5px}
+.doc table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0;background:#fff;border:1px solid var(--line)}
+.doc th,.doc td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line2);vertical-align:top}
+.doc th{background:#f8fafc;font-size:12px;color:var(--mute)}
+.doc .tag{font-size:11px;font-weight:700;color:var(--pri-ink);background:var(--pri-soft);padding:1px 7px;border-radius:999px}
+</style>
+</head>
+<body>
+
+<div class="demo-bar">
+  <b>Demo v2</b>
+  <div class="seg" id="screenSeg">
+    <button data-s="settings" class="on">1 · Settings</button>
+    <button data-s="expense">2 · Add expense</button>
+    <button data-s="personal">3 · Add personal expense</button>
+    <button data-s="bulk">4 · Bulk add</button>
+    <button data-s="income">5 · Income close-out</button>
+    <button data-s="plan">6 · Design plan</button>
+  </div>
+  <span class="sp"></span>
+  <div class="seg" id="deviceSeg">
+    <button data-d="desktop" class="on">🖥 Desktop</button>
+    <button data-d="phone">📱 Phone</button>
+  </div>
+</div>
+
+<div class="stage">
+<div class="frame" id="frame">
+  <div class="appbar"><span class="logo">T</span> My Tracker <span class="pill" style="margin-left:auto">demo · nothing is saved</span></div>
+
+  <!-- 1. SETTINGS -->
+  <div class="screen" id="s-settings">
+    <div style="margin-bottom:18px">
+      <h1 class="h1">Settings</h1>
+      <p class="sub">Grouped into tabs. Each tab has its own address (e.g. /settings#categories), so after you save you come back to the same tab.</p>
+    </div>
+    <div class="set" id="set" data-view="detail">
+      <nav class="set-nav" id="setNav"></nav>
+      <main class="set-main" id="setMain"></main>
+    </div>
+  </div>
+
+  <!-- 2. ADD EXPENSE -->
+  <div class="screen hidden" id="s-expense">
+    <div class="row" style="justify-content:center;margin-bottom:12px">
+      <div class="segc" id="kindSeg"><button class="on" data-k="normal">Normal expense (page)</button><button data-k="personal">Personal expense (pop-up)</button></div>
+    </div>
+    <div class="fwrap" id="expWrap"></div>
+  </div>
+
+  <!-- 3. BULK ADD -->
+  <div class="screen hidden" id="s-bulk">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:12px">
+      <div><h1 class="h1">Bulk add</h1><p class="sub">A sheet you fill with the keyboard. Enter moves to the next cell; at the end of a row it goes to the next row (a new one is added).</p></div>
+      <button class="btn sm" id="bkKeysBtn">⌨ Shortcuts <kbd>?</kbd></button>
+    </div>
+    <div class="card" id="bkCard"></div>
+  </div>
+
+  <!-- 4. INCOME -->
+  <div class="screen hidden" id="s-income">
+    <div class="fwrap">
+      <h1 class="h1">Income · not fully tallied</h1>
+      <p class="sub">After the period you set in Settings → Income (e.g. 60 days) it closes by itself as "Unaccounted"; reopen it to tally more. You can also close one early. Sample rows, not your data.</p>
+      <div class="note warn" style="margin:14px 0">
+        <b>Why I changed your approach a little:</b> the leftover is often still in your wallet or bank, and the Daily Cash Register already counts it there. If closing an income always added an adjustment, the register would take that money off a second time. So <b>closing never changes the register by itself</b>. Only "Unaccounted" (spent, not recorded) can be linked to an adjustment you already made, or create one if your cash count really was short.
+      </div>
+      <div class="flow" style="margin-bottom:16px">
+        <div class="st"><b>Open</b><span>money not yet matched to expenses</span></div><div class="ar">→</div>
+        <div class="st"><b>Closed · Unaccounted</b><span>automatic when the period passes</span></div><div class="ar">or</div>
+        <div class="st"><b>Closed · Kept / Unaccounted</b><span>closed early by you</span></div><div class="ar">↺</div>
+        <div class="st"><b>Reopen</b><span>tally more, close again</span></div>
+      </div>
+      <div class="segc" id="incSeg" style="margin-bottom:12px"><button class="on" data-f="open">Open (2)</button><button data-f="closed">Closed (2)</button></div>
+      <div class="inc-list" id="incList"></div>
+    </div>
+  </div>
+
+  <!-- 5. PLAN -->
+  <div class="screen hidden" id="s-plan">
+    <div class="doc">
+      <h1 class="h1">Design plan (v2)</h1>
+      <p class="sub">What changes, and in what order. Nothing changes your data except where marked <span class="tag">DB</span>.</p>
+
+      <h2>1. Settings page: tabs</h2>
+      <p>Left menu on a computer; list → detail on a phone. Each tab has its own address so a save returns to the same tab.</p>
+      <table>
+        <tr><th>Group</th><th>Tab</th><th>What moves there</th></tr>
+        <tr><td rowspan="3">Account</td><td>Profile</td><td>Profile information, photo</td></tr>
+        <tr><td>Password &amp; security</td><td>Change password, security questions</td></tr>
+        <tr><td>Users &amp; roles</td><td>Users, roles, permissions (admin only)</td></tr>
+        <tr><td rowspan="4">Money</td><td>Expense categories</td><td>Normal | Personal, one tree; archive inside</td></tr>
+        <tr><td>Income</td><td>Money received categories, close-out period</td></tr>
+        <tr><td>Payments &amp; wallets</td><td>Payment types, wallets &amp; balances</td></tr>
+        <tr><td>Classifications</td><td>Expense classifications (the two duplicate blocks become one)</td></tr>
+        <tr><td rowspan="3">App</td><td>Dashboard</td><td>Finance dashboard cards, personal in dashboard, statement deletion</td></tr>
+        <tr><td>Reminders</td><td>Sleep &amp; wake reminders</td></tr>
+        <tr><td>Other lists</td><td>Food expense mapping, food/snack and activity categories</td></tr>
+        <tr><td rowspan="2">Data</td><td>Backup &amp; export</td><td>JSON backup, CSV exports</td></tr>
+        <tr><td>Tools</td><td>Fix old entries, Resync friends, Cloudinary test</td></tr>
+      </table>
+
+      <h2>2. Categories</h2>
+      <ul>
+        <li><b>New category</b> and <b>+ Sub</b> open a dialog: name, where (main or under a category), colour, and a preview ("College → Lab fees"). "Save &amp; add another" keeps the dialog open.</li>
+        <li><b>Colour:</b> 16 swatches + any custom colour (picker or hex). A subcategory can use "Same as its main category". Click a category's dot to change its colour quickly.</li>
+        <li>Drag onto another category to make it a subcategory; drag to the strip to make it main again; ⋯ → "Move under…" on a phone. The warning and Undo stay.</li>
+      </ul>
+
+      <h2>3. Add expense: keyboard first, compact</h2>
+      <p>Order: Amount + Include GST → Description → Category (+ subcategory) → Payment type → Change received → Pay with more than one → Record as combination → Date &amp; time → More. Every existing option is kept:</p>
+      <table>
+        <tr><th>Today's option</th><th>New place</th></tr>
+        <tr><td>Include GST + GST amount</td><td>Chip beside Amount (Alt+G), GST amount opens inline</td></tr>
+        <tr><td>Petrol: also log fuel, vehicle, litres, odometer, bunk</td><td>Appears under Category when it is Petrol/Fuel</td></tr>
+        <tr><td>Change received + came back by</td><td>Row (Alt+R)</td></tr>
+        <tr><td>Pay with more than one method (lines with change)</td><td>Row (Alt+M), Alt+L adds a line, the 2nd line fills the balance</td></tr>
+        <tr><td>Record as combination, payer split, your share / paid, 7 quick buttons, summary</td><td>Row (Alt+C), Alt+A adds a payer; all quick buttons and the summary kept</td></tr>
+        <tr><td>Date, time</td><td>Date (T = today, Y = yesterday) and time</td></tr>
+        <tr><td>Under parent expense, Voluntary, Unlogged, receipt + photos, notes</td><td>"More" row (Alt+O)</td></tr>
+      </table>
+      <p>Personal expense: the same form in the pop-up, widened from 448 px to about 660 px. It keeps Done by / Done to and "Also record as normal expense", and gains "Pay with more than one method" <span class="tag">DB</span> (personal expenses need payment lines like normal ones). Combination stays normal-only.</p>
+
+      <h2>4. Keyboard map</h2>
+      <div id="planKeys"></div>
+
+      <h2>5. Bulk add</h2>
+      <ul>
+        <li>Same columns as today (type, date, description, category, amount, method) but every cell works from the keyboard: Enter → next cell, a new row is added at the end, Ctrl+D copies the cell above, E / P / I sets the type.</li>
+        <li>Four views at the top: <b>Expense</b>, <b>Personal</b>, <b>Income</b> (only that type, no Type column) and <b>All in one</b> (all three mixed in one sheet, with a Type column; pick what new rows are). All views save together.</li>
+        <li>Income rows have their own <b>Tally</b> column, default <b>Tally current expenses</b> (or Tally for future / Standalone), and the footer shows how much will be tallied.</li>
+        <li>The crowded "Options" column becomes a drawer under the row (Space on ⋯): time, unlogged, change received (expense); done by, done to, add to main (personal); don't carry to next day (income). The button shows how many options are set.</li>
+        <li>New rows copy the date and method of the row above. Subcategories are searchable in the category cell. Rows with a problem get a red number. Totals and Save all stay at the bottom (Ctrl+Enter).</li>
+        <li>Phone: each row becomes a small card.</li>
+      </ul>
+
+      <h2>6. Income close-out <span class="tag">DB</span></h2>
+      <p>Words: expense "Settled", income "Closed". Period Off / 30 / 60 / 90 days → closes by itself as "Unaccounted"; reopen to tally. Additive nullable columns on <code>incomes</code>; the register is untouched unless you choose "add an adjustment".</p>
+
+      <h2>Order of work</h2>
+      <ol>
+        <li>Settings tabs, category tree, category dialog and colours (no DB)</li>
+        <li>Shared keyboard dropdown + compact Add expense + personal pop-up (personal payment lines need one additive migration)</li>
+        <li>Bulk add sheet (no DB)</li>
+        <li>Income close-out (one additive migration)</li>
+      </ol>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ======================= helpers ======================= */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = v => Number(String(v ?? '').replace(/,/g,'')) || 0;
+const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN', {maximumFractionDigits:2});
+const visible = el => el.offsetParent !== null && !el.disabled;
+function toast(msg, undo){
+  $$('.toast').forEach(t => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button>Undo</button>' : ''}`;
+  if (undo) t.querySelector('button').onclick = () => { undo(); t.remove(); };
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 5000);
+}
+function modal(title, body, foot, wide){
+  const s = document.createElement('div');
+  s.className = 'scrim';
+  s.innerHTML = `<div class="modal" ${wide?'style="max-width:560px"':''}><div class="mh"><h3>${title}</h3><button class="x" data-close>×</button></div><div class="mb">${body}</div>${foot?`<div class="mf">${foot}</div>`:''}</div>`;
+  s.addEventListener('mousedown', e => { if (e.target === s) s.remove(); });
+  s.addEventListener('click', e => { if (e.target.closest('[data-close]')) s.remove(); });
+  s.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.target.closest('.ss-pop')) { e.stopPropagation(); s.remove(); } });
+  document.body.appendChild(s);
+  return s;
+}
+const currentScreen = () => { const s = $('#screenSeg .on').dataset.s; return s === 'personal' ? 'expense' : s; };
+
+/* ======================= data ======================= */
+const PALETTE = ['#ef4444','#f97316','#f59e0b','#eab308','#84cc16','#22c55e','#10b981','#14b8a6','#06b6d4','#0ea5e9','#3b82f6','#6366f1','#8b5cf6','#a855f7','#ec4899','#64748b'];
+let uid = 100;
+const cats = {
+  normal: [
+    {id:1,name:'Bills',color:'#64748b',used:6},
+    {id:2,name:'College',color:'#8b5cf6',used:7},
+    {id:3,name:'Xerox',color:'#8b5cf6',used:4,parent:2},
+    {id:4,name:'Debt Repayment',color:'#6366f1',used:4},
+    {id:5,name:'Doctor Consultation',color:'#3b82f6',used:2},
+    {id:6,name:'Entertainment',color:'#3b82f6',used:0},
+    {id:7,name:'Food',color:'#f97316',used:9},
+    {id:8,name:'Health',color:'#10b981',used:1},
+    {id:9,name:'Loan / Lending',color:'#6366f1',used:7},
+    {id:10,name:'Me',color:'#3b82f6',used:3,locked:true},
+    {id:11,name:'Other',color:'#94a3b8',used:5},
+    {id:12,name:'Personal',color:'#3b82f6',used:5},
+    {id:13,name:'Petrol',color:'#ef4444',used:8},
+    {id:14,name:'Shopping',color:'#ec4899',used:1},
+    {id:15,name:'Snacks',color:'#eab308',used:108},
+    {id:16,name:'Sweets',color:'#22c55e',used:1},
+    {id:17,name:'Travel',color:'#06b6d4',used:2},
+    {id:18,name:'Voluntary',color:'#f472b6',used:1,locked:true},
+    {id:19,name:'Archived / Historical',color:'#cbd5e1',used:2,archived:true},
+  ],
+  personal: [
+    {id:51,name:'Family',color:'#f97316',used:3},
+    {id:52,name:'Me',color:'#3b82f6',used:0,locked:true},
+    {id:53,name:'Personal',color:'#6366f1',used:2},
+    {id:54,name:'Shopping',color:'#ec4899',used:0},
+    {id:55,name:'Tour',color:'#06b6d4',used:0},
+    {id:56,name:'Weekend Snacks',color:'#eab308',used:0},
+  ],
+};
+const PAY = ['Cash','UPI','Card','Net banking','Other','Split'];
+const PAY_REAL = PAY.filter(p => p !== 'Split');
+const FRIENDS = ['Sandeep','Dharaneesh J','Other'];
+const PEOPLE = ['Me','Father','Mother','Abba','Family (all)','Other'];
+const PARENTS = ['Note and pen for college(270) · ₹280','Trip to Ooty · ₹2,400'];
+const VEHICLES = ['TVS Pep+ (scooty)'];
+const INCOME_SOURCES = ['Dad','Mom','Salary','Friend paid back','Other'];
+
+/* ======================= demo switches ======================= */
+$('#screenSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#screenSeg button').forEach(x => x.classList.toggle('on', x === b));
+  const scr = b.dataset.s === 'personal' ? 'expense' : b.dataset.s;
+  ['settings','expense','bulk','income','plan'].forEach(s => $('#s-'+s).classList.toggle('hidden', s !== scr));
+  if (scr === 'expense') { const k = b.dataset.s === 'personal' ? 'personal' : 'normal'; if (fx.kind !== k) $(`#kindSeg [data-k="${k}"]`).click(); setTimeout(() => $('#fAmount')?.focus(), 30); }
+};
+$('#deviceSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#deviceSeg button').forEach(x => x.classList.toggle('on', x === b));
+  $('#frame').classList.toggle('phone', b.dataset.d === 'phone');
+  $('#set').dataset.view = b.dataset.d === 'phone' ? 'list' : 'detail';
+};
+
+/* ======================= smart select (Enter opens the list) ======================= */
+function smartSelect(host, opts, {value='', placeholder='Choose…', onPick, small}={}){
+  host.classList.add('ss'); if (small) host.classList.add('sm');
+  host.innerHTML = `<button type="button" class="ss-btn"><span class="v"></span><span class="k">Enter</span></button>`;
+  const btn = host.firstChild;
+  let val = value, pop = null, act = 0, filtered = [];
+  const label = () => { const o = opts.find(o => o.v === val); return o ? (o.parentLabel ? `${o.parentLabel} → ${o.label}` : o.label) : ''; };
+  const paint = () => { const l = label(); btn.querySelector('.v').innerHTML = l ? esc(l) : `<span class="ph">${esc(placeholder)}</span>`; };
+  const hl = (s, q) => { if (!q) return esc(s); const i = s.toLowerCase().indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0,i)) + '<mark>' + esc(s.slice(i,i+q.length)) + '</mark>' + esc(s.slice(i+q.length)); };
+  const close = (refocus=true) => { if (!pop) return; pop.remove(); pop = null; if (refocus) btn.focus(); };
+  const pick = o => { val = o.v; paint(); close(false); btn.focus(); if (onPick && onPick(o) === false) return; focusNext(btn); };
+  const draw = q => {
+    q = q.trim().toLowerCase();
+    filtered = opts.filter(o => !q || o.label.toLowerCase().includes(q) || (o.parentLabel||'').toLowerCase().includes(q));
+    act = Math.max(0, Math.min(act, filtered.length - 1));
+    pop.querySelector('.ss-list').innerHTML = filtered.length ? filtered.map((o,i) =>
+      `<div class="ss-opt ${o.sub?'sub':''} ${i===act?'act':''} ${o.v===val?'sel':''}" data-i="${i}">${o.dot?`<span class="dot" style="background:${o.dot}"></span>`:''}<span>${hl(o.label,q)}</span>${o.sub&&q?`<span class="par">in ${esc(o.parentLabel)}</span>`:''}</div>`).join('')
+      : `<div class="ss-empty">Nothing matches "${esc(q)}"</div>`;
+    pop.querySelector('.ss-opt.act')?.scrollIntoView({block:'nearest'});
+  };
+  const open = (firstChar='') => {
+    if (pop) return;
+    $$('.ss-pop').forEach(p => p.remove());
+    pop = document.createElement('div');
+    pop.className = 'ss-pop';
+    pop.innerHTML = `<input placeholder="Type to search…"><div class="ss-list"></div><div class="ss-foot"><span>↑↓ move</span><span>Enter pick</span><span>Esc close</span></div>`;
+    host.appendChild(pop);
+    act = Math.max(0, opts.findIndex(o => o.v === val));
+    const inp = pop.querySelector('input');
+    inp.value = firstChar; if (firstChar) act = 0;
+    draw(firstChar);
+    inp.focus();
+    inp.oninput = () => { act = 0; draw(inp.value); };
+    inp.onkeydown = e => {
+      e.stopPropagation();
+      if (e.key === 'ArrowDown') { e.preventDefault(); act = Math.min(act+1, filtered.length-1); draw(inp.value); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); act = Math.max(act-1, 0); draw(inp.value); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (filtered[act]) pick(filtered[act]); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Tab') close(false);
+    };
+    pop.querySelector('.ss-list').onmousedown = e => { const el = e.target.closest('.ss-opt'); if (el) { e.preventDefault(); pick(filtered[+el.dataset.i]); } };
+  };
+  btn.onclick = () => pop ? close() : open();
+  btn.onkeydown = e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); }
+    else if (e.key.length === 1 && /\S/.test(e.key) && e.key !== '?') { e.preventDefault(); open(e.key); }   // start typing = open with that letter
+  };
+  document.addEventListener('mousedown', e => { if (pop && !host.contains(e.target)) close(false); });
+  paint();
+  return { get value(){ return val; }, set value(v){ val = v; paint(); }, focus(){ btn.focus(); } };
+}
+function focusables(scope){ return $$('[data-nav], .ss-btn', scope).filter(visible); }
+function focusNext(el, dir=1){
+  const scope = el.closest('[data-navscope]') || el.closest('form') || document;
+  const f = focusables(scope);
+  const me = f.includes(el) ? el : f.find(x => x.contains(el));
+  const n = f[f.indexOf(me) + dir];
+  if (n) { n.focus(); if (n.select && n.type !== 'date' && n.type !== 'time') n.select?.(); return true; }
+  return false;
+}
+const catOptions = kind => {
+  const L = cats[kind].filter(c => !c.archived);
+  const out = [];
+  L.filter(c => !c.parent).sort((a,b)=>a.name.localeCompare(b.name)).forEach(m => {
+    out.push({v:String(m.id), label:m.name, dot:m.color});
+    L.filter(k => k.parent === m.id).sort((a,b)=>a.name.localeCompare(b.name)).forEach(k => out.push({v:String(k.id), label:k.name, sub:true, parentLabel:m.name, dot:k.color}));
+  });
+  return out;
+};
+const simpleOpts = arr => arr.map(x => ({v:x, label:x}));
+
+/* ======================= SETTINGS ======================= */
+const ui = {tab:'categories', kind:'normal', q:'', open:new Set([2])};
+let lastUndo = null;
+const list = () => cats[ui.kind];
+const byId = id => list().find(c => c.id === id);
+const kids = id => list().filter(c => c.parent === id && !c.archived).sort((a,b)=>a.name.localeCompare(b.name));
+
+const NAV = [
+  ['Account', [['profile','👤','Profile','Name, photo'],['security','🔐','Password & security','Password, security questions'],['users','👥','Users & roles','Admin only']]],
+  ['Money', [['categories','🗂','Expense categories','Normal and personal, subcategories'],['income','💰','Income','Categories, close-out period'],['payments','💳','Payments & wallets','Payment types, wallet balances'],['classes','🏷','Classifications','Expense classification types']]],
+  ['App', [['dashboard','📊','Dashboard','Cards shown, statement deletion'],['reminders','⏰','Reminders','Sleep & wake'],['lists','🍔','Other lists','Food mapping, food & activity']]],
+  ['Data', [['backup','⬇️','Backup & export','JSON backup, CSV'],['tools','🛠','Tools','Fix old entries, resync, Cloudinary']]],
+];
+function renderNav(){
+  $('#setNav').innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div><div class="blk">${items.map(([k,ic,t,d]) =>
+    `<a data-tab="${k}" class="${ui.tab===k?'on':''}"><span class="ic">${ic}</span><span><span>${t}</span><span class="desc">${d}</span></span><span class="chev">›</span></a>`).join('')}</div>`).join('');
+}
+$('#setNav').onclick = e => {
+  const a = e.target.closest('a[data-tab]'); if (!a) return;
+  ui.tab = a.dataset.tab; $('#set').dataset.view = 'detail'; renderNav(); renderMain();
+};
+const backBtn = () => `<button class="btn ghost sm back" style="padding-left:0;color:var(--mute);align-self:flex-start" onclick="document.getElementById('set').dataset.view='list'">← Settings</button>`;
+const simple = (title, desc, body) => `${backBtn()}<section class="card"><div class="card-h"><div><h2>${title}</h2><p>${desc}</p></div></div><div class="card-b">${body}</div></section>`;
+const sw = (t, s, on) => `<div class="toggle"><div class="t"><b>${t}</b><span>${s}</span></div><input type="checkbox" class="sw" ${on?'checked':''}></div>`;
+
+function renderMain(){
+  const T = {
+    profile: () => simple('Profile','Your name and photo.', `<div class="grid2"><div><label class="lbl">Name</label><input class="inp" value="Aanirudh"></div><div><label class="lbl">Photo</label><button class="btn">Change photo</button></div></div><div style="margin-top:14px"><button class="btn dark">Save profile</button></div>`),
+    security: () => simple('Password & security','Change your password and your security answers.', `<div class="grid2"><div><label class="lbl">Current password</label><input class="inp" type="password"></div><div><label class="lbl">New password</label><input class="inp" type="password"></div></div><div style="margin-top:14px"><button class="btn dark">Update password</button></div>`),
+    users: () => simple('Users & roles','Add users and set what each role can do.', `<p class="hint">Today's users table and role permissions, moved here unchanged.</p>`),
+    income: renderIncomeSettings,
+    payments: () => simple('Payments & wallets','Payment types and opening wallet balances.', `<div class="chips">${PAY.map(p=>`<span class="chip">${p}</span>`).join('')}<span class="chip add">+ Add type</span></div><p class="hint" style="margin-top:12px">Wallet balances form moves here unchanged.</p>`),
+    classes: () => simple('Classifications','One list (today it appears twice on the page).', `<div class="chips"><span class="chip">Need</span><span class="chip">Want</span><span class="chip">Investment</span><span class="chip add">+ Add</span></div>`),
+    dashboard: () => simple('Dashboard','Choose what the finance dashboard shows.', ['Wallet balances','Total expense card','Current balance card','Expense by payment type','Expense by category','Friend overview'].map((t,i)=>sw(t,'Finance dashboard card', i<5)).join('') + sw('Show personal expenses in main dashboard','Off: personal & family expenses stay out of dashboard totals.', false) + sw('Allow statement deletion','Off: delete buttons are hidden on statements.', true)),
+    reminders: () => simple('Reminders','Sleep & wake reminders.', sw('Sleep reminder','Remind me to log sleep at 23:00', true) + sw('Wake reminder','Remind me to log wake time', true)),
+    lists: () => simple('Other lists','Food expense mapping, food/snack categories and activity categories.', `<p class="hint">These three blocks move here unchanged.</p>`),
+    backup: () => simple('Backup & export','Download your data.', `<div class="row" style="flex-wrap:wrap"><button class="btn dark">⬇ Download JSON backup</button>${['Expenses','Income','Petrol','Friends','Notes','Trips'].map(x=>`<button class="btn sm">${x} CSV</button>`).join('')}</div>`),
+    tools: () => simple('Tools','One-off maintenance.', `<div class="note ok"><b>↩ Fix old entries</b>: convert old "change"/"returned money" incomes. <a style="color:inherit;font-weight:700">Open →</a></div><div class="row" style="flex-wrap:wrap;margin-top:10px"><button class="btn" disabled>✓ Friends resynced</button><button class="btn">⚡ Test Cloudinary upload</button></div>`),
+    categories: renderCategories,
+  };
+  $('#setMain').innerHTML = (T[ui.tab] || T.profile)();
+  if (ui.tab === 'categories') bindCategories();
+  if (ui.tab === 'income') {
+    smartSelect($('[data-ss=period]'), [['off','Off'],['30','30 days (1 month)'],['60','60 days (2 months)'],['90','90 days (3 months)']].map(([v,l])=>({v,label:l})), {value:'60'});
+    smartSelect($('[data-ss=periodAction]'), [{v:'auto-unacc',label:'Close automatically as "Unaccounted" (reopen to tally)'},{v:'list',label:'Show in a list, I close each one'},{v:'auto-kept',label:'Close automatically as "Kept"'}], {value:'auto-unacc'});
+  }
+}
+function renderIncomeSettings(){
+  return `${backBtn()}
+  <section class="card"><div class="card-h"><div><h2>Close-out of income</h2><p>Income not fully matched to expenses after this period closes by itself as "Unaccounted". Reopen it any time to tally more.</p></div><span class="pill pri">new</span></div>
+  <div class="card-b" style="display:flex;flex-direction:column;gap:12px">
+    <div class="grid2"><div><label class="lbl">Close income after</label><div data-ss="period"></div><p class="hint">Counted from the income date.</p></div><div><label class="lbl">When the period ends</label><div data-ss="periodAction"></div></div></div>
+    <div class="note">Closing never changes the Daily Cash Register on its own. Only "Unaccounted" can be linked to (or create) a register adjustment.</div>
+    <div><button class="btn dark">Save</button></div>
+  </div></section>
+  <section class="card"><div class="card-h"><div><h2>Money received categories</h2><p>Same tree, dialog and colours as expense categories.</p></div></div>
+  <div class="card-b"><div class="chips"><span class="chip">Pocket money</span><span class="chip">Salary</span><span class="chip">Friend paid back</span><span class="chip add">+ New category</span></div></div></section>`;
+}
+
+function renderCategories(){
+  const L = list();
+  const q = ui.q.trim().toLowerCase();
+  const mains = L.filter(c => !c.parent && !c.archived).sort((a,b)=>a.name.localeCompare(b.name));
+  const match = c => !q || c.name.toLowerCase().includes(q);
+  const shown = mains.filter(m => match(m) || kids(m.id).some(match));
+  const archived = L.filter(c => c.archived);
+  const subsN = L.filter(c=>c.parent&&!c.archived).length;
+  return `${backBtn()}
+  <section class="card">
+    <div class="card-h">
+      <div><h2>Expense categories</h2><p>Drag a category onto another to make it a subcategory, or use ⋯ → Move under…</p></div>
+      <div class="segc" id="kindToggle"><button data-k="normal" class="${ui.kind==='normal'?'on':''}">Normal</button><button data-k="personal" class="${ui.kind==='personal'?'on':''}">Personal</button></div>
+    </div>
+    <div class="card-b">
+      ${lastUndo ? `<div class="note warn row" style="margin-bottom:12px;justify-content:space-between"><span>${esc(lastUndo.msg)}</span><button class="btn sm" id="undoMove">Undo this move</button></div>` : ''}
+      <div class="cat-tools">
+        <div class="search"><input class="inp" id="catSearch" placeholder="Search categories and subcategories" value="${esc(ui.q)}"></div>
+        <button class="btn pri" id="newMain">+ New category</button>
+      </div>
+      <div class="legend"><span>${mains.length} main · ${subsN} sub</span><span>● click a dot to change its colour</span><span>⋮⋮ drag (computer)</span><span>🔒 can't be moved</span></div>
+      <div class="mainzone hidden" id="mainZone" style="margin-top:12px">⬆ Drop here to make it a main category</div>
+      <div class="tree" id="tree">${shown.map(m => groupHtml(m, q)).join('') || '<p class="hint">No category matches.</p>'}</div>
+      ${archived.length ? `<details class="arch"><summary>Archived (${archived.length})</summary><div class="tree">${archived.map(a => `<div class="grpc"><div class="crow"><span class="handle lock"></span><span class="dot" style="background:${a.color}"></span><span class="nm">${esc(a.name)}</span><span class="meta">${a.used} used</span><span class="gap"></span><button class="btn sm" data-unarchive="${a.id}">Unarchive</button></div></div>`).join('')}</div></details>` : ''}
+    </div>
+  </section>`;
+}
+function groupHtml(m, q){
+  const ks = kids(m.id);
+  const isOpen = ui.open.has(m.id) || (q && ks.some(k => k.name.toLowerCase().includes(q)));
+  const used = m.used + ks.reduce((s,k)=>s+k.used,0);
+  return `<div class="grpc" data-drop="${m.id}">
+    <div class="crow" ${m.locked?'':`draggable="true"`} data-drag="${m.id}">
+      <span class="handle ${m.locked?'lock':''}" title="${m.locked?'Protected category':'Drag'}">${m.locked?'🔒':'⋮⋮'}</span>
+      <button class="exp ${ks.length?'':'none'}" data-toggle="${m.id}">${isOpen?'▾':'▸'}</button>
+      <button class="dotbtn" data-color="${m.id}" title="Change colour"><span class="dot" style="background:${m.color}"></span></button>
+      <span class="nm">${esc(m.name)}</span>
+      ${ks.length?`<span class="pill">${ks.length} sub</span>`:''}
+      <span class="meta">${used} used${ks.length?` <span class="tot">(incl. subs)</span>`:''}</span>
+      <span class="gap"></span>
+      ${m.locked ? '' : `<button class="btn sm ghost plus-sub" data-addsub="${m.id}" title="Add a subcategory under ${esc(m.name)}">+ Sub</button>`}
+      <button class="more" data-menu="${m.id}" aria-label="Actions for ${esc(m.name)}">⋯</button>
+    </div>
+    ${isOpen ? `<div class="subs">
+      ${ks.map(k => `<div class="crow" draggable="true" data-drag="${k.id}">
+        <span class="handle">⋮⋮</span><span class="tw">↳</span>
+        <button class="dotbtn" data-color="${k.id}" title="Change colour"><span class="dot" style="background:${k.color}"></span></button>
+        <span class="nm">${esc(k.name)}</span><span class="meta">${k.used} used</span><span class="gap"></span>
+        <button class="more" data-menu="${k.id}">⋯</button></div>`).join('')}
+      <div class="addsub"><button data-addsub="${m.id}">+ Add subcategory</button></div>
+    </div>` : ''}
+  </div>`;
+}
+function bindCategories(){
+  const root = $('#setMain');
+  $('#kindToggle').onclick = e => { const b = e.target.closest('button'); if (!b) return; ui.kind = b.dataset.k; ui.q=''; lastUndo=null; renderMain(); };
+  const s = $('#catSearch');
+  s.oninput = () => { ui.q = s.value; const pos = s.selectionStart; renderMain(); const n = $('#catSearch'); n.focus(); n.setSelectionRange(pos,pos); };
+  $('#newMain').onclick = () => catDialog();
+  if ($('#undoMove')) $('#undoMove').onclick = () => { lastUndo.fn(); lastUndo = null; renderMain(); toast('Move undone'); };
+  root.onclick = e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.toggle) { const id = +t.dataset.toggle; ui.open.has(id) ? ui.open.delete(id) : ui.open.add(id); renderMain(); }
+    else if (t.dataset.menu) openMenu(+t.dataset.menu, t);
+    else if (t.dataset.addsub) catDialog({parent:+t.dataset.addsub});
+    else if (t.dataset.color) colorPop(+t.dataset.color, t);
+    else if (t.dataset.unarchive) { byId(+t.dataset.unarchive).archived = false; renderMain(); }
+  };
+  /* drag & drop */
+  let dragId = null;
+  $$('[data-drag]', root).forEach(el => {
+    el.addEventListener('dragstart', e => {
+      dragId = +el.dataset.drag; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
+      const isSub = !!byId(dragId).parent;
+      setTimeout(() => { el.closest(isSub ? '.crow' : '.grpc').classList.add(isSub ? 'drag-sub' : 'dragging'); if (isSub) $('#mainZone').classList.remove('hidden'); }, 0);
+    });
+    el.addEventListener('dragend', () => { dragId = null; $$('.grpc,.crow',root).forEach(g => g.classList.remove('drop-ok','drop-no','dragging','drag-sub')); $('#mainZone')?.classList.add('hidden'); });
+  });
+  $$('[data-drop]', root).forEach(g => {
+    const target = +g.dataset.drop;
+    g.addEventListener('dragover', e => {
+      if (dragId == null) return;
+      const why = whyCantMove(dragId, target);
+      g.classList.toggle('drop-ok', !why); g.classList.toggle('drop-no', !!why);
+      if (!why) e.preventDefault();
+    });
+    g.addEventListener('dragleave', e => { if (!g.contains(e.relatedTarget)) g.classList.remove('drop-ok','drop-no'); });
+    g.addEventListener('drop', e => { e.preventDefault(); g.classList.remove('drop-ok'); const id = dragId; dragId = null; confirmMove(id, target); });
+  });
+  const z = $('#mainZone');
+  z.addEventListener('dragover', e => { if (dragId != null && byId(dragId).parent) { e.preventDefault(); z.classList.add('over'); } });
+  z.addEventListener('dragleave', () => z.classList.remove('over'));
+  z.addEventListener('drop', e => { e.preventDefault(); z.classList.remove('over'); const id = dragId; dragId = null; confirmMove(id, null); });
+}
+function whyCantMove(id, target){
+  const c = byId(id), t = target == null ? null : byId(target);
+  if (c.locked) return 'Protected';
+  if (t && t.locked) return `${t.name} can't have subcategories`;
+  if (t && t.id === c.id) return 'Same category';
+  if (t && c.parent === t.id) return 'Already under it';
+  if (t && t.parent) return 'Only one level';
+  return '';
+}
+
+/* ---- category dialog: add main, add sub, edit ---- */
+function swatches(selected, sameAs){
+  return `${sameAs ? `<div style="margin-bottom:10px"><button type="button" class="sw-same ${selected==='same'?'on':''}" data-c="same"><span class="dot" style="background:${sameAs.color};width:20px;height:20px"></span>Same as ${esc(sameAs.name)}</button></div>` : ''}
+    <div class="sws">${PALETTE.map(c => `<button type="button" class="sw-c ${c===selected?'on':''}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`;
+}
+function catDialog({parent=null, editId=null}={}){
+  const editing = editId ? byId(editId) : null;
+  let par = editing ? (editing.parent || null) : parent;
+  let color = editing ? editing.color : (par ? 'same' : PALETTE[11]);
+  const kindLabel = ui.kind === 'personal' ? 'personal' : 'normal';
+  const mains = () => list().filter(c => !c.parent && !c.archived && !c.locked && (!editing || c.id !== editing.id)).sort((a,b)=>a.name.localeCompare(b.name));
+  const title = editing ? `Edit ${esc(editing.name)}` : (par ? 'New subcategory' : 'New category');
+  const s = modal(title, `
+    <div><label class="lbl">Name</label><input class="inp" id="cdName" value="${esc(editing?.name || '')}" placeholder="${par ? 'e.g. Lab fees' : 'e.g. Groceries'}" autocomplete="off"><div class="err hidden" id="cdErr"></div></div>
+    ${editing ? (editing.parent ? `<p class="hint" style="margin:0">Under <b>${esc(byId(editing.parent).name)}</b>. To change that, use ⋯ → Move under…</p>` : '') : `
+    <div><label class="lbl">Where</label>
+      <div class="segc" id="cdWhere"><button type="button" data-w="main" class="${par?'':'on'}">Main category</button><button type="button" data-w="sub" class="${par?'on':''}">Under a category</button></div>
+      <div id="cdParWrap" class="${par?'':'hidden'}" style="margin-top:8px"><div id="cdPar"></div></div>
+    </div>`}
+    <div><label class="lbl">Colour</label><div id="cdSw"></div>
+      <div class="custom-c"><span class="hint" style="margin:0">Custom</span><input type="color" id="cdPick" value="${color==='same'?'#6366f1':color}"><input class="inp sm" id="cdHex" value="${color==='same'?'':color}" placeholder="#hex"></div>
+    </div>
+    <div><label class="lbl">Shows as</label><div class="preview" id="cdPrev"></div></div>
+    <p class="hint" style="margin:0">${kindLabel === 'personal' ? 'Personal' : 'Normal'} expense categories · <kbd>Enter</kbd> save · <kbd>Esc</kbd> cancel</p>`,
+    `<button class="btn" data-close>Cancel</button>${editing ? '' : '<button class="btn" id="cdMore">Save &amp; add another</button>'}<button class="btn pri" id="cdOk">${editing ? 'Save' : 'Add'}</button>`);
+  const realColor = () => color === 'same' ? (par ? byId(par).color : PALETTE[11]) : color;
+  const paintSw = () => {
+    $('#cdSw', s).innerHTML = swatches(color, par ? byId(par) : null);
+    const prev = $('#cdPrev', s), n = $('#cdName', s).value.trim() || (par ? 'Subcategory' : 'Category');
+    prev.innerHTML = `<span class="dot" style="background:${realColor()};width:13px;height:13px"></span>${par ? `<span class="par">${esc(byId(par).name)} →</span>` : ''}${esc(n)}`;
+  };
+  if (!editing) {
+    const parSS = smartSelect($('#cdPar', s), mains().map(m => ({v:String(m.id), label:m.name, dot:m.color})), {value: par ? String(par) : '', placeholder:'Pick its main category', onPick: o => { par = +o.v; paintSw(); return false; }});
+    $('#cdWhere', s).onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      $$('#cdWhere button', s).forEach(x => x.classList.toggle('on', x === b));
+      const sub = b.dataset.w === 'sub';
+      $('#cdParWrap', s).classList.toggle('hidden', !sub);
+      if (!sub) { par = null; if (color === 'same') color = PALETTE[11]; }
+      else { par = +parSS.value || null; if (!par) setTimeout(() => parSS.focus()); }
+      paintSw();
+    };
+  }
+  $('#cdSw', s).onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; color = b.dataset.c; if (color !== 'same') { $('#cdPick', s).value = color; $('#cdHex', s).value = color; } paintSw(); };
+  $('#cdPick', s).oninput = e => { color = e.target.value; $('#cdHex', s).value = color; paintSw(); };
+  $('#cdHex', s).oninput = e => { const v = e.target.value.trim(); if (/^#[0-9a-f]{6}$/i.test(v)) { color = v; $('#cdPick', s).value = v; paintSw(); } };
+  $('#cdName', s).oninput = () => { $('#cdErr', s).classList.add('hidden'); paintSw(); };
+  const save = again => {
+    const name = $('#cdName', s).value.trim(), err = $('#cdErr', s);
+    const fail = m => { err.textContent = m; err.classList.remove('hidden'); $('#cdName', s).focus(); };
+    if (!name) return fail('Type a name.');
+    if (!editing && $('#cdWhere button.on', s)?.dataset.w === 'sub' && !par) return fail('Pick its main category.');
+    const clash = list().find(c => c !== editing && !c.archived && (c.parent || null) === par && c.name.toLowerCase() === name.toLowerCase());
+    if (clash) return fail(`"${name}" already exists ${par ? 'under ' + byId(par).name : 'as a main category'}.`);
+    if (editing) { editing.name = name; editing.color = realColor(); s.remove(); renderMain(); toast(`Saved ${name}`); return; }
+    list().push({id:++uid, name, color:realColor(), used:0, parent:par || undefined});
+    if (par) ui.open.add(par);
+    renderMain();
+    toast(par ? `Added ${byId(par).name} → ${name}` : `Added ${name}`);
+    if (again) { $('#cdName', s).value = ''; $('#cdName', s).focus(); paintSw(); } else s.remove();
+  };
+  $('#cdOk', s).onclick = () => save(false);
+  if ($('#cdMore', s)) $('#cdMore', s).onclick = () => save(true);
+  s.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(e.ctrlKey || e.shiftKey); } });
+  paintSw();
+  setTimeout(() => $('#cdName', s).focus(), 20);
+}
+function colorPop(id, anchor){
+  closeMenu();
+  const c = byId(id);
+  const m = document.createElement('div');
+  m.className = 'menu colors';
+  m.innerHTML = `<div style="font-size:12px;font-weight:700;margin-bottom:8px">${esc(c.name)} colour</div>${swatches(c.color, c.parent ? byId(c.parent) : null)}<div style="margin-top:8px"><button data-more style="padding:6px 4px;font-size:12px;color:var(--pri)">Custom colour…</button></div>`;
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + 'px';
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.onclick = e => {
+    e.stopPropagation();
+    if (e.target.closest('[data-more]')) { closeMenu(); catDialog({editId:id}); return; }
+    const b = e.target.closest('[data-c]'); if (!b) return;
+    const old = c.color;
+    c.color = b.dataset.c === 'same' ? byId(c.parent).color : b.dataset.c;
+    closeMenu(); renderMain(); toast(`${c.name} colour changed`, () => { c.color = old; renderMain(); });
+  };
+  setTimeout(() => document.addEventListener('click', closeMenu, {once:true}), 0);
+}
+function openMenu(id, anchor){
+  closeMenu();
+  const c = byId(id), isSub = !!c.parent, hasKids = kids(id).length > 0;
+  const m = document.createElement('div');
+  m.className = 'menu';
+  const delWhy = c.used ? `${c.used} expenses` : hasKids ? 'has subcategories' : '';
+  m.innerHTML = `
+    <button data-a="edit">✏️ Edit name &amp; colour</button>
+    ${!isSub && !c.locked ? '<button data-a="addsub">➕ Add subcategory</button>' : ''}
+    <button data-a="move" ${c.locked?'disabled':''}>↪ Move under…${c.locked?'<span class="why">protected</span>':''}</button>
+    ${isSub ? '<button data-a="main">⬆ Make main category</button>' : ''}
+    <hr>
+    <button data-a="archive" ${c.locked?'disabled':''}>🗄 Archive</button>
+    <button data-a="delete" class="danger" ${delWhy?'disabled':''}>🗑 Delete${delWhy?`<span class="why">${delWhy}</span>`:''}</button>`;
+  document.body.appendChild(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + 'px';
+  m.style.left = Math.max(8, r.right - m.offsetWidth) + 'px';
+  m.onclick = e => {
+    const a = e.target.closest('button')?.dataset.a; if (!a) return;
+    closeMenu();
+    if (a === 'addsub') catDialog({parent:id});
+    if (a === 'move') movePicker(id);
+    if (a === 'main') confirmMove(id, null);
+    if (a === 'edit') catDialog({editId:id});
+    if (a === 'archive') { c.archived = true; list().filter(k=>k.parent===id).forEach(k=>k.archived=true); renderMain(); toast(`Archived ${c.name}`, () => { c.archived=false; list().filter(k=>k.parent===id).forEach(k=>k.archived=false); renderMain(); }); }
+    if (a === 'delete') { cats[ui.kind] = list().filter(k=>k.id!==id); renderMain(); toast(`Deleted ${c.name}`); }
+  };
+  setTimeout(() => document.addEventListener('click', closeMenu, {once:true}), 0);
+}
+function closeMenu(){ $$('.menu').forEach(m => m.remove()); }
+function movePicker(id){
+  const c = byId(id);
+  const targets = list().filter(t => !t.parent && !t.archived && !whyCantMove(id, t.id)).sort((a,b)=>a.name.localeCompare(b.name));
+  const s = modal(`Move "${esc(c.name)}" under…`, `
+    <p class="hint" style="margin:0">Pick its new main category. One level only.</p>
+    <div class="pick-list">
+      ${c.parent ? '<button class="main" data-t="main">⬆ Make it a main category</button>' : ''}
+      ${targets.map(t => `<button data-t="${t.id}"><span class="dot" style="background:${t.color}"></span>${esc(t.name)}<span style="margin-left:auto;font-size:11.5px;color:var(--faint)">${kids(t.id).length} sub</span></button>`).join('')}
+    </div>`);
+  s.querySelector('.pick-list').onclick = e => { const b = e.target.closest('button'); if (!b) return; s.remove(); confirmMove(id, b.dataset.t === 'main' ? null : +b.dataset.t); };
+}
+function confirmMove(id, target){
+  const c = byId(id), t = target == null ? null : byId(target);
+  const why = target == null ? (c.parent ? '' : 'Already a main category') : whyCantMove(id, target);
+  if (why) { toast(`Can't move: ${why}`); return; }
+  const ks = kids(id);
+  const s = modal(t ? `Move ${esc(c.name)} under ${esc(t.name)}?` : `Make ${esc(c.name)} a main category?`, `
+    <div class="facts"><div><b>${c.used}</b><span>expenses keep their entries</span></div><div><b>${ks.length}</b><span>subcategories come along</span></div></div>
+    <div class="note warn">${t ? `From now on ${esc(c.name)} shows as <b>${esc(t.name)} → ${esc(c.name)}</b> and its totals add up under ${esc(t.name)}.${ks.length ? ` Its subcategories (${ks.map(k=>esc(k.name)).join(', ')}) also move under ${esc(t.name)}.` : ''}` : `${esc(c.name)} gets its own totals again.`} Saved statements keep their items; only names change.</div>
+    <p class="hint" style="margin:0">You can undo this right after.</p>`,
+    `<button class="btn" data-close>Cancel</button><button class="btn warn" id="doMove">Confirm move</button>`);
+  s.querySelector('#doMove').onclick = () => {
+    const before = [c, ...ks].map(k => [k, k.parent]);
+    c.parent = target || undefined;
+    ks.forEach(k => k.parent = target || undefined);
+    if (target) ui.open.add(target);
+    lastUndo = { msg: t ? `Moved ${c.name} under ${t.name}.` : `${c.name} is now a main category.`, fn: () => before.forEach(([k,p]) => k.parent = p) };
+    s.remove(); renderMain();
+  };
+}
+
+/* ======================= KEYBOARD MAP (shared) ======================= */
+const KEYMAP = [
+  ['Moving around'],
+  ['Enter','Next field (Shift+Enter: previous)'],
+  ['Tab','Next field, as usual'],
+  ['Dropdowns (every one in the app)'],
+  ['Enter / ↓ / start typing','Open the list (typing also filters)'],
+  ['↑ ↓  then Enter','Pick, and jump to the next field'],
+  ['Esc','Close the list'],
+  ['Subcategory'],
+  ['0','None'],['1 – 9','Pick that subcategory'],['+','Add a new subcategory (type, Enter)'],['Enter / Tab','Done, go to Payment type'],['Esc','Back to Category'],
+  ['Payment type'],
+  ['1 – 6  or  ← →','Pick (6 = Split opens Pay with more than one method)'],['Enter','Next'],
+  ['Option rows'],
+  ['Alt+G','Include GST'],['Alt+R','Change received'],['Alt+M','Pay with more than one method'],['Alt+L','+ payment line'],['Alt+C','Record as combination (normal)'],['Alt+A','+ payer'],['Alt+O','More: parent, voluntary, unlogged, photos, notes'],['Space on a row','Open / close it (Enter skips it)'],
+  ['Date'],
+  ['T / Y','Today / yesterday'],
+  ['Save'],
+  ['Ctrl+Enter','Save'],['Ctrl+Shift+Enter','Save & add another'],['?','This list'],
+];
+const BULKKEYS = [
+  ['Sheet'],
+  ['Enter','Next cell; at the end of a row, the next row (new row added)'],
+  ['Shift+Enter','Previous cell'],
+  ['E / P / I','On the Type cell (All in one view): Expense, Personal, Income'],
+  ['Ctrl+D','Copy this cell from the row above'],
+  ['Alt+N','Add a row'],
+  ['Space on ⋯  or  Alt+O','Open the row\'s options (time, unlogged, change, done by/to, don\'t carry)'],
+  ['Alt+Backspace','Remove this row'],
+  ['Ctrl+Enter','Save all'],
+];
+const keysTable = rows => `<table class="keys">${rows.map(r => r.length === 1 ? `<tr class="h"><td colspan="2">${r[0]}</td></tr>` : `<tr><td>${r[0].split('  ').map(k => k.includes(' or ') || k.includes('then') ? esc(k) : `<kbd>${esc(k)}</kbd>`).join(' ')}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
+const showKeys = rows => modal('Keyboard shortcuts', keysTable(rows), '<button class="btn pri" data-close>Got it</button>', true);
+$('#planKeys').innerHTML = keysTable(KEYMAP);
+
+/* ======================= ADD EXPENSE ======================= */
+const fx = {kind:'normal', main:null, sub:'', newSubs:{normal:{}, personal:{}}, pay:'UPI', subHl:-1, catSS:null};
+const tog = (key, ic, title, sub, kb, body, cls='') => `<div class="tog ${cls}" data-tog="${key}"><button type="button" class="tog-h" data-nav><span>${ic}</span><b>${title}</b><span class="s">${sub}</span><kbd>${kb}</kbd><span class="swm"></span></button><div class="tog-b">${body}</div></div>`;
+
+function renderExpenseForm(){
+  const P = fx.kind === 'personal';
+  const wrap = $('#expWrap');
+  wrap.className = 'fwrap' + (P ? ' as-modal' : '');
+  wrap.innerHTML = `
+    ${P ? '' : `<div class="xtop row"><div><a class="btn ghost sm" style="padding-left:0;color:var(--mute)">← Back to Expenses</a><h1 class="h1">Record New Expense</h1></div><button type="button" class="btn sm" data-keys>⌨ Shortcuts <kbd>?</kbd></button></div>`}
+    <form class="card xf ${P?'is-personal':''}" id="expForm" data-navscope onsubmit="return false" autocomplete="off">
+      <div class="mhead"><h2>Add Personal Expense</h2><div class="row" style="gap:6px"><button type="button" class="btn sm ghost" data-keys>⌨ <kbd>?</kbd></button><button type="button" class="x">×</button></div></div>
+
+      <div class="xs">
+        <div class="xamt">
+          <div><div class="xl">Amount <span class="k">Enter → next</span></div><div class="amount-w"><input id="fAmount" data-nav class="inp amount" placeholder="0.00" inputmode="decimal"></div></div>
+          <button type="button" class="tchip" id="gstChip" data-nav><span class="box">✓</span>Include GST <kbd>Alt+G</kbd></button>
+        </div>
+        <div id="gstRow" class="hidden row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="xl" style="margin:0">GST amount</span><input id="fGst" data-nav class="inp sm" style="max-width:130px" placeholder="0.00" inputmode="decimal"><span class="hint" style="margin:0" id="gstTotal"></span></div>
+        <div style="margin-top:10px"><div class="xl">Description</div><input data-nav class="inp" id="fDesc" placeholder="${P ? 'e.g. Hotel with family, Spotify' : 'e.g. Surya Bakery, Lunch, Petrol…'}"></div>
+      </div>
+
+      <div class="xs">
+        <div class="xgrid">
+          <div>
+            <div class="xl">Category <span class="k">Enter or type to search</span></div>
+            <div id="fCat"></div>
+            <div class="substrip" id="subWrap">
+              <span class="tag">Sub</span>
+              <div style="flex:1;min-width:0">
+                <div class="keychips" id="fSub" tabindex="0" data-nav></div>
+                <div id="subAdd" class="row hidden" style="margin-top:6px;gap:6px;flex-wrap:wrap"><input class="inp sm" id="fSubNew" style="max-width:220px"><span class="hint" style="margin:0"><kbd>Enter</kbd> add · <kbd>Esc</kbd> cancel</span></div>
+                <div class="keyhint"><kbd>0</kbd> none · <kbd>1</kbd>–<kbd>9</kbd> pick · <kbd>+</kbd> new · <kbd>Enter</kbd> done · <kbd>Esc</kbd> back to category</div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="xl">Payment type <span class="k">1–${PAY.length} or ← → · 6 = split</span></div>
+            <div class="keychips" id="fPay" tabindex="0" data-nav></div>
+          </div>
+        </div>
+        <div class="fuel hidden" id="fuelBox">
+          <label class="checkline" style="padding:0"><input type="checkbox" data-nav checked> <span><b>⛽ Also log this fill in Petrol</b></span></label>
+          <div class="g4"><div id="fVeh"></div><input class="inp sm" data-nav placeholder="Litres *"><input class="inp sm" data-nav placeholder="Odometer km"><input class="inp sm" data-nav placeholder="Petrol bunk"></div>
+        </div>
+        <div class="xgrid personal-only" style="margin-top:10px">
+          <div><div class="xl">Done by</div><div id="fBy"></div></div>
+          <div><div class="xl">Done to <span class="k">optional</span></div><div id="fTo"></div></div>
+        </div>
+      </div>
+
+      <div class="xs">
+        ${tog('change','↩','Change received','gave ₹500, got ₹150 back','Alt+R', `
+          <div class="xgrid"><div><div class="xl">Change you got back</div><input class="inp sm" data-nav id="fChange" placeholder="0.00" inputmode="decimal"></div><div><div class="xl">Came back by</div><div id="fChangeBy"></div></div></div>
+          <p class="hint" id="chgCalc">The amount stays the real cost. You gave = amount + change. Not an income.</p>`)}
+        ${tog('split','💳','Pay with more than one method','same as payment type Split · e.g. UPI + Cash','Alt+M', `
+          <div class="line hd"><span>Amount given</span><span>Method</span><span>Change back</span><span></span></div>
+          <div class="lines" id="splitLines"></div>
+          <div class="row" style="margin-top:8px;justify-content:space-between;flex-wrap:wrap"><button type="button" class="btn sm" id="addLine">+ Payment line <kbd>Alt+L</kbd></button><span class="hint" id="splitHint" style="margin:0"></span></div>`)}
+        ${P ? '' : tog('combo','🤝','Record as combination','paid together with friends: who paid what','Alt+C', `
+          <div class="lines" id="payers"></div>
+          <div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="addPayer" style="border-style:dashed;color:var(--pri)">+ Add payer <kbd>Alt+A</kbd></button><span class="hint" style="margin:0">add as many payers as you need</span></div>
+          <div class="pcard me"><div class="pc-h"><b>You (Me)</b><span class="hint" style="margin:0">paid with the Payment type above</span></div>
+            <div class="pc-g2"><label><span>Your share (₹) <i>optional in combination</i></span><input class="inp sm" data-nav id="myShare" placeholder="0.00"></label><label><span>Amount paid by you (₹)</span><input class="inp sm" data-nav id="myPaid" placeholder="0.00"></label></div></div>
+          <div class="mini" id="quick"><button type="button" data-q="equal">Equal split</button><button type="button" data-q="mine">All mine</button><button type="button" data-q="friends">All friends</button><button type="button" data-q="ipaid">I paid all</button><button type="button" data-q="fpaid">Friends paid all</button><button type="button" data-q="own">Each paid own share</button><button type="button" data-q="combo">🤝 Combination (shares = paid)</button></div>
+          <div class="sumline" id="comboSum"></div>`, 'normal-only')}
+      </div>
+
+      <div class="xs">
+        <div class="xgrid" style="grid-template-columns:1.3fr 1fr">
+          <div><div class="xl">Date <span class="k"><kbd>T</kbd> today · <kbd>Y</kbd> yesterday</span></div><input type="date" data-nav class="inp" id="fDate" value="2026-12-11"></div>
+          <div><div class="xl">Time</div><input type="time" data-nav class="inp" value="07:23"></div>
+        </div>
+      </div>
+
+      <div class="xs">
+        ${tog('more','⋯','More','under parent · voluntary · unlogged · photos · notes'.replace('under parent · voluntary · unlogged · ', P ? 'also record as normal · ' : 'under parent · voluntary · unlogged · '),'Alt+O', `
+          <div class="xgrid">
+            <div class="normal-only"><div class="xl">Under parent expense <span class="k">optional</span></div><div id="fParent"></div></div>
+            <div><div class="xl">Photos</div><button type="button" class="btn" data-nav style="width:100%;justify-content:center">📎 Add receipt / photos</button></div>
+          </div>
+          <div class="normal-only" style="margin-top:6px">
+            <label class="checkline"><input type="checkbox" data-nav><span>Voluntary spend<small>saved separately from expense totals and statements</small></span></label>
+            <label class="checkline"><input type="checkbox" data-nav><span>Unlogged (forgotten long ago)<small>own Unlogged list, left out of the Daily Cash Register</small></span></label>
+          </div>
+          <div class="personal-only" style="margin-top:6px">
+            <label class="checkline"><input type="checkbox" data-nav><span>Also record as normal expense<small>creates a linked entry in your regular expenses</small></span></label>
+          </div>
+          <div style="margin-top:6px"><div class="xl">Notes</div><textarea class="inp" data-nav rows="2" placeholder="Additional details…"></textarea></div>`)}
+      </div>
+
+      <div class="savebar">
+        <span class="keys-h"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> save · <kbd>?</kbd> all shortcuts</span>
+        ${P ? '<button type="button" class="btn">Cancel</button>' : '<button type="button" class="btn" id="saveMore">Save &amp; add another</button>'}
+        <button type="button" class="btn pri" id="saveBtn">Save expense</button>
+      </div>
+    </form>`;
+  bindExpenseForm();
+}
+
+function bindExpenseForm(){
+  const form = $('#expForm');
+  const P = fx.kind === 'personal';
+  fx.main = null; fx.sub = ''; fx.pay = 'UPI';
+  fx.catSS = smartSelect($('#fCat'), catOptions(fx.kind), {placeholder:'Choose a category', onPick: o => {
+    const c = cats[fx.kind].find(x => String(x.id) === o.v);
+    fx.main = c.parent || c.id; fx.sub = c.parent ? String(c.id) : '';
+    renderSubs(); renderFuel();
+    const m = cats[fx.kind].find(x => x.id === fx.main);
+    (m.locked ? $('#fPay') : $('#fSub')).focus();
+    return false;
+  }});
+  smartSelect($('#fChangeBy'), [{v:'',label:'Same way I paid'}, ...simpleOpts(PAY_REAL)], {small:true});
+  smartSelect($('#fVeh'), simpleOpts(VEHICLES), {value:VEHICLES[0], small:true});
+  if (P) { smartSelect($('#fBy'), simpleOpts(PEOPLE), {value:'Me'}); smartSelect($('#fTo'), simpleOpts(PEOPLE), {placeholder:'Optional'}); }
+  else smartSelect($('#fParent'), [{v:'',label:'None'}, ...simpleOpts(PARENTS)], {value:''});
+  renderSubs(); renderPay();
+
+  /* GST */
+  const gst = $('#gstChip');
+  const setGst = on => { gst.classList.toggle('on', on); $('#gstRow').classList.toggle('hidden', !on); if (on) $('#fGst').focus(); updateTotals(); };
+  gst.onclick = () => setGst(!gst.classList.contains('on'));
+  fx.toggleGst = () => setGst(!gst.classList.contains('on'));
+  ['fAmount','fGst','fChange'].forEach(id => $('#'+id)?.addEventListener('input', updateTotals));
+
+  /* option rows */
+  $$('.tog-h', form).forEach(h => h.onclick = () => toggleSec(h.parentElement.dataset.tog));
+  $('#addLine').onclick = () => addSplitLine(true);
+  if (!P) {
+    $('#addPayer').onclick = () => addPayer(true);
+    $('#quick').onclick = e => { const b = e.target.closest('[data-q]'); if (b) quickSplit(b.dataset.q); };
+    ['myShare','myPaid'].forEach(id => $('#'+id).addEventListener('input', updateCombo));
+  }
+
+  /* subcategory chips */
+  const subBox = $('#fSub');
+  subBox.onkeydown = e => {
+    if (e.ctrlKey || e.altKey) return;
+    const chips = $$('.kc', subBox);
+    const pickIdx = i => { const c = chips[i]; if (!c) return; if (c.dataset.add) { openSubAdd(); return; } fx.sub = c.dataset.sub; syncCatFromSub(); renderSubs(); };
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pickIdx(+e.key); }
+    else if (e.key === '+' || e.key === '=' ) { e.preventDefault(); openSubAdd(); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); fx.subHl = Math.max(0, Math.min(chips.length-1, (fx.subHl < 0 ? chips.findIndex(c=>c.classList.contains('on')) : fx.subHl) + (e.key==='ArrowRight'?1:-1))); renderSubs(); }
+    else if (e.key === ' ') { e.preventDefault(); if (fx.subHl >= 0) pickIdx(fx.subHl); }
+    else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); fx.catSS.focus(); }
+    else if (e.key === 'Enter') { e.preventDefault(); fx.subHl = -1; renderSubs(); $('#fPay').focus(); }
+  };
+  subBox.onblur = () => { fx.subHl = -1; $$('.kc.hl', subBox).forEach(c => c.classList.remove('hl')); };
+  subBox.onclick = e => { const c = e.target.closest('.kc'); if (!c) return; if (c.dataset.add) return openSubAdd(); fx.sub = c.dataset.sub; syncCatFromSub(); renderSubs(); subBox.focus(); };
+  const subNew = $('#fSubNew');
+  subNew.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); const n = subNew.value.trim(); if (!n) return; (fx.newSubs[fx.kind][fx.main] ||= []).push(n); fx.sub = 'new:' + n; subNew.value = ''; $('#subAdd').classList.add('hidden'); renderSubs(); $('#fPay').focus(); toast(`"${n}" will be created under ${cats[fx.kind].find(c=>c.id===fx.main).name} when you save`); }
+    if (e.key === 'Escape') { e.preventDefault(); $('#subAdd').classList.add('hidden'); subBox.focus(); }
+  };
+
+  /* payment chips */
+  const payBox = $('#fPay');
+  payBox.onkeydown = e => {
+    if (e.ctrlKey || e.altKey) return;
+    const i = PAY.indexOf(fx.pay);
+    if (/^[1-9]$/.test(e.key) && PAY[+e.key-1]) { e.preventDefault(); setPay(PAY[+e.key-1]); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); setPay(PAY[Math.min(PAY.length-1, i+1)]); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); setPay(PAY[Math.max(0, i-1)]); }
+    else if (e.key === 'Enter') { e.preventDefault(); focusNext(payBox, e.shiftKey ? -1 : 1); }
+  };
+  payBox.onclick = e => { const c = e.target.closest('.kc'); if (c) { setPay(c.dataset.pay); if (c.dataset.pay !== 'Split') payBox.focus(); } };
+
+  /* date T / Y */
+  $('#fDate').onkeydown = e => { if (e.key === 't' || e.key === 'T') { e.preventDefault(); e.target.value = '2026-12-11'; focusNext(e.target); } if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); e.target.value = '2026-12-10'; focusNext(e.target); } };
+
+  /* save */
+  $('#saveBtn').onclick = () => saveExpense(false);
+  if ($('#saveMore')) $('#saveMore').onclick = () => saveExpense(true);
+  $$('[data-keys]', $('#expWrap')).forEach(b => b.onclick = () => showKeys(KEYMAP));
+  updateTotals();
+}
+function syncCatFromSub(){ fx.catSS.value = fx.sub && !fx.sub.startsWith('new:') ? fx.sub : String(fx.main); renderFuel(); }
+function openSubAdd(){
+  const m = cats[fx.kind].find(c => c.id === fx.main);
+  $('#subAdd').classList.remove('hidden');
+  $('#fSubNew').placeholder = `New subcategory under ${m.name}`;
+  $('#fSubNew').focus();
+}
+function renderSubs(){
+  const wrap = $('#subWrap'), box = $('#fSub');
+  if (!fx.main) { wrap.classList.add('hidden'); return; }
+  wrap.classList.remove('hidden');
+  const m = cats[fx.kind].find(c => c.id === fx.main);
+  if (m.locked) { box.innerHTML = `<span class="hint" style="margin:4px 0">${esc(m.name)} has no subcategories</span>`; box.removeAttribute('data-nav'); box.tabIndex = -1; return; }
+  box.setAttribute('data-nav',''); box.tabIndex = 0;
+  const existing = cats[fx.kind].filter(k => k.parent === fx.main && !k.archived).sort((a,b)=>a.name.localeCompare(b.name));
+  const pending = fx.newSubs[fx.kind][fx.main] || [];
+  const items = [{sub:'', label:'None'}, ...existing.map(k => ({sub:String(k.id), label:k.name})), ...pending.map(n => ({sub:'new:'+n, label:n + ' · new', isNew:true}))];
+  box.innerHTML = items.map((it, i) => `<button type="button" tabindex="-1" class="kc ${it.isNew?'new':''} ${fx.sub===it.sub?'on':''} ${fx.subHl===i?'hl':''}" data-sub="${esc(it.sub)}">${i<=9?`<kbd>${i}</kbd>`:''}${esc(it.label)}</button>`).join('')
+    + `<button type="button" tabindex="-1" class="kc add ${fx.subHl===items.length?'hl':''}" data-add="1"><kbd>+</kbd>Add subcategory</button>`;
+}
+function renderPay(){
+  $('#fPay').innerHTML = PAY.map((p, i) => `<button type="button" tabindex="-1" class="kc ${fx.pay===p?'on':''}" data-pay="${p}" ${p==='Split'?'title="Opens Pay with more than one method"':''}><kbd>${i+1}</kbd>${p==='Split'?'Split ⇢':p}</button>`).join('');
+}
+function renderFuel(){
+  const c = cats[fx.kind].find(x => String(x.id) === fx.catSS.value);
+  const m = c && cats[fx.kind].find(x => x.id === (c.parent || c.id));
+  const isFuel = !!c && /petrol|fuel|diesel/i.test(c.name + ' ' + (m?.name || ''));
+  $('#fuelBox').classList.toggle('hidden', !isFuel || fx.kind === 'personal');
+}
+/* UI rule: the "Split" payment type and the "Pay with more than one method" row are one switch.
+   Picking Split turns the row on; picking another type turns it off; turning the row on picks Split;
+   turning it off goes back to the type used before Split. */
+function setPay(p){
+  if (p !== 'Split') fx.prevPay = p;
+  fx.pay = p; renderPay();
+  const row = $('#expForm [data-tog="split"]'), isOpen = row?.classList.contains('open');
+  if (p === 'Split' && !isOpen) toggleSec('split', true);
+  else if (p !== 'Split' && isOpen) toggleSec('split', false, true);
+}
+function toggleSec(key, force, quiet){
+  const el = $(`#expForm [data-tog="${key}"]`); if (!el || !visible(el)) return;
+  const open = force ?? !el.classList.contains('open');
+  el.classList.toggle('open', open);
+  if (key === 'split') {
+    if (open && fx.pay !== 'Split') { fx.prevPay = fx.pay; fx.pay = 'Split'; renderPay(); }
+    if (!open && fx.pay === 'Split') { fx.pay = fx.prevPay || 'UPI'; renderPay(); toast(`Payment type back to ${fx.pay}`); }
+  }
+  if (!open && quiet) { updateTotals(); return; }
+  if (open) {
+    if (key === 'split' && !$$('#splitLines .line').length) { addSplitLine(false, 'UPI'); addSplitLine(false, 'Cash'); }
+    if (key === 'combo' && !$$('#payers .pcard').length) addPayer(false);
+    (focusables(el.querySelector('.tog-b'))[0] || el.querySelector('.tog-h')).focus();
+  } else el.querySelector('.tog-h').focus();
+  updateTotals();
+}
+const billTotal = () => num($('#fAmount')?.value) + ($('#gstChip')?.classList.contains('on') ? num($('#fGst')?.value) : 0);
+function splitTarget(){ const hasPayers = $$('#payers .pcard').length && $('[data-tog=combo]')?.classList.contains('open'); return hasPayers ? (num($('#myPaid')?.value) || billTotal()) : billTotal(); }
+function addSplitLine(focus, method){
+  const row = document.createElement('div');
+  row.className = 'line';
+  row.innerHTML = `<input class="inp sm la" data-nav placeholder="Amount given" inputmode="decimal"><div class="lm"></div><input class="inp sm lc" data-nav placeholder="Change back" inputmode="decimal"><button type="button" class="xbtn" title="Remove">×</button>`;
+  $('#splitLines').appendChild(row);
+  smartSelect(row.querySelector('.lm'), simpleOpts(PAY_REAL), {value: method || PAY_REAL.find(p => !$$('#splitLines .lm .v').some(v => v.textContent === p)) || 'Cash', small:true});
+  const a = row.querySelector('.la');
+  a.addEventListener('input', () => {
+    a.dataset.manual = '1';
+    const lines = $$('#splitLines .line');
+    if (lines.length === 2) {
+      const other = lines.find(l => l !== row).querySelector('.la');
+      if (!other.dataset.manual) { const bal = splitTarget() - (num(a.value) - num(row.querySelector('.lc').value)); other.value = a.value !== '' && bal > 0 ? bal.toFixed(2).replace(/\.00$/,'') : ''; }
+    }
+    updateTotals();
+  });
+  row.querySelector('.lc').addEventListener('input', updateTotals);
+  row.querySelector('.xbtn').onclick = () => { if ($$('#splitLines .line').length > 1) { row.remove(); updateTotals(); } };
+  if (focus) a.focus();
+  updateTotals();
+}
+function addPayer(focus){
+  const row = document.createElement('div');
+  row.className = 'pcard payer';
+  row.innerHTML = `<div class="pc-h"><b class="pnum">Payer #1</b><button type="button" class="pc-x">× Remove</button></div>
+    <div class="pc-g"><label><span>Payer name</span><div class="pf"></div></label><label><span>Share (₹) <i>optional</i></span><input class="inp sm ps" data-nav placeholder="0.00"></label><label><span>Amount paid (₹)</span><input class="inp sm pp" data-nav placeholder="0.00"></label><label><span>Payer method</span><div class="pm"></div></label></div>`;
+  $('#payers').appendChild(row);
+  const fs = smartSelect(row.querySelector('.pf'), simpleOpts(FRIENDS), {placeholder:'Pick payer', small:true});
+  smartSelect(row.querySelector('.pm'), simpleOpts(PAY_REAL), {value:'UPI', small:true});
+  row.querySelectorAll('input').forEach(i => i.addEventListener('input', updateCombo));
+  row.querySelector('.pc-x').onclick = () => { if ($$('#payers .pcard').length > 1) { row.remove(); updateCombo(); } };
+  if (focus) fs.focus();
+  updateCombo();
+}
+function quickSplit(q){
+  const rows = $$('#payers .pcard'), total = billTotal(), n = rows.length;
+  const S = (v) => v ? (Math.round(v*100)/100).toString() : '0';
+  const set = (sel, vals) => rows.forEach((r,i) => r.querySelector(sel).value = vals(i));
+  if (q === 'equal') { const e = total/(n+1); set('.ps', () => S(e)); $('#myShare').value = S(e); }
+  if (q === 'mine') { set('.ps', () => '0'); $('#myShare').value = S(total); }
+  if (q === 'friends') { set('.ps', () => S(n ? total/n : 0)); $('#myShare').value = '0'; }
+  if (q === 'ipaid') { set('.pp', () => '0'); $('#myPaid').value = S(total); }
+  if (q === 'fpaid') { set('.pp', () => S(n ? total/n : 0)); $('#myPaid').value = '0'; }
+  if (q === 'own') { rows.forEach(r => r.querySelector('.pp').value = r.querySelector('.ps').value); $('#myPaid').value = $('#myShare').value; }
+  if (q === 'combo') { rows.forEach(r => r.querySelector('.ps').value = r.querySelector('.pp').value); $('#myShare').value = $('#myPaid').value; }
+  updateCombo();
+}
+function updateCombo(){
+  const box = $('#comboSum'); if (!box) return;
+  const rows = $$('#payers .pcard'), total = billTotal();
+  const shares = rows.reduce((s,r)=>s+num(r.querySelector('.ps').value),0) + num($('#myShare').value);
+  const paid = rows.reduce((s,r)=>s+num(r.querySelector('.pp').value),0) + num($('#myPaid').value);
+  const ok = v => Math.abs(v - total) < 0.05;
+  box.innerHTML = `<span>Bill <b>${inr(total)}</b></span><span>Shares <b class="${ok(shares)?'ok-t':'warn-t'}">${inr(shares)}</b></span><span>Paid <b class="${ok(paid)?'ok-t':'warn-t'}">${inr(paid)}</b></span><span>Your registered expense <b>${inr(num($('#myShare').value))}</b></span>`;
+  updateTotals();
+}
+function lockLastRemove(){
+  const p = $$('#payers .pcard');
+  p.forEach((r, i) => { r.querySelector('.pnum').textContent = `Payer #${i+1}`; const x = r.querySelector('.pc-x'); x.disabled = p.length === 1; x.title = p.length === 1 ? 'At least one payer. Turn off Record as combination to remove it.' : ''; });
+  const l = $$('#splitLines .line');
+  l.forEach(r => { const x = r.querySelector('.xbtn'); x.disabled = l.length === 1; x.title = l.length === 1 ? 'At least one line. Turn off the row to remove it.' : 'Remove'; });
+}
+function updateTotals(){
+  lockLastRemove();
+  const amt = num($('#fAmount')?.value), g = num($('#fGst')?.value);
+  if ($('#gstTotal')) $('#gstTotal').textContent = amt ? `Bill = ${inr(amt)} + ${inr(g)} = ${inr(amt + g)}` : '';
+  const ch = num($('#fChange')?.value);
+  if ($('#chgCalc')) $('#chgCalc').innerHTML = ch && amt ? `You gave <b>${inr(amt + ch)}</b>, cost <b>${inr(amt)}</b>, change <b>${inr(ch)}</b>. Not an income.` : 'The amount stays the real cost. You gave = amount + change. Not an income.';
+  const sh = $('#splitHint');
+  if (sh) {
+    const net = $$('#splitLines .line').reduce((s,l)=>s+num(l.querySelector('.la').value)-num(l.querySelector('.lc').value),0), t = splitTarget();
+    sh.innerHTML = $$('#splitLines .line').length ? `Breakdown <b class="${Math.abs(net-t)<0.05?'ok-t':'warn-t'}">${inr(net)}</b> of ${inr(t)}` : '';
+  }
+}
+function saveExpense(another){
+  const amt = num($('#fAmount').value), d = $('#fDesc').value.trim();
+  if (!amt) { toast('Amount is needed'); $('#fAmount').focus(); return; }
+  if (!d && fx.kind === 'normal') { toast('Description is needed'); $('#fDesc').focus(); return; }
+  if (!fx.main && fx.kind === 'personal') { toast('Pick a category'); fx.catSS.focus(); return; }
+  const m = fx.main && cats[fx.kind].find(c => c.id === fx.main);
+  const subName = fx.sub.startsWith('new:') ? fx.sub.slice(4) + ' (new)' : (fx.sub ? cats[fx.kind].find(c => String(c.id) === fx.sub).name : '');
+  toast(`Saved (demo): ${inr(amt)} · ${m ? m.name + (subName ? ' → ' + subName : '') : 'no category'} · ${fx.pay}`);
+  if (another) { $('#fAmount').value = ''; $('#fDesc').value = ''; $('#fAmount').focus(); updateTotals(); }
+}
+$('#kindSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  fx.kind = b.dataset.k;
+  $$('#kindSeg button').forEach(x => x.classList.toggle('on', x === b));
+  renderExpenseForm(); $('#fAmount').focus();
+};
+
+/* ======================= BULK ADD ======================= */
+const bk = {
+  mode:'A', newType:'E',
+  rows:[
+    {t:'E', date:'2026-12-11', desc:'Tea', cat:'15', amt:'20', pay:'Cash', o:{}},
+    {t:'E', date:'2026-12-11', desc:'Xerox notes', cat:'3', amt:'40', pay:'UPI', o:{}},
+    {t:'P', date:'2026-12-11', desc:'Weekend snacks for family', cat:'56', amt:'180', pay:'UPI', o:{by:'Me', to:'Family (all)', main:true}},
+    {t:'I', date:'2026-12-11', desc:'Pocket money', cat:'Dad', amt:'2000', pay:'UPI', o:{tally:'Tally current expenses'}},
+    {t:'I', date:'2026-12-11', desc:'Sandeep paid back for lunch', cat:'Friend paid back', amt:'120', pay:'UPI', o:{tally:'Standalone'}},
+    {t:'E', date:'2026-12-11', desc:'', cat:'', amt:'', pay:'UPI', o:{}},
+  ],
+  open:new Set(), paste:false,
+};
+const TYPES = {E:'Expense', P:'Personal', I:'Income'};
+const bkCatOpts = t => t === 'I' ? simpleOpts(INCOME_SOURCES) : [{v:'', label: t === 'P' ? 'Pick category' : '— General —'}, ...catOptions(t === 'P' ? 'personal' : 'normal')];
+const optCount = r => Object.entries(r.o).filter(([k, v]) => k !== 'tally' && v).length;
+const bkVisible = () => bk.rows.map((r, i) => [r, i]).filter(([r]) => bk.mode === 'A' || r.t === bk.mode);
+const bkShowType = () => bk.mode === 'A';
+const bkShowTally = () => bk.mode === 'A' || bk.mode === 'I';
+const bkCols = () => 8 + (bkShowType() ? 1 : 0) + (bkShowTally() ? 1 : 0);
+const rowProblem = r => (num(r.amt) > 0 || r.desc) && (!num(r.amt) ? 'amount missing' : (r.t !== 'I' && !r.desc) ? 'description missing' : (r.t === 'P' && !r.cat) ? 'category missing' : '');
+
+function renderBulk(focusKey){
+  const card = $('#bkCard');
+  card.innerHTML = `
+    <div class="bk-bar">
+      <div class="segc" id="bkMode">${[['E','💸 Expense'],['P','👪 Personal'],['I','💰 Income'],['A','🧾 All in one']].map(([k,v]) => `<button data-m="${k}" class="${bk.mode===k?'on':''}">${v}</button>`).join('')}</div>
+      ${bk.mode === 'A' ? `<span class="hint" style="margin:0">new rows as</span><div class="segc" id="bkNewType">${Object.entries(TYPES).map(([k,v]) => `<button data-t="${k}" class="${bk.newType===k?'on':''}" style="padding:5px 10px">${v}</button>`).join('')}</div>` : ''}
+      <span style="flex:1"></span>
+      <button class="btn sm" id="bkAdd">+ Row <kbd>Alt+N</kbd></button>
+      <button class="btn sm" id="bkAdd5">+ 5 rows</button>
+      <button class="btn sm" id="bkPasteBtn">📋 Paste a list</button>
+    </div>
+    <div class="${bk.paste?'':'hidden'}" id="bkPaste" style="padding:12px 14px;border-bottom:1px solid var(--line2)">
+      <p class="hint" style="margin:0 0 6px">One per line: <code>description, amount, method</code>, e.g. <code>Auto fare, 60, Cash</code>. Added as the "New rows" type.</p>
+      <textarea class="inp" id="bkPasteText" rows="3" placeholder="Auto fare, 60, Cash&#10;Groceries, 450, UPI"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn sm pri" id="bkPasteOk">Add lines</button></div>
+    </div>
+    <div class="bk-wrap" data-navscope>
+      <table class="bk">
+        <thead><tr><th>#</th>${bkShowType()?'<th>Type</th>':''}<th>Date</th><th>Description</th><th>${bk.mode==='I'?'Source':bk.mode==='A'?'Category / source':'Category'}</th><th>Amount ₹</th><th>Method</th>${bkShowTally()?'<th>Tally (income)</th>':''}<th>Options</th><th></th></tr></thead>
+        <tbody id="bkBody">${bkVisible().map(([r, i], n) => bkRowHtml(r, i, n)).join('') || `<tr><td colspan="${bkCols()}" class="hint" style="padding:16px">No ${TYPES[bk.mode] ? TYPES[bk.mode].toLowerCase() : ''} rows yet. Press <kbd>Alt+N</kbd>.</td></tr>`}</tbody>
+      </table>
+    </div>
+    ${bkShowTally() ? `<div class="tally-note">💰 <b>Income rows:</b> "Tally current expenses" (default) matches this income against your expenses that are not tallied yet, the same as the Tally option on the Income form. "Tally for future" keeps it for expenses to come; "Standalone" leaves it on its own.</div>` : ''}
+    <div class="bk-foot" id="bkFoot"></div>`;
+  bkVisible().forEach(([r, i]) => {
+    const tr = $(`#bkBody tr.data[data-i="${i}"]`);
+    if (r.t === 'I') smartSelect($('[data-f=tally]', tr), simpleOpts(['Tally current expenses','Tally for future','Standalone']), {value:r.o.tally||'Tally current expenses', small:true, onPick:o=>{r.o.tally=o.v; bkFoot();}});
+    smartSelect($('[data-f=cat]', tr), bkCatOpts(r.t), {value:r.cat, small:true, placeholder: r.t === 'I' ? 'Source' : '— General —', onPick: o => { r.cat = o.v; bkFoot(); }});
+    smartSelect($('[data-f=pay]', tr), simpleOpts(PAY), {value:r.pay, small:true, onPick: o => { r.pay = o.v; }});
+    const dr = $(`#bkBody tr.drawer[data-i="${i}"]`);
+    if (dr) {
+      if (r.t === 'P') { smartSelect($('[data-o=by]', dr), simpleOpts(PEOPLE), {value:r.o.by||'Me', small:true, onPick:o=>{r.o.by=o.v; bkFoot();}}); smartSelect($('[data-o=to]', dr), simpleOpts(PEOPLE), {value:r.o.to||'', placeholder:'Optional', small:true, onPick:o=>{r.o.to=o.v; bkFoot();}}); }
+    }
+  });
+  bindBulk();
+  bkFoot();
+  if (focusKey) {
+    const [i, f] = focusKey.split(':');
+    const el = $(`#bkBody [data-i="${i}"] [data-f="${f}"]`);
+    (el?.matches('.ss') ? el.querySelector('.ss-btn') : el)?.focus();
+  }
+}
+function bkRowHtml(r, i, pos = i){
+  const p = rowProblem(r), n = optCount(r);
+  let drawer = '';
+  if (bk.open.has(i)) {
+    const common = `<span class="f">Time <input type="time" class="inp sm" data-nav data-of="time" value="${esc(r.o.time||'')}" style="width:110px"></span>`;
+    const body = r.t === 'E' ? `${common}
+        <label class="f"><input type="checkbox" data-nav data-of="unlogged" ${r.o.unlogged?'checked':''}> Unlogged (forgotten)</label>
+        <span class="f">Change received <input class="inp sm" data-nav data-of="change" value="${esc(r.o.change||'')}" placeholder="0.00" style="width:90px"></span>`
+      : r.t === 'P' ? `${common}<span class="f">Done by <div data-o="by"></div></span><span class="f">Done to <div data-o="to"></div></span>
+        <label class="f"><input type="checkbox" data-nav data-of="main" ${r.o.main?'checked':''}> Add to main expenses</label>`
+      : `${common}<label class="f"><input type="checkbox" data-nav data-of="keep" ${r.o.keep?'checked':''}> Don't carry to next day</label>`;
+    drawer = `<tr class="drawer" data-i="${i}"><td colspan="${bkCols()}"><div class="drw">${body}</div></td></tr>`;
+  }
+  return `<tr class="data" data-i="${i}">
+    <td class="c-num ${p?'badrow':''}" title="${esc(p)}" data-pos="${pos+1}">${p?'● ':''}${pos+1}</td>
+    ${bkShowType() ? `<td class="c-t"><button type="button" class="tbtn ${r.t}" data-nav data-f="t" title="${TYPES[r.t]}: press E, P or I">${r.t}</button></td>` : ''}
+    <td class="c-date"><input type="date" class="inp sm" data-nav data-f="date" value="${esc(r.date)}"></td>
+    <td class="c-desc"><input class="inp sm" data-nav data-f="desc" value="${esc(r.desc)}" placeholder="${r.t==='I'?'Details (optional)':'Description'}"></td>
+    <td class="c-cat"><div data-f="cat"></div></td>
+    <td class="c-amt"><input class="inp sm" data-nav data-f="amt" value="${esc(r.amt)}" placeholder="0.00" inputmode="decimal"></td>
+    <td class="c-pay"><div data-f="pay"></div></td>
+    ${bkShowTally() ? `<td class="c-tally ${r.t==='I'?'':'na'}">${r.t==='I' ? '<div data-f="tally"></div>' : '<span class="hint" style="display:block;padding-top:8px;text-align:center">—</span>'}</td>` : ''}
+    <td class="c-opt"><button type="button" class="obtn ${n?'has':''}" data-nav data-f="opt" title="Options (Space)">${bk.open.has(i)?'▴':'⋯'}${n?` ${n}`:''}</button></td>
+    <td class="c-x"><button type="button" class="xbtn" data-del="${i}" title="Remove row" style="width:30px">×</button></td>
+  </tr>${drawer}`;
+}
+function bkAddRow(count=1, focus=true){
+  for (let k = 0; k < count; k++) {
+    const vis = bkVisible(), prev = (vis[vis.length - 1] || [bk.rows[bk.rows.length - 1]])[0] || {date:'2026-12-11', pay:'UPI'};
+    const t = bk.mode === 'A' ? bk.newType : bk.mode;
+    bk.rows.push({t, date:prev.date, desc:'', cat:'', amt:'', pay:prev.pay, o: t === 'I' ? {tally:'Tally current expenses'} : {}});
+  }
+  renderBulk(focus ? `${bk.rows.length - count}:desc` : null);
+}
+function bkFoot(){
+  const sum = t => bk.rows.filter(r => r.t === t).reduce((s,r)=>s+num(r.amt),0);
+  const filled = bk.rows.filter(r => num(r.amt) || r.desc).length;
+  const probs = bk.rows.filter(rowProblem).length;
+  const tallyNow = bk.rows.filter(r => r.t === 'I' && (r.o.tally || 'Tally current expenses') === 'Tally current expenses').reduce((s,r)=>s+num(r.amt),0);
+  const show = t => bk.mode === 'A' || bk.mode === t;
+  $('#bkFoot').innerHTML = `
+    ${show('E')?`<div class="t">Expenses<b>${inr(sum('E'))}</b></div>`:''}${show('P')?`<div class="t">Personal<b>${inr(sum('P'))}</b></div>`:''}${show('I')?`<div class="t">Income<b>${inr(sum('I'))}</b></div><div class="t">Tallied to current expenses<b>${inr(tallyNow)}</b></div>`:''}
+    <div class="t">Rows<b>${filled}</b></div>${probs ? `<span class="pill bad">● ${probs} to fix</span>` : '<span class="pill ok">✓ ready</span>'}
+    <span style="flex:1"></span><span class="hint" style="margin:0">empty rows are skipped</span><button class="btn pri" id="bkSave">Save all <kbd>Ctrl+Enter</kbd></button>`;
+  $('#bkSave').onclick = bkSave;
+  $$('#bkBody tr.data').forEach(tr => {
+    const r = bk.rows[+tr.dataset.i], p = rowProblem(r), c = tr.querySelector('.c-num');
+    c.classList.toggle('badrow', !!p); c.title = p; c.textContent = (p ? '● ' : '') + c.dataset.pos;
+    const ob = tr.querySelector('.obtn'), n = optCount(r); ob.classList.toggle('has', !!n); ob.textContent = (bk.open.has(+tr.dataset.i)?'▴':'⋯') + (n ? ` ${n}` : '');
+  });
+}
+function bkSave(){
+  const probs = bk.rows.map((r,i)=>[r,i]).filter(([r]) => rowProblem(r));
+  if (probs.length) { toast(`Nothing saved. Row ${probs[0][1]+1}: ${rowProblem(probs[0][0])}`); renderBulk(`${probs[0][1]}:${rowProblem(probs[0][0]).startsWith('amount')?'amt':'desc'}`); return; }
+  toast(`Saved ${bk.rows.filter(r => num(r.amt)).length} rows (demo)`);
+}
+function bindBulk(){
+  $('#bkMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; bk.mode = b.dataset.m; if (bk.mode !== 'A') bk.newType = bk.mode; renderBulk(); };
+  if ($('#bkNewType')) $('#bkNewType').onclick = e => { const b = e.target.closest('button'); if (!b) return; bk.newType = b.dataset.t; renderBulk(); };
+  $('#bkAdd').onclick = () => bkAddRow(1);
+  $('#bkAdd5').onclick = () => bkAddRow(5, false);
+  $('#bkPasteBtn').onclick = () => { bk.paste = !bk.paste; renderBulk(); if (bk.paste) $('#bkPasteText').focus(); };
+  $('#bkPasteOk').onclick = () => {
+    const lines = $('#bkPasteText').value.split('\n').map(l => l.trim()).filter(Boolean);
+    const date = (bk.rows[bk.rows.length-1] || {}).date || '2026-12-11';
+    bk.rows = bk.rows.filter(r => num(r.amt) || r.desc);
+    lines.forEach(l => { const [d, a, m] = l.split(',').map(x => (x||'').trim()); bk.rows.push({t:bk.mode === 'A' ? bk.newType : bk.mode, date, desc:d, cat:'', amt:a, pay:PAY.find(p => p.toLowerCase() === (m||'').toLowerCase()) || 'UPI', o:{}}); });
+    bk.paste = false; renderBulk(); toast(`Added ${lines.length} lines`);
+  };
+  const body = $('#bkBody');
+  body.oninput = e => {
+    const tr = e.target.closest('tr'); if (!tr) return;
+    const r = bk.rows[+tr.dataset.i], f = e.target.dataset.f, of = e.target.dataset.of;
+    if (f) r[f] = e.target.value;
+    if (of) r.o[of] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    bkFoot();
+  };
+  body.onchange = body.oninput;
+  body.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const tr = b.closest('tr'), i = tr ? +tr.dataset.i : -1;
+    if (b.dataset.f === 't') { const order = ['E','P','I']; bkSetType(i, order[(order.indexOf(bk.rows[i].t)+1)%3]); }
+    else if (b.dataset.f === 'opt') { bk.open.has(i) ? bk.open.delete(i) : bk.open.add(i); renderBulk(bk.open.has(i) ? null : `${i}:opt`); if (bk.open.has(i)) $(`#bkBody tr.drawer[data-i="${i}"] [data-nav], #bkBody tr.drawer[data-i="${i}"] .ss-btn`)?.focus(); }
+    else if (b.dataset.del) { bkDelete(+b.dataset.del); }
+  };
+  $('#bkKeysBtn').onclick = () => showKeys(BULKKEYS);
+}
+function bkSetType(i, t){ const r = bk.rows[i]; if (r.t === t) return; r.t = t; r.cat = ''; r.o = t === 'I' ? {tally:'Tally current expenses'} : {}; bk.open.delete(i); renderBulk(`${i}:t`); }
+function bkDelete(i){
+  const removed = bk.rows.splice(i, 1)[0];
+  bk.open = new Set([...bk.open].filter(x => x !== i).map(x => x > i ? x - 1 : x));
+  if (!bk.rows.length) bk.rows.push({t:bk.newType, date:'2026-12-11', desc:'', cat:'', amt:'', pay:'UPI', o:{}});
+  renderBulk(`${Math.min(i, bk.rows.length-1)}:desc`);
+  toast(`Row ${i+1} removed`, () => { bk.rows.splice(i, 0, removed); renderBulk(); });
+}
+function bulkKeys(e){
+  if ($('.scrim')) return;
+  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); bkSave(); return; }
+  if (e.altKey && e.code === 'KeyN') { e.preventDefault(); bkAddRow(1); return; }
+  if (e.key === '?' && !['INPUT','TEXTAREA'].includes(e.target.tagName)) { e.preventDefault(); showKeys(BULKKEYS); return; }
+  const tr = e.target.closest?.('#bkBody tr'); if (!tr || e.target.closest('.ss-pop')) return;
+  const i = +tr.dataset.i, fEl = e.target.closest('[data-f]'), f = fEl?.dataset.f;
+  if (e.altKey && e.code === 'KeyO') { e.preventDefault(); bk.open.has(i) ? bk.open.delete(i) : bk.open.add(i); renderBulk(`${i}:opt`); return; }
+  if (e.altKey && e.key === 'Backspace') { e.preventDefault(); bkDelete(i); return; }
+  if (e.ctrlKey && e.code === 'KeyD' && f && f !== 'opt' && tr.classList.contains('data')) {
+    e.preventDefault();
+    const vis = bkVisible().map(([, j]) => j), at = vis.indexOf(i); if (at < 1) return;
+    const r = bk.rows[i], above = bk.rows[vis[at-1]];
+    if (f === 't') { bkSetType(i, above.t); return; }
+    if (f === 'cat' && above.t !== r.t) { toast('Row above is a different type'); return; }
+    if (f === 'tally') { if (above.t !== 'I') return; r.o.tally = above.o.tally; } else r[f] = above[f];
+    renderBulk(`${i}:${f}`); return;
+  }
+  if (f === 't' && /^[epi]$/i.test(e.key) && !e.ctrlKey && !e.altKey) { e.preventDefault(); bkSetType(i, e.key.toUpperCase()); return; }
+  if (e.key === 'Enter' && !e.ctrlKey && (e.target.tagName === 'INPUT' || f === 't' || f === 'opt')) {
+    e.preventDefault();
+    if (f === 'opt' && !e.shiftKey) { const vis = bkVisible().map(([, j]) => j), at = vis.indexOf(i); if (at === vis.length - 1) bkAddRow(1); else renderBulk(`${vis[at+1]}:desc`); return; }
+    if (!focusNext(e.target, e.shiftKey ? -1 : 1) && !e.shiftKey) bkAddRow(1);
+  }
+}
+
+/* ======================= INCOME CLOSE-OUT ======================= */
+const incomes = [
+  {id:1,t:'Pocket money from Dad',d:'1 Oct 2026',days:71,amt:5000,tal:4620,st:'closed',m:'Cash',out:'Unaccounted',auto:true},
+  {id:2,t:'Friend paid for trip share',d:'20 Oct 2026',days:52,amt:1200,tal:900,st:'open',m:'UPI'},
+  {id:3,t:'Pocket money from Mom',d:'2 Dec 2026',days:9,amt:2000,tal:640,st:'open',m:'UPI'},
+  {id:4,t:'Birthday gift',d:'3 Sep 2026',days:99,amt:1000,tal:800,st:'closed',m:'Cash',out:'Kept',note:'Still in wallet'},
+];
+const adjustments = [
+  {id:'a1',d:'14 Nov 2026',m:'Cash',amt:-200,note:'Cash short, not sure where'},
+  {id:'a2',d:'28 Nov 2026',m:'Cash',amt:-180,note:'Count off after trip'},
+];
+let incFilter = 'open';
+function renderIncome(){
+  const rows = incomes.filter(i => i.st === incFilter);
+  $('#incList').innerHTML = rows.map(i => {
+    const left = i.amt - i.tal, pct = Math.round(i.tal / i.amt * 100);
+    const badge = i.st === 'open' ? (i.days >= 53 ? `<span class="pill warn">closes itself in ${60-i.days} days</span>` : `<span class="pill">${i.days} days · open</span>`) : `<span class="pill ${i.out==='Kept'?'ok':'bad'}">Closed · ${esc(i.out)}${i.auto?' (auto, 60 days)':''}</span>`;
+    return `<div class="inc"><div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><span class="t">${esc(i.t)}</span>${badge}</div>
+      <div class="m">${i.d} · ${i.m} · ${inr(i.amt)} · tallied ${inr(i.tal)} · <b style="color:var(--ink)">left ${inr(left)}</b>${i.note?` · “${esc(i.note)}”`:''}</div>
+      <div class="bar"><i style="width:${pct}%"></i></div></div>
+      <div>${i.st==='closed'?`<button class="btn sm" data-reopen="${i.id}">Reopen</button>`:`<button class="btn sm" data-close-inc="${i.id}">Close early…</button>`}</div></div>`;
+  }).join('') || '<p class="hint">Nothing here.</p>';
+}
+$('#incSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; incFilter = b.dataset.f; $$('#incSeg button').forEach(x => x.classList.toggle('on', x===b)); renderIncome(); };
+$('#incList').onclick = e => {
+  const c = e.target.dataset.closeInc, r = e.target.dataset.reopen;
+  if (r) { const i = incomes.find(x => x.id == r); i.st = 'open'; i.auto = false; delete i.out; renderIncome(); toast('Reopened: tally more, then close again. It will not auto-close again.'); }
+  if (c) closeIncome(incomes.find(x => x.id == c));
+};
+function closeIncome(i){
+  const left = i.amt - i.tal;
+  const s = modal(`Close "${esc(i.t)}"`, `
+    <div class="facts"><div><b>${inr(i.tal)}</b><span>matched to expenses</span></div><div><b>${inr(left)}</b><span>left over: where did it go?</span></div></div>
+    <label class="opt"><input type="radio" name="o" value="Kept" checked><div><b>Kept: it's still with me</b><span>Still in your ${i.m==='Cash'?'wallet':'bank'}. The register already counts it. Nothing changes there.</span></div></label>
+    <label class="opt"><input type="radio" name="o" value="Unaccounted"><div><b>Unaccounted: spent, not recorded</b><span>Mark it as gone. Link it to a register adjustment that already explains it, or add one.</span></div></label>
+    <div id="adjBox" class="hidden" style="display:flex;flex-direction:column;gap:8px">
+      <label class="lbl" style="margin:0">Link to a register adjustment (${i.m})</label>
+      ${adjustments.filter(a=>a.m===i.m).map(a => `<label class="opt"><input type="radio" name="adj" value="${a.id}"><div><b>${a.d} · ${inr(a.amt)}</b><span>“${esc(a.note)}”</span></div></label>`).join('') || '<p class="hint">No adjustments in this method.</p>'}
+      <label class="opt"><input type="radio" name="adj" value="new"><div><b>Add a new adjustment of −${inr(left)} today</b><span>Only if your cash count is really short. This lowers today's closing.</span></div></label>
+      <label class="opt"><input type="radio" name="adj" value="" checked><div><b>Don't link</b><span>Just record it as unaccounted.</span></div></label>
+    </div>
+    <div><label class="lbl">Note (optional)</label><input class="inp" id="clNote" placeholder="e.g. spent on small snacks, not logged"></div>`,
+    `<button class="btn" data-close>Keep open</button><button class="btn dark" id="clOk">Close income</button>`);
+  s.querySelectorAll('input[name=o]').forEach(r => r.onchange = () => s.querySelector('#adjBox').classList.toggle('hidden', s.querySelector('input[name=o]:checked').value !== 'Unaccounted'));
+  s.querySelector('#clOk').onclick = () => {
+    i.out = s.querySelector('input[name=o]:checked').value; i.note = s.querySelector('#clNote').value.trim(); i.st = 'closed';
+    s.remove(); renderIncome(); toast(`Closed as ${i.out}`, () => { i.st='open'; delete i.out; renderIncome(); });
+  };
+}
+
+/* ======================= global keys ======================= */
+document.addEventListener('keydown', e => {
+  // Option shortcuts work from any field: type the amount, press Alt+G, and the GST amount box opens.
+  if (e.altKey && !e.ctrlKey && currentScreen() === 'expense' && !$('.scrim') && $('#expForm')) {
+    const k = (e.code || '').startsWith('Key') ? e.code.slice(3) : (e.key || '').toUpperCase();
+    const map = {G:()=>fx.toggleGst(), R:()=>toggleSec('change'), M:()=>toggleSec('split'), C:()=>toggleSec('combo'), O:()=>toggleSec('more'),
+      L:()=>{ toggleSec('split', true); addSplitLine(true); }, A:()=>{ if (fx.kind==='normal') { toggleSec('combo', true); addPayer(true); } }};
+    if (map[k]) { e.preventDefault(); e.stopPropagation(); map[k](); }
+  }
+}, true);
+document.addEventListener('keydown', e => {
+  const scr = currentScreen();
+  if (scr === 'bulk') return bulkKeys(e);
+  if (scr !== 'expense' || $('.scrim')) return;
+  const form = $('#expForm'); if (!form) return;
+  const tag = e.target.tagName, typing = tag === 'INPUT' || tag === 'TEXTAREA';
+  if (e.altKey && !e.ctrlKey) {
+    const map = {KeyG:()=>fx.toggleGst(), KeyR:()=>toggleSec('change'), KeyM:()=>toggleSec('split'), KeyC:()=>toggleSec('combo'), KeyO:()=>toggleSec('more'),
+      KeyL:()=>{ toggleSec('split', true); addSplitLine(true); }, KeyA:()=>{ if (fx.kind==='normal') { toggleSec('combo', true); addPayer(true); } }};
+    if (map[e.code]) { e.preventDefault(); map[e.code](); }
+    return;
+  }
+  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); saveExpense(e.shiftKey); return; }
+  if (e.key === '?' && !typing) { e.preventDefault(); showKeys(KEYMAP); return; }
+  if (e.key === 'Enter' && form.contains(e.target) && !e.target.closest('.ss-pop')) {
+    if (tag === 'INPUT' && e.target.id !== 'fSubNew') { e.preventDefault(); focusNext(e.target, e.shiftKey ? -1 : 1); }
+    else if (e.target.matches('.tog-h, .tchip')) { e.preventDefault(); focusNext(e.target, e.shiftKey ? -1 : 1); }   // Enter skips; Space toggles
+  }
+});
+
+/* ======================= boot ======================= */
+renderNav(); renderMain(); renderExpenseForm(); renderBulk(); renderIncome();
+(location.hash.slice(1) || '').split(',').forEach(k => {
+  const b = document.querySelector(`#screenSeg [data-s="${k}"], #deviceSeg [data-d="${k}"], #kindSeg [data-k="${k}"]`);
+  if (b) b.click();
+});
+</script>
+</body>
+</html>
