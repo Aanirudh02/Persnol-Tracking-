@@ -14,8 +14,8 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 | --- | --- | --- |
 | 1 | "Other" text box, Family (all), multiple photos | ✅ Done (`258bd53`) |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense | ✅ Done (`930b697`) |
-| 2.5a | Subcategories for normal and personal expenses; move a category under another | 🚧 Building |
-| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ⏸ After 2.5a |
+| 2.5a | Subcategories for normal and personal expenses; move a category under another | ✅ Done (`df08793`) |
+| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ⏸ Next |
 | 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 |
 | 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A |
 | 4 | Notes in folders, stored as JSON files | ⏸ Later |

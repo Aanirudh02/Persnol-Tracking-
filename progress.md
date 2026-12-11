@@ -8,8 +8,8 @@ Last updated: 2026-12-11
 | --- | --- | --- | --- |
 | 1 | "Other" text box, Family (all), multiple photos and gallery | ✅ Done | `258bd53` |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense, odometer photos | ✅ Done | `930b697` |
-| 2.5a | Subcategories for normal and personal expenses; move a category under another | 🚧 Building | — |
-| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ⏸ After 2.5a | — |
+| 2.5a | Subcategories for normal and personal expenses; move a category under another | ✅ Done | `df08793` |
+| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ⏸ Next | — |
 | 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 | — |
 | 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A | — |
 | 4 | Notes in folders, stored as JSON files | ⏸ Pending | — |
@@ -54,7 +54,14 @@ Design: plan section "Phase 2.5". Same for normal and personal.
 
 - [x] Answered 2026-12-11: subcategories for normal and personal expenses; one level; optional; move (not merge); register shows change; Given back on income is fine; expense amount = real cost ("original"), not cost + change.
 - [x] Answered 2026-12-11 (round 2): real cost ₹280 (notes ₹270 + pen ₹10); Q3 = subcategories come along beside; Q4 = same items, new names; scope = Change received, Given back, Refund, Paid back (with a "To be paid back" pending list); income #47 gets a one-time fix; converting #11, #37 and #38 is optional (Fix old entries screen); two commits.
-- [ ] 2.5a: `parent_id` on both category tables; subcategory picker (optional) on the normal and personal forms; Settings: Move under… / Make main category, with a warning, audit log and Undo; totals and filters by main category; statements keep their items and show new names.
+- [x] 2.5a (`df08793`): subcategories for normal and personal expense categories.
+  - Forms: Category → optional Subcategory on add expense, edit expense, personal expense (add and edit), quick add, credits "record as personal expense", and the Expenses / Personal Expenses filters. An expense can stay on the main category alone. Bulk entry, classification and the settings lists show subcategories indented.
+  - Settings: categories shown as a tree; "Under …" when adding; **Move** (warning with expenses, total, subcategories and saved statements; Confirm) and **Make main category**; **Undo this move** banner (audit log). Subcategories come along when their main category moves. "Me" (personal) and voluntary categories stay main. A category with subcategories cannot be deleted.
+  - Totals by main category: statements (with subcategory lines and "<Main> itself"), dashboard, analytics, expense breakdown and calculator, All Expenses, classification, finance dashboard. Lists show "College → Xerox".
+  - Filters, search and new statements for a main category include its subcategories. Saved statements keep their items; only names change.
+  - Edge cases: "Other" picked as a subcategory adds the typed name under the same main category; edit keeps an archived category instead of silently switching it; a subcategory whose main is archived stays selectable; no expense row is rewritten by a move.
+  - Data-safety: one additive migration (nullable `parent_id`), rolls back cleanly; with no subcategories every total is the same as before; `DailyRegisterService` untouched; 16 new tests; full suite 217/221 (the 4 known GPayAuditorTest failures).
+  - After deploying: run `php artisan migrate` and `npm run build`.
 - [ ] 2.5b: Paid with lines with Change received; `money_backs` (given back, refund, paid back); To be paid back + Waiting list; register shows change and money back; one-time fix of income #47; Fix old entries screen.
 - [ ] Data-safety check after each: tests, additive migrations only, existing totals and register closings unchanged.
 
