@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DailyBalance;
 use App\Models\Expense;
 use App\Models\Income;
+use App\Models\MoneyBack;
 use App\Models\PaymentWallet;
 use App\Models\Setting;
 use App\Models\User;
@@ -166,21 +167,116 @@ class DailyRegisterService
 
         $expensesByDateAndMethod = [];
         $expenseDetailsByDateAndMethod = [];
+        // Phase 2.5b: change and money back, kept apart so statements can tell them from income and expense
+        $moneyBackInByDateAndMethod = [];
+        $moneyBackOutByDateAndMethod = [];
         foreach ($monthExpenses as $exp) {
             $d = Carbon::parse($exp->date)->toDateString();
             $breakdown = $exp->paymentBreakdownAmounts();
+            $change = $exp->changeReceived();
+            $changeSameWay = $change > 0 && $exp->changeCameBackTheSameWay();
+            $changeMethod = $change > 0 ? $exp->changeBackMethod() : null;
+            $extraGivenOn = ($change > 0 && ! $changeSameWay) ? array_key_first($breakdown) : null;
 
             foreach ($breakdown as $method => $amount) {
                 $amount = (float) $amount;
+                $description = $exp->description ?: 'Expense';
+                $gave = null;
+
+                if ($changeSameWay && $method === $changeMethod) {
+                    // Gave more, got change back the same way: only the real cost left this method
+                    $gave = $amount + $change;
+                    $description .= ' (gave ₹'.number_format($gave, 2).', change ₹'.number_format($change, 2).')';
+                }
+
                 $expensesByDateAndMethod[$d][$method] = ($expensesByDateAndMethod[$d][$method] ?? 0.0) + $amount;
                 $expenseDetailsByDateAndMethod[$d][$method][] = [
                     'id' => $exp->id,
-                    'description' => $exp->description ?: 'Expense',
+                    'description' => $description,
                     'amount' => $amount,
                     'category' => $exp->category?->name ?? 'General',
                     'time' => $exp->time ? substr($exp->time, 0, 5) : null,
                     'notes' => $exp->notes,
                     'is_closed' => (bool) $exp->is_closed,
+                    'gave' => $gave,
+                    'change' => $gave !== null ? $change : null,
+                ];
+
+                if ($method === $extraGivenOn) {
+                    // Change came back another way: the extra given leaves this method …
+                    $moneyBackOutByDateAndMethod[$d][$method] = ($moneyBackOutByDateAndMethod[$d][$method] ?? 0.0) + $change;
+                    $expenseDetailsByDateAndMethod[$d][$method][] = [
+                        'id' => $exp->id,
+                        'description' => 'Extra given for change: '.($exp->description ?: 'Expense').' (change back by '.$changeMethod.')',
+                        'amount' => $change,
+                        'category' => 'Change',
+                        'time' => $exp->time ? substr($exp->time, 0, 5) : null,
+                        'notes' => null,
+                        'is_closed' => false,
+                        'kind' => 'change',
+                    ];
+                }
+            }
+
+            if ($extraGivenOn !== null) {
+                // … and comes back in by the change method
+                $moneyBackInByDateAndMethod[$d][$changeMethod] = ($moneyBackInByDateAndMethod[$d][$changeMethod] ?? 0.0) + $change;
+                $incomeDetailsByDateAndMethod[$d][$changeMethod][] = [
+                    'id' => $exp->id,
+                    'source' => 'Change: '.($exp->description ?: 'Expense').' (paid by '.$extraGivenOn.')',
+                    'amount' => $change,
+                    'category' => 'Change',
+                    'time' => $exp->time ? substr($exp->time, 0, 5) : null,
+                    'notes' => null,
+                    'keep_separate' => false,
+                    'kind' => 'change',
+                ];
+            }
+        }
+
+        // Given back on an income is money out; refund and paid back on an expense are money in, on their own date
+        $monthMoneyBacks = MoneyBack::query()
+            ->where('user_id', $user->id)
+            ->whereDate('date', '>=', $startOfMonth->toDateString())
+            ->whereDate('date', '<=', $maxHistoryDate->toDateString())
+            ->where(fn ($q) => $q->whereHas('income')->orWhereHas('expense'))
+            ->with(['income', 'expense'])
+            ->orderBy('time', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        foreach ($monthMoneyBacks as $moneyBack) {
+            $d = $moneyBack->date->toDateString();
+            $method = $moneyBack->payment_method ?: 'Cash';
+            $about = $moneyBack->isMoneyOut()
+                ? ($moneyBack->income?->source ?: 'Income')
+                : ($moneyBack->expense?->description ?: 'Expense');
+            $label = $moneyBack->kindLabel().': '.$about.($moneyBack->person ? ' ('.$moneyBack->person.')' : '');
+            $time = $moneyBack->time;
+
+            if ($moneyBack->isMoneyOut()) {
+                $moneyBackOutByDateAndMethod[$d][$method] = ($moneyBackOutByDateAndMethod[$d][$method] ?? 0.0) + (float) $moneyBack->amount;
+                $expenseDetailsByDateAndMethod[$d][$method][] = [
+                    'id' => $moneyBack->id,
+                    'description' => $label,
+                    'amount' => (float) $moneyBack->amount,
+                    'category' => $moneyBack->kindLabel(),
+                    'time' => $time,
+                    'notes' => $moneyBack->note,
+                    'is_closed' => false,
+                    'kind' => $moneyBack->kind,
+                ];
+            } else {
+                $moneyBackInByDateAndMethod[$d][$method] = ($moneyBackInByDateAndMethod[$d][$method] ?? 0.0) + (float) $moneyBack->amount;
+                $incomeDetailsByDateAndMethod[$d][$method][] = [
+                    'id' => $moneyBack->id,
+                    'source' => $label,
+                    'amount' => (float) $moneyBack->amount,
+                    'category' => $moneyBack->kindLabel(),
+                    'time' => $time,
+                    'notes' => $moneyBack->note,
+                    'keep_separate' => false,
+                    'kind' => $moneyBack->kind,
                 ];
             }
         }
@@ -211,9 +307,11 @@ class DailyRegisterService
             $dayAllExpenses = [];
 
             foreach ($activeCategories as $cat) {
-                $inflow = (float) ($incomesByDateAndMethod[$dStr][$cat] ?? 0.0);
+                $moneyBackIn = (float) ($moneyBackInByDateAndMethod[$dStr][$cat] ?? 0.0);
+                $moneyBackOut = (float) ($moneyBackOutByDateAndMethod[$dStr][$cat] ?? 0.0);
+                $inflow = (float) ($incomesByDateAndMethod[$dStr][$cat] ?? 0.0) + $moneyBackIn;
                 $separateInflow = (float) ($separateIncomesByDateAndMethod[$dStr][$cat] ?? 0.0);
-                $outflow = (float) ($expensesByDateAndMethod[$dStr][$cat] ?? 0.0);
+                $outflow = (float) ($expensesByDateAndMethod[$dStr][$cat] ?? 0.0) + $moneyBackOut;
 
                 $catIncomes = $incomeDetailsByDateAndMethod[$dStr][$cat] ?? [];
                 $catExpenses = $expenseDetailsByDateAndMethod[$dStr][$cat] ?? [];
@@ -257,6 +355,8 @@ class DailyRegisterService
                     'separate_inflow' => round($separateInflow, 2),
                     'carry_forward' => round($carryForward, 2),
                     'net_flow' => round($inflow - $outflow, 2),
+                    'money_back_in' => round($moneyBackIn, 2),
+                    'money_back_out' => round($moneyBackOut, 2),
                     'income_items' => $catIncomes,
                     'expense_items' => $catExpenses,
                     'is_opening_manual' => $isManualOpening,

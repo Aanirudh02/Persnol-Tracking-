@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasAttachments;
+use App\Models\Concerns\HasMoneyBack;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Expense extends Model
 {
-    use HasAttachments, SoftDeletes;
+    use HasAttachments, HasMoneyBack, SoftDeletes;
 
     protected $fillable = [
         'user_id',
@@ -22,6 +23,10 @@ class Expense extends Model
         'expense_group_id',
         'amount',
         'gst_amount',
+        'change_received',
+        'change_method',
+        'pay_back_expected_from',
+        'pay_back_expected_amount',
         'date',
         'time',
         'description',
@@ -50,6 +55,8 @@ class Expense extends Model
     protected $casts = [
         'amount' => 'decimal:2',
         'gst_amount' => 'decimal:2',
+        'change_received' => 'decimal:2',
+        'pay_back_expected_amount' => 'decimal:2',
         'date' => 'date',
         'is_locked' => 'boolean',
         'is_voluntary' => 'boolean',
@@ -60,6 +67,11 @@ class Expense extends Model
         'split_my_share' => 'decimal:2',
         'split_friend_share' => 'decimal:2',
     ];
+
+    protected function moneyBackForeignKey(): string
+    {
+        return 'expense_id';
+    }
 
     public function user(): BelongsTo
     {
@@ -158,7 +170,7 @@ class Expense extends Model
 
     public function untalliedAmount(): float
     {
-        return max(0, $this->totalAmount() - $this->totalTalliedAmount());
+        return max(0, $this->netAmount() - $this->totalTalliedAmount());
     }
 
     public function isSplit(): bool
@@ -256,14 +268,15 @@ class Expense extends Model
     /**
      * What the user actually spent. Net rows already exclude friends' payments;
      * older rows stored the full bill, so friends' payments are subtracted once.
+     * Refunds and money paid back for this expense come off too.
      */
     public function myShareAmount(): float
     {
-        if ($this->isAmountNetOfFriendPayments()) {
-            return $this->totalAmount();
-        }
+        $share = $this->isAmountNetOfFriendPayments()
+            ? $this->totalAmount()
+            : max(0, $this->totalAmount() - $this->totalPaidByFriends());
 
-        return round(max(0, $this->totalAmount() - $this->totalPaidByFriends()), 2);
+        return round(max(0, $share - $this->moneyBackTotal()), 2);
     }
 
     public function subItemsExplainedTotal(): float

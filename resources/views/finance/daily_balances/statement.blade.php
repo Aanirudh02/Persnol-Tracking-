@@ -406,6 +406,31 @@
             {!! $checkLine('Expense', $expenseList['total'], $registerExpense) !!}
         </section>
 
+        @if($moneyBackRows->isNotEmpty())
+            {{-- 3b. Money that came back or was given back: not income, not expense --}}
+            <section class="list-section">
+                <h2>Money back &amp; change</h2>
+                <p class="small muted">Not income and not expense, but money in or out of the wallet that day: change that came back another way, given back, refunds and money paid back. The register above includes them.</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Date</th><th>What</th><th>Type</th><th class="num">In</th><th class="num">Out</th></tr></thead>
+                        <tbody>
+                            @foreach($moneyBackRows as $row)
+                                <tr>
+                                    <td style="white-space:nowrap">{{ $row['date']->format('d M Y') }}</td>
+                                    <td>{{ $row['label'] }}</td>
+                                    <td>{{ $row['type'] }}</td>
+                                    <td class="num in">{{ $row['is_in'] ? $money($row['amount']) : '' }}</td>
+                                    <td class="num out">{{ $row['is_in'] ? '' : $money($row['amount']) }}</td>
+                                </tr>
+                            @endforeach
+                            <tr class="total-row grand-total"><td colspan="3">Money back total ({{ $moneyBackRows->count() }})</td><td class="num">{{ $money($moneyBackIn) }}</td><td class="num">{{ $money($moneyBackOut) }}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endif
+
         {{-- 4. Adjustment notes --}}
         <section class="notes-section">
         <h2>Adjustments &amp; notes</h2>

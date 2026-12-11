@@ -217,8 +217,17 @@ class DailyBalanceController extends Controller
                 }
             }
 
-            $inflow = (float) $catIncomes->sum('amount');
-            $outflow = round($outflow, 2);
+            // Phase 2.5b: change by another method, given back, refund and paid back
+            $moneyBackItems = collect($registerToday[$cat]['income_items'] ?? [])
+                ->filter(fn (array $item): bool => isset($item['kind']))
+                ->map(fn (array $item): array => ['label' => $item['source'], 'amount' => (float) $item['amount'], 'is_in' => true])
+                ->merge(collect($registerToday[$cat]['expense_items'] ?? [])
+                    ->filter(fn (array $item): bool => isset($item['kind']))
+                    ->map(fn (array $item): array => ['label' => $item['description'], 'amount' => (float) $item['amount'], 'is_in' => false]))
+                ->values();
+
+            $inflow = (float) $catIncomes->sum('amount') + (float) ($registerToday[$cat]['money_back_in'] ?? 0.0);
+            $outflow = round($outflow + (float) ($registerToday[$cat]['money_back_out'] ?? 0.0), 2);
 
             $opening = (float) ($registerToday[$cat]['opening'] ?? 0.0);
             $adjustment = (float) ($registerToday[$cat]['adjustment'] ?? 0.0);
@@ -237,6 +246,7 @@ class DailyBalanceController extends Controller
                 'closing' => $closing,
                 'incomes' => $catIncomes,
                 'expenses' => collect($catExpensesList),
+                'money_back_items' => $moneyBackItems,
             ];
 
             $totalOpening += $opening;
@@ -349,9 +359,25 @@ class DailyBalanceController extends Controller
             fn (Expense $expense): int => max(1, $expense->incomeTallies->count()) + (mb_strlen((string) $expense->description) > 50 ? 1 : 0),
         );
 
+        // Phase 2.5b: change by another method, given back, refund and paid back have their own list
+        $moneyBackRows = collect($range['days'])
+            ->flatMap(fn (array $day): array => collect($day['categories'])
+                ->only($types)
+                ->flatMap(fn (array $cat, string $type): array => collect($cat['income_items'] ?? [])
+                    ->filter(fn (array $item): bool => isset($item['kind']))
+                    ->map(fn (array $item): array => ['date' => $day['date'], 'type' => $type, 'label' => $item['source'], 'amount' => (float) $item['amount'], 'is_in' => true])
+                    ->merge(collect($cat['expense_items'] ?? [])
+                        ->filter(fn (array $item): bool => isset($item['kind']))
+                        ->map(fn (array $item): array => ['date' => $day['date'], 'type' => $type, 'label' => $item['description'], 'amount' => (float) $item['amount'], 'is_in' => false]))
+                    ->all())
+                ->all())
+            ->values();
+        $moneyBackIn = round((float) $moneyBackRows->where('is_in', true)->sum('amount'), 2);
+        $moneyBackOut = round((float) $moneyBackRows->where('is_in', false)->sum('amount'), 2);
+
         // The lists must add up to the register's own income and expense for the same types.
-        $registerIncome = round(collect($ledgers)->sum(fn (array $ledger): float => $ledger['grand_total']['inflow']), 2);
-        $registerExpense = round(collect($ledgers)->sum(fn (array $ledger): float => $ledger['grand_total']['outflow']), 2);
+        $registerIncome = round(collect($ledgers)->sum(fn (array $ledger): float => $ledger['grand_total']['inflow']) - $moneyBackIn, 2);
+        $registerExpense = round(collect($ledgers)->sum(fn (array $ledger): float => $ledger['grand_total']['outflow']) - $moneyBackOut, 2);
 
         return view('finance.daily_balances.statement', [
             'from' => $from,
@@ -367,6 +393,9 @@ class DailyBalanceController extends Controller
             'expenseList' => $expenseList,
             'registerIncome' => $registerIncome,
             'registerExpense' => $registerExpense,
+            'moneyBackRows' => $moneyBackRows,
+            'moneyBackIn' => $moneyBackIn,
+            'moneyBackOut' => $moneyBackOut,
         ]);
     }
 

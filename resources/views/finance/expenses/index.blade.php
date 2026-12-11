@@ -332,7 +332,12 @@
                                     $friendsPaid = $groupExpenses->sum(fn ($item) => $item->totalPaidByFriends());
                                     $myPaid = $groupExpenses->sum(fn ($item) => $item->myShareAmount());
                                     $displayBreakdown = $isGroup
-                                        ? $groupExpenses->groupBy('payment_method')->map(fn ($items, $method) => $method.' ₹'.number_format($items->sum(fn ($item) => $item->totalAmount()), 2))->implode(' · ')
+                                        ? $groupExpenses->groupBy('payment_method')->map(function ($items, $method) {
+                                            $change = $items->sum(fn ($item) => $item->changeCameBackTheSameWay() ? $item->changeReceived() : 0);
+
+                                            return $method.' ₹'.number_format($items->sum(fn ($item) => $item->totalAmount()), 2)
+                                                .($change > 0 ? ' (gave ₹'.number_format($items->sum(fn ($item) => $item->totalAmount()) + $change, 2).')' : '');
+                                        })->implode(' · ')
                                         : null;
                                     $isEditable = $displayExpense->isEditableByUser();
                                 @endphp
@@ -391,6 +396,7 @@
                                         @else
                                             ₹{{ number_format($displayAmount, 2) }}
                                         @endif
+                                        <x-money-back-note :records="$groupExpenses" />
                                     </td>
                                     <td class="py-3 px-4 text-slate-600 dark:text-slate-400">
                                         @if($isGroup)

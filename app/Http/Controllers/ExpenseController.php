@@ -51,6 +51,8 @@ class ExpenseController extends Controller
                 'expenseGroup.expenses.friendSplit.friend',
                 'friendSplit.friend',
                 'friendSplits.friend',
+                'moneyBacks',
+                'expenseGroup.expenses.moneyBacks',
             ]);
 
         $status = $request->get('status', 'active');
@@ -136,7 +138,7 @@ class ExpenseController extends Controller
 
         // Closed expenses are left out of the totals unless asked for (or "Closed only" is chosen)
         $includeClosedInTotal = $request->boolean('include_closed') || $request->get('closure') === 'closed';
-        $closedInScope = (clone $baseQuery)->where('is_closed', true)->with(['friendSplits', 'friendSplit', 'paidByFriend'])->get();
+        $closedInScope = (clone $baseQuery)->where('is_closed', true)->with(['friendSplits', 'friendSplit', 'paidByFriend', 'moneyBacks'])->get();
         $closedInScopeCount = $closedInScope->count();
         $closedInScopeAmount = round((float) $closedInScope->sum(fn (Expense $item) => $item->myShareAmount()), 2);
         if (! $includeClosedInTotal) {
@@ -155,7 +157,7 @@ class ExpenseController extends Controller
         $matchingExpenses = (clone $baseQuery)
             ->whereNotNull('payment_method')
             ->where('payment_method', '!=', '')
-            ->with(['friendSplits', 'friendSplit', 'paidByFriend'])
+            ->with(['friendSplits', 'friendSplit', 'paidByFriend', 'moneyBacks'])
             ->get();
 
         $expensesByPayment = [];
@@ -231,7 +233,7 @@ class ExpenseController extends Controller
         arsort($friendPaidBreakdown);
         $totalFriendPaid = array_sum($friendPaidBreakdown);
         // Out-of-pocket = each row's own share (older full-bill split rows minus what friends paid)
-        $ownedTotalAmount = round((float) (clone $baseQuery)->with(['friendSplits', 'friendSplit', 'paidByFriend'])->get()->sum(fn (Expense $item) => $item->myShareAmount()), 2);
+        $ownedTotalAmount = round((float) (clone $baseQuery)->with(['friendSplits', 'friendSplit', 'paidByFriend', 'moneyBacks'])->get()->sum(fn (Expense $item) => $item->myShareAmount()), 2);
 
         return view('finance.expenses.index', compact(
             'expenses',
@@ -332,9 +334,10 @@ class ExpenseController extends Controller
         ]) : null;
         $isGrouped = $request->boolean('add_group_expense') && empty($validated['parent_id']);
         $gstAmount = round((float) ($validated['gst_amount'] ?? 0), 2);
-        $groupLines = collect($validated['group_expenses'] ?? [])
+        $groupLines = $this->netPaymentLines(collect($validated['group_expenses'] ?? [])
             ->filter(fn (array $line): bool => filled($line['amount'] ?? null) && filled($line['payment_method'] ?? null))
-            ->values();
+            ->values());
+        $singleChange = $this->singleChange($validated);
 
         $totalBill = (float) $validated['amount'] + $gstAmount;
         $splitData = $this->buildSplitData($validated, $totalBill);
@@ -419,7 +422,7 @@ class ExpenseController extends Controller
         $isVoluntary = $request->boolean('is_voluntary') || ($category?->is_voluntary ?? false);
         [$paidByLabel, $paidByType, $paidByFriendId] = $this->displayPayerFields($splitData);
 
-        $expenses = DB::transaction(function () use ($request, $validated, $imagePath, $paidByLabel, $paidByType, $paidByFriendId, $parentId, $categoryId, $isVoluntary, $groupLines, $registeredGst, $isGrouped, $splitData, $registeredAmount) {
+        $expenses = DB::transaction(function () use ($request, $validated, $imagePath, $paidByLabel, $paidByType, $paidByFriendId, $parentId, $categoryId, $isVoluntary, $groupLines, $registeredGst, $isGrouped, $splitData, $registeredAmount, $singleChange) {
             $dailyRecord = DailyRecord::query()
                 ->where('user_id', $request->user()->id)
                 ->whereDate('record_date', $validated['date'])
@@ -437,6 +440,7 @@ class ExpenseController extends Controller
                 $breakdownText = $this->paymentBreakdownText($groupLines);
                 $combinedNotes = trim(($validated['notes'] ?? '')."\n".$breakdownText);
                 $combinedMethod = $groupLines->pluck('payment_method')->unique()->implode(' + ');
+                $lineChange = $this->changeFromLines($groupLines);
 
                 $expense = Expense::create([
                     'user_id' => $request->user()->id,
@@ -450,6 +454,7 @@ class ExpenseController extends Controller
                     'time' => ! empty($validated['time']) ? substr($validated['time'], 0, 5) : Carbon::now()->format('H:i'),
                     'description' => $validated['description'],
                     'payment_method' => $combinedMethod ?: $validated['payment_method'],
+                    ...$lineChange,
                     'paid_by' => $paidByLabel,
                     'paid_by_type' => $paidByType,
                     'paid_by_friend_id' => $paidByFriendId,
@@ -480,6 +485,7 @@ class ExpenseController extends Controller
                 : collect([[
                     'amount' => $registeredAmount,
                     'payment_method' => $validated['payment_method'],
+                    ...$singleChange,
                 ]]);
 
             $baseTotal = (float) $lines->sum(fn (array $line): float => (float) $line['amount']);
@@ -511,6 +517,8 @@ class ExpenseController extends Controller
                     'time' => ! empty($validated['time']) ? substr($validated['time'], 0, 5) : Carbon::now()->format('H:i'),
                     'description' => $validated['description'],
                     'payment_method' => $line['payment_method'],
+                    'change_received' => $line['change_received'] ?? null,
+                    'change_method' => $line['change_method'] ?? null,
                     'paid_by' => $paidByLabel,
                     'paid_by_type' => $paidByType,
                     'paid_by_friend_id' => $paidByFriendId,
@@ -686,7 +694,7 @@ class ExpenseController extends Controller
             abort(403);
         }
 
-        $expense->load(['category.parent', 'attachments', 'subItems.category', 'foodEntries.category', 'paidByFriend', 'splitWithFriend', 'expenseGroup.expenses', 'friendSplit.friend', 'friendSplits.friend']);
+        $expense->load(['moneyBacks', 'category.parent', 'attachments', 'subItems.category', 'foodEntries.category', 'paidByFriend', 'splitWithFriend', 'expenseGroup.expenses', 'friendSplit.friend', 'friendSplits.friend']);
         $unlinkableFoods = FoodEntry::query()
             ->where('user_id', auth()->id())
             ->whereDate('date', $expense->date)
@@ -854,6 +862,9 @@ class ExpenseController extends Controller
         if ($breakdownLines->isNotEmpty()) {
             $validated['payment_method'] = $breakdownLines->pluck('payment_method')->implode(' + ');
             $validated['notes'] = trim($validated['notes']."\n".$this->paymentBreakdownText($breakdownLines));
+            $validated = [...$validated, ...$this->changeFromLines($breakdownLines)];
+        } else {
+            $validated = [...$validated, ...$this->singleChange($validated)];
         }
 
         $validated['amount'] = $registeredAmount;
@@ -1037,6 +1048,7 @@ class ExpenseController extends Controller
             'group_expenses' => ['required', 'array', 'min:2'],
             'group_expenses.*.amount' => ['required', 'numeric', 'min:0.01'],
             'group_expenses.*.payment_method' => ['required', 'string', 'max:50', 'distinct'],
+            'group_expenses.*.change' => ['nullable', 'numeric', 'min:0'],
         ], [
             'group_expenses.required' => 'Add at least two payment lines for a payment breakdown.',
             'group_expenses.min' => 'Add at least two payment lines for a payment breakdown.',
@@ -1044,7 +1056,8 @@ class ExpenseController extends Controller
             'group_expenses.*.payment_method.distinct' => 'Use each payment method only once in the breakdown.',
         ]);
 
-        $lines = collect($validated['group_expenses'])->values();
+        $lines = $this->netPaymentLines(collect($validated['group_expenses'])->values());
+        $this->changeFromLines($lines);
 
         if (abs((float) $lines->sum('amount') - $paidByUser) > 0.05) {
             throw ValidationException::withMessages([
@@ -1053,6 +1066,75 @@ class ExpenseController extends Controller
         }
 
         return $lines;
+    }
+
+    /**
+     * Payment lines as entered (amount given, change back) turned into what each line really
+     * paid. The change stays on the line, as change that came back the same way.
+     *
+     * @param  Collection<int, array{amount: mixed, payment_method: string, change?: mixed}>  $lines
+     * @return Collection<int, array{amount: float, payment_method: string, change_received: ?float, change_method: null}>
+     */
+    private function netPaymentLines(Collection $lines): Collection
+    {
+        return $lines->map(function (array $line, int $index): array {
+            $given = round((float) $line['amount'], 2);
+            $change = round((float) ($line['change'] ?? 0), 2);
+
+            if ($change > 0 && $change >= $given) {
+                throw ValidationException::withMessages([
+                    "group_expenses.{$index}.change" => 'Change back must be less than the amount given on that line.',
+                ]);
+            }
+
+            return [
+                'amount' => round($given - $change, 2),
+                'payment_method' => $line['payment_method'],
+                'change_received' => $change > 0 ? $change : null,
+                'change_method' => null,
+            ];
+        })->values();
+    }
+
+    /**
+     * Change kept on one record that has several payment lines: only one line can have it.
+     *
+     * @param  Collection<int, array{amount: float, payment_method: string, change_received: ?float}>  $lines
+     * @return array{change_received: ?float, change_method: ?string}
+     */
+    private function changeFromLines(Collection $lines): array
+    {
+        $withChange = $lines->filter(fn (array $line): bool => (float) ($line['change_received'] ?? 0) > 0)->values();
+
+        if ($withChange->count() > 1) {
+            throw ValidationException::withMessages([
+                'group_expenses' => 'Change back can be on one payment line only.',
+            ]);
+        }
+
+        $line = $withChange->first();
+
+        return [
+            'change_received' => $line ? (float) $line['change_received'] : null,
+            'change_method' => $line ? $line['payment_method'] : null,
+        ];
+    }
+
+    /**
+     * Change from the single "Change received" box; the method is kept only when it differs.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{change_received: ?float, change_method: ?string}
+     */
+    private function singleChange(array $validated): array
+    {
+        $change = round((float) ($validated['change_received'] ?? 0), 2);
+        $method = $validated['change_method'] ?? null;
+
+        return [
+            'change_received' => $change > 0 ? $change : null,
+            'change_method' => $change > 0 && filled($method) && $method !== ($validated['payment_method'] ?? null) ? $method : null,
+        ];
     }
 
     /**
@@ -1138,6 +1220,8 @@ class ExpenseController extends Controller
             'time' => ['nullable', 'date_format:H:i,H:i:s'],
             'description' => ['required', 'string', 'max:255'],
             'payment_method' => ['required', 'string', 'max:50'],
+            'change_received' => ['nullable', 'numeric', 'min:0'],
+            'change_method' => ['nullable', 'string', 'max:50'],
             'receipt_image' => ['nullable', 'image', 'max:5120'],
             ...AttachmentService::rules(),
             'notes' => ['nullable', 'string'],
@@ -1175,6 +1259,7 @@ class ExpenseController extends Controller
                 $rules['group_expenses'] = ['required', 'array', 'min:2'];
                 $rules['group_expenses.*.amount'] = ['required', 'numeric', 'min:0.01'];
                 $rules['group_expenses.*.payment_method'] = ['required', 'string', 'max:50'];
+                $rules['group_expenses.*.change'] = ['nullable', 'numeric', 'min:0'];
             }
         }
 

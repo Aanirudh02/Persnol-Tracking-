@@ -13,7 +13,12 @@
                 $breakdownLines = $hasOldInput
                     ? old('group_expenses', [])
                     : ($expense->hasPaymentBreakdown()
-                        ? collect($expense->paymentBreakdownAmounts())->map(fn ($amount, $method) => ['amount' => $amount, 'payment_method' => $method])->values()->all()
+                        ? collect($expense->paymentBreakdownAmounts())->map(function ($amount, $method) use ($expense) {
+                            // The line shows what was given; its change comes back off it
+                            $change = $expense->changeReceived() > 0 && $expense->changeBackMethod() === $method ? $expense->changeReceived() : null;
+
+                            return ['amount' => $change ? $amount + $change : $amount, 'payment_method' => $method, 'change' => $change];
+                        })->values()->all()
                         : []);
                 $splits = $expense->friendSplits->isNotEmpty() ? $expense->friendSplits : ($expense->friendSplit ? collect([$expense->friendSplit]) : collect());
             @endphp
@@ -79,6 +84,7 @@
                             @endif
                         </select>
                     </div>
+                    <x-change-received :methods="$paymentMethods" :amount="old('change_received', $expense->change_received)" :method="old('change_method', $expense->change_method)" />
                 </div>
 
                 <x-payment-breakdown :methods="$paymentMethods" :enabled="$breakdownEnabled" :lines="$breakdownLines" include-gst />

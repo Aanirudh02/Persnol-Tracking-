@@ -72,6 +72,29 @@ class Income extends Model
         return $this->hasMany(IncomeExpenseTally::class);
     }
 
+    /**
+     * Money given back out of this income (Phase 2.5b). Not an expense.
+     */
+    public function moneyBacks(): HasMany
+    {
+        return $this->hasMany(MoneyBack::class)->orderBy('date')->orderBy('id');
+    }
+
+    public function givenBackTotal(): float
+    {
+        $rows = $this->relationLoaded('moneyBacks') ? $this->moneyBacks : $this->moneyBacks()->get();
+
+        return round((float) $rows->where('kind', MoneyBack::KIND_GIVEN_BACK)->sum('amount'), 2);
+    }
+
+    /**
+     * What was really kept: the income less anything given back.
+     */
+    public function netAmount(): float
+    {
+        return round(max(0, (float) $this->amount - $this->givenBackTotal()), 2);
+    }
+
     public function talliedAmount(): float
     {
         return (float) $this->tallies()->sum('allocated_amount');
@@ -79,7 +102,7 @@ class Income extends Model
 
     public function untalliedAmount(): float
     {
-        return max(0, (float) $this->amount - $this->talliedAmount());
+        return max(0, $this->netAmount() - $this->talliedAmount());
     }
 
     public function isEditableByUser(?User $user = null): bool

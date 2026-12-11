@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\ExpenseStatement;
+use App\Models\MoneyBack;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Setting;
@@ -69,7 +70,7 @@ class StatementController extends Controller
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
             ->where('is_voluntary', false)
-            ->with('category.parent')
+            ->with(['category.parent', 'moneyBacks'])
             ->latest('date')
             ->take(100)
             ->get();
@@ -77,7 +78,7 @@ class StatementController extends Controller
         $recentPersonalExpenses = PersonalExpense::query()
             ->where('user_id', $user->id)
             ->where('is_voluntary', false)
-            ->with('category.parent')
+            ->with(['category.parent', 'moneyBacks'])
             ->latest('date')
             ->take(100)
             ->get();
@@ -123,7 +124,7 @@ class StatementController extends Controller
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
             ->where('is_voluntary', false)
-            ->with('category.parent')
+            ->with(['category.parent', 'moneyBacks'])
             ->latest('date')
             ->take(100)
             ->get();
@@ -131,7 +132,7 @@ class StatementController extends Controller
         $recentPersonalExpenses = PersonalExpense::query()
             ->where('user_id', $user->id)
             ->where('is_voluntary', false)
-            ->with('category.parent')
+            ->with(['category.parent', 'moneyBacks'])
             ->latest('date')
             ->take(100)
             ->get();
@@ -176,14 +177,14 @@ class StatementController extends Controller
                     ->whereNull('parent_id')
                     ->where('is_voluntary', false);
                 $customExpenseIds = $query->pluck('id')->map('intval')->all();
-                $totalAmount = (float) $this->countedQuery(clone $query, $type)->sum(DB::raw('amount + gst_amount'));
+                $totalAmount = (float) $this->countedNetSum(clone $query, $type);
             } else {
                 $query = PersonalExpense::query()
                     ->where('user_id', $user->id)
                     ->whereIn('id', array_map('intval', $validated['custom_expense_ids']))
                     ->where('is_voluntary', false);
                 $customExpenseIds = $query->pluck('id')->map('intval')->all();
-                $totalAmount = (float) $this->countedQuery(clone $query, $type)->sum(DB::raw('amount + gst_amount'));
+                $totalAmount = (float) $this->countedNetSum(clone $query, $type);
             }
         } else {
             if ($type === 'normal') {
@@ -198,7 +199,7 @@ class StatementController extends Controller
                     $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories($validated['category_ids']));
                 }
                 $customExpenseIds = $q->pluck('id')->map('intval')->toArray();
-                $totalAmount = (float) $this->countedQuery(clone $q, $type)->sum(DB::raw('amount + gst_amount'));
+                $totalAmount = (float) $this->countedNetSum(clone $q, $type);
             } else {
                 $q = PersonalExpense::query()
                     ->where('user_id', $user->id)
@@ -210,7 +211,7 @@ class StatementController extends Controller
                     $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories($validated['category_ids']));
                 }
                 $customExpenseIds = $q->pluck('id')->map('intval')->toArray();
-                $totalAmount = (float) $this->countedQuery(clone $q, $type)->sum(DB::raw('amount + gst_amount'));
+                $totalAmount = (float) $this->countedNetSum(clone $q, $type);
             }
         }
 
@@ -244,12 +245,12 @@ class StatementController extends Controller
 
         // Closed (settled) items stay listed but are not counted, as on the Expenses page.
         $countedItems = $items->reject(fn ($item): bool => $statement->notCountedReason($item) !== null);
-        $itemsTotal = round($countedItems->sum(fn ($item) => $item->totalAmount()), 2);
+        $itemsTotal = round($countedItems->sum(fn ($item) => $item->netAmount()), 2);
         $closedItems = $items->filter(fn ($item): bool => $statement->notCountedReason($item) !== null);
-        $closedTotal = round($closedItems->sum(fn ($item) => $item->totalAmount()), 2);
+        $closedTotal = round($closedItems->sum(fn ($item) => $item->netAmount()), 2);
 
         // Category breakdown, largest first, with each category's share of the total
-        $categoryBreakdown = app(CategoryTreeService::class)->breakdown($countedItems, $itemsTotal, fn ($item): float => $item->totalAmount());
+        $categoryBreakdown = app(CategoryTreeService::class)->breakdown($countedItems, $itemsTotal, fn ($item): float => $item->netAmount());
 
         // Personal expense Done By & Done To breakdown
         $doneByBreakdown = collect();
@@ -260,7 +261,7 @@ class StatementController extends Controller
 
                     return [
                         'count' => $group->count(),
-                        'total' => round($group->sum(fn ($i) => $i->totalAmount()), 2),
+                        'total' => round($group->sum(fn ($i) => $i->netAmount()), 2),
                         'done_to' => $doneToList->isNotEmpty() ? $doneToList->implode(', ') : 'Self',
                     ];
                 });
@@ -283,6 +284,21 @@ class StatementController extends Controller
      * @param  Builder<Expense>|Builder<PersonalExpense>  $query
      * @return Builder<Expense>|Builder<PersonalExpense>
      */
+    /**
+     * Counted cost less refunds and money paid back (Phase 2.5b): a statement totals net cost.
+     */
+    private function countedNetSum(Builder $query, string $type): float
+    {
+        $counted = $this->countedQuery($query, $type);
+        $cost = (float) (clone $counted)->sum(DB::raw('amount + gst_amount'));
+        $back = (float) MoneyBack::query()
+            ->whereIn($type === 'normal' ? 'expense_id' : 'personal_expense_id', (clone $counted)->reorder()->select($counted->getModel()->getTable().'.id'))
+            ->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK)
+            ->sum('amount');
+
+        return round($cost - $back, 2);
+    }
+
     private function countedQuery(Builder $query, string $type): Builder
     {
         $query->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false));
@@ -310,7 +326,7 @@ class StatementController extends Controller
                     ->where('user_id', $user->id)
                     ->whereIn('id', $ids)
                     ->where('is_voluntary', false)
-                    ->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend'])
+                    ->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend', 'moneyBacks'])
                     ->orderByDesc('date')
                     ->get();
             } else {
@@ -318,7 +334,7 @@ class StatementController extends Controller
                     ->where('user_id', $user->id)
                     ->whereIn('id', $ids)
                     ->where('is_voluntary', false)
-                    ->with('category.parent')
+                    ->with(['category.parent', 'moneyBacks'])
                     ->orderByDesc('date')
                     ->get();
             }
@@ -329,7 +345,7 @@ class StatementController extends Controller
                     ->whereNull('parent_id')
                     ->where('is_voluntary', false)
                     ->where('created_at', '<=', $statement->created_at)
-                    ->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend']);
+                    ->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend', 'moneyBacks']);
                 if ($statement->start_date && $statement->end_date) {
                     $q->whereBetween('date', [$statement->start_date->toDateString(), $statement->end_date->toDateString()]);
                 }
@@ -342,7 +358,7 @@ class StatementController extends Controller
                     ->where('user_id', $user->id)
                     ->where('is_voluntary', false)
                     ->where('created_at', '<=', $statement->created_at)
-                    ->with('category.parent');
+                    ->with(['category.parent', 'moneyBacks']);
                 if ($statement->start_date && $statement->end_date) {
                     $q->whereBetween('date', [$statement->start_date->toDateString(), $statement->end_date->toDateString()]);
                 }
@@ -367,8 +383,8 @@ class StatementController extends Controller
         }
 
         $query = $statement->isNormal()
-            ? Expense::query()->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend'])
-            : PersonalExpense::query()->with('category.parent');
+            ? Expense::query()->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend', 'moneyBacks'])
+            : PersonalExpense::query()->with(['category.parent', 'moneyBacks']);
 
         return $query->where('user_id', $user->id)
             ->whereIn('id', array_map('intval', $ids))
@@ -404,7 +420,7 @@ class StatementController extends Controller
         $statement->excluded_expense_ids = $excludedIds === [] ? null : $excludedIds;
         $statement->total_amount = round($this->itemsByIds($statement, $user, $includedIds)
             ->reject(fn ($item): bool => $statement->notCountedReason($item) !== null)
-            ->sum(fn ($item) => $item->totalAmount()), 2);
+            ->sum(fn ($item) => $item->netAmount()), 2);
         $statement->save();
 
         $message = collect([
@@ -459,14 +475,14 @@ class StatementController extends Controller
                     'month' => $label,
                     'items' => $pageItems,
                     'first_number' => $number,
-                    'page_total' => round($pageCounted->sum(fn ($item) => $item->totalAmount()), 2),
+                    'page_total' => round($pageCounted->sum(fn ($item) => $item->netAmount()), 2),
                     'page_count' => $pageCounted->count(),
                     'month_total' => $index === count($chunks) - 1 ? [
                         'label' => $label,
                         'count' => $monthCounted->count(),
-                        'total' => round($monthCounted->sum(fn ($item) => $item->totalAmount()), 2),
+                        'total' => round($monthCounted->sum(fn ($item) => $item->netAmount()), 2),
                         'closed_count' => $monthClosed->count(),
-                        'closed_total' => round($monthClosed->sum(fn ($item) => $item->totalAmount()), 2),
+                        'closed_total' => round($monthClosed->sum(fn ($item) => $item->netAmount()), 2),
                         'is_partial' => $isPartial,
                         'is_single_page' => count($chunks) === 1,
                     ] : null,
@@ -490,6 +506,9 @@ class StatementController extends Controller
             $lines += (int) ceil(mb_strlen((string) $item->notes) / 80);
         }
         if ($statement->isPersonal()) {
+            $lines++;
+        }
+        if ($item->moneyBackTotal() > 0) {
             $lines++;
         }
         if ($statement->isNormal() && $item->relationLoaded('friendSplits')) {

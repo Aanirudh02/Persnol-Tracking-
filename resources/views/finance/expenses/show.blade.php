@@ -44,6 +44,10 @@
             @endif
         </div>
 
+        @unless($expense->trashed() || $expense->parent_id)
+            <x-money-back-panel :record="$expense" type="expense" />
+        @endunless
+
         <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm text-sm space-y-2">
             <p>Paid by: <strong>{{ $expense->paid_by }}</strong> · {{ $expense->payment_method }}</p>
             @php

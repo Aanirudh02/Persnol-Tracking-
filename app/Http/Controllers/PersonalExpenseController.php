@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Expense;
 use App\Models\FamilyMember;
+use App\Models\MoneyBack;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\PersonalExpenseGroup;
@@ -12,6 +13,7 @@ use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,6 +40,7 @@ class PersonalExpenseController extends Controller
                 'category.parent',
                 'attachments',
                 'linkedExpense',
+                'moneyBacks',
                 'personalExpenseGroup.personalExpenses.category.parent',
             ]);
 
@@ -111,20 +114,16 @@ class PersonalExpenseController extends Controller
         $expenses = (clone $query)->orderByDesc('date')->orderByDesc('created_at')->paginate(20)->withQueryString();
 
         // Metrics calculations (based on active expenses in filter)
+        // Totals use the net cost: refunds and money paid back come off (Phase 2.5b)
         $metricQuery = (clone $query);
-        $totalAmount = (float) (clone $metricQuery)
-            ->where('is_voluntary', false)
-            ->sum(DB::raw('amount + gst_amount'));
+        $totalAmount = $this->netSum((clone $metricQuery)->where('is_voluntary', false));
         $monthStart = Carbon::today()->startOfMonth()->toDateString();
         $monthEnd = Carbon::today()->endOfMonth()->toDateString();
-        $monthAmount = (float) PersonalExpense::where('user_id', $user->id)
+        $monthAmount = $this->netSum(PersonalExpense::where('user_id', $user->id)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->whereBetween('date', [$monthStart, $monthEnd])
-            ->where('is_voluntary', false)
-            ->sum(DB::raw('amount + gst_amount'));
-        $voluntaryAmount = (float) (clone $metricQuery)
-            ->where('is_voluntary', true)
-            ->sum(DB::raw('amount + gst_amount'));
+            ->where('is_voluntary', false));
+        $voluntaryAmount = $this->netSum((clone $metricQuery)->where('is_voluntary', true));
 
         // Dynamic categories & Payment methods
         $categories = PersonalExpenseCategory::query()
@@ -157,6 +156,20 @@ class PersonalExpenseController extends Controller
         ));
     }
 
+    /**
+     * One personal expense with its money back (change, refund, paid back) and "To be paid back by".
+     */
+    public function show(Request $request, PersonalExpense $personalExpense): View
+    {
+        if ($personalExpense->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $personalExpense->load(['category.parent', 'moneyBacks', 'linkedExpense', 'attachments']);
+
+        return view('finance.personal_expenses.show', ['expense' => $personalExpense]);
+    }
+
     public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments): RedirectResponse
     {
         $user = $request->user();
@@ -169,6 +182,8 @@ class PersonalExpenseController extends Controller
             'time' => 'nullable|string',
             'description' => 'nullable|string|max:255',
             'payment_method' => 'nullable|string|max:100',
+            'change_received' => 'nullable|numeric|min:0',
+            'change_method' => 'nullable|string|max:50',
             'done_by' => 'nullable|string|max:100',
             'done_to' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
@@ -192,6 +207,7 @@ class PersonalExpenseController extends Controller
             'time' => $validated['time'] ?? now()->format('H:i'),
             'description' => $validated['description'] ?? null,
             'payment_method' => $validated['payment_method'] ?? 'Cash',
+            ...self::changeFields($validated),
             'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
             'done_to' => $validated['done_to'] ?? null,
             'notes' => $validated['notes'] ?? null,
@@ -228,6 +244,8 @@ class PersonalExpenseController extends Controller
             'time' => 'nullable|string',
             'description' => 'nullable|string|max:255',
             'payment_method' => 'nullable|string|max:100',
+            'change_received' => 'nullable|numeric|min:0',
+            'change_method' => 'nullable|string|max:50',
             'done_by' => 'nullable|string|max:100',
             'done_to' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
@@ -250,6 +268,7 @@ class PersonalExpenseController extends Controller
             'time' => $validated['time'] ?? $personalExpense->time ?? now()->format('H:i'),
             'description' => $validated['description'] ?? null,
             'payment_method' => $validated['payment_method'] ?? 'Cash',
+            ...self::changeFields($validated),
             'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
             'done_to' => $validated['done_to'] ?? null,
             'notes' => $validated['notes'] ?? null,
@@ -266,6 +285,7 @@ class PersonalExpenseController extends Controller
             if ($personalExpense->linkedExpense) {
                 $personalExpense->linkedExpense->delete();
                 $personalExpense->update(['expense_id' => null]);
+                $personalExpense->moneyBacks()->update(['expense_id' => null]);
             }
         }
 
@@ -482,6 +502,40 @@ class PersonalExpenseController extends Controller
         $personalExpense->delete();
 
         return redirect()->route('personal-expenses.index')->with('success', 'Personal expense deleted.');
+    }
+
+    /**
+     * Cost of the matching personal expenses less their refunds and money paid back.
+     *
+     * @param  Builder<PersonalExpense>  $query
+     */
+    private function netSum(Builder $query): float
+    {
+        $cost = (float) (clone $query)->sum(DB::raw('amount + gst_amount'));
+        $back = (float) MoneyBack::query()
+            ->whereIn('personal_expense_id', (clone $query)->reorder()->select('personal_expenses.id'))
+            ->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK)
+            ->sum('amount');
+
+        return round($cost - $back, 2);
+    }
+
+    /**
+     * Change handed back on the payment (Phase 2.5b); the method is kept only when it differs.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{change_received: ?float, change_method: ?string}
+     */
+    private static function changeFields(array $validated): array
+    {
+        $change = round((float) ($validated['change_received'] ?? 0), 2);
+        $paidWith = $validated['payment_method'] ?? 'Cash';
+        $method = $validated['change_method'] ?? null;
+
+        return [
+            'change_received' => $change > 0 ? $change : null,
+            'change_method' => $change > 0 && filled($method) && $method !== $paidWith ? $method : null,
+        ];
     }
 
     private function resolveDates(string $periodType, ?string $start, ?string $end, ?string $customMonth = null): array

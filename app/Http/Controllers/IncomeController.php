@@ -187,6 +187,7 @@ class IncomeController extends Controller
 
         $income->load([
             'category',
+            'moneyBacks',
             'tallies.expense.category',
             'tallies.expense.incomeTallies.income',
             'tallies.expense.friendSplit.friend',
@@ -205,7 +206,7 @@ class IncomeController extends Controller
 
         $monthExpenses = $this->tallyCandidatesQuery($request, $income)
             ->whereBetween('date', $monthFilter->dateRange())
-            ->with(['category', 'expenseGroup', 'incomeTallies.income', 'friendSplit.friend', 'friendSplits.friend'])
+            ->with(['category', 'expenseGroup', 'incomeTallies.income', 'friendSplit.friend', 'friendSplits.friend', 'moneyBacks'])
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->get()
@@ -233,8 +234,9 @@ class IncomeController extends Controller
             ->whereNotBetween('date', $monthFilter->dateRange())
             ->select(['id', 'date', 'amount', 'gst_amount'])
             ->withSum('incomeTallies as tallied_sum', 'allocated_amount')
+            ->with('moneyBacks')
             ->get()
-            ->filter(fn (Expense $expense): bool => round($expense->totalAmount() - (float) $expense->tallied_sum, 2) > 0)
+            ->filter(fn (Expense $expense): bool => round($expense->netAmount() - (float) $expense->tallied_sum, 2) > 0)
             ->groupBy(fn (Expense $expense): string => $expense->date->format('Y-m'))
             ->sortKeys()
             ->map(fn ($expenses, string $month): array => [
@@ -283,9 +285,11 @@ class IncomeController extends Controller
         $totalTallied = (float) $expense->incomeTallies->sum('allocated_amount');
 
         $expense->total_tallied_amount = $totalTallied;
-        $expense->available_to_tally = round(max(0, $expense->totalAmount() - $totalTallied), 2);
+        // Refunds and money paid back leave less to tally (Phase 2.5b)
+        $netAmount = $expense->netAmount();
+        $expense->available_to_tally = round(max(0, $netAmount - $totalTallied), 2);
 
-        if ($totalTallied >= $expense->totalAmount() && $expense->totalAmount() > 0) {
+        if ($totalTallied >= $netAmount && $expense->totalAmount() > 0) {
             $expense->is_selectable = false;
             $otherSource = $expense->incomeTallies->first()?->income?->source ?? 'another income';
             $expense->tally_badge = 'Fully tallied under '.$otherSource.' (₹'.number_format($totalTallied, 2).')';

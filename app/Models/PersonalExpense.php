@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasAttachments;
+use App\Models\Concerns\HasMoneyBack;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PersonalExpense extends Model
 {
-    use HasAttachments, SoftDeletes;
+    use HasAttachments, HasMoneyBack, SoftDeletes;
 
     protected $fillable = [
         'user_id',
@@ -19,6 +20,10 @@ class PersonalExpense extends Model
         'personal_expense_group_id',
         'amount',
         'gst_amount',
+        'change_received',
+        'change_method',
+        'pay_back_expected_from',
+        'pay_back_expected_amount',
         'date',
         'time',
         'description',
@@ -39,12 +44,19 @@ class PersonalExpense extends Model
     protected $casts = [
         'amount' => 'decimal:2',
         'gst_amount' => 'decimal:2',
+        'change_received' => 'decimal:2',
+        'pay_back_expected_amount' => 'decimal:2',
         'date' => 'date',
         'is_voluntary' => 'boolean',
         'is_archived' => 'boolean',
         'is_closed' => 'boolean',
         'closed_at' => 'datetime',
     ];
+
+    protected function moneyBackForeignKey(): string
+    {
+        return 'personal_expense_id';
+    }
 
     /**
      * The credit this personal expense was filed from.
@@ -116,6 +128,8 @@ class PersonalExpense extends Model
             'time' => $this->time ?: now()->format('H:i'),
             'description' => '[Personal] '.($this->description ?: $categoryName),
             'payment_method' => $this->payment_method ?: 'Cash',
+            'change_received' => $this->change_received,
+            'change_method' => $this->change_method,
             'notes' => $this->notes,
             'is_voluntary' => $this->is_voluntary,
         ];
@@ -135,6 +149,9 @@ class PersonalExpense extends Model
         ]);
 
         $this->update(['expense_id' => $expense->id]);
+
+        // Refunds and paid back recorded before the link now reach the main expense and register too
+        $this->moneyBacks()->update(['expense_id' => $expense->id]);
 
         return $expense;
     }

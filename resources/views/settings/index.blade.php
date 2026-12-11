@@ -35,6 +35,14 @@
             </div>
         @endif
 
+        <a href="{{ route('old-entries.index') }}" id="old-entries" class="flex items-center justify-between gap-4 rounded-2xl border border-teal-200 bg-teal-50 p-5 shadow-sm hover:bg-teal-100">
+            <div>
+                <h2 class="text-base font-bold text-teal-950">↩ Fix old entries</h2>
+                <p class="mt-1 text-xs leading-5 text-teal-800">"Change" or "returned money" recorded as income, or money handed back recorded as a voluntary expense? Convert them to change, paid back, refund or given back, one by one. The cash register closing stays the same and every fix can be undone.</p>
+            </div>
+            <span class="text-sm font-semibold text-teal-800">Open →</span>
+        </a>
+
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">
                 <div class="flex items-start justify-between gap-4">

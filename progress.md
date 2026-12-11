@@ -2,14 +2,14 @@
 
 Status of the plan in [`personalfinanceplan.md`](personalfinanceplan.md). Update this file whenever a phase or fix is pushed.
 
-Last updated: 2026-12-11
+Last updated: 2026-12-11 (2.5b)
 
 | Phase | What | Status | Commit |
 | --- | --- | --- | --- |
 | 1 | "Other" text box, Family (all), multiple photos and gallery | ✅ Done | `258bd53` |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense, odometer photos | ✅ Done | `930b697` |
 | 2.5a | Subcategories for normal and personal expenses; move a category under another | ✅ Done | `df08793` |
-| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ⏸ Next | — |
+| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ✅ Done (not deployed) | see git log |
 | 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 | — |
 | 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A | — |
 | 4 | Notes in folders, stored as JSON files | ⏸ Pending | — |
@@ -62,8 +62,17 @@ Design: plan section "Phase 2.5". Same for normal and personal.
   - Edge cases: "Other" picked as a subcategory adds the typed name under the same main category; edit keeps an archived category instead of silently switching it; a subcategory whose main is archived stays selectable; no expense row is rewritten by a move.
   - Data-safety: one additive migration (nullable `parent_id`), rolls back cleanly; with no subcategories every total is the same as before; `DailyRegisterService` untouched; 16 new tests; full suite 217/221 (the 4 known GPayAuditorTest failures).
   - After deploying: run `php artisan migrate` and `npm run build`.
-- [ ] **Start 2.5b here (handoff 2026-12-11):** build on local XAMPP MySQL and the tests only, never on Supabase. The #47 fix ships as a reversible migration (backed up to `audit_logs`) that you run on deploy. Rows for the fix, per the 12:38 Supabase backup: income **#47** (Change, Cash ₹50, 2026-12-07); expense group **#16** "Note and pen for college(270)" = expense **#184** (UPI ₹30) + **#185** (Cash ₹300). After the fix: #185 gets change ₹50 (net ₹250), the group total is ₹280 (notes ₹270 + pen ₹10), #47 is removed, and the register closing is unchanged. Release plan: all of 2.5 in one deploy → fresh backup (`powershell -ExecutionPolicy Bypass -File E:\My_Tracker_backups\backup-supabase.ps1`) → deploy → `php artisan migrate` (3 pending from 6 Dec + 2.5a + 2.5b) → `npm run build`.
-- [ ] 2.5b: Paid with lines with Change received; `money_backs` (given back, refund, paid back); To be paid back + Waiting list; register shows change and money back; one-time fix of income #47; Fix old entries screen.
+- [x] Answered 2026-12-11 (round 3): net cost on the main pages (Expenses, expense details, Personal Expenses, saved statements, income tally, cash register); Dashboard, Analytics, Classification and Breakdown charts still show cost for now. A refund comes off the expense's own month; the register shows it on the day it came in. Waiting list = its own page, linked from Credits & Debts.
+- [x] 2.5b: money back.
+  - **Change received:** add/edit expense and personal expense have a "Change received" box (amount = real cost; "came back by" another method is allowed). Payment lines take "Amount given" + "Change back"; each group row stores its cost and its change; a one-record breakdown allows change on one line only.
+  - **`money_backs`:** Given back (income), Refund and Paid back (expense or personal expense, with who). Panel on the income, expense and new personal expense detail pages: add, list, remove (audit log), capped at what is left. Personal refunds reach the main expense and register only when linked ("+ Add to Main", also later).
+  - **To be paid back by … + Waiting to be paid back page** (normal and personal together, by person, one-click Paid back). Tab with count on Income/Expenses/Personal; banner on Credits & Debts. Not recorded as income.
+  - **Register:** same-way change shows "gave ₹300, change ₹50" with only the cost leaving; change by another method, given back, refund and paid back are money out/in on their own day (`money_back_in/out`). Register PDF has a "Money back & change" list and its income/expense checks still match. Today page shows them.
+  - **Net cost:** Expenses "Your spend", list rows ("↩ ₹60 back · net ₹40"), Personal Expenses totals, saved statements (total, rows, breakdowns), income tally (net income and net expense).
+  - **Fix old entries** (Settings): candidate incomes (change/return/refund/given back) and voluntary expenses; pick the purchase or income, see before → after with the register closing per method, convert, Undo. Same day/method only, so closings never change.
+  - **#47 one-time fix:** migration `2026_12_11_073606_…`, runs only if #47 (Cash ₹50, 7 Dec) and #185 (Cash ₹300, group #16, no change yet) still match exactly; backed up in the Fix old entries format (Undo there) and reversed by `down()`. The group name "Note and pen for college(270)" is left as you wrote it.
+  - Data-safety: one additive migration (nullable columns + `money_backs`); with no change or money back every register day and total is the same (tested); 21 new tests; full suite 237/241 (the 4 known GPayAuditorTest failures); migrate → rollback → migrate checked on local MySQL.
+- [ ] **Release (all of 2.5 in one deploy):** fresh backup (`powershell -ExecutionPolicy Bypass -File E:\My_Tracker_backups\backup-supabase.ps1`) → deploy → `php artisan migrate` (3 pending from 6 Dec + 2.5a + 2.5b, including the #47 fix) → `npm run build`. Then optionally use Settings → Fix old entries for #11, #37, #38.
 - [ ] Data-safety check after each: tests, additive migrations only, existing totals and register closings unchanged.
 
 ### Phase 3 — Accounts and personal money (3A about 8–10 h, 3B about 8 h)

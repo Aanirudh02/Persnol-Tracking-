@@ -1,6 +1,6 @@
 {{-- One statement line item. Expects $item, $rowNumber and $statement. --}}
 @php
-    $itemAmount = $item->totalAmount();
+    $itemAmount = $item->netAmount();
     $itemDate = $statement->isNormal() ? $item->date : ($item->date ?? $item->created_at);
     $notCountedReason = $statement->notCountedReason($item);
 @endphp
@@ -88,7 +88,10 @@
     </td>
     <td class="py-2 px-4 text-right font-bold whitespace-nowrap align-top {{ $notCountedReason ? 'text-slate-400 line-through' : 'text-slate-900' }}">
         ₹{{ number_format($itemAmount, 2) }}
-        @if($itemAmount <= 0 && $statement->isNormal())
+        @if($item->moneyBackTotal() > 0)
+            <span class="block text-[9px] font-normal text-slate-500 no-underline">cost ₹{{ number_format($item->totalAmount(), 2) }} − ₹{{ number_format($item->moneyBackTotal(), 2) }} back</span>
+        @endif
+        @if($itemAmount <= 0 && $item->moneyBackTotal() <= 0 && $statement->isNormal())
             @php $paidBy = $item->paidByFriend?->name ?? $item->friendSplits?->first()?->friend?->name ?? $item->friendSplit?->friend?->name; @endphp
             <span class="block text-[9px] font-normal text-slate-500 no-underline">{{ $paidBy ? 'Paid by '.$paidBy : 'Paid by friend' }}</span>
         @endif

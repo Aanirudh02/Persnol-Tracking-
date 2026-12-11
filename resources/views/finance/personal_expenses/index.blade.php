@@ -245,6 +245,7 @@
                                         @if(!$isGroup && (float) $exp->gst_amount > 0)
                                             <span class="block text-[10px] font-medium text-slate-500">Includes GST ₹{{ number_format($exp->gst_amount, 2) }}</span>
                                         @endif
+                                        <x-money-back-note :records="$groupExpenses" />
                                     </td>
                                     <td class="py-3 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap font-medium">
                                         {{ $displayMethods ?: 'Cash' }}
@@ -314,6 +315,7 @@
                                                 @csrf
                                                 <button type="submit" class="text-xs font-semibold mr-2 cursor-pointer {{ $exp->is_closed ? 'text-amber-600 hover:underline' : 'text-slate-700 dark:text-slate-300 hover:underline' }}">{{ $exp->is_closed ? 'Reopen' : 'Close' }}</button>
                                             </form>
+                                            <a href="{{ route('personal-expenses.show', $exp) }}" class="text-xs font-semibold text-teal-700 hover:underline mr-2" title="Change, refund, paid back">↩ Money back</a>
                                             <button type="button" onclick="openEditPersonalModal({{ json_encode($exp) }})" class="text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition mr-2 cursor-pointer">
                                                 Edit
                                             </button>
@@ -389,6 +391,7 @@
                                                                         @endif
                                                                     </td>
                                                                     <td class="py-2 px-3 text-right whitespace-nowrap space-x-2">
+                                                                        <a href="{{ route('personal-expenses.show', $child) }}" class="text-xs font-semibold text-teal-700 hover:underline mr-1" title="Change, refund, paid back">↩</a>
                                                                         <button type="button" onclick="openEditPersonalModal({{ json_encode($child) }})" class="text-xs font-semibold text-indigo-600 hover:text-indigo-500 cursor-pointer">
                                                                             Edit
                                                                         </button>
@@ -596,6 +599,7 @@
                             @endforeach
                         </select>
                     </div>
+                    <x-change-received :methods="$paymentMethods" id-prefix="personal" />
 
                     <!-- Done By & Done To Fields -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -781,6 +785,9 @@
             document.getElementById('personal-time-input').value = "{{ date('H:i') }}";
             document.getElementById('personal-dual-input').checked = false;
             document.getElementById('personal-category-input').value = '';
+            document.getElementById('personal-change-input').value = '';
+            document.getElementById('personal-change-method-input').value = '';
+            document.getElementById('personal-change-box').open = false;
             document.getElementById('personal-expense-form').dataset.linkedRecords = '[]';
             
             const modal = document.getElementById('personal-expense-modal');
@@ -824,6 +831,10 @@
             }
             document.getElementById('personal-notes-input').value = exp.notes || '';
             document.getElementById('personal-dual-input').checked = !!exp.expense_id;
+            const personalChange = Number(exp.change_received || 0);
+            document.getElementById('personal-change-input').value = personalChange > 0 ? personalChange.toFixed(2) : '';
+            document.getElementById('personal-change-method-input').value = exp.change_method || '';
+            document.getElementById('personal-change-box').open = personalChange > 0;
 
             // Ask before changing the credit this expense was filed from
             const personalForm = document.getElementById('personal-expense-form');

@@ -23,8 +23,10 @@ use App\Http\Controllers\IncomeController;
 use App\Http\Controllers\LessonController;
 use App\Http\Controllers\MediaUploadController;
 use App\Http\Controllers\MistakeController;
+use App\Http\Controllers\MoneyBackController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\OdometerController;
+use App\Http\Controllers\OldEntryFixController;
 use App\Http\Controllers\OptionController;
 use App\Http\Controllers\PersonalExpenseController;
 use App\Http\Controllers\PetrolController;
@@ -129,6 +131,15 @@ Route::middleware('auth')->group(function () {
         Route::post('/daily-balances', [DailyBalanceController::class, 'update'])->name('daily-balances.update');
         Route::post('/daily-balances/categories', [DailyBalanceController::class, 'updateCategories'])->name('daily-balances.categories');
         Route::post('/daily-balances/reconcile', [DailyBalanceController::class, 'reconcile'])->name('daily-balances.reconcile');
+
+        // Money back: given back, refund, paid back (not expense, not income)
+        Route::get('/money-back/waiting', [MoneyBackController::class, 'waiting'])->name('money-back.waiting');
+        Route::post('/income/{income}/money-back', [MoneyBackController::class, 'storeForIncome'])->name('money-back.income');
+        Route::post('/expenses/{expense}/money-back', [MoneyBackController::class, 'storeForExpense'])->name('money-back.expense');
+        Route::post('/personal-expenses/{personalExpense}/money-back', [MoneyBackController::class, 'storeForPersonal'])->name('money-back.personal');
+        Route::post('/expenses/{expense}/expect-pay-back', [MoneyBackController::class, 'expectForExpense'])->name('money-back.expect-expense');
+        Route::post('/personal-expenses/{personalExpense}/expect-pay-back', [MoneyBackController::class, 'expectForPersonal'])->name('money-back.expect-personal');
+        Route::delete('/money-back/{moneyBack}', [MoneyBackController::class, 'destroy'])->name('money-back.destroy');
 
         // Income
         Route::resource('income', IncomeController::class)->names('income');
@@ -271,6 +282,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/system', [SettingController::class, 'updateSettings'])->name('settings.system');
         Route::post('/test-cloudinary', [SettingController::class, 'testCloudinary'])->name('settings.test-cloudinary');
         Route::post('/resync-friends', [SettingController::class, 'resyncFriends'])->name('settings.resync-friends');
+        Route::get('/old-entries', [OldEntryFixController::class, 'index'])->name('old-entries.index');
+        Route::get('/old-entries/preview', [OldEntryFixController::class, 'preview'])->name('old-entries.preview');
+        Route::post('/old-entries/convert', [OldEntryFixController::class, 'convert'])->name('old-entries.convert');
+        Route::post('/old-entries/{log}/undo', [OldEntryFixController::class, 'undo'])->name('old-entries.undo');
         Route::post('/custom-answer/{question}', [SettingController::class, 'saveCustomAnswer'])->name('settings.custom-answer');
         Route::post('/users', [SettingController::class, 'storeUser'])->name('settings.users')->middleware('role:Admin');
         Route::post('/roles', [SettingController::class, 'storeRole'])->name('settings.roles.store')->middleware('role:Admin');

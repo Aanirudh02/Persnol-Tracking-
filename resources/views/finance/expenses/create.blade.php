@@ -94,6 +94,7 @@
                             @endif
                         </select>
                     </div>
+                    <x-change-received :methods="$paymentMethods" :amount="old('change_received')" :method="old('change_method')" />
                 </div>
 
                 <x-payment-breakdown :methods="$paymentMethods" :enabled="(bool) old('add_group_expense')" :lines="old('group_expenses', [])" />

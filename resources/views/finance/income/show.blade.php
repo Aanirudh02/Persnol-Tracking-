@@ -18,12 +18,15 @@
                 <div class="text-left sm:text-right">
                     <span class="text-xs font-bold uppercase text-slate-400">Total Income Amount</span>
                     <div class="text-3xl font-black text-emerald-600">₹{{ number_format($income->amount, 2) }}</div>
+                    @if($income->givenBackTotal() > 0)
+                        <div class="text-xs font-semibold text-teal-700">Given back ₹{{ number_format($income->givenBackTotal(), 2) }} · kept ₹{{ number_format($income->netAmount(), 2) }}</div>
+                    @endif
                 </div>
             </div>
 
             <!-- Tally Progress Bar -->
             @php
-                $pct = $income->amount > 0 ? min(100, round(($talliedTotal / (float)$income->amount) * 100, 1)) : 0;
+                $pct = $income->netAmount() > 0 ? min(100, round(($talliedTotal / $income->netAmount()) * 100, 1)) : 0;
             @endphp
             <div class="space-y-2">
                 <div class="flex items-center justify-between text-xs font-bold">
@@ -39,6 +42,8 @@
                 </div>
             </div>
         </div>
+
+        <x-money-back-panel :record="$income" type="income" />
 
         <!-- Currently Tallied Expenses List -->
         <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
@@ -246,6 +251,9 @@
                                         </td>
                                         <td class="whitespace-nowrap px-3 py-3 font-bold {{ $exp->is_selectable ? 'text-rose-600' : 'text-slate-500' }}">
                                             ₹{{ number_format($exp->totalAmount(), 2) }}
+                                            @if($exp->moneyBackTotal() > 0)
+                                                <span class="block text-[10px] font-semibold text-teal-700">↩ ₹{{ number_format($exp->moneyBackTotal(), 2) }} back · net ₹{{ number_format($exp->netAmount(), 2) }}</span>
+                                            @endif
                                             @if($exp->is_selectable && $exp->total_tallied_amount > 0)
                                                 <span class="block text-[10px] font-semibold text-amber-600">₹{{ number_format($exp->available_to_tally, 2) }} remaining</span>
                                             @elseif($exp->is_selectable)

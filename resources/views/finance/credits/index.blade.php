@@ -14,6 +14,14 @@
             </div>
         </div>
 
+        @php $waitingPayBackCount = \App\Services\MoneyBackService::waitingCountFor(auth()->id()); @endphp
+        @if($waitingPayBackCount > 0)
+            <a href="{{ route('money-back.waiting') }}" class="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
+                <span>⏳ <strong>{{ $waitingPayBackCount }}</strong> {{ Str::plural('expense', $waitingPayBackCount) }} waiting to be paid back. Recorded as Paid back on the expense, not as income.</span>
+                <span class="font-semibold">Open →</span>
+            </a>
+        @endif
+
         <form action="{{ route('credits.store') }}" method="POST" class="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm shadow-sm sm:grid-cols-2">
             @csrf
             <input type="hidden" name="type" value="{{ $type }}">

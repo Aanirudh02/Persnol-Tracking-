@@ -160,9 +160,10 @@
                     @php
                         $upiIncomes = $categoriesBreakdown['UPI']['incomes'] ?? collect();
                         $upiExpenses = $categoriesBreakdown['UPI']['expenses'] ?? collect();
+                        $upiMoneyBacks = $categoriesBreakdown['UPI']['money_back_items'] ?? collect();
                     @endphp
 
-                    @if($upiIncomes->isEmpty() && $upiExpenses->isEmpty())
+                    @if($upiIncomes->isEmpty() && $upiExpenses->isEmpty() && $upiMoneyBacks->isEmpty())
                         <p class="py-6 text-center text-xs text-slate-400">No UPI transactions recorded today.</p>
                     @else
                         <div class="space-y-2">
@@ -184,8 +185,20 @@
                                         <div class="font-bold text-slate-900 dark:text-white">{{ $exp->description }}</div>
                                         <div class="text-[11px] text-slate-400">{{ $exp->category?->label ?? 'Expense' }} · {{ $exp->time ? substr($exp->time, 0, 5) : 'Today' }}</div>
                                     </div>
-                                    <div class="font-bold text-rose-600 dark:text-rose-400 text-sm">
+                                    <div class="font-bold text-rose-600 dark:text-rose-400 text-sm text-right">
                                         -₹{{ number_format((float)($exp->display_amount ?? ((float)$exp->amount + (float)($exp->gst_amount ?? 0))), 2) }}
+                                        @if($exp->changeReceived() > 0 && $exp->changeCameBackTheSameWay() && $exp->changeBackMethod() === 'UPI')
+                                            <div class="text-[10px] font-semibold text-slate-400">gave ₹{{ number_format((float) ($exp->display_amount ?? $exp->totalAmount()) + $exp->changeReceived(), 2) }} · change ₹{{ number_format($exp->changeReceived(), 2) }}</div>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+
+                            @foreach($upiMoneyBacks as $back)
+                                <div class="flex items-center justify-between rounded-xl bg-white dark:bg-slate-900 p-3 text-xs border border-teal-100 dark:border-teal-950/50 shadow-2xs">
+                                    <div class="font-bold text-slate-900 dark:text-white">↩ {{ $back['label'] }}</div>
+                                    <div class="font-bold text-sm {{ $back['is_in'] ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}">
+                                        {{ $back['is_in'] ? '+' : '-' }}₹{{ number_format($back['amount'], 2) }}
                                     </div>
                                 </div>
                             @endforeach
@@ -208,9 +221,10 @@
                     @php
                         $cashIncomes = $categoriesBreakdown['Cash']['incomes'] ?? collect();
                         $cashExpenses = $categoriesBreakdown['Cash']['expenses'] ?? collect();
+                        $cashMoneyBacks = $categoriesBreakdown['Cash']['money_back_items'] ?? collect();
                     @endphp
 
-                    @if($cashIncomes->isEmpty() && $cashExpenses->isEmpty())
+                    @if($cashIncomes->isEmpty() && $cashExpenses->isEmpty() && $cashMoneyBacks->isEmpty())
                         <p class="py-6 text-center text-xs text-slate-400">No Cash transactions recorded today.</p>
                     @else
                         <div class="space-y-2">
@@ -232,8 +246,20 @@
                                         <div class="font-bold text-slate-900 dark:text-white">{{ $exp->description }}</div>
                                         <div class="text-[11px] text-slate-400">{{ $exp->category?->label ?? 'Expense' }} · {{ $exp->time ? substr($exp->time, 0, 5) : 'Today' }}</div>
                                     </div>
-                                    <div class="font-bold text-rose-600 dark:text-rose-400 text-sm">
+                                    <div class="font-bold text-rose-600 dark:text-rose-400 text-sm text-right">
                                         -₹{{ number_format((float)($exp->display_amount ?? ((float)$exp->amount + (float)($exp->gst_amount ?? 0))), 2) }}
+                                        @if($exp->changeReceived() > 0 && $exp->changeCameBackTheSameWay() && $exp->changeBackMethod() === 'Cash')
+                                            <div class="text-[10px] font-semibold text-slate-400">gave ₹{{ number_format((float) ($exp->display_amount ?? $exp->totalAmount()) + $exp->changeReceived(), 2) }} · change ₹{{ number_format($exp->changeReceived(), 2) }}</div>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+
+                            @foreach($cashMoneyBacks as $back)
+                                <div class="flex items-center justify-between rounded-xl bg-white dark:bg-slate-900 p-3 text-xs border border-teal-100 dark:border-teal-950/50 shadow-2xs">
+                                    <div class="font-bold text-slate-900 dark:text-white">↩ {{ $back['label'] }}</div>
+                                    <div class="font-bold text-sm {{ $back['is_in'] ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }}">
+                                        {{ $back['is_in'] ? '+' : '-' }}₹{{ number_format($back['amount'], 2) }}
                                     </div>
                                 </div>
                             @endforeach
