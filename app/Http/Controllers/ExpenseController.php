@@ -18,6 +18,7 @@ use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\FinanceLinkService;
 use App\Services\FinanceService;
+use App\Services\MoneyBackService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -869,6 +870,7 @@ class ExpenseController extends Controller
 
         $validated['amount'] = $registeredAmount;
         $validated['gst_amount'] = $registeredGst;
+        app(MoneyBackService::class)->assertAmountCoversMoneyBack($expense, round($registeredAmount + $registeredGst, 2));
         if (! empty($validated['time'])) {
             $validated['time'] = substr($validated['time'], 0, 5);
         }

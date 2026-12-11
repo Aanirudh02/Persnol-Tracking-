@@ -51,7 +51,7 @@
                                         @endif
                                     </td>
                                     <td class="py-3 px-4 text-slate-600 dark:text-slate-400">{{ $inc->description ?? '--' }}<x-saved-note :text="$inc->notes" /></td>
-                                    <td class="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">₹{{ number_format($inc->amount, 2) }}</td>
+                                    <td class="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">₹{{ number_format($inc->amount, 2) }}@if($inc->givenBackTotal() > 0)<span class="block text-[10px] font-semibold text-teal-700">↩ ₹{{ number_format($inc->givenBackTotal(), 2) }} given back · kept ₹{{ number_format($inc->netAmount(), 2) }}</span>@endif</td>
                                     <td class="py-3 px-4 text-slate-600 dark:text-slate-400">{{ $inc->payment_method }}</td>
                                     <td class="py-3 px-4 whitespace-nowrap">
                                         @php

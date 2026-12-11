@@ -358,8 +358,8 @@
                                                 <td class="py-2 px-3 font-mono text-slate-500">{{ $m['gpay']['date_display'] }}</td>
                                                 <td class="py-2 px-3 font-bold text-slate-900 dark:text-white">{{ $m['gpay']['merchant'] }}</td>
                                                 <td class="py-2 px-3 text-slate-600 dark:text-slate-400">{{ $m['website']['title'] }}</td>
-                                                <td class="py-2 px-3 text-right font-mono font-bold {{ $m['type'] === 'income' ? 'text-emerald-600' : 'text-slate-900 dark:text-white' }}">
-                                                    {{ $m['type'] === 'income' ? '+' : '' }}₹{{ number_format($m['gpay']['amount'], 2) }}
+                                                <td class="py-2 px-3 text-right font-mono font-bold {{ in_array($m['type'], ['income', 'money_back_in'], true) ? 'text-emerald-600' : 'text-slate-900 dark:text-white' }}">
+                                                    {{ in_array($m['type'], ['income', 'money_back_in'], true) ? '+' : '' }}₹{{ number_format($m['gpay']['amount'], 2) }}
                                                 </td>
                                             </tr>
                                         @endforeach

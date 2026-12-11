@@ -11,6 +11,7 @@ use App\Models\PersonalExpenseGroup;
 use App\Services\AttachmentService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
+use App\Services\MoneyBackService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -255,6 +256,7 @@ class PersonalExpenseController extends Controller
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
         ]);
+        app(MoneyBackService::class)->assertAmountCoversMoneyBack($personalExpense, round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2));
 
         if ($request->hasFile('receipt_image')) {
             $validated['receipt_image'] = $cloudinary->upload($request->file('receipt_image'), 'receipts');

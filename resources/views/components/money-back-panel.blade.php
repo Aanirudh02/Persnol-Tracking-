@@ -56,6 +56,10 @@
         </div>
     @endif
 
+    @if($type === 'expense' && $record->isSplit())
+        <p class="rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-indigo-900">This is a split expense: a friend's share is settled in Friends. Record Paid back here only for money that is not part of the split, or it counts twice.</p>
+    @endif
+
     @if($rows->isNotEmpty())
         <ul class="divide-y divide-slate-100 rounded-xl border border-slate-200">
             @foreach($rows as $row)

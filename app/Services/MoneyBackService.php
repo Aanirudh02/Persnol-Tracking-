@@ -102,6 +102,20 @@ class MoneyBackService
     }
 
     /**
+     * An edit may not lower an amount below what already came back (or was given back).
+     */
+    public function assertAmountCoversMoneyBack(Income|Expense|PersonalExpense $record, float $newTotal): void
+    {
+        $alreadyBack = $record instanceof Income ? $record->givenBackTotal() : $record->moneyBackTotal();
+
+        if ($newTotal + 0.005 < $alreadyBack) {
+            throw ValidationException::withMessages([
+                'amount' => '₹'.number_format($alreadyBack, 2).' already came back on this entry, so the amount cannot be lower than that. Remove the money back first.',
+            ]);
+        }
+    }
+
+    /**
      * Mark (or clear, with an empty person) "To be paid back by …" on an expense.
      */
     public function expectPayBack(Expense|PersonalExpense $record, ?string $person, ?float $amount): void

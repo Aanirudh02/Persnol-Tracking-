@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Expense;
 use App\Models\Income;
+use App\Models\MoneyBack;
 use App\Models\User;
 use Carbon\Carbon;
 
@@ -206,6 +207,62 @@ class GPayAuditorService
             ->with('category')
             ->get();
 
+        // 3. Money back by UPI (Phase 2.5b): not income or expense, but it is on the GPay statement
+        $isUpi = fn (?string $method): bool => $method !== null && (stripos($method, 'UPI') !== false || stripos($method, 'GPay') !== false);
+        $moneyBackRows = MoneyBack::query()
+            ->where('user_id', $user->id)
+            ->whereDate('date', '>=', $minDate->toDateString())
+            ->whereDate('date', '<=', $maxDate->toDateString())
+            ->where(fn ($q) => $q->whereHas('income')->orWhereHas('expense'))
+            ->with(['income', 'expense'])
+            ->get()
+            ->filter(fn (MoneyBack $moneyBack): bool => $isUpi($moneyBack->payment_method))
+            ->map(fn (MoneyBack $moneyBack): array => [
+                'key' => 'mb'.$moneyBack->id,
+                'is_credit' => ! $moneyBack->isMoneyOut(),
+                'title' => $moneyBack->kindLabel().': '.($moneyBack->income?->source ?? $moneyBack->expense?->description ?? ''),
+                'date' => $moneyBack->date->toDateString(),
+                'amount' => (float) $moneyBack->amount,
+            ]);
+        $changeRows = Expense::query()
+            ->where('user_id', $user->id)
+            ->whereNull('parent_id')
+            ->whereDate('date', '>=', $minDate->toDateString())
+            ->whereDate('date', '<=', $maxDate->toDateString())
+            ->where('change_received', '>', 0)
+            ->whereNotNull('change_method')
+            ->get()
+            ->filter(fn (Expense $expense): bool => ! $expense->changeCameBackTheSameWay() && $isUpi($expense->changeBackMethod()))
+            ->map(fn (Expense $expense): array => [
+                'key' => 'ch'.$expense->id,
+                'is_credit' => true,
+                'title' => 'Change: '.$expense->description,
+                'date' => $expense->date->toDateString(),
+                'amount' => $expense->changeReceived(),
+            ]);
+        $websiteMoneyBacks = $moneyBackRows->concat($changeRows)->values();
+        $usedMoneyBackKeys = [];
+        $findMoneyBack = function (bool $isCredit, float $amt, string $gDate) use ($websiteMoneyBacks, &$usedMoneyBackKeys): ?array {
+            $found = $websiteMoneyBacks->first(fn (array $row): bool => $row['is_credit'] === $isCredit
+                && ! in_array($row['key'], $usedMoneyBackKeys, true)
+                && abs($row['amount'] - $amt) < 0.01
+                && abs(Carbon::parse($row['date'])->diffInDays(Carbon::parse($gDate))) <= 2);
+            if ($found) {
+                $usedMoneyBackKeys[] = $found['key'];
+            }
+
+            return $found;
+        };
+        $moneyBackMatch = fn (array $gItem, array $row): array => [
+            'type' => $row['is_credit'] ? 'money_back_in' : 'money_back_out',
+            'gpay' => $gItem,
+            'website' => ['id' => null, 'title' => $row['title'], 'date' => $row['date'], 'amount' => $row['amount'], 'category' => 'Money back'],
+        ];
+        // A purchase with change shows on GPay as what was given
+        $debitAmounts = fn (Expense $exp): array => $exp->changeReceived() > 0
+            ? [$exp->totalAmount(), round($exp->totalAmount() + $exp->changeReceived(), 2)]
+            : [$exp->totalAmount()];
+
         $matched = [];
         $amountDiffs = [];
         $missingExpenses = [];
@@ -243,6 +300,8 @@ class GPayAuditorService
                             'category' => $matchingIncome->category?->name ?? 'General',
                         ],
                     ];
+                } elseif ($moneyBack = $findMoneyBack(true, $amt, $gDate)) {
+                    $matched[] = $moneyBackMatch($gItem, $moneyBack);
                 } else {
                     $missingIncomes[] = [
                         'gpay' => $gItem,
@@ -254,12 +313,16 @@ class GPayAuditorService
                 // Exact amount & close date match
                 $matchingExpense = $websiteExpenses
                     ->reject(fn (Expense $exp) => in_array($exp->id, $usedExpenseIds, true))
-                    ->first(function (Expense $exp) use ($amt, $gDate) {
-                        $expAmount = (float) $exp->totalAmount();
-
-                        return abs($expAmount - $amt) < 0.01 &&
+                    ->first(function (Expense $exp) use ($amt, $gDate, $debitAmounts) {
+                        return collect($debitAmounts($exp))->contains(fn (float $expAmount): bool => abs($expAmount - $amt) < 0.01) &&
                             abs(Carbon::parse($exp->date)->diffInDays(Carbon::parse($gDate))) <= 2;
                     });
+
+                if (! $matchingExpense && ($moneyBack = $findMoneyBack(false, $amt, $gDate))) {
+                    $matched[] = $moneyBackMatch($gItem, $moneyBack);
+
+                    continue;
+                }
 
                 // If not found, check if there's a close date match with small decimal/paise difference (< ₹2.00)
                 if (! $matchingExpense) {

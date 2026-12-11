@@ -7,9 +7,11 @@ use App\Models\Expense;
 use App\Models\Income;
 use App\Models\IncomeCategory;
 use App\Models\IncomeExpenseTally;
+use App\Models\MoneyBack;
 use App\Services\AuditService;
 use App\Services\CreditDebtLinkService;
 use App\Services\FinanceService;
+use App\Services\MoneyBackService;
 use App\Services\MonthFilter;
 use App\Services\OptionsService;
 use Carbon\Carbon;
@@ -25,7 +27,7 @@ class IncomeController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $query = Income::where('user_id', $user->id)->with('category');
+        $query = Income::where('user_id', $user->id)->with(['category', 'moneyBacks']);
 
         if ($request->filled('source')) {
             $query->where('source', 'like', "%{$request->source}%");
@@ -44,7 +46,11 @@ class IncomeController extends Controller
         $month = $request->get('month');
         $incomes = $query->orderByDesc('date')->orderByDesc('created_at')->paginate(15)->withQueryString();
         $categories = IncomeCategory::all();
-        $totalAmount = (clone $query)->sum('amount');
+        // What was kept: income less anything given back (Phase 2.5b)
+        $totalAmount = round((float) (clone $query)->sum('amount') - (float) MoneyBack::query()
+            ->whereIn('income_id', (clone $query)->reorder()->select('incomes.id'))
+            ->where('kind', MoneyBack::KIND_GIVEN_BACK)
+            ->sum('amount'), 2);
 
         return view('finance.income.index', compact('incomes', 'categories', 'totalAmount', 'month'));
     }
@@ -140,6 +146,7 @@ class IncomeController extends Controller
             'notes' => 'nullable|string',
             'reason' => 'nullable|string|max:255',
         ]);
+        app(MoneyBackService::class)->assertAmountCoversMoneyBack($income, round((float) $validated['amount'], 2));
 
         $oldValues = $income->only(['amount', 'source', 'date', 'payment_method', 'tally_mode']);
         $valuesBeforeEdit = [

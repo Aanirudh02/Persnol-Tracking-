@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Expense;
 use App\Models\Income;
+use App\Models\MoneyBack;
 use App\Models\PaymentWallet;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -100,7 +101,48 @@ class WalletService
             }
         }
 
-        return round((float) $wallet->opening_balance + $income - $expense, 2);
+        [$moneyIn, $moneyOut] = $this->moneyBackFlows($userId, $method, $asOf);
+
+        return round((float) $wallet->opening_balance + $income - $expense + $moneyIn - $moneyOut, 2);
+    }
+
+    /**
+     * Money back for one method since a date, as the cash register counts it (Phase 2.5b):
+     * refund and paid back in, given back out, and change that came back by another method
+     * (in on the change method, the extra given out on the paid method).
+     *
+     * @return array{0: float, 1: float}
+     */
+    private function moneyBackFlows(int $userId, string $method, string $asOf): array
+    {
+        $moneyBacks = MoneyBack::query()
+            ->where('user_id', $userId)
+            ->where('payment_method', $method)
+            ->where('date', '>=', $asOf)
+            ->where(fn ($query) => $query->whereHas('income')->orWhereHas('expense'));
+
+        $in = (float) (clone $moneyBacks)->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK)->sum('amount');
+        $out = (float) (clone $moneyBacks)->where('kind', MoneyBack::KIND_GIVEN_BACK)->sum('amount');
+
+        Expense::query()
+            ->where('user_id', $userId)
+            ->whereNull('parent_id')
+            ->where('is_voluntary', false)
+            ->where('date', '>=', $asOf)
+            ->where('change_received', '>', 0)
+            ->whereNotNull('change_method')
+            ->get()
+            ->reject(fn (Expense $expense): bool => $expense->changeCameBackTheSameWay())
+            ->each(function (Expense $expense) use ($method, &$in, &$out): void {
+                if ($expense->changeBackMethod() === $method) {
+                    $in += $expense->changeReceived();
+                }
+                if (array_key_first($expense->paymentBreakdownAmounts()) === $method) {
+                    $out += $expense->changeReceived();
+                }
+            });
+
+        return [round($in, 2), round($out, 2)];
     }
 
     public function currentBalanceTotal(int $userId): float

@@ -9,11 +9,14 @@ use App\Models\ExpenseStatement;
 use App\Models\Income;
 use App\Models\IncomeExpenseTally;
 use App\Models\MoneyBack;
+use App\Models\PaymentWallet;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\DailyRegisterService;
+use App\Services\GPayAuditorService;
+use App\Services\WalletService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -423,6 +426,61 @@ class MoneyBackTest extends TestCase
             ->assertSeeText('↩ Refund: Note and pen for college')
             ->assertSeeText('+₹25.00');
         $this->assertEquals(-75.0, $this->day($user, '2026-12-11')['closing']);
+    }
+
+    public function test_wallet_balances_count_money_back_like_the_register(): void
+    {
+        $user = $this->user();
+        $wallet = PaymentWallet::query()->create(['user_id' => $user->id, 'payment_method' => 'UPI', 'is_enabled' => true, 'opening_balance' => 1000, 'opening_as_of' => '2026-12-01']);
+        $income = $this->income($user, 200, 'UPI', '2026-12-02');
+        $expense = $this->expense($user, 100, 'UPI', '2026-12-03');
+        $this->expense($user, 270, 'Cash', '2026-12-04', ['change_received' => 30, 'change_method' => 'UPI']);
+        MoneyBack::factory()->create(['user_id' => $user->id, 'expense_id' => $expense->id, 'amount' => 60, 'payment_method' => 'UPI', 'date' => '2026-12-05']);
+        MoneyBack::factory()->givenBack()->create(['user_id' => $user->id, 'income_id' => $income->id, 'amount' => 20, 'payment_method' => 'UPI', 'date' => '2026-12-06']);
+
+        // 1000 + 200 − 100 + 30 change + 60 paid back − 20 given back
+        $this->assertEquals(1170.0, app(WalletService::class)->balanceFor($user->id, $wallet));
+        $this->assertEquals(1170.0, $this->day($user, '2026-12-06', 'UPI')['closing']);
+    }
+
+    public function test_gpay_auditor_matches_money_back_instead_of_asking_for_income(): void
+    {
+        $user = $this->user();
+        $expense = $this->expense($user, 250, 'UPI', '2026-12-03', ['description' => 'Shoes', 'change_received' => 50]);
+        MoneyBack::factory()->create(['user_id' => $user->id, 'expense_id' => $expense->id, 'kind' => 'refund', 'amount' => 120, 'payment_method' => 'UPI', 'date' => '2026-12-09']);
+
+        $result = app(GPayAuditorService::class)->audit($user, [
+            ['merchant' => 'Shoe shop', 'date' => '2026-12-03', 'date_display' => '3 Dec', 'amount' => 300.0, 'type' => 'debit', 'raw' => ''],
+            ['merchant' => 'Shoe shop', 'date' => '2026-12-09', 'date_display' => '9 Dec', 'amount' => 120.0, 'type' => 'credit', 'raw' => ''],
+        ]);
+
+        $this->assertSame([], $result['missing_incomes']);
+        $this->assertSame([], $result['missing_expenses']);
+        $this->assertSame(['expense', 'money_back_in'], array_column($result['matched'], 'type'));
+    }
+
+    public function test_an_edit_cannot_lower_the_amount_below_what_came_back(): void
+    {
+        $user = $this->user();
+        $expense = $this->expense($user, 100, 'Cash', '2026-12-10');
+        $income = $this->income($user, 50, 'Cash', '2026-12-10');
+        MoneyBack::factory()->create(['user_id' => $user->id, 'expense_id' => $expense->id, 'amount' => 60, 'date' => '2026-12-10']);
+        MoneyBack::factory()->givenBack()->create(['user_id' => $user->id, 'income_id' => $income->id, 'amount' => 20, 'date' => '2026-12-10']);
+
+        $this->actingAs($user)->put(route('expenses.update', $expense), [
+            'amount' => 50, 'description' => 'Xerox', 'payment_method' => 'Cash', 'date' => '2026-12-10', 'reason' => 'Typo',
+        ])->assertSessionHasErrors('amount');
+        $this->assertEquals(100.0, (float) $expense->fresh()->amount);
+
+        $this->actingAs($user)->put(route('income.update', $income), [
+            'amount' => 10, 'source' => 'Pocket money', 'date' => '2026-12-10', 'payment_method' => 'Cash',
+        ])->assertSessionHasErrors('amount');
+        $this->assertEquals(50.0, (float) $income->fresh()->amount);
+
+        $this->actingAs($user)->get(route('income.index'))
+            ->assertOk()
+            ->assertSeeText('₹30.00')
+            ->assertSeeText('given back · kept ₹30.00');
     }
 
     public function test_detail_pages_show_the_money_back_panel(): void
