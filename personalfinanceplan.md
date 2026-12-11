@@ -14,10 +14,13 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 | --- | --- | --- |
 | 1 | "Other" text box, Family (all), multiple photos | ✅ Done (`258bd53`) |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense | ✅ Done (`930b697`) |
-| 3 | Personal income and tally, family transfers, personal cash register per person, link to normal income | ⏸ Later |
+| 2.5a | Subcategories for normal and personal expenses; move a category under another | 🚧 Building |
+| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ⏸ After 2.5a |
+| 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 |
+| 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A |
 | 4 | Notes in folders, stored as JSON files | ⏸ Later |
 | 5 | Daily To-Do | ⏸ Later |
-| 4 or 5 | Bills: shopping list → tick while buying → add as expenses | ⏸ Phase decided when we get there |
+| Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A |
 | — | Sort order for statements and lists | 💬 To discuss (see `progress.md`) |
 
 **After deploying Phases 1–2:**
@@ -73,10 +76,85 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 
 ---
 
+## Phase 2.5 — Subcategories and money that comes back (agreed 2026-12-11, before 3A)
+
+**Decisions (2026-12-11):** Q3 = A (subcategories come along beside), Q4 = A (same items, new names), scope = Change received, Given back, Refund and **Paid back for an expense** (with a "To be paid back" pending list), income #47 gets a one-time fix. Converting the old "Friend Returned Money" incomes (#11, #37, #38) is optional, through the Fix old entries screen. Delivery: **2.5a** Subcategories, then **2.5b** Money back, one commit each with a data-safety check.
+
+**Applies to normal and personal expenses alike** (your answers 1 and 12): the same form, the same rules and the same screens on both sides.
+
+### A. Subcategories (normal and personal expense categories)
+- **One level only:** Category → Subcategory (for example Family → Medicines). Your answer: more levels would be harder to keep tidy.
+- **The subcategory is optional.** Out of 10 College expenses, 3 can sit on "College" itself and 4 on "College → Notes". The form shows a subcategory list after you pick a category, with "Other" to type a new one.
+- **How it is stored:** one optional `parent_id` column on `expense_categories` and on `personal_expense_categories`. An expense keeps a single `category_id`, pointing to the subcategory when one is chosen.
+- **Move, not merge (answer 6).** **Move under…** makes a main category a subcategory of another one. **Make main category** does the reverse. Only the moved category's `parent_id` changes. **No expense row is rewritten**, so a move applies everywhere at once and can be undone.
+- **Warning before a move:** "*Shopping* has 42 expenses (₹12,340), 2 subcategories and 2 saved statements. It will become *Family → Shopping*. Totals, filters, statements and the tally will count it under Family." Confirm, audit log, Undo.
+- **Totals:** breakdowns total by main category, with a line for each subcategory and one for "(Family itself)". Filtering by a main category includes its subcategories.
+- Personal "Me" and system categories (Credits & Debts, Family Transfer) cannot be moved under another category.
+
+**Q3: a category that already has subcategories is moved.** Example: *Shopping* (with *Clothes* and *Groceries*) is moved under *Family*.
+
+| Option | Result | Note |
+| --- | --- | --- |
+| **A. Bring them along, side by side (recommended)** | Family → Shopping, Family → Clothes, Family → Groceries | Nothing is lost; the warning lists all 3. Rename later if needed. |
+| B. Its subcategories become main categories | Family → Shopping; Clothes and Groceries become main categories | Keeps them separate from Family |
+| C. Block the move | "Move or make main Clothes and Groceries first" | Safest, but more clicks |
+
+**Q4: saved statements after a move.** Statements find their items again from the categories they were made with (`category_ids`). Example: a "Family" statement for November, and *Shopping* is then moved under Family.
+
+| Option | The Family statement | Total |
+| --- | --- | --- |
+| **A. Same items, new names (recommended)** | Keeps exactly the items it had; Shopping items in it show as "Family → Shopping" | Never changes |
+| B. Follow the move | Now also picks up all Shopping expenses | Grows, with a "changed after a category move" note |
+| C. Frozen | Items and names exactly as when taken (names saved with the statement) | Never changes |
+
+New statements: choosing a main category includes its subcategories.
+
+### B. Money that comes back (not expense, not income)
+
+**Your 7 Dec purchase, as recorded today:** a group "Note and pen for college (270)" with Cash ₹300 + UPI ₹30 = ₹330, and an income "Change" Cash ₹50.
+- The cash register is **right**: Cash −₹300 + ₹50 = −₹250, UPI −₹30.
+- Expenses are **₹50 too high** ("Your spend" ₹330), and income is **₹50 too high**, because change is not earnings. The ₹50 income could also be tallied against other expenses.
+- The numbers give a real cost of 300 + 30 − 50 = **₹280**, not ₹270 (to confirm).
+
+**The new way ("original cost", your request):** the expense amount is always the **real cost**. On the form, **Paid with** lists the methods, and each can have **Change received**:
+
+```
+Note and pen for college          Cost ₹280
+  UPI    ₹30
+  Cash   gave ₹300 · change ₹50 → ₹250
+```
+- Expense ₹280, no "Change" income.
+- **Register (answer 9):** the day shows the change: "Cash: Note and pen −₹300, change +₹50 = −₹250". The closing is the same as today.
+- It also works on a group: the Cash ₹300 entry gets "change ₹50" and the group shows Total ₹280, Breakdown UPI ₹30 · Cash ₹250 (gave ₹300).
+- If the change comes back by another method (gave cash, shop GPays ₹30 back), the register shows Cash −₹300 and GPay +₹30.
+
+**Cases and what is in 2.5 (answer 11, recommended):**
+
+| Case | In 2.5? | How |
+| --- | --- | --- |
+| 1. **Given back** (got ₹50, spent ₹30, returned ₹20) | ✅ | Button on the income; income shows ₹50 − ₹20 = ₹30 net; tally needs ₹30; register −₹20 on the day returned |
+| 2. **Change received** (7 Dec purchase) | ✅ | As above |
+| 4. **Refund** later (returned item, online refund) | ✅ | Refund on the expense, dated the refund day: expense net drops, register +amount that day, not income |
+| 6. **Paid back for an expense** (friend pays back the xerox, company pays back via Sanjeev bro) | ✅ | "Paid back" line on the expense (kind `paid_back`, with who paid). Not income; expense net drops; register +amount that day. Optional **To be paid back by …** on an expense, with a **Waiting to be paid back** list. A friend's share of a split expense keeps using Friend splits. |
+| 3. **Change pending** (shop gives it next time) | ⏸ 3A | Fits Dues (shop tabs) in 3A. Today's Credits & Debts records a recovery as income, which is wrong for change |
+| 5. **Swap** (cash for GPay) | ⏸ 3A | A `money_transfer` between accounts |
+
+"Given back" on personal expenses arrives with personal income in 3B. Everything else is the same for normal and personal from 2.5.
+
+**Storage (proposed):**
+- On `expenses` and `personal_expenses`: optional `change_received` and `change_method`. `amount` stays the real cost, so every existing total keeps working.
+- One new table `money_backs` (kind: `given_back`, `refund` or `paid_back`; linked to an income, expense or personal expense; amount, method, date, time, note).
+- The register service gets one **additive** read: given back = money out, refund and change by another method = money in, and change shown in the day detail. A test proves that days with none of these give exactly today's numbers.
+
+**Q10: entries recorded the old way:** income #47 ("Change" ₹50, 7 Dec) gets a one-time data fix: change ₹50 on the Cash ₹300 entry, income #47 removed, group total ₹280, register closing unchanged, backed up and reversible. For the rest, converting is **optional** (old incomes keep working; income and expense totals each stay higher by those amounts). Do not convert automatically, because only you know which "Change" income belongs to which purchase. A **Fix old entries** list (Settings) shows the candidates: incomes named change/return/given back, and voluntary expenses. For each one you choose the purchase or income it belongs to, see the before → after (the register closing must stay the same), then convert. It is backed up to the audit log and can be undone. You can also leave them as they are.
+
+---
+
 ## Phase 3 — Personal money: income, tally, family transfers, cash register ⏸
 
 **Main rules for this phase:**
-- **History stays as it is.** Nothing saved before the **start date** is changed or re-counted. The start date is the day Phase 3 is deployed, kept as a setting (`personal_ledger_start_date`). New entries from that day on follow the new pattern. Older personal expenses stay listed as they are today.
+- **History stays as it is.** Nothing saved before the **start date** is changed or re-counted. Deploying changes nothing on its own: Phase 3 starts only when you switch on **"Personal ledger"** in Settings. That day is saved as the start date (`personal_ledger_start_date`). Switching it off hides the new pages but keeps their data, and switching it back on keeps the first start date. New entries from that day on follow the new pattern. Older personal expenses stay listed as they are today.
+- **People come from the database.** Family Members (`family_members`, in the production database) is the only list of people. Nothing is hard-coded, and a person added there gets a balance automatically.
 - **Your current setup is untouched.** The normal expense and income categories, the main Daily Cash Register (`DailyRegisterService`) and the income tally don't change.
 - **Personal and normal work on their own.** A personal entry can optionally be linked to a normal one, the same way personal expenses already have "Separate" or "+ Add to Main". Without a link, each side still works fully.
 
@@ -99,11 +177,11 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 
 ### 10. Family transfers (cash moving between us)
 - **A transfer is neither an expense nor an income.** It only moves money from one person to another, so the family's total stays the same.
-- **New table `family_transfers`:**
+- **Saved in `money_transfers`** (see 11b), one table for every kind of transfer:
   - `date`, `time`
-  - `from_person` and `to_person` (Me or a family member)
-  - `amount`, `payment_method` (cash, UPI and so on)
-  - `notes`
+  - `from_account_id` and `to_account_id`; the people come from who owns each account
+  - `amount`, `payment_method` (cash, UPI and so on), `upi_app`
+  - `notes`, `to_be_returned`
 - **Every direction works.** For example:
   - Father gives Me ₹1000
   - I give Mother ₹500
@@ -126,27 +204,154 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
   - − transfers out
   - − personal expenses they paid
   - = closing
-- **Carry-over:** the closing carries into the next day's opening, the same way the main register does. Cash and UPI are shown separately.
-- **Starting point:** every person starts at 0 on the start date. You can enter an opening balance for anyone later. Nothing before that date is counted.
-- **Cash and UPI are split:** each person shows a Cash balance and a UPI balance, like the main register.
+- **Carry-over:** the closing carries into the next day's opening, the same way the main register does.
+- **Starting point:** every account starts at 0 on the start date. You can enter an opening balance for any account later. Nothing before that date is counted.
+- **Balances by account, not by payment method** (changed 2026-12-09, see 11a): each person shows one line per account (Cash, each bank account, each credit card, each dues tab).
 - **Option B:** a personal expense paid with someone else's money shows only in this register, never in the main one.
 - **Independent registers:** the main register and this one each work on their own, even when nothing is linked.
 
+### 11a. Accounts, credit cards and credits (added 2026-12-09)
+
+**Why:** UPI and a debit card take money from the same bank account, so a separate "UPI balance" and "Card balance" would be wrong. Father also has several bank accounts. So money is held in **accounts**, and the payment method only says *how* the money moved.
+
+- **New table `money_accounts`**, shared by the main and personal sides (Me's HDFC is the same account in both):
+  - `family_member_id` (empty = Me)
+  - `name`, for example "Father SBI", "Me HDFC", "Me HDFC credit card", "Ravi Kirana tab"
+  - `kind`:
+    - `cash`: every person gets one automatically
+    - `bank`: covers UPI, debit card, net banking and cheque
+    - `credit_card`
+    - `dues`: money owed to a shop or a person outside the family (pay later)
+    - `wallet`: Paytm, Amazon Pay and so on (rarely used; personal side only)
+  - `bank_name`, `last4`, `opening_balance`, `opening_as_of`, `is_active`
+  - For credit cards only: `credit_limit`, `statement_day`, `due_day`
+- **Every personal income, personal expense and transfer gets an `account_id`** (and `to_account_id` for transfers) next to its payment method.
+  - UPI, a debit card or a bank transfer from SBI all reduce **the same SBI account**.
+  - Each person can set a **default account per payment method** (Me + UPI → HDFC), so the form usually fills itself.
+- **Moving money between your own accounts** (ATM withdrawal, cash deposit, bank to bank) is a transfer from a person to themselves. It is never an expense or income.
+- **Split payments on personal expenses** (your answer: rare, personal side only): one personal expense can have two or more payment lines, each with its own method and account, for example ₹300 cash + ₹200 from Father SBI.
+
+**Credit card (spend now, pay the bill later) — your choice: expense + credit:**
+- **Purchase:** it is **an expense and a credit at the same time**. The expense counts **on the purchase date**, in its category and tally. No bank money moves yet. The card's **outstanding** (what you owe the bank) goes up, and the purchase is listed as an open credit on the card until a bill payment covers it.
+- **Bill payment:** a transfer from a bank account to the card. Outstanding goes down. It is **not** an expense, because the purchases were already counted, so nothing is counted twice.
+- **Interest, late fee, annual fee, GST on fees:** these are real expenses, in a "Bank charges" category.
+- **Refund to the card:** reduces outstanding and reverses the original expense. **Cashback** is a personal income.
+- **EMI:** the full purchase counts on the purchase date. Each EMI is a bill payment (a transfer), and only the interest is an expense.
+- **Cash withdrawal on the card:** a transfer from the card to Cash, plus a fee expense.
+- **Add-on card:** a card belongs to one person (for example Father) but anyone can use it. "Done by" says who spent, and the card's owner owes the bank.
+- **On screen:** the card shows outstanding, limit, available limit, and the next statement and due date. A reminder appears before the due date.
+
+**Credits (buy now, pay later to someone outside the family):**
+- **Shop tab** (kirana, milk, medical shop): a `dues` account per shop, managed from the new **Shop** page (see the Shop section below). The purchase counts as an expense on the bill date, and the dues go up. A payment to the shop is a transfer from Cash or a bank account to the tab, not an expense. This works like a credit card without a limit or due date.
+- **A friend lends you money or pays for you:** this already exists as Credits & Debts (`credit_debts`, which personal expenses can already link to). Phase 3 reuses it and doesn't build a second one. When you repay the friend, the payment comes from one of your accounts.
+- **Inside the family:** money given within the family is a **family transfer**, never a credit, because the family's total stays the same. If it must be paid back, tick **"to be returned"** on the transfer and the People Ledger shows who owes whom.
+
+**A person's position:**
+- **Holds:** Cash + bank accounts
+- **Owes:** credit card outstanding + dues
+- **Net:** holds − owes
+
+**Real-life examples, and what each balance does:**
+
+| What happens | Recorded as | Balance changes | Counted as spending? |
+| --- | --- | --- | --- |
+| I pay ₹250 lunch by UPI from HDFC | Expense, Me, HDFC | Me HDFC −250 | Yes, Food |
+| Father pays ₹1,800 electricity by UPI from his SBI | Expense, Done by Father, Father SBI | Father SBI −1,800 | Yes, Bills |
+| I buy ₹3,000 shoes on my credit card | Expense, Me, card | Card owes +3,000 | Yes, on the purchase date |
+| I pay the card bill ₹3,000 from HDFC | Transfer HDFC → card | HDFC −3,000, card owes −3,000 | No (already counted) |
+| Card charges ₹350 late fee | Expense, card | Card owes +350 | Yes, Bank charges |
+| ₹500 refund comes back to the card | Refund on the original expense | Card owes −500 | Shoes now count ₹2,500 |
+| Monthly groceries ₹2,400 on the kirana tab | Expense, Kirana tab | Kirana owes +2,400 | Yes, Groceries |
+| Mother pays the kirana ₹2,400 in cash | Transfer, Mother Cash → Kirana tab | Mother Cash −2,400, Kirana owes 0 | No |
+| Father gives me ₹1,000 cash | Family transfer, Father Cash → Me Cash | Father −1,000, Me +1,000 | No |
+| I withdraw ₹2,000 at an ATM | Transfer, Me HDFC → Me Cash | HDFC −2,000, Cash +2,000 | No |
+| Father moves ₹10,000 from SBI to his Canara account | Transfer, Father SBI → Father Canara | Totals unchanged | No |
+| I pay ₹600 for Mother's medicine from HDFC; she will return it | Expense (Done by Me, Done to Mother) + "to be returned" | Me HDFC −600; ledger: Mother owes Me 600 | Yes, Medical |
+| Father's salary ₹40,000 comes into SBI | Personal income, Father SBI | Father SBI +40,000 | Income |
+| Friend Ravi pays ₹500 for my movie ticket | Existing Credits & Debts, linked to the expense | No account moves until I repay | Yes, Entertainment |
+
+### 11b. Accounts, UPI apps and credit cards on the main side (added 2026-12-09)
+
+**Why:** you want the normal expense form to choose between your two bank accounts, to say which UPI app was used, and to handle your credit card. Today the main Daily Cash Register (`DailyRegisterService`) keeps one balance per payment method (Cash, UPI, and Card only if switched on). That can't work for accounts:
+- UPI and a debit card take from the same bank, but they would be two separate balances.
+- Two bank accounts would be mixed into one "UPI" balance.
+- A credit-card purchase would reduce a "Card" balance as if money had left, and paying the bill by UPI would then reduce UPI again: **counted twice**.
+
+So the main side needs real planning, not just a new field.
+
+**1. UPI apps as a sub-choice of the payment method**
+- When the method is **UPI**, a second dropdown asks for the app: **Google Pay, PhonePe, Paytm, Other**. You can edit the list in Settings, like the other dropdowns. It is stored as a lookup type `upi_app`.
+- When the method is **Card**, the account picker decides whether it was a debit card (from a bank) or a credit card.
+- **New nullable columns** on `expenses`, `incomes` and `personal_expenses`: `upi_app` and `account_id`. Old rows stay empty and keep working.
+- **Bonus:** the GPay Auditor can match only "Google Pay" entries, instead of every UPI entry.
+
+**2. Account on normal expenses and incomes**
+- The form shows an **Account** dropdown with your own accounts (Cash, HDFC, SBI, your credit card). The account is chosen automatically from the payment method's default (UPI → HDFC), and you can change it.
+- **Split payments**, which normal expenses already support ("Payment breakdown"), get an account on each line.
+
+**3. Main register: a new "By account" view; the current view stays**
+- `DailyRegisterService` and the current **"By payment method"** view are **not changed**, so every past month looks exactly as it does today.
+- A new `AccountRegisterService` adds a **"By account"** view, starting on the day you switch on the setting. Each account gets one line a day: opening + income − expenses ± transfers ± adjustments = closing, carried to the next day.
+- **Credit card lines** show **Owed**, not money. They are left out of "Money in hand" and shown under "Owed": in hand = cash + banks, owed = cards + dues.
+- **An entry with no account** (old style, or filled quickly) goes to its method's default account, so the view is never missing money.
+- After switching on, the page opens on "By account", and "By payment method" stays one click away.
+
+**4. Credit card on the main side**
+- **Purchase:** a normal expense with method Card and your credit card as the account. It counts in expense totals and statements on the purchase date. The card's Owed goes up.
+- **Card bill payment:** a **Pay card bill** button on the card. It saves a transfer from HDFC (or SBI) to the card. It **is not an expense**, so expense totals, statements and the income tally don't change. HDFC goes down and Owed goes down.
+- **Part payment or minimum due:** pay any amount; the remaining owed carries forward.
+- **Cards & Dues page:** each card and shop tab shows owed, limit, statement and due dates, open purchases, payments, and a reminder a few days before the due date.
+- **Fees and interest** are normal expenses in "Bank charges". A **refund** goes against the original expense. **Cashback** is income.
+
+**5. One table for every transfer: `money_transfers`**
+It holds family transfers (Father → Me), your own moves (ATM: HDFC → Cash), card bills (HDFC → card) and shop payments (Cash → Kirana tab). It replaces the planned `family_transfers` table. A transfer is never an expense or income, so totals stay correct.
+
+**Main-side examples:**
+
+| What happens | Expense totals | "By account" view |
+| --- | --- | --- |
+| ₹250 lunch, UPI → Google Pay → HDFC | +250 Food | HDFC −250 |
+| ₹1,200 groceries, UPI → PhonePe → SBI | +1,200 Groceries | SBI −1,200 |
+| ₹999 headphones on the credit card | +999 Electronics | Card owed +999 |
+| Pay the card bill ₹999 from HDFC | No change | HDFC −999, card owed 0 |
+| ATM ₹2,000 from SBI | No change | SBI −2,000, Cash +2,000 |
+| Salary ₹30,000 into HDFC | Income +30,000 | HDFC +30,000 |
+| Debit card ₹500 at a shop, from SBI | +500 | SBI −500 (same account as UPI) |
+
 ### 12. People Ledger
-- **One card per person:** received from outside, transfers in (from whom), transfers out (to whom), spent, and the balance they hold now.
+- **One card per person:** received from outside, transfers in (from whom), transfers out (to whom), spent, what they hold per account, what they owe (cards and dues), and what is still to be returned within the family.
 - A card opens that person's full day-by-day history.
 
 **Data-safety check for Phase 3:**
-- Only new tables, nullable columns and one setting are added.
+- Only new tables, nullable columns, one lookup type and one setting are added.
 - No existing row is updated.
-- Tests check that the main register, the normal income tally and the expense totals are exactly the same before and after.
+- Tests check that the "By payment method" register, the normal income tally and the expense totals are exactly the same before and after.
+- Tests check that a card bill payment and an ATM withdrawal never change expense or income totals.
 
-**Estimate:** about 6–8 hours. It is larger than first planned because personal income, the tally and per-person balances were added.
+**Proposed build order (each its own commit, with its own safety check):**
+- **3A, accounts and cards (about 8–10 h):** `money_accounts`, UPI apps, account on normal and personal entries, `money_transfers`, credit cards, the Cards & Dues page, and the "By account" main register.
+- **3B, personal money (about 8 h):** personal income and tally, family transfers, the per-person register, and the People Ledger.
+- **Shop (about 5 h):** shopping lists, ticking items, closing a bill now or later on the shop's tab. It needs 3A first.
 
-**Ask before starting Phase 3:**
-1. Is the Family Members list complete and correct (Father, Mother, Abba, …)? Every person with a balance has to be in it.
-2. Besides Cash and UPI, should Card or Bank Transfer get their own balance per person, or be counted under UPI?
-3. Which day should the start date be: the deploy day, or a date you pick, such as the 1st of next month?
+**Estimate:** about 21–23 hours in total.
+
+**Answered (2026-12-09):**
+1. Family Members: the list is complete, and it is read from the database.
+2. Card, UPI and bank transfers from one bank all reduce the same account, and Father has several accounts. So balances are kept per account (11a).
+3. Start date: the day you switch on the setting.
+4. Credit cards and credits must be handled (11a).
+
+**Answered (2026-12-09, second round):**
+1. Normal expenses get an account choice (you have two banks), and UPI gets app sub-choices (Google Pay, PhonePe).
+2. A credit-card purchase is an **expense + a credit**.
+3. Wallets and split payments: rare, and built for personal expenses only.
+4. Shops get their own page in the menu (see Shop below).
+5. Card on the main side needs full planning: done in 11b.
+
+**Still to answer before building 3A:**
+1. Is the **"By account"** view (new) next to the **"By payment method"** view (unchanged) right, with "By account" as the default after you switch on?
+2. Your accounts: which banks and cards do you have? For example "HDFC (UPI default)", "SBI", "HDFC credit card".
+3. When Father sends you money (a family transfer into your account), should it count in the **main income tally** automatically, or only when you press "+ Add to Main"? It shows in your account balance either way.
 
 ---
 
@@ -183,23 +388,28 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 
 ---
 
-## Bills — shopping list → buy → expenses ⏸ (Phase 4 or 5, decided when we get there)
+## Shop — shopping lists, buy, bill now or later ⏸ (after 3A)
 
-**The idea:** a bill is written **before** shopping, as a plan of what to buy.
-1. **Draft:** list every item with an approximate cost. The draft shows the estimated total.
-2. **Purchasing:** each item has a checkbox. Tick an item as you buy it, and optionally enter its actual price.
-3. **End of the day:** from the bill, add the bought items as expenses, item by item. Items you didn't buy stay unticked.
-4. **Status:** Draft → Purchasing → Done.
+**Your decision (2026-12-09):** **Shop** is its own item in the menu. It replaces the earlier "Bills" plan, and shop tabs (pay later) are part of it.
 
-- **Storage:** the database for now. JSON may be considered later. Tables are planned as `bills` and `bill_items`, using plain columns only, so they move easily to AWS later.
-- **Bill categories:** pick from the list, or type a new one.
-- **Photos** of the shop's receipt (optional) go to Cloudinary, shrunk in the browser first.
+**Shops:** a list of shops you buy from (kirana, milk, medical, vegetable…). A shop can have a **tab** (a `dues` account, 11a) for buying now and paying later.
 
-**Ask before starting Bills:**
-1. Phase 4 or Phase 5?
-2. Should bought items become **one expense per item**, or **one grouped expense** with the items under it? The app already has expense groups.
-3. Normal expense, personal expense, or a choice for each bill?
-4. Should unbought items move to a new draft for the next shopping trip?
-5. Should the actual price be required when ticking an item, or optional (falling back to the approximate cost)?
+**How a list works:**
+1. **Write the list:** pick a shop (optional), add items with quantity and an approximate price, and save. The list shows the estimated total.
+2. **While buying:** tick items one by one, and type the actual price if it differs. Unticked items stay open.
+3. **Close the bill** (it can be later the same day, or days later, the "time gap"):
+   - **Paid now:** choose the account (Cash, HDFC via Google Pay…). The bought items become expenses on the bill date.
+   - **On the shop's tab:** the items become expenses on the bill date, and the shop's Owed goes up. You pay the tab later from Cards & Dues or the Shop page, as a transfer.
+4. **Status:** Draft → Buying → Billed (paid or on tab).
 
-**Estimate:** about 2–3 hours.
+- **Storage:** tables `shops`, `shop_lists` and `shop_list_items`, plain columns only, so they move easily to AWS later.
+- **List categories:** pick one, or type a new one.
+- **Receipt photos** (optional) go to Cloudinary, shrunk in the browser first.
+
+**Ask before starting Shop:**
+1. Should bought items become **one grouped expense** with the items under it (recommended; the app already has expense groups), or one expense per item?
+2. Normal expense, personal expense, or a choice for each list?
+3. Should unbought items move to a new list for the next trip?
+4. Should the actual price be required when ticking an item, or optional (falling back to the approximate price)?
+
+**Estimate:** about 5 hours.

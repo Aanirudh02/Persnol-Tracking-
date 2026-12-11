@@ -2,16 +2,19 @@
 
 Status of the plan in [`personalfinanceplan.md`](personalfinanceplan.md). Update this file whenever a phase or fix is pushed.
 
-Last updated: 2026-12-06
+Last updated: 2026-12-11
 
 | Phase | What | Status | Commit |
 | --- | --- | --- | --- |
 | 1 | "Other" text box, Family (all), multiple photos and gallery | ✅ Done | `258bd53` |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense, odometer photos | ✅ Done | `930b697` |
-| 3 | Personal income and tally, family transfers, personal cash register per person, link to normal income | ⏸ Pending | — |
+| 2.5a | Subcategories for normal and personal expenses; move a category under another | 🚧 Building | — |
+| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ⏸ After 2.5a | — |
+| 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 | — |
+| 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A | — |
 | 4 | Notes in folders, stored as JSON files | ⏸ Pending | — |
 | 5 | Daily To-Do | ⏸ Later | — |
-| 4 or 5 | Bills: shopping list → tick while buying → add as expenses | ⏸ Phase to decide | — |
+| Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
 
@@ -46,17 +49,33 @@ Last updated: 2026-12-06
 
 ## Pending
 
-### Phase 3 — Personal money (about 6–8 h)
-- [ ] Start date setting (`personal_ledger_start_date`): history before it stays as it is.
+### Phase 2.5 — Subcategories and money that comes back (before 3A)
+Design: plan section "Phase 2.5". Same for normal and personal.
+
+- [x] Answered 2026-12-11: subcategories for normal and personal expenses; one level; optional; move (not merge); register shows change; Given back on income is fine; expense amount = real cost ("original"), not cost + change.
+- [x] Answered 2026-12-11 (round 2): real cost ₹280 (notes ₹270 + pen ₹10); Q3 = subcategories come along beside; Q4 = same items, new names; scope = Change received, Given back, Refund, Paid back (with a "To be paid back" pending list); income #47 gets a one-time fix; converting #11, #37 and #38 is optional (Fix old entries screen); two commits.
+- [ ] 2.5a: `parent_id` on both category tables; subcategory picker (optional) on the normal and personal forms; Settings: Move under… / Make main category, with a warning, audit log and Undo; totals and filters by main category; statements keep their items and show new names.
+- [ ] 2.5b: Paid with lines with Change received; `money_backs` (given back, refund, paid back); To be paid back + Waiting list; register shows change and money back; one-time fix of income #47; Fix old entries screen.
+- [ ] Data-safety check after each: tests, additive migrations only, existing totals and register closings unchanged.
+
+### Phase 3 — Accounts and personal money (3A about 8–10 h, 3B about 8 h)
+- [ ] "Personal ledger" switch in Settings; the day it is switched on becomes `personal_ledger_start_date`. History before it stays as it is.
+- [ ] `money_accounts` per person, shared by main and personal (cash, bank, credit card, dues, wallet), with a default account per payment method (plan 11a).
+- [ ] Credit cards: purchase counts on its date, bill payment is a transfer, fees are expenses, refunds, EMI, limit and due-date reminder.
+- [ ] Dues (shop tabs): expense now, payment later as a transfer. Friends keep using the existing Credits & Debts.
+- [ ] "To be returned" on family transfers and personal expenses, shown in the People Ledger.
 - [ ] Personal income using the personal expense categories, with "Separate" or "+ Add to Main" (optional link to a normal income).
 - [ ] Personal tally by category (personal income vs personal expense).
 - [ ] Family transfers in any direction (Father → Me, Me → Mother, Mother → Father, Me → Father …). On the personal side they are never expense or income.
 - [ ] Optional "+ Add to Main" on transfers involving Me: money in becomes a normal income, money out a normal expense, both in the "Family Transfer" category.
 - [ ] `paid_by_member_id` on new personal expenses.
-- [ ] Personal Daily Cash Register per person (Option B), split into Cash and UPI, with carry-over. Everyone starts at 0, and openings can be entered later.
+- [ ] Personal Daily Cash Register per person (Option B), one line per account, with carry-over. Every account starts at 0, and openings can be entered later.
 - [ ] People Ledger: one card per person.
 - [ ] Data-safety check: main register, normal income tally and expense totals unchanged.
-- [ ] Ask first: Family Members list complete; Card/Bank Transfer balances; which start date.
+- [x] Answered 2026-12-09: Family Members complete (from the database); balances per account; start date = when the setting is switched on; handle credit cards and credits.
+- [x] Answered 2026-12-09 (second round): account + UPI app (Google Pay, PhonePe) on normal expenses; card purchase = expense + credit; wallets and splits only on personal; Shop gets its own menu item; main-side card planned (plan 11b).
+- [ ] 3A: UPI app sub-choice; account on normal and personal entries; `money_transfers`; Pay card bill; Cards & Dues page; "By account" register (the "By payment method" view stays unchanged).
+- [ ] Ask first: the 3 questions under "Still to answer before building 3A" in the plan.
 
 ### Phase 4 — Notes as JSON files (about 2–3 h)
 - [ ] Full add/edit note form on the Notes page (not only Quick Record).
@@ -67,10 +86,9 @@ Last updated: 2026-12-06
 ### Phase 5 — Daily To-Do (later)
 - [ ] Ask first: repeating tasks, Dashboard, moving unfinished tasks to the next day.
 
-### Bills (Phase 4 or 5, to decide)
-- [ ] Draft shopping list with approximate costs → tick items while buying (actual price) → add bought items as expenses at the end of the day.
-- [ ] Stored in the database for now (`bills`, `bill_items`).
-- [ ] Ask first: which phase; one expense per item or a grouped expense; normal or personal; move unbought items to a new draft; actual price required or optional.
+### Shop (after 3A, about 5 h)
+- [ ] Shop menu item: shops, lists with items, tick while buying, close the bill paid now or on the shop's tab.
+- [ ] Ask first: grouped expense or one per item; normal or personal; carry unbought items; actual price required.
 
 ## Pending request — sort order for statements and lists (to discuss, not started)
 
@@ -90,7 +108,7 @@ Last updated: 2026-12-06
 
 ## Decisions (2026-12-06)
 - "Father" (dad) and "Abba" (grandfather) are different people.
-- Personal Cash Register: everyone starts at 0; balances are split into Cash and UPI.
+- Personal Cash Register: everyone starts at 0. Balances were first split into Cash and UPI; since 2026-12-09 they are kept per account (cash, each bank, each card, dues), because UPI and card take from the same bank and Father has several accounts.
 - Transfers are separate; "+ Add to Main" is optional (money in → income, money out → expense).
 - Notes: folders with "Normal notes" as the default.
 - Bills: stored in the database for now (JSON may be considered later), and kept portable for a possible move to AWS. Bills are shopping lists first (draft → purchasing → done).
