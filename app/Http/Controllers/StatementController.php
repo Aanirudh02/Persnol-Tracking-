@@ -9,6 +9,7 @@ use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\CategoryTreeService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -46,6 +47,7 @@ class StatementController extends Controller
             ->get();
 
         $normalCategories = ExpenseCategory::query()
+            ->with('parent')
             ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
             ->withCount(['expenses' => fn ($q) => $q->where('user_id', $user->id)->whereNull('parent_id')])
             ->withSum(['expenses' => fn ($q) => $q->where('user_id', $user->id)->whereNull('parent_id')], 'amount')
@@ -53,18 +55,21 @@ class StatementController extends Controller
             ->get();
 
         $personalCategories = PersonalExpenseCategory::query()
+            ->with('parent')
             ->where('is_archived', false)
             ->withCount(['personalExpenses' => fn ($q) => $q->where('user_id', $user->id)])
             ->withSum(['personalExpenses' => fn ($q) => $q->where('user_id', $user->id)], 'amount')
             ->orderBy('name')
             ->get();
+        $normalCategories = ExpenseCategory::inTreeOrder($normalCategories);
+        $personalCategories = PersonalExpenseCategory::inTreeOrder($personalCategories);
 
         // Sample expenses for custom picker dialogs
         $recentNormalExpenses = Expense::query()
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
             ->where('is_voluntary', false)
-            ->with('category')
+            ->with('category.parent')
             ->latest('date')
             ->take(100)
             ->get();
@@ -72,7 +77,7 @@ class StatementController extends Controller
         $recentPersonalExpenses = PersonalExpense::query()
             ->where('user_id', $user->id)
             ->where('is_voluntary', false)
-            ->with('category')
+            ->with('category.parent')
             ->latest('date')
             ->take(100)
             ->get();
@@ -97,6 +102,7 @@ class StatementController extends Controller
         $type = $request->get('type', 'normal');
 
         $normalCategories = ExpenseCategory::query()
+            ->with('parent')
             ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
             ->withCount(['expenses' => fn ($q) => $q->where('user_id', $user->id)->whereNull('parent_id')])
             ->withSum(['expenses' => fn ($q) => $q->where('user_id', $user->id)->whereNull('parent_id')], 'amount')
@@ -104,17 +110,20 @@ class StatementController extends Controller
             ->get();
 
         $personalCategories = PersonalExpenseCategory::query()
+            ->with('parent')
             ->where('is_archived', false)
             ->withCount(['personalExpenses' => fn ($q) => $q->where('user_id', $user->id)])
             ->withSum(['personalExpenses' => fn ($q) => $q->where('user_id', $user->id)], 'amount')
             ->orderBy('name')
             ->get();
+        $normalCategories = ExpenseCategory::inTreeOrder($normalCategories);
+        $personalCategories = PersonalExpenseCategory::inTreeOrder($personalCategories);
 
         $recentNormalExpenses = Expense::query()
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
             ->where('is_voluntary', false)
-            ->with('category')
+            ->with('category.parent')
             ->latest('date')
             ->take(100)
             ->get();
@@ -122,7 +131,7 @@ class StatementController extends Controller
         $recentPersonalExpenses = PersonalExpense::query()
             ->where('user_id', $user->id)
             ->where('is_voluntary', false)
-            ->with('category')
+            ->with('category.parent')
             ->latest('date')
             ->take(100)
             ->get();
@@ -186,7 +195,7 @@ class StatementController extends Controller
                     $q->whereBetween('date', [$startDate, $endDate]);
                 }
                 if (! empty($validated['category_ids'])) {
-                    $q->whereIn('category_id', $validated['category_ids']);
+                    $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories($validated['category_ids']));
                 }
                 $customExpenseIds = $q->pluck('id')->map('intval')->toArray();
                 $totalAmount = (float) $this->countedQuery(clone $q, $type)->sum(DB::raw('amount + gst_amount'));
@@ -198,7 +207,7 @@ class StatementController extends Controller
                     $q->whereBetween('date', [$startDate, $endDate]);
                 }
                 if (! empty($validated['category_ids'])) {
-                    $q->whereIn('category_id', $validated['category_ids']);
+                    $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories($validated['category_ids']));
                 }
                 $customExpenseIds = $q->pluck('id')->map('intval')->toArray();
                 $totalAmount = (float) $this->countedQuery(clone $q, $type)->sum(DB::raw('amount + gst_amount'));
@@ -240,17 +249,7 @@ class StatementController extends Controller
         $closedTotal = round($closedItems->sum(fn ($item) => $item->totalAmount()), 2);
 
         // Category breakdown, largest first, with each category's share of the total
-        $categoryBreakdown = $countedItems->groupBy(fn ($item) => $item->category?->name ?? 'Uncategorized')
-            ->map(function ($group) use ($itemsTotal) {
-                $sum = round($group->sum(fn ($i) => $i->totalAmount()), 2);
-
-                return [
-                    'count' => $group->count(),
-                    'total' => $sum,
-                    'share' => $itemsTotal > 0 ? round($sum / $itemsTotal * 100, 1) : 0.0,
-                ];
-            })
-            ->sortByDesc('total');
+        $categoryBreakdown = app(CategoryTreeService::class)->breakdown($countedItems, $itemsTotal, fn ($item): float => $item->totalAmount());
 
         // Personal expense Done By & Done To breakdown
         $doneByBreakdown = collect();
@@ -311,7 +310,7 @@ class StatementController extends Controller
                     ->where('user_id', $user->id)
                     ->whereIn('id', $ids)
                     ->where('is_voluntary', false)
-                    ->with(['category', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend'])
+                    ->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend'])
                     ->orderByDesc('date')
                     ->get();
             } else {
@@ -319,7 +318,7 @@ class StatementController extends Controller
                     ->where('user_id', $user->id)
                     ->whereIn('id', $ids)
                     ->where('is_voluntary', false)
-                    ->with('category')
+                    ->with('category.parent')
                     ->orderByDesc('date')
                     ->get();
             }
@@ -330,7 +329,7 @@ class StatementController extends Controller
                     ->whereNull('parent_id')
                     ->where('is_voluntary', false)
                     ->where('created_at', '<=', $statement->created_at)
-                    ->with(['category', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend']);
+                    ->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend']);
                 if ($statement->start_date && $statement->end_date) {
                     $q->whereBetween('date', [$statement->start_date->toDateString(), $statement->end_date->toDateString()]);
                 }
@@ -343,7 +342,7 @@ class StatementController extends Controller
                     ->where('user_id', $user->id)
                     ->where('is_voluntary', false)
                     ->where('created_at', '<=', $statement->created_at)
-                    ->with('category');
+                    ->with('category.parent');
                 if ($statement->start_date && $statement->end_date) {
                     $q->whereBetween('date', [$statement->start_date->toDateString(), $statement->end_date->toDateString()]);
                 }
@@ -368,8 +367,8 @@ class StatementController extends Controller
         }
 
         $query = $statement->isNormal()
-            ? Expense::query()->with(['category', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend'])
-            : PersonalExpense::query()->with('category');
+            ? Expense::query()->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend'])
+            : PersonalExpense::query()->with('category.parent');
 
         return $query->where('user_id', $user->id)
             ->whereIn('id', array_map('intval', $ids))

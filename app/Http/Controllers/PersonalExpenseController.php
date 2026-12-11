@@ -35,10 +35,10 @@ class PersonalExpenseController extends Controller
         $query = PersonalExpense::query()
             ->where('user_id', $user->id)
             ->with([
-                'category',
+                'category.parent',
                 'attachments',
                 'linkedExpense',
-                'personalExpenseGroup.personalExpenses.category',
+                'personalExpenseGroup.personalExpenses.category.parent',
             ]);
 
         if ($status === 'archived') {
@@ -70,7 +70,7 @@ class PersonalExpenseController extends Controller
         }
 
         if ($request->filled('category_id')) {
-            $query->where('category_id', $request->integer('category_id'));
+            $query->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories($request->integer('category_id')));
         }
 
         if ($request->filled('payment_method')) {
@@ -328,7 +328,7 @@ class PersonalExpenseController extends Controller
                     ->orWhere('done_by', 'like', "%{$q}%")
                     ->orWhere('done_to', 'like', "%{$q}%")
                     ->orWhere('payment_method', 'like', "%{$q}%")
-                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$q}%")->orWhereHas('parent', fn ($p) => $p->where('name', 'like', "%{$q}%")));
             });
         }
 

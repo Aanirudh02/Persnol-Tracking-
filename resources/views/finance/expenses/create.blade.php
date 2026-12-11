@@ -56,10 +56,8 @@
                                 $defaultCatId = $snacksCat?->id ?? $categories->first()?->id;
                             }
                         @endphp
-                        <select name="category_id" id="expense-category-input" onchange="window.toggleExpenseFuelLog()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
-                            @foreach($categories as $category)
-                                <option value="{{ $category->id }}" data-is-fuel="{{ preg_match('/petrol|fuel|diesel/i', $category->name) ? '1' : '0' }}" @selected(old('category_id', $defaultCatId) == $category->id)>{{ $category->name }}{{ $category->is_voluntary ? ' (Voluntary)' : '' }}</option>
-                            @endforeach
+                        <select name="category_id" id="expense-category-input" data-category-picker onchange="window.toggleExpenseFuelLog()" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
+                            <x-category-options :categories="$categories" :selected="old('category_id', $defaultCatId)" show-voluntary fuel-flag />
                         </select>
                         <a href="{{ route('settings.index') }}#expense-categories" class="mt-1 inline-block text-[11px] font-semibold text-indigo-600 hover:underline">Manage dynamic categories</a>
                     </div>

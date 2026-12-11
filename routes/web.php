@@ -180,6 +180,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/categories/activity', [CategoryController::class, 'storeActivity'])->name('categories.activity.store');
     Route::delete('/categories/activity/{category}', [CategoryController::class, 'destroyActivity'])->name('categories.activity.destroy');
     Route::post('/categories/{type}/{id}/archive', [SettingController::class, 'archiveCategory'])->name('categories.archive');
+    Route::get('/categories/{type}/{id}/move-preview', [CategoryController::class, 'movePreview'])->whereIn('type', ['expense', 'personal'])->whereNumber('id')->name('categories.move.preview');
+    Route::post('/categories/{type}/{id}/move', [CategoryController::class, 'move'])->whereIn('type', ['expense', 'personal'])->whereNumber('id')->name('categories.move');
+    Route::post('/categories/{type}/moves/{auditLog}/undo', [CategoryController::class, 'undoMove'])->whereIn('type', ['expense', 'personal'])->name('categories.move.undo');
 
     Route::post('/options', [OptionController::class, 'store'])->name('options.store');
     Route::put('/options/{option}', [OptionController::class, 'update'])->name('options.update');

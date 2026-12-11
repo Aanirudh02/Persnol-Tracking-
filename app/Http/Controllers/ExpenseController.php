@@ -39,12 +39,12 @@ class ExpenseController extends Controller
         $query = Expense::query()
             ->where('user_id', $user->id)
             ->with([
-                'category',
+                'category.parent',
                 'attachments',
                 'parent',
                 'subItems',
                 'paidByFriend',
-                'expenseGroup.expenses.category',
+                'expenseGroup.expenses.category.parent',
                 'expenseGroup.expenses.attachments',
                 'expenseGroup.expenses.parent',
                 'expenseGroup.expenses.friendSplits.friend',
@@ -88,7 +88,7 @@ class ExpenseController extends Controller
         }
 
         if ($request->filled('category_id')) {
-            $query->where('category_id', $request->integer('category_id'));
+            $query->whereIn('category_id', ExpenseCategory::idsWithSubcategories($request->integer('category_id')));
         }
         if ($request->filled('payment_method')) {
             $query->where('payment_method', $request->string('payment_method'));
@@ -126,7 +126,7 @@ class ExpenseController extends Controller
         }
 
         if ($request->filled('category_id')) {
-            $baseQuery->where('category_id', $request->integer('category_id'));
+            $baseQuery->whereIn('category_id', ExpenseCategory::idsWithSubcategories($request->integer('category_id')));
         }
         if ($request->filled('payment_method')) {
             $baseQuery->where('payment_method', $request->string('payment_method'));
@@ -596,7 +596,7 @@ class ExpenseController extends Controller
                 $sub->where('description', 'like', "%{$q}%")
                     ->orWhere('amount', 'like', "%{$q}%")
                     ->orWhere('payment_method', 'like', "%{$q}%")
-                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$q}%")->orWhereHas('parent', fn ($p) => $p->where('name', 'like', "%{$q}%")));
             });
         }
 
@@ -686,7 +686,7 @@ class ExpenseController extends Controller
             abort(403);
         }
 
-        $expense->load(['category', 'attachments', 'subItems.category', 'foodEntries.category', 'paidByFriend', 'splitWithFriend', 'expenseGroup.expenses', 'friendSplit.friend', 'friendSplits.friend']);
+        $expense->load(['category.parent', 'attachments', 'subItems.category', 'foodEntries.category', 'paidByFriend', 'splitWithFriend', 'expenseGroup.expenses', 'friendSplit.friend', 'friendSplits.friend']);
         $unlinkableFoods = FoodEntry::query()
             ->where('user_id', auth()->id())
             ->whereDate('date', $expense->date)
@@ -761,8 +761,8 @@ class ExpenseController extends Controller
         $originalBillTotal = $expense->originalBillTotal();
         $categories = ExpenseCategory::query()
             ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', auth()->id()))
-            ->where(function ($q) {
-                $q->whereNull('is_archived')->orWhere('is_archived', false);
+            ->where(function ($q) use ($expense) {
+                $q->whereNull('is_archived')->orWhere('is_archived', false)->orWhere('id', $expense->category_id);
             })
             ->orderBy('name')
             ->get();
@@ -1433,20 +1433,22 @@ class ExpenseController extends Controller
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
             ->where('is_voluntary', false)
-            ->with('category');
+            ->with('category.parent');
 
         if ($startDate && $endDate) {
             $query->whereBetween('date', [$startDate, $endDate]);
         }
 
         if (! empty($categoryId) && $categoryId !== 'all') {
-            $query->where('category_id', (int) $categoryId);
+            $query->whereIn('category_id', ExpenseCategory::idsWithSubcategories((int) $categoryId));
         }
 
         $expenses = $query->get();
         $overallTotal = round($expenses->sum(fn ($e) => $e->totalAmount()), 2);
 
-        $breakdown = $expenses->groupBy(fn ($e) => $e->category?->name ?? 'Uncategorized')
+        // All categories: total by main category. One category chosen: show its subcategories separately.
+        $oneCategoryChosen = ! empty($categoryId) && $categoryId !== 'all';
+        $breakdown = $expenses->groupBy(fn ($e) => ($oneCategoryChosen ? $e->category?->label : $e->category?->mainName()) ?? 'Uncategorized')
             ->map(function ($group, $name) use ($overallTotal) {
                 $sum = round($group->sum(fn ($e) => $e->totalAmount()), 2);
                 $pct = $overallTotal > 0 ? round(($sum / $overallTotal) * 100, 1) : 0;
@@ -1484,7 +1486,7 @@ class ExpenseController extends Controller
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->with(['category', 'paidByFriend', 'friendSplits.friend']);
+            ->with(['category.parent', 'paidByFriend', 'friendSplits.friend']);
 
         if ($startDate && $endDate) {
             $expenseQuery->whereBetween('date', [$startDate, $endDate]);
@@ -1506,7 +1508,7 @@ class ExpenseController extends Controller
             $monthVoluntary = round((float) $voluntaryGroup->sum(fn ($e) => $e->totalAmount()), 2);
             $monthBase = $monthTotal;
 
-            $categories = $regularGroup->groupBy(fn ($e) => $e->category?->name ?? 'Uncategorized')->map(function ($cGroup, $cName) use ($monthTotal) {
+            $categories = $regularGroup->groupBy(fn ($e) => $e->category?->mainName() ?? 'Uncategorized')->map(function ($cGroup, $cName) use ($monthTotal) {
                 $cTotal = round((float) $cGroup->sum(fn ($e) => $e->totalAmount()), 2);
 
                 return [
@@ -1514,7 +1516,7 @@ class ExpenseController extends Controller
                     'count' => $cGroup->count(),
                     'total' => $cTotal,
                     'percentage' => $monthTotal > 0 ? round(($cTotal / $monthTotal) * 100, 1) : 0,
-                    'color' => $cGroup->first()->category?->color ?? '#3b82f6',
+                    'color' => $cGroup->first()->category?->mainCategory()->color ?? '#3b82f6',
                 ];
             })->sortByDesc('total')->values();
 
@@ -1560,7 +1562,7 @@ class ExpenseController extends Controller
         $unassociatedTotal = round((float) $unassociatedFuel->sum('amount'), 2);
 
         // Overall category breakdown for the selected period
-        $overallCategoryBreakdown = $regularExpenses->groupBy(fn ($e) => $e->category?->name ?? 'Uncategorized')->map(function ($group, $name) use ($totalNormalSpend) {
+        $overallCategoryBreakdown = $regularExpenses->groupBy(fn ($e) => $e->category?->mainName() ?? 'Uncategorized')->map(function ($group, $name) use ($totalNormalSpend) {
             $catTotal = round((float) $group->sum(fn ($e) => $e->totalAmount()), 2);
 
             return [
@@ -1568,7 +1570,7 @@ class ExpenseController extends Controller
                 'count' => $group->count(),
                 'total' => $catTotal,
                 'percentage' => $totalNormalSpend > 0 ? round(($catTotal / $totalNormalSpend) * 100, 1) : 0,
-                'color' => $group->first()->category?->color ?? '#3b82f6',
+                'color' => $group->first()->category?->mainCategory()->color ?? '#3b82f6',
             ];
         })->sortByDesc('total')->values();
 

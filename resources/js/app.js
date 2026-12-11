@@ -700,3 +700,91 @@ window.closePhotoModal = window.closeImageModal;
         document.querySelectorAll('form select').forEach(syncOtherBox);
     });
 })();
+
+
+// Category → optional Subcategory picker (Phase 2.5a).
+// A <select data-category-picker> keeps its name and stays the value that is sent; it is hidden and
+// two visible lists drive it: Category, then Subcategory (optional, only the chosen category's).
+// Options carry data-parent-id (empty for a main category). Code that sets select.value still works.
+(function () {
+    const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    const textOf = (option) => (option.dataset.name || option.textContent).replace(/^[\s—–-]+/, '').trim();
+
+    const enhance = (original) => {
+        if (original.dataset.categoryPickerReady) return;
+        original.dataset.categoryPickerReady = '1';
+
+        const options = Array.from(original.options);
+        const placeholders = options.filter((option) => option.value === '');
+        const values = new Set(options.map((option) => option.value));
+        // A subcategory whose main category is not listed (archived) is offered as a main entry.
+        const parentOf = (option) => (option.dataset.parentId && values.has(option.dataset.parentId) ? option.dataset.parentId : '');
+        const mains = options.filter((option) => option.value !== '' && !parentOf(option));
+        const childrenOf = (mainId) => options.filter((option) => parentOf(option) === String(mainId));
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2';
+        const mainSelect = document.createElement('select');
+        const subSelect = document.createElement('select');
+        [mainSelect, subSelect].forEach((select) => { select.className = original.className; });
+        mainSelect.setAttribute('aria-label', 'Category');
+        subSelect.setAttribute('aria-label', 'Subcategory (optional)');
+
+        placeholders.forEach((option) => mainSelect.add(new Option(option.textContent, '', false, false)));
+        if (placeholders.some((option) => option.disabled)) mainSelect.options[0].disabled = true;
+        mains.forEach((option) => {
+            const copy = new Option(textOf(option), option.value);
+            if (childrenOf(option.value).length) copy.textContent += ' ▸';
+            mainSelect.add(copy);
+        });
+
+        if (original.required) {
+            mainSelect.required = true;
+            original.required = false;
+        }
+
+        const fillSubs = (mainId, selectedId) => {
+            const children = mainId ? childrenOf(mainId) : [];
+            subSelect.innerHTML = '';
+            subSelect.add(new Option('— No subcategory —', ''));
+            children.forEach((option) => subSelect.add(new Option(textOf(option), option.value, false, option.value === selectedId)));
+            subSelect.classList.toggle('hidden', children.length === 0);
+            wrapper.classList.toggle('sm:grid-cols-2', children.length > 0);
+        };
+
+        // Show the original's current value in the two visible lists.
+        const syncFromOriginal = () => {
+            const current = nativeValue.get.call(original);
+            const option = options.find((item) => item.value === current);
+            const parentId = option ? parentOf(option) : '';
+            const mainId = parentId || current;
+            nativeValue.set.call(mainSelect, mainId || '');
+            fillSubs(mainId, parentId ? current : '');
+        };
+
+        const pushToOriginal = () => {
+            nativeValue.set.call(original, subSelect.value || mainSelect.value);
+            original.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+
+        mainSelect.addEventListener('change', () => { fillSubs(mainSelect.value, ''); pushToOriginal(); });
+        subSelect.addEventListener('change', pushToOriginal);
+
+        // Other scripts (edit pop-ups) set select.value directly: keep the visible lists in step.
+        Object.defineProperty(original, 'value', {
+            configurable: true,
+            get: () => nativeValue.get.call(original),
+            set: (value) => { nativeValue.set.call(original, value); syncFromOriginal(); },
+        });
+        original.addEventListener('change', (event) => { if (event.isTrusted) syncFromOriginal(); });
+        original.form?.addEventListener('reset', () => setTimeout(syncFromOriginal));
+
+        wrapper.append(mainSelect, subSelect);
+        original.classList.add('hidden');
+        original.insertAdjacentElement('beforebegin', wrapper);
+        syncFromOriginal();
+    };
+
+    window.enhanceCategoryPickers = (root = document) => root.querySelectorAll('select[data-category-picker]').forEach(enhance);
+    document.addEventListener('DOMContentLoaded', () => window.enhanceCategoryPickers());
+})();

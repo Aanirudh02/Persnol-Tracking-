@@ -129,16 +129,12 @@
                         <option value="">All Categories</option>
                         @if(in_array($domain, ['normal','all']))
                             <optgroup label="Normal">
-                                @foreach($normalCategories as $cat)
-                                    <option value="{{ $cat->id }}" @selected($categoryId == $cat->id)>{{ $cat->name }}</option>
-                                @endforeach
+                                <x-category-options :categories="$normalCategories" :selected="$categoryId" />
                             </optgroup>
                         @endif
                         @if(in_array($domain, ['personal','all']))
                             <optgroup label="Personal">
-                                @foreach($personalCategories as $cat)
-                                    <option value="{{ $cat->id }}" @selected($categoryId == $cat->id)>{{ $cat->name }}</option>
-                                @endforeach
+                                <x-category-options :categories="$personalCategories" :selected="$categoryId" />
                             </optgroup>
                         @endif
                     </select>
@@ -244,7 +240,7 @@
                                     <div class="flex flex-wrap items-center gap-2 mb-1">
                                         <span class="text-sm font-semibold text-slate-900 dark:text-white truncate">{{ $model->description ?: '—' }}</span>
                                         @if($model->category)
-                                            <span class="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-full text-[11px] font-medium">{{ $model->category->name }}</span>
+                                            <span class="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-full text-[11px] font-medium">{{ $model->category?->label }}</span>
                                         @endif
                                     </div>
                                     <div class="flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">

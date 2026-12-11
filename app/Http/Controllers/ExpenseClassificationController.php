@@ -42,7 +42,7 @@ class ExpenseClassificationController extends Controller
                 $q->whereBetween('date', [$startDate, $endDate]);
             }
             if ($categoryId) {
-                $q->where('category_id', $categoryId);
+                $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories((int) $categoryId));
             }
             if ($statusFilter === 'unclassified') {
                 $q->whereNull('classification');
@@ -63,7 +63,7 @@ class ExpenseClassificationController extends Controller
                 $q->whereBetween('date', [$startDate, $endDate]);
             }
             if ($categoryId) {
-                $q->where('category_id', $categoryId);
+                $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories((int) $categoryId));
             }
             if ($statusFilter === 'unclassified') {
                 $q->whereNull('classification');
@@ -74,8 +74,8 @@ class ExpenseClassificationController extends Controller
             $personalExpenses = $q->get();
         }
 
-        $normalCategories = ExpenseCategory::orderBy('name')->get(['id', 'name']);
-        $personalCategories = PersonalExpenseCategory::where('is_archived', false)->orderBy('name')->get(['id', 'name']);
+        $normalCategories = ExpenseCategory::orderBy('name')->get(['id', 'parent_id', 'name']);
+        $personalCategories = PersonalExpenseCategory::where('is_archived', false)->orderBy('name')->get(['id', 'parent_id', 'name']);
 
         return view('finance.classification.index', compact(
             'classifications',
@@ -160,7 +160,7 @@ class ExpenseClassificationController extends Controller
                 $q->whereBetween('date', [$startDate, $endDate]);
             }
             if ($categoryId) {
-                $q->where('category_id', $categoryId);
+                $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories((int) $categoryId));
             }
 
             $expenses = $q->get();
@@ -176,7 +176,7 @@ class ExpenseClassificationController extends Controller
                 $q->whereBetween('date', [$startDate, $endDate]);
             }
             if ($categoryId) {
-                $q->where('category_id', $categoryId);
+                $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories((int) $categoryId));
             }
 
             $personalExpenses = $q->get();
@@ -186,7 +186,7 @@ class ExpenseClassificationController extends Controller
             'type' => 'normal',
             'date' => $e->date,
             'description' => $e->description,
-            'category' => $e->category?->name ?? '—',
+            'category' => $e->category?->mainName() ?? '—',
             'payment_method' => $e->payment_method ?? '—',
             'amount' => (float) $e->totalAmount(),
             'classification' => $e->classification ?? 'Unclassified',
@@ -195,7 +195,7 @@ class ExpenseClassificationController extends Controller
                 'type' => 'personal',
                 'date' => $p->date,
                 'description' => $p->description,
-                'category' => $p->category?->name ?? '—',
+                'category' => $p->category?->mainName() ?? '—',
                 'payment_method' => $p->payment_method ?? '—',
                 'amount' => (float) $p->totalAmount(),
                 'classification' => $p->classification ?? 'Unclassified',

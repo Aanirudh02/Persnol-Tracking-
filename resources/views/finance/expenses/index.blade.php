@@ -241,11 +241,9 @@
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
                         <label class="block text-slate-400 mb-1">Category</label>
-                        <select name="category_id" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+                        <select name="category_id" data-category-picker class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
                             <option value="">All Categories</option>
-                            @foreach($categories as $c)
-                                <option value="{{ $c->id }}" {{ request('category_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
-                            @endforeach
+                            <x-category-options :categories="$categories" :selected="request('category_id')" />
                         </select>
                     </div>
                     <div>
@@ -382,7 +380,7 @@
                                     </td>
                                     <td class="py-3 px-4">
                                         <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                            {{ $displayExpense->category?->name ?? 'Other' }}
+                                            {{ $displayExpense->category?->label ?? 'Other' }}
                                         </span>
                                     </td>
                                     <td class="py-3 px-4 font-bold text-rose-600 dark:text-rose-400 text-sm whitespace-nowrap">
@@ -509,7 +507,7 @@
                                                                     </td>
                                                                     <td class="py-2 px-3 whitespace-nowrap">
                                                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                                                            {{ $child->category?->name ?? 'Other' }}
+                                                                            {{ $child->category?->label ?? 'Other' }}
                                                                         </span>
                                                                     </td>
                                                                     <td class="py-2 px-3 font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
@@ -683,9 +681,7 @@
                         <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Category Filter</label>
                         <select id="calc-category-select" onchange="fetchCategoryCalc()" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500">
                             <option value="all">All Categories</option>
-                            @foreach($categories as $c)
-                                <option value="{{ $c->id }}">{{ $c->name }}</option>
-                            @endforeach
+                            <x-category-options :categories="$categories" />
                         </select>
                     </div>
 

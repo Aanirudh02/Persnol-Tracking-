@@ -327,6 +327,25 @@
             </form>
         </div>
 
+        @php
+            $categoryTree = app(\App\Services\CategoryTreeService::class);
+            $mainChoices = fn ($categories) => $categories
+                ->filter(fn ($category) => $category->parent_id === null && ! $category->is_archived && ! $categoryTree->isProtected($category))
+                ->values();
+            $expenseMainCategories = $mainChoices($expenseCategories);
+            $personalMainCategories = $mainChoices($personalExpenseCategories);
+        @endphp
+
+        @if(session('category_move_undo'))
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-900">
+                <span>{{ session('success') }}</span>
+                <form action="{{ route('categories.move.undo', ['type' => session('category_move_undo.type'), 'auditLog' => session('category_move_undo.log')]) }}" method="POST">
+                    @csrf
+                    <button type="submit" class="rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 font-bold text-white cursor-pointer">Undo this move</button>
+                </form>
+            </div>
+        @endif
+
         <!-- Expense Categories Management -->
         <div id="expense-categories" class="scroll-mt-20 bg-white dark:bg-slate-900 rounded-2xl border border-indigo-100 dark:border-slate-800 shadow-sm overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
@@ -339,44 +358,25 @@
                 <form action="{{ route('categories.expense.store') }}" method="POST" class="flex flex-wrap sm:flex-nowrap gap-2 items-center">
                     @csrf
                     <input type="text" name="name" required maxlength="80" placeholder="Category name (e.g. Groceries, Rent)..." class="flex-1 min-w-0 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-xs text-slate-900 dark:text-white">
+                    <select name="parent_id" title="Add as a main category, or as a subcategory under one" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white">
+                        <option value="">Main category</option>
+                        @foreach($expenseMainCategories as $mainCategory)
+                            <option value="{{ $mainCategory->id }}">Under {{ $mainCategory->name }}</option>
+                        @endforeach
+                    </select>
                     <input type="color" name="color" value="#6366f1" title="Category Color" class="h-10 w-12 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 cursor-pointer">
                     <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition whitespace-nowrap cursor-pointer">
                         + Add Category
                     </button>
                 </form>
 
-                <div class="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
-                    @forelse($expenseCategories as $eCat)
-                        @php
-                            $canManageExpenseCategory = $eCat->user_id ? (int) $eCat->user_id === (int) $user->id : $user->isAdmin();
-                        @endphp
-                        <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3.5 py-2.5 text-xs {{ $eCat->is_archived ? 'opacity-60' : '' }}">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: {{ $eCat->color ?? '#6366f1' }}"></span>
-                                <span class="font-bold text-slate-800 dark:text-slate-200 truncate">{{ $eCat->name }}</span>
-                                <span class="shrink-0 text-[10px] text-slate-400">{{ $eCat->expenses_count }} used</span>
-                            </div>
-                            @if($canManageExpenseCategory)
-                                <div class="flex items-center gap-2.5 flex-shrink-0">
-                                    <button type="button" onclick="openEditExpenseCatModal({{ $eCat->id }}, @js($eCat->name), @js($eCat->color ?? '#6366f1'))" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">Edit</button>
-                                    @if($eCat->expenses_count > 0)
-                                        <span class="text-[11px] font-bold text-slate-300 cursor-not-allowed" title="Has expenses, cannot delete">Delete</span>
-                                    @else
-                                        <form action="{{ route('categories.expense.destroy', $eCat) }}" method="POST" onsubmit="return confirm('Delete this expense category?');" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-[11px] font-bold text-rose-500 hover:underline cursor-pointer">Delete</button>
-                                        </form>
-                                    @endif
-                                </div>
-                            @else
-                                <span class="text-[10px] font-semibold text-slate-400">Shared</span>
-                            @endif
-                        </div>
-                    @empty
-                        <p class="text-xs text-slate-400 italic">No expense categories yet.</p>
-                    @endforelse
-                </div>
+                @include('settings._category_tree', [
+                    'categories' => $expenseCategories,
+                    'type' => 'expense',
+                    'countField' => 'expenses_count',
+                    'editFunction' => 'openEditExpenseCatModal',
+                    'destroyRoute' => 'categories.expense.destroy',
+                ])
             </div>
         </div>
 
@@ -432,37 +432,25 @@
                 <form action="{{ route('categories.personal.store') }}" method="POST" class="flex flex-wrap sm:flex-nowrap gap-2 items-center">
                     @csrf
                     <input type="text" name="name" required placeholder="Category name (e.g. Tour, Hotel, Family)..." class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-xs text-slate-900 dark:text-white">
+                    <select name="parent_id" title="Add as a main category, or as a subcategory under one" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-xs text-slate-900 dark:text-white">
+                        <option value="">Main category</option>
+                        @foreach($personalMainCategories as $mainCategory)
+                            <option value="{{ $mainCategory->id }}">Under {{ $mainCategory->name }}</option>
+                        @endforeach
+                    </select>
                     <input type="color" name="color" value="#ec4899" title="Category Color" class="h-10 w-12 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-1 cursor-pointer">
                     <button type="submit" style="background-color: #db2777; color: #ffffff;" class="rounded-xl bg-pink-600 hover:bg-pink-700 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition whitespace-nowrap cursor-pointer">
                         + Add Category
                     </button>
                 </form>
 
-                <div class="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
-                    @foreach($personalExpenseCategories as $pCat)
-                        <div class="flex items-center justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3.5 py-2.5 text-xs">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: {{ $pCat->color ?? '#ec4899' }}"></span>
-                                <span class="font-bold text-slate-800 dark:text-slate-200 truncate">{{ $pCat->name }}</span>
-                                <span class="shrink-0 text-[10px] text-slate-400">{{ $pCat->personal_expenses_count }} used</span>
-                            </div>
-                            <div class="flex items-center gap-2.5 flex-shrink-0">
-                                <button type="button" onclick="openEditPersonalCatModal({{ $pCat->id }}, @js($pCat->name), @js($pCat->color ?? '#ec4899'))" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
-                                    Edit
-                                </button>
-                                @if($pCat->personal_expenses_count > 0)
-                                    <span class="text-[11px] font-bold text-slate-300 cursor-not-allowed" title="Has expenses, cannot delete">Delete</span>
-                                @else
-                                    <form action="{{ route('categories.personal.destroy', $pCat) }}" method="POST" onsubmit="return confirm('Delete this personal category?');" class="inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-[11px] font-bold text-rose-500 hover:underline cursor-pointer">Delete</button>
-                                    </form>
-                                @endif
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
+                @include('settings._category_tree', [
+                    'categories' => $personalExpenseCategories,
+                    'type' => 'personal',
+                    'countField' => 'personal_expenses_count',
+                    'editFunction' => 'openEditPersonalCatModal',
+                    'destroyRoute' => 'categories.personal.destroy',
+                ])
             </div>
         </div>
 
@@ -506,6 +494,105 @@
             }
         </script>
 
+        <!-- Move Category Modal (normal and personal) -->
+        <div id="move-cat-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target === this) closeMoveCategoryModal()">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="font-bold text-base text-slate-900 dark:text-white">Move <span id="move-cat-name"></span></h3>
+                    <button type="button" onclick="closeMoveCategoryModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+                </div>
+                <form id="move-cat-form" action="" method="POST" class="space-y-4">
+                    @csrf
+                    <div>
+                        <label for="move-cat-parent" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Move to</label>
+                        <select name="parent_id" id="move-cat-parent" onchange="previewCategoryMove()" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-xs text-slate-900 dark:text-white"></select>
+                    </div>
+                    <div id="move-cat-preview" class="hidden rounded-2xl border px-4 py-3 text-xs leading-relaxed"></div>
+                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="closeMoveCategoryModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                        <button type="submit" id="move-cat-confirm" disabled class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition cursor-pointer">Confirm move</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+            const categoryMainChoices = {
+                expense: @js($expenseMainCategories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->values()),
+                personal: @js($personalMainCategories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->values()),
+            };
+            let categoryMoveState = null;
+
+            function openMoveCategoryModal(type, id, name, parentId, childCount) {
+                categoryMoveState = { type, id, parentId };
+                document.getElementById('move-cat-name').textContent = name;
+                document.getElementById('move-cat-form').action = @js(url('/categories')) + '/' + type + '/' + id + '/move';
+
+                const select = document.getElementById('move-cat-parent');
+                select.innerHTML = '';
+                select.add(new Option('— Choose where to move it —', '__none'));
+                if (parentId !== null) {
+                    select.add(new Option('Make it a main category', ''));
+                }
+                categoryMainChoices[type]
+                    .filter((choice) => choice.id !== id && choice.id !== parentId)
+                    .forEach((choice) => select.add(new Option('Under ' + choice.name + (childCount > 0 ? ' (its ' + childCount + ' subcategories come along)' : ''), choice.id)));
+
+                document.getElementById('move-cat-preview').classList.add('hidden');
+                document.getElementById('move-cat-confirm').disabled = true;
+                document.getElementById('move-cat-modal').classList.remove('hidden');
+            }
+
+            function closeMoveCategoryModal() {
+                document.getElementById('move-cat-modal').classList.add('hidden');
+            }
+
+            async function previewCategoryMove() {
+                const select = document.getElementById('move-cat-parent');
+                const box = document.getElementById('move-cat-preview');
+                const confirmButton = document.getElementById('move-cat-confirm');
+                confirmButton.disabled = true;
+                if (select.value === '__none') {
+                    box.classList.add('hidden');
+                    return;
+                }
+
+                const { type, id } = categoryMoveState;
+                const url = @js(url('/categories')) + '/' + type + '/' + id + '/move-preview?parent_id=' + encodeURIComponent(select.value);
+                box.className = 'rounded-2xl border px-4 py-3 text-xs leading-relaxed border-slate-200 bg-slate-50 text-slate-600';
+                box.textContent = 'Checking…';
+
+                try {
+                    const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                    const data = await response.json();
+                    if (!response.ok) {
+                        box.className = 'rounded-2xl border px-4 py-3 text-xs leading-relaxed border-rose-200 bg-rose-50 text-rose-700';
+                        box.textContent = data.error || data.message || 'This move is not allowed.';
+                        return;
+                    }
+
+                    const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(data.expense_total);
+                    const parts = [
+                        '⚠ ' + data.category + ' has ' + data.expense_count + ' expense' + (data.expense_count === 1 ? '' : 's') + ' (' + money + ')'
+                            + (data.subcategories.length ? ', subcategories ' + data.subcategories.join(', ') : '')
+                            + ' and appears in ' + data.statement_count + ' saved statement' + (data.statement_count === 1 ? '' : 's') + '.',
+                        'After the move: ' + data.result + '.',
+                        data.new_parent
+                            ? 'Totals, filters, statements and the tally will count it under ' + data.new_parent + '. Expenses keep their category; nothing is deleted.'
+                            : 'It will be counted on its own again.',
+                        'Saved statements keep the same items and totals; only the names change. You can undo this.',
+                    ];
+                    box.className = 'rounded-2xl border px-4 py-3 text-xs leading-relaxed border-amber-200 bg-amber-50 text-amber-900 space-y-1';
+                    box.innerHTML = '';
+                    parts.forEach((text) => { const line = document.createElement('p'); line.textContent = text; box.append(line); });
+                    confirmButton.disabled = false;
+                } catch (error) {
+                    box.className = 'rounded-2xl border px-4 py-3 text-xs leading-relaxed border-rose-200 bg-rose-50 text-rose-700';
+                    box.textContent = 'Could not check this move. Please try again.';
+                }
+            }
+        </script>
+
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100">
                 <h2 class="text-lg font-semibold text-slate-900">Food Expense Mapping</h2>
@@ -518,7 +605,7 @@
                     <select name="food_default_expense_category_id" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
                         <option value="">None</option>
                         @foreach($expenseCategories as $cat)
-                            <option value="{{ $cat->id }}" @selected((string) $foodDefaultExpenseCategoryId === (string) $cat->id)>{{ $cat->name }}</option>
+                            <option value="{{ $cat->id }}" @selected((string) $foodDefaultExpenseCategoryId === (string) $cat->id)>{{ $cat->option_label }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -527,7 +614,7 @@
                     <select name="snack_default_expense_category_id" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
                         <option value="">None</option>
                         @foreach($expenseCategories as $cat)
-                            <option value="{{ $cat->id }}" @selected((string) $snackDefaultExpenseCategoryId === (string) $cat->id)>{{ $cat->name }}</option>
+                            <option value="{{ $cat->id }}" @selected((string) $snackDefaultExpenseCategoryId === (string) $cat->id)>{{ $cat->option_label }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -545,7 +632,7 @@
                     <h3 class="font-bold mb-2">Expenses</h3>
                     @foreach($expenseCategories ?? [] as $cat)
                         <div class="flex items-center justify-between py-1.5 border-b border-slate-50">
-                            <span>{{ $cat->name }} @if($cat->is_archived)<span class="text-xs text-slate-400">Archived</span>@endif</span>
+                            <span>{{ $cat->option_label }} @if($cat->is_archived)<span class="text-xs text-slate-400">Archived</span>@endif</span>
                             @if(($cat->user_id && (int) $cat->user_id === auth()->id()) || auth()->user()->isAdmin())
                             <form action="{{ route('categories.archive', ['type' => 'expense', 'id' => $cat->id]) }}" method="POST">@csrf
                                 <button class="text-xs font-semibold text-slate-600 hover:underline">{{ $cat->is_archived ? 'Unarchive' : 'Archive' }}</button>

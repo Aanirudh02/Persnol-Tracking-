@@ -2,14 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSubcategories;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PersonalExpenseCategory extends Model
 {
+    use HasSubcategories;
+
     protected $fillable = [
         'user_id',
+        'parent_id',
         'name',
         'icon',
         'color',

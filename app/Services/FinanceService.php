@@ -163,8 +163,10 @@ class FinanceService
         [$from, $to] = $this->monthBounds($year, $month);
 
         return $this->expenseBaseQuery($userId, $from, $to)
-            ->selectRaw('expense_categories.name, expense_categories.color, sum(expenses.amount + expenses.gst_amount) as total')
-            ->groupBy('expense_categories.name', 'expense_categories.color')
+            // Subcategories count under their main category.
+            ->leftJoin('expense_categories as main_categories', 'main_categories.id', '=', DB::raw('coalesce(expense_categories.parent_id, expense_categories.id)'))
+            ->selectRaw('main_categories.name, main_categories.color, sum(expenses.amount + expenses.gst_amount) as total')
+            ->groupBy('main_categories.name', 'main_categories.color')
             ->orderByDesc('total')
             ->get();
     }

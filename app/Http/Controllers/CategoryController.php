@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityCategory;
+use App\Models\AuditLog;
 use App\Models\ExpenseCategory;
 use App\Models\FoodCategory;
 use App\Models\PersonalExpenseCategory;
+use App\Services\CategoryTreeService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CategoryController extends Controller
 {
@@ -25,16 +29,20 @@ class CategoryController extends Controller
             ],
             'color' => 'nullable|string|max:20',
             'icon' => 'nullable|string|max:20',
+            'parent_id' => ['nullable', 'integer'],
         ]);
+
+        $parent = $this->resolveNewParent($request, 'expense', $validated['parent_id'] ?? null);
 
         ExpenseCategory::create([
             'user_id' => $request->user()->id,
+            'parent_id' => $parent?->id,
             'name' => $validated['name'],
             'color' => $validated['color'] ?? '#6366f1',
             'icon' => $validated['icon'] ?? '💸',
         ]);
 
-        return back()->with('success', "Category '{$validated['name']}' added!");
+        return back()->with('success', $parent ? "Subcategory '{$parent->name} → {$validated['name']}' added!" : "Category '{$validated['name']}' added!");
     }
 
     public function updateExpense(Request $request, ExpenseCategory $category): RedirectResponse
@@ -67,6 +75,10 @@ class CategoryController extends Controller
 
         if ($category->expenses()->withTrashed()->exists()) {
             return back()->with('error', "Category '{$category->name}' has expenses and cannot be deleted. Archive it instead.");
+        }
+
+        if ($category->children()->exists()) {
+            return back()->with('error', "Category '{$category->name}' has subcategories. Move them or make them main categories first.");
         }
 
         $category->delete();
@@ -155,16 +167,20 @@ class CategoryController extends Controller
             'name' => 'required|string|max:80',
             'color' => 'nullable|string|max:20',
             'icon' => 'nullable|string|max:20',
+            'parent_id' => ['nullable', 'integer'],
         ]);
+
+        $parent = $this->resolveNewParent($request, 'personal', $validated['parent_id'] ?? null);
 
         PersonalExpenseCategory::create([
             'user_id' => $request->user()->id,
+            'parent_id' => $parent?->id,
             'name' => $validated['name'],
             'color' => $validated['color'] ?? '#ec4899',
             'icon' => $validated['icon'] ?? '🛍️',
         ]);
 
-        return back()->with('success', "Personal expense category '{$validated['name']}' added!");
+        return back()->with('success', $parent ? "Personal subcategory '{$parent->name} → {$validated['name']}' added!" : "Personal expense category '{$validated['name']}' added!");
     }
 
     public function updatePersonal(Request $request, PersonalExpenseCategory $category)
@@ -198,8 +214,109 @@ class CategoryController extends Controller
             return back()->with('error', "Category '{$category->name}' has personal expenses and cannot be deleted.");
         }
 
+        if ($category->children()->exists()) {
+            return back()->with('error', "Category '{$category->name}' has subcategories. Move them or make them main categories first.");
+        }
+
         $category->delete();
 
         return back()->with('success', 'Personal expense category deleted.');
+    }
+
+    /**
+     * What moving a category would affect, shown in the warning before confirming.
+     */
+    public function movePreview(Request $request, CategoryTreeService $tree, string $type, int $id): JsonResponse
+    {
+        $category = $this->findManageableCategory($request, $tree, $type, $id);
+        $validated = $request->validate(['parent_id' => ['nullable', 'integer']]);
+        $newParent = filled($validated['parent_id'] ?? null) ? $tree->modelClass($type)::query()->find($validated['parent_id']) : null;
+
+        if (filled($validated['parent_id'] ?? null) && $newParent === null) {
+            return response()->json(['error' => 'That category is not available.'], 422);
+        }
+
+        $error = $tree->moveError($category, $newParent, $request->user()->id);
+        if ($error !== null) {
+            return response()->json(['error' => $error], 422);
+        }
+
+        return response()->json($tree->preview($category, $newParent, $request->user()->id));
+    }
+
+    /**
+     * Moves a category under another main category, or makes a subcategory a main category again.
+     */
+    public function move(Request $request, CategoryTreeService $tree, string $type, int $id): RedirectResponse
+    {
+        $category = $this->findManageableCategory($request, $tree, $type, $id);
+        $validated = $request->validate(['parent_id' => ['nullable', 'integer']]);
+        $newParent = filled($validated['parent_id'] ?? null) ? $tree->modelClass($type)::query()->find($validated['parent_id']) : null;
+
+        if (filled($validated['parent_id'] ?? null) && $newParent === null) {
+            return back()->with('error', 'That category is not available.');
+        }
+
+        $error = $tree->moveError($category, $newParent, $request->user()->id);
+        if ($error !== null) {
+            return back()->with('error', $error);
+        }
+
+        $log = $tree->move($type, $category, $newParent);
+
+        return back()
+            ->with('success', ($log->reason ?? 'Category moved').'. Totals, filters and statements now follow the new place.')
+            ->with('category_move_undo', ['type' => $type, 'log' => $log->id]);
+    }
+
+    /**
+     * Puts the categories of a move back where they were.
+     */
+    public function undoMove(Request $request, CategoryTreeService $tree, string $type, AuditLog $auditLog): RedirectResponse
+    {
+        abort_unless(in_array($type, CategoryTreeService::TYPES, true), 404);
+        abort_unless((int) $auditLog->user_id === (int) $request->user()->id, 403);
+
+        $error = $tree->undo($type, $auditLog);
+
+        return $error !== null
+            ? back()->with('error', $error)
+            : back()->with('success', 'Move undone. The categories are back where they were.');
+    }
+
+    /**
+     * Own categories can be moved by their owner; shared (system) categories only by an Admin.
+     */
+    private function findManageableCategory(Request $request, CategoryTreeService $tree, string $type, int $id): ExpenseCategory|PersonalExpenseCategory
+    {
+        abort_unless(in_array($type, CategoryTreeService::TYPES, true), 404);
+        $category = $tree->modelClass($type)::query()->findOrFail($id);
+        $ownsCategory = $category->user_id !== null && (int) $category->user_id === (int) $request->user()->id;
+        abort_unless($ownsCategory || ($category->user_id === null && $request->user()->isAdmin()), 403);
+
+        return $category;
+    }
+
+    /**
+     * The main category a new category is added under, or null for a new main category.
+     */
+    private function resolveNewParent(Request $request, string $type, int|string|null $parentId): ExpenseCategory|PersonalExpenseCategory|null
+    {
+        if (blank($parentId)) {
+            return null;
+        }
+
+        $tree = app(CategoryTreeService::class);
+        $parent = $tree->modelClass($type)::query()
+            ->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', $request->user()->id))
+            ->find($parentId);
+
+        if ($parent === null || $parent->parent_id !== null || $parent->is_archived || $tree->isProtected($parent)) {
+            throw ValidationException::withMessages([
+                'parent_id' => 'Choose an active main category to add the subcategory under.',
+            ]);
+        }
+
+        return $parent;
     }
 }

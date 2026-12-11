@@ -370,10 +370,8 @@
                                     </div>
                                     <div>
                                         <label class="font-semibold text-slate-700 block mb-1">Category</label>
-                                        <select name="category_id" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs">
-                                            @foreach($personalCategories as $pcat)
-                                                <option value="{{ $pcat->id }}">{{ $pcat->name }}</option>
-                                            @endforeach
+                                        <select name="category_id" data-category-picker class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs">
+                                            <x-category-options :categories="$personalCategories" />
                                         </select>
                                     </div>
                                     <div>

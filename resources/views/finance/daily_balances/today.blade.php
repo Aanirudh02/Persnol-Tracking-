@@ -182,7 +182,7 @@
                                 <div class="flex items-center justify-between rounded-xl bg-white dark:bg-slate-900 p-3 text-xs border border-rose-100 dark:border-rose-950/50 shadow-2xs">
                                     <div>
                                         <div class="font-bold text-slate-900 dark:text-white">{{ $exp->description }}</div>
-                                        <div class="text-[11px] text-slate-400">{{ $exp->category?->name ?? 'Expense' }} · {{ $exp->time ? substr($exp->time, 0, 5) : 'Today' }}</div>
+                                        <div class="text-[11px] text-slate-400">{{ $exp->category?->label ?? 'Expense' }} · {{ $exp->time ? substr($exp->time, 0, 5) : 'Today' }}</div>
                                     </div>
                                     <div class="font-bold text-rose-600 dark:text-rose-400 text-sm">
                                         -₹{{ number_format((float)($exp->display_amount ?? ((float)$exp->amount + (float)($exp->gst_amount ?? 0))), 2) }}
@@ -230,7 +230,7 @@
                                 <div class="flex items-center justify-between rounded-xl bg-white dark:bg-slate-900 p-3 text-xs border border-rose-100 dark:border-rose-950/50 shadow-2xs">
                                     <div>
                                         <div class="font-bold text-slate-900 dark:text-white">{{ $exp->description }}</div>
-                                        <div class="text-[11px] text-slate-400">{{ $exp->category?->name ?? 'Expense' }} · {{ $exp->time ? substr($exp->time, 0, 5) : 'Today' }}</div>
+                                        <div class="text-[11px] text-slate-400">{{ $exp->category?->label ?? 'Expense' }} · {{ $exp->time ? substr($exp->time, 0, 5) : 'Today' }}</div>
                                     </div>
                                     <div class="font-bold text-rose-600 dark:text-rose-400 text-sm">
                                         -₹{{ number_format((float)($exp->display_amount ?? ((float)$exp->amount + (float)($exp->gst_amount ?? 0))), 2) }}

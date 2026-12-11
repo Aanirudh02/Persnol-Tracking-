@@ -337,7 +337,7 @@
                                     <td style="white-space:nowrap">{{ $expense->date->format('d M Y') }}</td>
                                     <td>
                                         {{ $expense->description }}
-                                        <span class="muted small">· {{ $expense->category?->name ?? 'General' }}</span>
+                                        <span class="muted small">· {{ $expense->category?->label ?? 'General' }}</span>
                                         @if($expense->is_closed) <span class="tag tag-closed">Closed</span>@endif
                                     </td>
                                     <td>{{ $breakdown->map(fn ($amount, $method) => $method.' '.$money((float) $amount))->implode(', ') }}</td>

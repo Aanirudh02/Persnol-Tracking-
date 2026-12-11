@@ -61,10 +61,8 @@
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Category</label>
-                        <select name="category_id" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
-                            @foreach($categories as $category)
-                                <option value="{{ $category->id }}" @selected(old('category_id', $expense->category_id) == $category->id)>{{ $category->name }}</option>
-                            @endforeach
+                        <select name="category_id" data-category-picker class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
+                            <x-category-options :categories="$categories" :selected="old('category_id', $expense->category_id)" show-voluntary />
                         </select>
                     </div>
                     <div>

@@ -373,7 +373,7 @@
                                             <span class="text-slate-500 font-medium">({{ collect($bd)->map(fn ($a, $m) => $m.': ₹'.number_format($a, 2))->implode(', ') }})</span>
                                         @endif
                                         <span>&bull;</span>
-                                        <span>{{ $exp->category->name ?? 'General' }}</span>
+                                        <span>{{ $exp->category?->label ?? 'General' }}</span>
                                         @if($exp->time)
                                             <span>&bull;</span>
                                             <span>{{ \Carbon\Carbon::parse($exp->time)->format('g:i A') }}</span>

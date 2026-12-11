@@ -83,7 +83,7 @@
         @endif
     </td>
     <td class="py-2 px-4 align-top">
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">{{ $item->category?->name ?? 'Uncategorized' }}</span>
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 whitespace-nowrap">{{ $item->category?->label ?? 'Uncategorized' }}</span>
         <span class="block text-[10px] text-slate-500 mt-0.5 whitespace-nowrap">{{ $item->payment_method ?: 'Cash' }}</span>
     </td>
     <td class="py-2 px-4 text-right font-bold whitespace-nowrap align-top {{ $notCountedReason ? 'text-slate-400 line-through' : 'text-slate-900' }}">

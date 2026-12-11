@@ -100,8 +100,10 @@ class AllExpensesController extends Controller
                     'date' => $exp->date->toDateString(),
                     'description' => $exp->description ?: ($exp->category?->name ?? 'Expense'),
                     'image_urls' => $exp->imageUrls(),
-                    'category' => $exp->category?->name ?? 'Uncategorized',
+                    'category' => $exp->category?->label ?? 'Uncategorized',
+                    'main_category' => $exp->category?->mainName() ?? 'Uncategorized',
                     'category_color' => $exp->category?->color ?? '#3b82f6',
+                    'main_category_color' => $exp->category?->mainCategory()->color ?? '#3b82f6',
                     'amount' => $exp->totalAmount(),
                     'payment_method' => $exp->payment_method ?: 'Cash',
                     'is_voluntary' => $exp->is_voluntary,
@@ -119,8 +121,10 @@ class AllExpensesController extends Controller
                     'date' => $pexp->date->toDateString(),
                     'description' => $pexp->description ?: ($pexp->category?->name ?? 'Personal Expense'),
                     'image_urls' => $pexp->imageUrls(),
-                    'category' => $pexp->category?->name ?? 'Personal',
+                    'category' => $pexp->category?->label ?? 'Personal',
+                    'main_category' => $pexp->category?->mainName() ?? 'Personal',
                     'category_color' => $pexp->category?->color ?? '#ec4899',
+                    'main_category_color' => $pexp->category?->mainCategory()->color ?? '#ec4899',
                     'amount' => $pexp->totalAmount(),
                     'payment_method' => $pexp->payment_method ?: 'Cash',
                     'is_voluntary' => $pexp->is_voluntary,
@@ -133,7 +137,8 @@ class AllExpensesController extends Controller
         $allTransactions = $mergedStream->sortByDesc('date')->values();
 
         // Category breakdown
-        $categoryBreakdown = $allTransactions->groupBy('category')->map(function ($group, $catName) use ($combinedTotal) {
+        // Subcategories count under their main category.
+        $categoryBreakdown = $allTransactions->groupBy('main_category')->map(function ($group, $catName) use ($combinedTotal) {
             $total = round($group->sum('amount'), 2);
             $pct = $combinedTotal > 0 ? round(($total / $combinedTotal) * 100, 1) : 0;
 
@@ -142,7 +147,7 @@ class AllExpensesController extends Controller
                 'count' => $group->count(),
                 'total' => $total,
                 'percentage' => $pct,
-                'color' => $group->first()['category_color'] ?? '#64748b',
+                'color' => $group->first()['main_category_color'] ?? '#64748b',
             ];
         })->sortByDesc('total')->values();
 

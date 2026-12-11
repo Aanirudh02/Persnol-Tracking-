@@ -117,6 +117,16 @@
                                     <span class="text-[10px] text-slate-400">{{ $catData['count'] }} {{ Str::plural('item', $catData['count']) }}</span>
                                     <span class="text-xs font-bold text-slate-900">₹{{ number_format($catData['total'], 2) }}</span>
                                 </div>
+                                @if(! empty($catData['subcategories']))
+                                    <div class="mt-2 pt-2 border-t border-slate-200 space-y-0.5">
+                                        @foreach($catData['subcategories'] as $subName => $subData)
+                                            <div class="flex items-center justify-between gap-2 text-[10px]">
+                                                <span class="text-slate-500 truncate">↳ {{ $subName }} ({{ $subData['count'] }})</span>
+                                                <span class="font-semibold text-slate-700">₹{{ number_format($subData['total'], 2) }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </div>
                         @endforeach
                     </div>

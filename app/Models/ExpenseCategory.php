@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSubcategories;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ExpenseCategory extends Model
 {
-    protected $fillable = ['user_id', 'name', 'icon', 'color', 'is_archived', 'is_voluntary'];
+    use HasSubcategories;
+
+    protected $fillable = ['user_id', 'parent_id', 'name', 'icon', 'color', 'is_archived', 'is_voluntary'];
 
     protected $casts = [
         'is_archived' => 'boolean',

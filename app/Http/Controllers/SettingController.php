@@ -135,10 +135,12 @@ class SettingController extends Controller
 
         $expenseCategories = ExpenseCategory::where(function ($q) use ($user) {
             $q->whereNull('user_id')->orWhere('user_id', $user->id);
-        })->withCount(['expenses' => fn ($q) => $q->withTrashed()])->orderBy('name')->get();
+        })->withCount(['expenses' => fn ($q) => $q->withTrashed(), 'children'])->orderBy('name')->get();
+        $expenseCategories = ExpenseCategory::inTreeOrder($expenseCategories);
         $personalExpenseCategories = PersonalExpenseCategory::where(function ($q) use ($user) {
             $q->whereNull('user_id')->orWhere('user_id', $user->id);
-        })->withCount(['personalExpenses' => fn ($q) => $q->withTrashed()])->orderBy('name')->get();
+        })->withCount(['personalExpenses' => fn ($q) => $q->withTrashed(), 'children'])->orderBy('name')->get();
+        $personalExpenseCategories = PersonalExpenseCategory::inTreeOrder($personalExpenseCategories);
         $incomeCategories = IncomeCategory::where(function ($q) use ($user) {
             $q->whereNull('user_id')->orWhere('user_id', $user->id);
         })->orderBy('name')->get();

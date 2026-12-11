@@ -174,9 +174,9 @@ class DashboardController extends Controller
             ->where('is_closed', false)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->with('category')
+            ->with('category.parent')
             ->get()
-            ->groupBy(fn ($e) => $e->category?->name ?? 'Uncategorized')
+            ->groupBy(fn ($e) => $e->category?->mainName() ?? 'Uncategorized')
             ->map(function ($group, $name) use ($monthlyExpensesTotal) {
                 $cTotal = round((float) $group->sum(fn ($e) => (float) $e->amount + (float) $e->gst_amount), 2);
 
@@ -185,7 +185,7 @@ class DashboardController extends Controller
                     'count' => $group->count(),
                     'total' => $cTotal,
                     'percentage' => $monthlyExpensesTotal > 0 ? round(($cTotal / $monthlyExpensesTotal) * 100, 1) : 0,
-                    'color' => $group->first()->category?->color ?? '#64748b',
+                    'color' => $group->first()->category?->mainCategory()->color ?? '#64748b',
                 ];
             })
             ->sortByDesc('total')
@@ -321,8 +321,8 @@ class DashboardController extends Controller
             ->orderByDesc('id')
             ->get()
             ->map(fn (Expense $expense) => [
-                'category' => $expense->category?->name ?? 'Uncategorized',
-                'color' => $expense->category?->color ?? '#94a3b8',
+                'category' => $expense->category?->mainName() ?? 'Uncategorized',
+                'color' => $expense->category?->mainCategory()->color ?? '#94a3b8',
                 'description' => $expense->description ?? 'Expense',
                 'date' => $expense->date?->format('d M Y'),
                 'amount' => round((float) $expense->amount + (float) ($expense->gst_amount ?? 0), 2),
@@ -338,8 +338,8 @@ class DashboardController extends Controller
                     ->orderByDesc('date')
                     ->get()
                     ->map(fn (PersonalExpense $expense) => [
-                        'category' => 'Personal · '.($expense->category?->name ?? 'Uncategorized'),
-                        'color' => $expense->category?->color ?? '#ec4899',
+                        'category' => 'Personal · '.($expense->category?->mainName() ?? 'Uncategorized'),
+                        'color' => $expense->category?->mainCategory()->color ?? '#ec4899',
                         'description' => $expense->description ?? 'Personal expense',
                         'date' => $expense->date?->format('d M Y'),
                         'amount' => round((float) $expense->amount, 2),

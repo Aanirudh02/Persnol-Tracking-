@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\ActivityCategory;
+use App\Models\Concerns\HasSubcategories;
 use App\Models\ExpenseCategory;
 use App\Models\FamilyMember;
 use App\Models\IncomeCategory;
@@ -89,11 +90,12 @@ class ResolveOtherChoices
 
         if ($fieldName === 'category_id') {
             $categoryModel = $this->categoryModelFor($request, $fieldPath);
-            if ($categoryModel === null || ! $this->isOtherCategory($categoryModel, $currentValue, $request->user()->id)) {
+            $otherCategory = $categoryModel === null ? null : $this->otherCategory($categoryModel, $currentValue, $request->user()->id);
+            if ($otherCategory === null) {
                 return;
             }
 
-            $this->setInput($request, $fieldPath, $this->findOrCreateCategory($categoryModel, $typedText, $request->user()->id)->getKey());
+            $this->setInput($request, $fieldPath, $this->findOrCreateCategory($categoryModel, $typedText, $request->user()->id, $otherCategory->parent_id ?? null)->getKey());
 
             return;
         }
@@ -142,10 +144,10 @@ class ResolveOtherChoices
     /**
      * @param  class-string<Model>  $categoryModel
      */
-    private function isOtherCategory(string $categoryModel, mixed $categoryId, int $userId): bool
+    private function otherCategory(string $categoryModel, mixed $categoryId, int $userId): ?Model
     {
         if (! is_numeric($categoryId)) {
-            return false;
+            return null;
         }
 
         $category = $categoryModel::query()
@@ -153,13 +155,13 @@ class ResolveOtherChoices
             ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $userId))
             ->first();
 
-        return $category !== null && strcasecmp(trim((string) $category->name), 'Other') === 0;
+        return $category !== null && strcasecmp(trim((string) $category->name), 'Other') === 0 ? $category : null;
     }
 
     /**
      * @param  class-string<Model>  $categoryModel
      */
-    private function findOrCreateCategory(string $categoryModel, string $name, int $userId): Model
+    private function findOrCreateCategory(string $categoryModel, string $name, int $userId, ?int $parentId = null): Model
     {
         $existing = $categoryModel::query()
             ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $userId))
@@ -167,7 +169,18 @@ class ResolveOtherChoices
             ->orderByRaw('user_id IS NULL')
             ->first();
 
-        return $existing ?? $categoryModel::create(['user_id' => $userId, 'name' => $name]);
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        // "Other" picked as a subcategory: the typed name becomes a subcategory of the same main category.
+        $supportsSubcategories = in_array(HasSubcategories::class, class_uses_recursive($categoryModel), true);
+
+        return $categoryModel::create([
+            'user_id' => $userId,
+            'name' => $name,
+            ...($supportsSubcategories && $parentId !== null ? ['parent_id' => $parentId] : []),
+        ]);
     }
 
     private function saveAsChoice(string $fieldName, string $text, int $userId): void
