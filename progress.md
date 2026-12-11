@@ -9,7 +9,7 @@ Last updated: 2026-12-11 (2.5b)
 | 1 | "Other" text box, Family (all), multiple photos and gallery | ✅ Done | `258bd53` |
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense, odometer photos | ✅ Done | `930b697` |
 | 2.5a | Subcategories for normal and personal expenses; move a category under another | ✅ Done | `df08793` |
-| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ✅ Done (not deployed) | see git log |
+| 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ✅ Done (not deployed) | `d7b1bbb` |
 | 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 | — |
 | 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A | — |
 | 4 | Notes in folders, stored as JSON files | ⏸ Pending | — |
