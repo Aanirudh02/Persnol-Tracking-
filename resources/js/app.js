@@ -1,4 +1,5 @@
 import Chart from 'chart.js/auto';
+import './expense-form.js';
 
 window.Chart = Chart;
 
@@ -98,7 +99,7 @@ document.addEventListener('keydown', (event) => {
 
     event.preventDefault();
 
-    const targets = [...form.querySelectorAll('input, select, textarea, [type="submit"]')].filter((element) => (
+    const targets = [...form.querySelectorAll('input, select:not(.ss-native), button.ss-btn, textarea, [type="submit"]')].filter((element) => (
         element === field
         || (!element.disabled
             && !['hidden', 'checkbox', 'radio', 'file'].includes(element.type)
@@ -787,4 +788,296 @@ window.closePhotoModal = window.closeImageModal;
 
     window.enhanceCategoryPickers = (root = document) => root.querySelectorAll('select[data-category-picker]').forEach(enhance);
     document.addEventListener('DOMContentLoaded', () => window.enhanceCategoryPickers());
+})();
+
+
+// Searchable dropdowns (UI redesign part 2): every <select> in a form becomes a searchable list.
+// The real <select> stays underneath (visually hidden, still sent with the form, still the value
+// other scripts read and set). Enter, ↓, Space or typing opens the list; typing filters; ↑↓ + Enter
+// picks and moves to the next field; Esc closes. Opt out with data-native.
+(function () {
+    const SKIP = 'select[multiple], select[data-native], select[data-category-picker]';
+    const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    const nativeIndex = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    let current = null;
+
+    const isShown = (element) => element.getClientRects().length > 0;
+    const textOf = (option) => (option.dataset.name || option.textContent).replace(/^[\s—–-]+/, '').trim();
+
+    // The next (or previous) field of the form the keyboard should land on
+    window.focusNextField = function (from, step = 1) {
+        const form = from.closest('form');
+        if (!form) return false;
+        const fields = [...form.querySelectorAll('input, textarea, select, button.ss-btn, [data-nav], button[type="submit"]')].filter((element) => (
+            element === from || (
+                !element.disabled
+                && !element.classList.contains('ss-native')
+                && !['hidden', 'file'].includes(element.type)
+                && element.tabIndex !== -1
+                && isShown(element)
+            )
+        ));
+        const next = fields[fields.indexOf(from) + step];
+        if (!next) return false;
+        next.focus();
+        if (next.select && ['text', 'number', 'search', 'tel', 'email', ''].includes(next.type)) next.select();
+        return true;
+    };
+
+    const close = (refocus = false) => {
+        if (!current) return;
+        const { button, pop } = current;
+        pop.remove();
+        current = null;
+        button.setAttribute('aria-expanded', 'false');
+        if (refocus) button.focus();
+    };
+
+    const itemsOf = (select) => [...select.options]
+        .filter((option) => !option.hidden)
+        .map((option) => {
+            const parentId = option.dataset.parentId;
+            const parent = parentId ? [...select.options].find((item) => item.value === parentId) : null;
+            return {
+                option,
+                label: textOf(option),
+                group: option.parentElement?.tagName === 'OPTGROUP' ? option.parentElement.label : '',
+                parent: parent ? textOf(parent) : '',
+                disabled: option.disabled,
+            };
+        });
+
+    const open = (select, button, typed = '') => {
+        close();
+        const items = itemsOf(select);
+        const pop = document.createElement('div');
+        pop.className = 'ss-pop';
+        pop.setAttribute('role', 'listbox');
+        const search = document.createElement('input');
+        search.type = 'text';
+        search.className = 'ss-search';
+        search.placeholder = 'Type to search…';
+        search.autocomplete = 'off';
+        const list = document.createElement('div');
+        list.className = 'ss-list';
+        const foot = document.createElement('div');
+        foot.className = 'ss-foot';
+        foot.textContent = '↑↓ move · Enter pick · Esc close';
+        const showSearch = !touch || items.length > 8;
+        if (!showSearch) search.classList.add('ss-hidden');
+        pop.append(search, list);
+        if (!touch) pop.append(foot);
+        document.body.append(pop);
+
+        let shown = [];
+        let active = 0;
+        const draw = () => {
+            const query = search.value.trim().toLowerCase();
+            shown = items.filter((item) => !query || `${item.label} ${item.parent} ${item.group}`.toLowerCase().includes(query));
+            if (active >= shown.length) active = shown.length - 1;
+            if (active < 0) active = 0;
+            list.replaceChildren();
+            let lastGroup = null;
+            shown.forEach((item, index) => {
+                if (item.group && item.group !== lastGroup && !query) {
+                    const heading = document.createElement('div');
+                    heading.className = 'ss-group';
+                    heading.textContent = item.group;
+                    list.append(heading);
+                }
+                lastGroup = item.group;
+                const row = document.createElement('div');
+                row.className = 'ss-opt';
+                row.dataset.index = index;
+                row.setAttribute('role', 'option');
+                if (item.parent) row.classList.add('ss-sub');
+                if (item.disabled) row.classList.add('ss-off');
+                if (index === active) row.classList.add('ss-act');
+                if (item.option.selected) row.classList.add('ss-sel');
+                const label = document.createElement('span');
+                label.textContent = item.label;
+                row.append(label);
+                if (item.parent && query) {
+                    const parent = document.createElement('span');
+                    parent.className = 'ss-par';
+                    parent.textContent = `in ${item.parent}`;
+                    row.append(parent);
+                }
+                list.append(row);
+            });
+            if (!shown.length) {
+                const empty = document.createElement('div');
+                empty.className = 'ss-empty';
+                empty.textContent = `Nothing matches "${search.value}"`;
+                list.append(empty);
+            }
+            list.querySelector('.ss-act')?.scrollIntoView({ block: 'nearest' });
+        };
+        const place = () => {
+            const rect = button.getBoundingClientRect();
+            pop.style.minWidth = `${rect.width}px`;
+            pop.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - pop.offsetWidth - 8))}px`;
+            const below = window.innerHeight - rect.bottom;
+            const above = rect.top;
+            const height = pop.offsetHeight;
+            pop.style.top = (below < height + 8 && above > below)
+                ? `${Math.max(8, rect.top - height - 4)}px`
+                : `${rect.bottom + 4}px`;
+        };
+        const move = (step) => {
+            if (!shown.length) return;
+            let next = active;
+            do { next += step; } while (shown[next] && shown[next].disabled);
+            if (shown[next]) { active = next; draw(); }
+        };
+        const pick = (item, moveOn) => {
+            if (!item || item.disabled) return;
+            const changed = nativeValue.get.call(select) !== item.option.value;
+            nativeValue.set.call(select, item.option.value);
+            close(true);
+            if (changed) {
+                select.dispatchEvent(new Event('input', { bubbles: true }));
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            paint(select);
+            if (moveOn && select.dataset.ssStay === undefined) window.focusNextField(button);
+        };
+
+        search.value = typed;
+        active = Math.max(0, items.findIndex((item) => item.option.selected));
+        if (typed) active = 0;
+        draw();
+        place();
+        current = { select, button, pop, place };
+        button.setAttribute('aria-expanded', 'true');
+        if (showSearch) {
+            search.focus();
+        } else {
+            list.tabIndex = -1;
+            list.focus();
+        }
+
+        const onKey = (event) => {
+            event.stopPropagation();
+            if (event.key === 'ArrowDown') { event.preventDefault(); move(1); }
+            else if (event.key === 'ArrowUp') { event.preventDefault(); move(-1); }
+            else if (event.key === 'Home') { event.preventDefault(); active = 0; draw(); }
+            else if (event.key === 'End') { event.preventDefault(); active = shown.length - 1; draw(); }
+            else if (event.key === 'Enter') { event.preventDefault(); pick(shown[active], true); }
+            else if (event.key === 'Escape') { event.preventDefault(); close(true); }
+            else if (event.key === 'Tab') { close(true); }
+        };
+        search.addEventListener('keydown', onKey);
+        list.addEventListener('keydown', onKey);
+        search.addEventListener('input', () => { active = 0; draw(); place(); });
+        list.addEventListener('mousedown', (event) => {
+            const row = event.target.closest('.ss-opt');
+            event.preventDefault();
+            if (row) pick(shown[Number(row.dataset.index)], false);
+        });
+    };
+
+    function paint(select) {
+        const button = select.ssButton;
+        if (!button) return;
+        const option = select.options[nativeIndex.get.call(select)];
+        const value = button.querySelector('.ss-value');
+        const isPlaceholder = !option || option.value === '';
+        value.textContent = option ? textOf(option) : '';
+        if (option?.dataset.parentId) {
+            const parent = [...select.options].find((item) => item.value === option.dataset.parentId);
+            if (parent) value.textContent = `${textOf(parent)} → ${textOf(option)}`;
+        }
+        button.classList.toggle('ss-placeholder', isPlaceholder);
+        button.disabled = select.disabled;
+        button.classList.toggle('hidden', select.classList.contains('hidden'));
+    }
+
+    const enhance = (select) => {
+        if (select.ssButton || select.matches(SKIP) || !select.closest('form')) return;
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `${select.className.replace(/\bhidden\b/g, '')} ss-btn`;
+        button.setAttribute('aria-haspopup', 'listbox');
+        button.setAttribute('aria-expanded', 'false');
+        if (select.getAttribute('aria-label')) button.setAttribute('aria-label', select.getAttribute('aria-label'));
+        const value = document.createElement('span');
+        value.className = 'ss-value';
+        const caret = document.createElement('span');
+        caret.className = 'ss-caret';
+        caret.setAttribute('aria-hidden', 'true');
+        caret.textContent = '▾';
+        button.append(value, caret);
+
+        select.ssButton = button;
+        select.classList.add('ss-native');
+        select.tabIndex = -1;
+        select.setAttribute('aria-hidden', 'true');
+        // Before the select, so code that looks at the select's next sibling ("Other" box) still works
+        select.insertAdjacentElement('beforebegin', button);
+
+        Object.defineProperty(select, 'value', {
+            configurable: true,
+            get: () => nativeValue.get.call(select),
+            set: (next) => { nativeValue.set.call(select, next); paint(select); },
+        });
+        Object.defineProperty(select, 'selectedIndex', {
+            configurable: true,
+            get: () => nativeIndex.get.call(select),
+            set: (next) => { nativeIndex.set.call(select, next); paint(select); },
+        });
+
+        new MutationObserver(() => paint(select)).observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'class'] });
+        select.addEventListener('change', () => paint(select));
+        select.addEventListener('focus', () => button.focus());
+        select.addEventListener('invalid', () => {
+            button.classList.add('ss-invalid');
+            button.focus();
+            window.showToast?.(`Choose ${select.closest('label, div')?.querySelector('label')?.textContent?.trim() || 'an option'}`, 'error');
+        });
+        select.form?.addEventListener('reset', () => setTimeout(() => paint(select)));
+
+        button.addEventListener('click', () => (current?.select === select ? close(true) : open(select, button)));
+        button.addEventListener('keydown', (event) => {
+            if (event.ctrlKey || event.altKey || event.metaKey) return;
+            if (event.key === 'Enter' && event.shiftKey) {
+                event.preventDefault();
+                window.focusNextField(button, -1);
+            } else if (['Enter', 'ArrowDown', ' '].includes(event.key)) {
+                event.preventDefault();
+                event.stopPropagation();
+                open(select, button);
+            } else if (event.key.length === 1 && /\S/.test(event.key) && event.key !== '?') {
+                event.preventDefault();
+                open(select, button, event.key);
+            }
+        });
+        button.addEventListener('focus', () => button.classList.remove('ss-invalid'));
+        paint(select);
+    };
+
+    window.enhanceSelects = (root = document) => {
+        if (root instanceof HTMLSelectElement) return enhance(root);
+        root.querySelectorAll?.('form select').forEach(enhance);
+    };
+
+    document.addEventListener('mousedown', (event) => {
+        if (current && !current.pop.contains(event.target) && event.target !== current.button && !current.button.contains(event.target)) close();
+    });
+    window.addEventListener('resize', () => close());
+    document.addEventListener('scroll', (event) => {
+        if (current && !current.pop.contains(event.target)) current.place();
+    }, true);
+
+    document.addEventListener('DOMContentLoaded', () => {
+        window.enhanceSelects();
+        // Selects added later (payer rows, payment lines, pop-ups) are enhanced as they appear
+        new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
+            if (node.nodeType !== 1) return;
+            if (node.matches('select')) enhance(node);
+            else window.enhanceSelects(node);
+        }))).observe(document.body, { childList: true, subtree: true });
+    });
 })();

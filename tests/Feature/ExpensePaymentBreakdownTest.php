@@ -30,9 +30,11 @@ class ExpensePaymentBreakdownTest extends TestCase
         $this->assertSame('UPI + Cash', $expense->payment_method);
         $this->assertSame(['UPI' => 1200.0, 'Cash' => 300.0], $expense->paymentBreakdownAmounts());
 
-        $this->actingAs($user)->get(route('expenses.edit', $expense))
-            ->assertOk()
-            ->assertSee('name="add_group_expense" value="1" checked', false);
+        // The Edit form opens with "Pay with more than one method" on and the two lines filled in
+        $html = $this->actingAs($user)->get(route('expenses.edit', $expense))->assertOk()->getContent();
+        preg_match("/data-config='([^']+)'/", $html, $config);
+        $values = json_decode(html_entity_decode($config[1]), true)['values'];
+        $this->assertSame([['UPI', 1200], ['Cash', 300]], array_map(fn (array $line): array => [$line['payment_method'], (int) $line['amount']], $values['lines']));
 
         $this->actingAs($user)->put(route('expenses.update', $expense), $this->payload([
             'notes' => $expense->notes,

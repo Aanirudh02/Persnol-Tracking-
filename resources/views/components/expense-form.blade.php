@@ -1,0 +1,296 @@
+@props([
+    'kind' => 'normal',
+    'mode' => 'create',
+    'formId',
+    'action',
+    'method' => 'POST',
+    'categories' => [],
+    'paymentMethods' => [],
+    'friends' => [],
+    'parents' => [],
+    'fuelVehicles' => null,
+    'defaultFuelVehicle' => null,
+    'familyMembers' => [],
+    'record' => null,
+    'values' => [],
+    'title' => null,
+])
+{{-- Compact, keyboard-first Add / Edit expense form (UI redesign part 2). One layout for the normal
+     expense page, its Edit page and the personal expense pop-up. resources/js/expense-form.js drives it:
+     option rows that are off are disabled (not sent) and their has_* flag says 0, so the server drops them too. --}}
+@php
+    $isPersonal = $kind === 'personal';
+    $tree = app(\App\Services\CategoryTreeService::class);
+    $categories = collect($categories);
+    $namesById = $categories->pluck('name', 'id');
+    $methods = collect($paymentMethods)->reject(fn ($item) => strcasecmp($item, 'split') === 0)->values();
+    $fuelVehicles = collect($fuelVehicles ?? []);
+    $config = [
+        'kind' => $kind,
+        'mode' => $mode,
+        'methods' => $methods,
+        'categories' => $categories->map(fn ($category) => [
+            'id' => $category->id,
+            'name' => $category->name,
+            'parent' => $category->parent_id,
+            'locked' => $tree->isProtected($category) || strcasecmp(trim($category->name), 'Me') === 0,
+            'fuel' => ! $isPersonal && preg_match('/petrol|fuel|diesel/i', $category->name.' '.($category->parent_id ? ($namesById[$category->parent_id] ?? '') : '')) === 1,
+        ])->values(),
+        'friends' => collect($friends)->map(fn ($friend) => ['id' => $friend->id, 'name' => $friend->name])->values(),
+        'today' => now()->toDateString(),
+        'yesterday' => now()->subDay()->toDateString(),
+        'values' => $values,
+    ];
+    $input = 'xf-inp';
+@endphp
+
+<form id="{{ $formId }}" action="{{ $action }}" method="POST" enctype="multipart/form-data" autocomplete="off" novalidate
+      class="xf" data-expense-form data-config='@json($config)'>
+    @csrf
+    <input type="hidden" name="_method" value="{{ $method }}" data-xf="method">
+    <input type="hidden" name="payment_method" data-xf="payment-method">
+    <input type="hidden" name="new_subcategory" data-xf="new-sub" disabled>
+    <input type="hidden" name="add_another" value="0" data-xf="add-another">
+    <input type="hidden" name="_xf_action" data-xf="action">
+
+    @if($title)
+        <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <h3 class="text-base font-bold text-slate-900" data-xf="title">{{ $title }}</h3>
+            <div class="flex items-center gap-1.5">
+                <button type="button" class="xf-btn" data-xf="keys-btn" title="Keyboard shortcuts">⌨ <kbd>?</kbd></button>
+                <button type="button" class="h-8 w-8 rounded-full bg-slate-100 text-lg text-slate-500" data-xf="cancel" aria-label="Close">&times;</button>
+            </div>
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="xf-errors">
+            <b>Please fix:</b>
+            <ul class="mt-1 list-disc pl-5">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    {{-- Amount, GST, description --}}
+    <div class="xf-sec">
+        <div class="xf-amt">
+            <div>
+                <div class="xf-l">Amount <span class="xf-k">Enter → next</span></div>
+                <div class="xf-money"><input name="amount" data-xf="amount" class="{{ $input }}" type="text" inputmode="decimal" placeholder="0.00"></div>
+            </div>
+            <button type="button" class="xf-chip" data-xf="gst-chip" data-nav><span class="xf-box">✓</span>Include GST <kbd>Alt+G</kbd></button>
+        </div>
+        <input type="hidden" name="has_gst" value="0" data-xf="has-gst">
+        <div data-xf="gst-row" class="hidden mt-2 flex-wrap items-center gap-2">
+            <span class="xf-l" style="margin:0">GST amount</span>
+            <input name="gst_amount" data-xf="gst" class="{{ $input }} xf-sm" style="max-width:130px" type="text" inputmode="decimal" placeholder="0.00" disabled>
+            <span class="xf-hint" style="margin:0" data-xf="gst-total"></span>
+        </div>
+        <div class="mt-2.5">
+            <div class="xf-l">Description @if($isPersonal)<span class="xf-k">optional</span>@endif</div>
+            <input name="description" data-xf="description" class="{{ $input }}" type="text" maxlength="255" placeholder="{{ $isPersonal ? 'e.g. Hotel with family, Spotify' : 'e.g. Surya Bakery, Lunch, Petrol…' }}">
+        </div>
+    </div>
+
+    {{-- Category, subcategory, payment type --}}
+    <div class="xf-sec">
+        <div class="xf-grid">
+            <div>
+                <div class="xf-l">Category <span class="xf-k">Enter or type to search</span></div>
+                <select name="category_id" data-xf="category" data-ss-stay class="{{ $input }}" aria-label="Category">
+                    <option value="">{{ $isPersonal ? 'Choose a category' : 'No category' }}</option>
+                    <x-category-options :categories="$categories" :selected="$values['category_id'] ?? null" :show-voluntary="! $isPersonal" />
+                </select>
+                <div class="xf-substrip hidden" data-xf="sub-wrap">
+                    <span class="xf-tag">Sub</span>
+                    <div class="min-w-0 flex-1">
+                        <div class="xf-chips" data-xf="sub-chips" tabindex="0" data-nav aria-label="Subcategory"></div>
+                        <div class="mt-1.5 hidden flex-wrap items-center gap-1.5" data-xf="sub-add">
+                            <input class="{{ $input }} xf-sm" data-xf="sub-new" style="max-width:220px" maxlength="80" type="text">
+                            <span class="xf-hint" style="margin:0"><kbd>Enter</kbd> add · <kbd>Esc</kbd> cancel</span>
+                        </div>
+                        <div class="xf-keyhint"><kbd>0</kbd> none · <kbd>1</kbd>–<kbd>9</kbd> pick · <kbd>+</kbd> new · <kbd>Enter</kbd> done · <kbd>Esc</kbd> back to category</div>
+                        <div class="xf-hint hidden" data-xf="sub-locked"></div>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <div class="xf-l">Payment type <span class="xf-k" data-xf="pay-hint"></span></div>
+                <div class="xf-chips" data-xf="pay-chips" tabindex="0" data-nav aria-label="Payment type"></div>
+            </div>
+        </div>
+
+        @if(! $isPersonal && $mode === 'create' && $fuelVehicles->isNotEmpty())
+            <div class="xf-fuel hidden" data-xf="fuel">
+                <label class="xf-check" style="padding:0"><input type="checkbox" name="log_fuel" value="1" data-xf="log-fuel" data-nav> <span><b>⛽ Also log this fill in Petrol</b></span></label>
+                <div class="xf-fuel-g" data-xf="fuel-fields">
+                    <select name="fuel_vehicle_id" class="{{ $input }} xf-sm" aria-label="Vehicle">
+                        @foreach($fuelVehicles as $vehicle)
+                            <option value="{{ $vehicle->id }}" @selected($defaultFuelVehicle?->id === $vehicle->id)>{{ $vehicle->typeIcon() }} {{ $vehicle->label() }}</option>
+                        @endforeach
+                    </select>
+                    <input name="fuel_litres" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="Litres *">
+                    <input name="fuel_odometer" class="{{ $input }} xf-sm" type="text" inputmode="numeric" placeholder="Odometer km">
+                    <input name="fuel_station" class="{{ $input }} xf-sm" type="text" maxlength="150" placeholder="Petrol bunk">
+                </div>
+            </div>
+        @endif
+
+        @if($isPersonal)
+            <div class="xf-grid mt-2.5">
+                <div>
+                    <div class="xf-l">Done by</div>
+                    <select name="done_by" data-xf="done-by" class="{{ $input }}" aria-label="Done by">
+                        <option value="Me">Me</option>
+                        @foreach($familyMembers as $member)
+                            <option value="{{ $member->name }}">{{ $member->name }}{{ $member->relationship ? ' ('.$member->relationship.')' : '' }}</option>
+                        @endforeach
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <div class="xf-l">Done to <span class="xf-k">optional</span></div>
+                    <select name="done_to" data-xf="done-to" class="{{ $input }}" aria-label="Done to">
+                        <option value="">None / Self</option>
+                        <option value="Me">Me (Self)</option>
+                        <option value="Family (all)">Family (all)</option>
+                        @foreach($familyMembers as $member)
+                            <option value="{{ $member->name }}">{{ $member->name }}{{ $member->relationship ? ' ('.$member->relationship.')' : '' }}</option>
+                        @endforeach
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+        @endif
+    </div>
+
+    {{-- Option rows --}}
+    <div class="xf-sec">
+        <div class="xf-row" data-row="change">
+            <button type="button" class="xf-row-h" data-nav data-row-toggle><span>↩</span><b>Change received</b><span class="xf-s">gave ₹500, got ₹150 back</span><kbd>Alt+R</kbd><span class="xf-sw"></span></button>
+            <input type="hidden" name="has_change" value="0" data-row-flag>
+            <div class="xf-row-b">
+                <div class="xf-grid">
+                    <div><div class="xf-l">Change you got back</div><input name="change_received" data-xf="change" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="0.00"></div>
+                    <div><div class="xf-l">Came back by</div>
+                        <select name="change_method" data-xf="change-method" class="{{ $input }} xf-sm" aria-label="Came back by">
+                            <option value="">Same way I paid</option>
+                            @foreach($methods as $item)
+                                <option value="{{ $item }}">{{ $item }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <p class="xf-hint" data-xf="change-calc">The amount stays the real cost. You gave = amount + change. Not an income.</p>
+            </div>
+        </div>
+
+        <div class="xf-row" data-row="split">
+            <button type="button" class="xf-row-h" data-nav data-row-toggle><span>💳</span><b>Pay with more than one method</b><span class="xf-s">same as payment type Split · e.g. UPI + Cash</span><kbd>Alt+M</kbd><span class="xf-sw"></span></button>
+            <input type="hidden" name="add_group_expense" value="0" data-row-flag>
+            <div class="xf-row-b">
+                <div class="xf-line xf-line-hd"><span>Amount given</span><span>Method</span><span>Change back</span><span></span></div>
+                <div class="xf-lines" data-xf="lines"></div>
+                <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" class="xf-btn" data-xf="add-line">+ Payment line <kbd>Alt+L</kbd></button>
+                    <span class="xf-hint" style="margin:0" data-xf="lines-hint"></span>
+                </div>
+            </div>
+        </div>
+
+        @unless($isPersonal)
+            <div class="xf-row" data-row="combo">
+                <button type="button" class="xf-row-h" data-nav data-row-toggle><span>🤝</span><b>Record as combination</b><span class="xf-s">paid together with friends: who paid what</span><kbd>Alt+C</kbd><span class="xf-sw"></span></button>
+                <input type="hidden" name="has_payers" value="0" data-row-flag>
+                <div class="xf-row-b">
+                    <input type="hidden" name="record_as_combination" value="1">
+                    <div class="xf-lines" data-xf="payers" style="gap:8px"></div>
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                        <button type="button" class="xf-btn" data-xf="add-payer" style="border-style:dashed;color:#4f46e5">+ Add payer <kbd>Alt+A</kbd></button>
+                        <span class="xf-hint" style="margin:0">payer names come from your saved friends</span>
+                    </div>
+                    <div class="xf-pcard me">
+                        <div class="xf-pc-h"><b>You (Me)</b><span class="xf-hint" style="margin:0">paid with the Payment type above</span></div>
+                        <div class="xf-pc-g2">
+                            <label><span>Your share (₹) <i>optional in combination</i></span><input name="split_my_share" data-xf="my-share" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="0.00"></label>
+                            <label><span>Amount paid by you (₹)</span><input name="split_paid_by_me_amount" data-xf="my-paid" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="0.00"></label>
+                        </div>
+                    </div>
+                    <div class="xf-mini" data-xf="quick">
+                        <button type="button" data-q="equal">Equal split</button>
+                        <button type="button" data-q="mine">All mine</button>
+                        <button type="button" data-q="friends">All friends</button>
+                        <button type="button" data-q="ipaid">I paid all</button>
+                        <button type="button" data-q="fpaid">Friends paid all</button>
+                        <button type="button" data-q="own">Each paid own share</button>
+                        <button type="button" data-q="combo">🤝 Combination (shares = paid)</button>
+                    </div>
+                    <div class="xf-sum" data-xf="combo-sum"></div>
+                </div>
+            </div>
+        @endunless
+    </div>
+
+    {{-- Date and time --}}
+    <div class="xf-sec">
+        <div class="xf-grid" style="grid-template-columns:1.3fr 1fr">
+            <div><div class="xf-l">Date <span class="xf-k"><kbd>T</kbd> today · <kbd>Y</kbd> yesterday</span></div><input name="date" data-xf="date" type="date" class="{{ $input }}"></div>
+            <div><div class="xf-l">Time</div><input name="time" data-xf="time" type="time" class="{{ $input }}"></div>
+        </div>
+    </div>
+
+    {{-- More --}}
+    <div class="xf-sec">
+        <div class="xf-row" data-row="more">
+            <button type="button" class="xf-row-h" data-nav data-row-toggle><span>⋯</span><b>More</b><span class="xf-s">{{ $isPersonal ? 'photos · notes · also record as normal' : ($mode === 'create' ? 'under parent · voluntary · unlogged · photos · notes' : 'voluntary · unlogged · photos · notes') }}</span><kbd>Alt+O</kbd><span class="xf-sw"></span></button>
+            <div class="xf-row-b" data-keep-enabled>
+                @if(! $isPersonal && $mode === 'create')
+                    <div class="mb-2">
+                        <div class="xf-l">Under parent expense <span class="xf-k">optional</span></div>
+                        <select name="parent_id" data-xf="parent" class="{{ $input }}" aria-label="Under parent expense">
+                            <option value="">None</option>
+                            @foreach($parents as $parent)
+                                <option value="{{ $parent->id }}">{{ $parent->description }} · ₹{{ $parent->totalAmount() }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                @unless($isPersonal)
+                    <label class="xf-check"><input type="checkbox" name="is_voluntary" value="1" data-xf="voluntary" data-nav><span>Voluntary spend<small>saved separately from expense totals and statements</small></span></label>
+                    <label class="xf-check"><input type="checkbox" name="is_unlogged" value="1" data-xf="unlogged" data-nav><span>Unlogged (forgotten long ago)<small>own Unlogged list, left out of the Daily Cash Register</small></span></label>
+                @endunless
+                <div class="mt-1.5">
+                    <div class="xf-l">Receipt photo</div>
+                    <input type="file" name="receipt_image" accept="image/*" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white">
+                    {{ $receipt ?? '' }}
+                    <x-attachments-field class="mt-2" :record="$record" />
+                </div>
+                @if($isPersonal)
+                    <label class="xf-check mt-1.5"><input type="checkbox" name="record_as_normal_expense" value="1" data-xf="also-normal" data-nav><span>Also record as normal expense<small>one linked entry in your regular expenses; paid several ways it is saved as "UPI + Cash" with the breakdown, so each method's column in the Daily Cash Register drops by its part</small></span></label>
+                @endif
+                <div class="mt-1.5"><div class="xf-l">Notes</div><textarea name="notes" data-xf="notes" rows="2" class="{{ $input }}" placeholder="Additional details…"></textarea></div>
+            </div>
+        </div>
+    </div>
+
+    @if(! $isPersonal && $mode === 'edit')
+        <div class="xf-sec">
+            <div class="xf-l">Reason for change <span class="xf-k">required</span></div>
+            <input name="reason" data-xf="reason" type="text" class="{{ $input }}" placeholder="Why is this being updated?">
+        </div>
+    @endif
+
+    <div class="xf-save">
+        <span class="xf-keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> save · <kbd>?</kbd> all shortcuts</span>
+        @if($isPersonal)
+            <button type="button" class="xf-btn big" data-xf="cancel">Cancel</button>
+        @elseif($mode === 'create')
+            <button type="button" class="xf-btn big" data-xf="save-another">Save &amp; add another</button>
+        @endif
+        <button type="submit" class="xf-btn pri" data-xf="save">{{ $mode === 'edit' && ! $isPersonal ? 'Update expense' : 'Save expense' }}</button>
+        <div class="xf-msg" data-xf="msg" role="alert"></div>
+    </div>
+</form>

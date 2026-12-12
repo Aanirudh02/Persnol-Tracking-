@@ -243,7 +243,7 @@ class CategorySubcategoriesTest extends TestCase
         $this->actingAs($user)
             ->get(route('expenses.create'))
             ->assertOk()
-            ->assertSee('data-category-picker', false)
+            ->assertSee('data-xf="category"', false)
             ->assertSee('data-parent-id="'.$college->id.'"', false);
 
         $this->actingAs($user)->post(route('expenses.store'), [

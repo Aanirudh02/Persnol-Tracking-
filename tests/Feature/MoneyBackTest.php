@@ -493,6 +493,6 @@ class MoneyBackTest extends TestCase
             ->assertSeeText('Money back')
             ->assertSeeText('gave ₹300.00 · change ₹50.00');
         $this->actingAs($user)->get(route('daily-balances.index', ['date' => '2026-12-07']))->assertOk();
-        $this->actingAs($user)->get(route('expenses.create'))->assertOk()->assertSeeText('Change received (optional)');
+        $this->actingAs($user)->get(route('expenses.create'))->assertOk()->assertSeeText('Change received');
     }
 }
