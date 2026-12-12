@@ -259,8 +259,10 @@ function initExpenseForm(form) {
         fields.subWrap.classList.remove('hidden');
         const items = subItems();
         const current = state.newSub ? 'new' : state.sub;
+        // With no subcategories there is nothing to choose: only "+ Add subcategory", no None chip
+        const onlyNone = items.length === 1 && !state.newSub;
         fields.subChips.replaceChildren(
-            ...items.map((item, index) => {
+            ...(onlyNone ? [] : items).map((item, index) => {
                 const button = chip(index <= 9 ? String(index) : null, item.label, current === item.sub, { sub: item.sub });
                 if (item.isNew) button.classList.add('new');
                 if (state.subHighlight === index) button.classList.add('hl');
@@ -352,7 +354,8 @@ function initExpenseForm(form) {
         if (!button) return;
         if (button.dataset.add) { openSubAdd(); return; }
         pickSub([...fields.subChips.children].indexOf(button));
-        fields.subChips.focus();
+        // A click picks and moves on (the strip is done), like Enter does from the keyboard
+        fields.payChips.focus({ preventScroll: true });
     });
     fields.subNew.addEventListener('keydown', (event) => {
         event.stopPropagation();
@@ -722,6 +725,16 @@ document.addEventListener('keydown', (event) => {
     event.stopPropagation();
     action();
 }, true);
+
+// Alt shortcut badges stay hidden until Alt is held (fewer hints on screen). A bare Alt press is
+// kept from the browser, so releasing it does not move focus to the browser menu.
+const showAltKeys = (on) => document.querySelectorAll('form[data-expense-form]').forEach((form) => form.classList.toggle('xf-alt-on', on));
+['keydown', 'keyup'].forEach((type) => document.addEventListener(type, (event) => {
+    if (event.key !== 'Alt' || !document.querySelector('form[data-expense-form]')) return;
+    event.preventDefault();
+    showAltKeys(type === 'keydown');
+}));
+window.addEventListener('blur', () => showAltKeys(false));
 
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('form[data-expense-form]').forEach(initExpenseForm);

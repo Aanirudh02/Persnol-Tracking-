@@ -46,11 +46,7 @@
         ];
     @endphp
     <div class="mx-auto max-w-3xl space-y-3">
-        <div>
-            <a href="{{ route('expenses.index') }}" class="text-xs font-semibold text-indigo-600 hover:underline">&larr; Back to Expenses</a>
-            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">Edit Expense #{{ $expense->id }}</h1>
-            <p class="text-xs text-slate-500">Changes will be recorded in the audit trail.</p>
-        </div>
+        <x-form-header :back="route('expenses.show', $expense)" back-label="Back to expense" :title="'Edit Expense #'.$expense->id" subtitle="Changes are recorded in the audit trail." />
 
         <x-expense-form
             kind="normal"

@@ -16,7 +16,7 @@
         <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Bulk add expense &amp; income</h1>
-                <p class="text-xs text-slate-500">A sheet you fill with the keyboard. Enter moves to the next cell; at the end of a row it goes to the next row (a new one is added). Empty rows are skipped. If any row has a problem, nothing is saved and that row is marked.</p>
+                <p class="text-xs text-slate-500">Fill rows with the keyboard. Empty rows are skipped; if a row has a problem, nothing is saved and the row is marked.</p>
             </div>
             <button type="button" data-bk="keys" class="bk-btn self-start sm:self-auto">⌨ Shortcuts <kbd>?</kbd></button>
         </div>

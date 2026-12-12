@@ -83,7 +83,9 @@ def start_app() -> None:
     artisan(env, 'tinker', '--execute',
             '$u = App\\Models\\User::where("email", "' + EMAIL + '")->first();'
             'App\\Models\\ExpenseCategory::firstOrCreate(["name" => "Snacks", "user_id" => null]);'
-            'App\\Models\\ExpenseCategory::firstOrCreate(["name" => "Stationery", "user_id" => $u->id]);'
+            '$st = App\\Models\\ExpenseCategory::firstOrCreate(["name" => "Stationery", "user_id" => $u->id]);'
+            'App\\Models\\ExpenseCategory::firstOrCreate(["name" => "Pens", "user_id" => $u->id, "parent_id" => $st->id]);'
+            'App\\Models\\ExpenseCategory::firstOrCreate(["name" => "Bills", "user_id" => $u->id]);'
             'App\\Models\\PersonalExpenseCategory::firstOrCreate(["name" => "Gifts", "user_id" => $u->id]);')
 
     port = free_port()
@@ -221,6 +223,60 @@ class ExpenseFormsBrowserTest(unittest.TestCase):
         expect(page.locator('[data-xf="gst"]')).to_be_focused()
         page.keyboard.press('Alt+x')
         expect(page.locator('[data-xf="gst-row"]')).to_be_hidden()
+
+    def pick_category(self, page: Page, name: str) -> None:
+        self.category_button(page).focus()
+        page.keyboard.press('Enter')
+        page.keyboard.type(name)
+        page.keyboard.press('Enter')
+
+    def bottom_of(self, page: Page, selector: str) -> float:
+        box = page.locator(selector).bounding_box()
+        return box['y'] + box['height']
+
+    def test_date_time_and_more_share_one_row(self) -> None:
+        page = self.open_add_expense()
+        bottoms = [self.bottom_of(page, sel) for sel in ('[data-xf="date"]', '[data-xf="time"]', '[data-row="more"]')]
+        self.assertLess(max(bottoms) - min(bottoms), 2, f'date, time and More must end on one line: {bottoms}')
+        amount, description = page.locator('[data-xf="amount"]').bounding_box(), page.locator('[data-xf="description"]').bounding_box()
+        self.assertAlmostEqual(amount['y'], description['y'], delta=1, msg='Amount and Description line up')
+
+    def test_phone_date_and_time_share_a_row_and_save_bar_sits_above_the_bottom_nav(self) -> None:
+        page = self.page
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.goto('/finance/expenses/create')
+        self.assertLess(abs(self.bottom_of(page, '[data-xf="date"]') - self.bottom_of(page, '[data-xf="time"]')), 2)
+        save = page.locator('.xf-save').bounding_box()
+        nav = page.locator('nav.fixed.bottom-0').bounding_box()
+        self.assertLessEqual(save['y'] + save['height'], nav['y'] + 1, f'save bar {save} must sit above the bottom nav {nav}')
+
+    def test_sub_strip_hidden_without_category_and_only_add_when_no_subcategories(self) -> None:
+        page = self.open_add_expense()
+        expect(page.locator('[data-xf="sub-wrap"]')).to_be_hidden()
+        self.pick_category(page, 'Bills')
+        expect(page.locator('[data-xf="sub-wrap"]')).to_be_visible()
+        expect(page.locator('[data-xf="sub-chips"] .xf-kc')).to_have_count(1)
+        expect(page.locator('[data-xf="sub-chips"] .xf-kc')).to_contain_text('Add subcategory')
+
+    def test_clicking_none_picks_it_and_moves_on_without_flicker(self) -> None:
+        page = self.open_add_expense()
+        self.pick_category(page, 'Stationery')
+        none = page.locator('[data-xf="sub-chips"] .xf-kc').first
+        expect(none).to_contain_text('None')
+        none.click()
+        expect(page.locator('[data-xf="pay-chips"]')).to_be_focused()
+        expect(page.locator('[data-xf="sub-chips"] .xf-kc kbd').first).to_be_hidden()
+        expect(page.locator('[data-xf="pay-chips"] .xf-kc kbd').first).to_be_hidden()
+
+    def test_alt_badges_show_only_while_alt_is_held(self) -> None:
+        page = self.open_add_expense()
+        badge = page.locator('[data-row="change"] kbd.xf-alt')
+        expect(badge).to_be_hidden()
+        page.keyboard.down('Alt')
+        expect(badge).to_be_visible()
+        page.keyboard.up('Alt')
+        expect(badge).to_be_hidden()
+        expect(page.locator('[data-xf="amount"]')).to_be_focused()
 
     def test_alt_r_opens_change_received(self) -> None:
         page = self.open_add_expense()

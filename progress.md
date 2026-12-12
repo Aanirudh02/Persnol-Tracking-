@@ -17,7 +17,7 @@ Last updated: 2026-12-12 (UI redesign part 4)
 | Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
-| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 🚧 Branch `ui-redesign`: Part 1 (Settings), Part 2 (searchable dropdowns, compact Add/Edit expense and personal pop-up, personal payment lines), Part 3 (Bulk add sheet) and Part 4 (Income close-out) done; waiting for review before merging to main | 5445a53…b68e522, 752f26b, e037735, 96117ca |
+| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | ✅ Done, merged to main 2026-12-12 (not deployed): Parts 1–4, review fixes and polish | 5445a53…b68e522, 752f26b, e037735, 96117ca |
 
 ## Done
 
@@ -49,6 +49,15 @@ Last updated: 2026-12-12 (UI redesign part 4)
 - [x] **Edit items** on a saved statement: tick items to leave out (for example "Sent to dad"), Save items. They are not deleted: listed under "Left out of this statement" and can be put back. The total is recounted.
 
 ## Pending
+
+### UI polish (2026-12-12)
+- [x] **One accent colour:** the app's slate (brand) instead of indigo on forms, dropdowns and Bulk add; the Add buttons on Expenses / Income / Personal and the income form buttons are all slate (they were sky, green and pink). Green / red stay for money meaning only.
+- [x] **Compact forms:** Amount + Include GST + Description on one row; Change received / More than one method / Combination as tiles side by side (one that is on opens full width); Date + Time + More on one row (Date and Time share a row on phones too). Payment chips fit on one line.
+- [x] **Calmer hints:** a field's hint shows only while it is focused; Alt badges show only while Alt is held; key numbers on chips only with keyboard focus; the "Space turns it on or off" line is gone; one short footer line.
+- [x] **System icons** (the sidebar's outline icons) instead of emoji on the option rows and the fuel box.
+- [x] **Small fixes:** one page header (`x-form-header`) on Add/Edit expense, personal and income; "Manage" sits in the Category label; GST amount labelled like other fields; inputs one height so labels line up.
+- [x] Fixes found while testing: the empty "Sub" strip no longer shows without a category (custom `display` beat Tailwind's `hidden`); a category with no subcategories shows only "+ Add subcategory"; clicking a sub chip (None) picks it and moves on with no flicker; the save bar sticks again, above the phone bottom bar (the page body was a scroll container, which breaks sticky).
+- [x] Tests: 13 Playwright browser tests (5 new: one-row date/time/More, phone save bar above the bottom nav, no empty Sub strip, None moves on without flicker, Alt badges); full suite 298/302 (the 4 known GPayAuditorTest failures).
 
 ### UI redesign fixes after review (2026-12-12, branch `ui-redesign`)
 - [x] Searchable dropdowns always open **below** the field and stay there while you type (before, the list could open above and jump below as it filtered). On opening, the page scrolls to make room.

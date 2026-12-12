@@ -32,7 +32,7 @@ class ExpenseFormPagesTest extends TestCase
         $response->assertOk()
             ->assertSee('data-xf="cancel"', false)
             ->assertSee('href="'.route('expenses.index').'" class="xf-btn big" data-xf="cancel"', false)
-            ->assertSee('Include GST <kbd>Alt+X</kbd>', false)
+            ->assertSee('Include GST <kbd class="xf-alt">Alt+X</kbd>', false)
             ->assertDontSee('<kbd>Alt+G</kbd>', false)
             ->assertDontSee('value="'.$snacks->id.'" selected', false);
         $this->assertStringNotContainsString('"category_id":'.$snacks->id, $response->getContent());

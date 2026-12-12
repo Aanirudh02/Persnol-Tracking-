@@ -27,10 +27,7 @@
             : [];
     @endphp
     <div class="mx-auto max-w-3xl space-y-3">
-        <div>
-            <a href="{{ route('personal-expenses.index') }}" class="text-xs font-semibold text-indigo-600 hover:underline">&larr; Back to Personal Expenses</a>
-            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">Edit Personal Expense #{{ $expense->id }}</h1>
-        </div>
+        <x-form-header :back="route('personal-expenses.show', $expense)" back-label="Back to expense" :title="'Edit Personal Expense #'.$expense->id" />
 
         <x-expense-form
             kind="personal"

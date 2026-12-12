@@ -18,7 +18,7 @@
                 <button type="button" onclick="openCalcModal()" style="background-color: #7c3aed; color: #ffffff;" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:purple-500 text-white font-bold text-xs shadow-md shadow-purple-600/20 flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
                     <span>🧮</span> Calculate by Category
                 </button>
-                <a href="{{ route('expenses.create') }}" style="background-color: #0284c7; color: #ffffff;" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md shadow-sky-600/20 flex items-center gap-1.5 transition active:scale-95">
+                <a href="{{ route('expenses.create') }}" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 self-start transition active:scale-95 cursor-pointer">
                     <span>+</span> Add Expense
                 </a>
             </div>

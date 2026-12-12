@@ -77,30 +77,32 @@
 
     {{-- Amount, GST, description --}}
     <div class="xf-sec">
-        <div class="xf-amt">
-            <div>
+        <div class="xf-top">
+            <div class="xf-f">
                 <div class="xf-l">Amount <span class="xf-k">Enter → next</span></div>
                 <div class="xf-money"><input name="amount" data-xf="amount" class="{{ $input }}" type="text" inputmode="decimal" placeholder="0.00" @if($mode === 'create') autofocus @endif></div>
             </div>
-            <button type="button" class="xf-chip" data-xf="gst-chip" data-nav><span class="xf-box">✓</span>Include GST <kbd>Alt+X</kbd></button>
+            <button type="button" class="xf-chip" data-xf="gst-chip" data-nav title="Include GST (Alt+X)"><span class="xf-box">✓</span>Include GST <kbd class="xf-alt">Alt+X</kbd></button>
+            <div class="xf-f xf-f-wide">
+                <div class="xf-l">Description @if($isPersonal)<span class="xf-opt">optional</span>@endif</div>
+                <input name="description" data-xf="description" class="{{ $input }}" type="text" maxlength="255" placeholder="{{ $isPersonal ? 'e.g. Hotel with family, Spotify' : 'e.g. Surya Bakery, Lunch, Petrol…' }}">
+            </div>
         </div>
         <input type="hidden" name="has_gst" value="0" data-xf="has-gst">
-        <div data-xf="gst-row" class="hidden mt-2 flex-wrap items-center gap-2">
-            <span class="xf-l" style="margin:0">GST amount</span>
-            <input name="gst_amount" data-xf="gst" class="{{ $input }} xf-sm" style="max-width:130px" type="text" inputmode="decimal" placeholder="0.00" disabled>
-            <span class="xf-hint" style="margin:0" data-xf="gst-total"></span>
-        </div>
-        <div class="mt-2.5">
-            <div class="xf-l">Description @if($isPersonal)<span class="xf-k">optional</span>@endif</div>
-            <input name="description" data-xf="description" class="{{ $input }}" type="text" maxlength="255" placeholder="{{ $isPersonal ? 'e.g. Hotel with family, Spotify' : 'e.g. Surya Bakery, Lunch, Petrol…' }}">
+        <div data-xf="gst-row" class="hidden mt-2.5 flex-wrap items-end gap-3">
+            <div class="xf-f">
+                <div class="xf-l">GST amount</div>
+                <input name="gst_amount" data-xf="gst" class="{{ $input }}" style="max-width:150px" type="text" inputmode="decimal" placeholder="0.00" disabled>
+            </div>
+            <span class="xf-hint" style="margin:0 0 10px" data-xf="gst-total"></span>
         </div>
     </div>
 
     {{-- Category, subcategory, payment type --}}
     <div class="xf-sec">
-        <div class="xf-grid">
-            <div>
-                <div class="xf-l">Category <span class="xf-k">Enter or type to search</span></div>
+        <div class="xf-grid xf-cp">
+            <div class="xf-f">
+                <div class="xf-l"><span>Category <span class="xf-k">Enter or type to search</span></span><a href="{{ route('settings.index') }}#categories" target="_blank" rel="noopener" class="xf-link" tabindex="-1">Manage</a></div>
                 <select name="category_id" data-xf="category" data-ss-stay class="{{ $input }}" aria-label="Category">
                     <option value="">{{ $isPersonal ? 'Choose a category' : 'No category' }}</option>
                     <x-category-options :categories="$categories" :selected="$values['category_id'] ?? null" :show-voluntary="! $isPersonal" />
@@ -118,7 +120,7 @@
                     </div>
                 </div>
             </div>
-            <div>
+            <div class="xf-f">
                 <div class="xf-l">Payment type <span class="xf-k" data-xf="pay-hint"></span></div>
                 <div class="xf-chips" data-xf="pay-chips" tabindex="0" data-nav aria-label="Payment type"></div>
             </div>
@@ -126,7 +128,7 @@
 
         @if(! $isPersonal && $mode === 'create' && $fuelVehicles->isNotEmpty())
             <div class="xf-fuel hidden" data-xf="fuel">
-                <label class="xf-check" style="padding:0"><input type="checkbox" name="log_fuel" value="1" data-xf="log-fuel" data-nav> <span><b>⛽ Also log this fill in Petrol</b></span></label>
+                <label class="xf-check" style="padding:0"><input type="checkbox" name="log_fuel" value="1" data-xf="log-fuel" data-nav> <span class="inline-flex items-center gap-1.5"><span class="xf-ic"><x-nav-icon name="fuel" /></span><b>Also log this fill in Petrol</b></span></label>
                 <div class="xf-fuel-g" data-xf="fuel-fields">
                     <select name="fuel_vehicle_id" class="{{ $input }} xf-sm" aria-label="Vehicle">
                         @foreach($fuelVehicles as $vehicle)
@@ -153,7 +155,7 @@
                     </select>
                 </div>
                 <div>
-                    <div class="xf-l">Done to <span class="xf-k">optional</span></div>
+                    <div class="xf-l">Done to <span class="xf-opt">optional</span></div>
                     <select name="done_to" data-xf="done-to" class="{{ $input }}" aria-label="Done to">
                         <option value="">None / Self</option>
                         <option value="Me">Me (Self)</option>
@@ -168,10 +170,11 @@
         @endif
     </div>
 
-    {{-- Option rows --}}
+    {{-- Option rows: tiles side by side; one that is on opens across the full width --}}
     <div class="xf-sec">
+        <div class="xf-opts">
         <div class="xf-row" data-row="change">
-            <button type="button" class="xf-row-h" data-nav data-row-toggle><span>↩</span><b>Change received</b><span class="xf-s">gave ₹500, got ₹150 back</span><kbd>Alt+R</kbd><span class="xf-sw"></span></button>
+            <button type="button" class="xf-row-h" data-nav data-row-toggle title="Change received: e.g. gave ₹500, got ₹150 back (Alt+R)"><span class="xf-ic"><x-nav-icon name="rotate-ccw" /></span><b>Change received</b><kbd class="xf-alt">Alt+R</kbd><span class="xf-sw"></span></button>
             <input type="hidden" name="has_change" value="0" data-row-flag>
             <div class="xf-row-b">
                 <div class="xf-grid">
@@ -190,13 +193,13 @@
         </div>
 
         <div class="xf-row" data-row="split">
-            <button type="button" class="xf-row-h" data-nav data-row-toggle><span>💳</span><b>Pay with more than one method</b><span class="xf-s">same as payment type Split · e.g. UPI + Cash</span><kbd>Alt+M</kbd><span class="xf-sw"></span></button>
+            <button type="button" class="xf-row-h" data-nav data-row-toggle title="Pay with more than one method, e.g. UPI + Cash. Same as payment type Split (Alt+M)"><span class="xf-ic"><x-nav-icon name="credit-card" /></span><b>More than one method</b><kbd class="xf-alt">Alt+M</kbd><span class="xf-sw"></span></button>
             <input type="hidden" name="add_group_expense" value="0" data-row-flag>
             <div class="xf-row-b">
                 <div class="xf-line xf-line-hd"><span>Amount given</span><span>Method</span><span>Change back</span><span></span></div>
                 <div class="xf-lines" data-xf="lines"></div>
                 <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <button type="button" class="xf-btn" data-xf="add-line">+ Payment line <kbd>Alt+L</kbd></button>
+                    <button type="button" class="xf-btn" data-xf="add-line">+ Payment line <kbd class="xf-alt">Alt+L</kbd></button>
                     <span class="xf-hint" style="margin:0" data-xf="lines-hint"></span>
                 </div>
             </div>
@@ -204,13 +207,13 @@
 
         @unless($isPersonal)
             <div class="xf-row" data-row="combo">
-                <button type="button" class="xf-row-h" data-nav data-row-toggle><span>🤝</span><b>Record as combination</b><span class="xf-s">paid together with friends: who paid what</span><kbd>Alt+C</kbd><span class="xf-sw"></span></button>
+                <button type="button" class="xf-row-h" data-nav data-row-toggle title="Record as combination: paid together with friends, who paid what (Alt+C)"><span class="xf-ic"><x-nav-icon name="users" /></span><b>Combination</b><kbd class="xf-alt">Alt+C</kbd><span class="xf-sw"></span></button>
                 <input type="hidden" name="has_payers" value="0" data-row-flag>
                 <div class="xf-row-b">
                     <input type="hidden" name="record_as_combination" value="1">
                     <div class="xf-lines" data-xf="payers" style="gap:8px"></div>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
-                        <button type="button" class="xf-btn" data-xf="add-payer" style="border-style:dashed;color:#4f46e5">+ Add payer <kbd>Alt+A</kbd></button>
+                        <button type="button" class="xf-btn xf-btn-dash" data-xf="add-payer">+ Add payer <kbd class="xf-alt">Alt+A</kbd></button>
                         <span class="xf-hint" style="margin:0">payer names come from your saved friends</span>
                     </div>
                     <div class="xf-pcard me">
@@ -227,26 +230,22 @@
                         <button type="button" data-q="ipaid">I paid all</button>
                         <button type="button" data-q="fpaid">Friends paid all</button>
                         <button type="button" data-q="own">Each paid own share</button>
-                        <button type="button" data-q="combo">🤝 Combination (shares = paid)</button>
+                        <button type="button" data-q="combo">Combination (shares = paid)</button>
                     </div>
                     <div class="xf-sum" data-xf="combo-sum"></div>
                 </div>
             </div>
         @endunless
-    </div>
-
-    {{-- Date and time --}}
-    <div class="xf-sec">
-        <div class="xf-grid" style="grid-template-columns:1.3fr 1fr">
-            <div><div class="xf-l">Date <span class="xf-k"><kbd>T</kbd> today · <kbd>Y</kbd> yesterday</span></div><input name="date" data-xf="date" type="date" class="{{ $input }}"></div>
-            <div><div class="xf-l">Time</div><input name="time" data-xf="time" type="time" class="{{ $input }}"></div>
         </div>
     </div>
 
-    {{-- More --}}
+    {{-- Date, time and More on one row --}}
     <div class="xf-sec">
+        <div class="xf-dtm">
+            <div class="xf-f"><div class="xf-l">Date <span class="xf-k"><kbd>T</kbd> today · <kbd>Y</kbd> yesterday</span></div><input name="date" data-xf="date" type="date" class="{{ $input }}"></div>
+            <div class="xf-f"><div class="xf-l">Time</div><input name="time" data-xf="time" type="time" class="{{ $input }}"></div>
         <div class="xf-row" data-row="more">
-            <button type="button" class="xf-row-h" data-nav data-row-toggle><span>⋯</span><b>More</b><span class="xf-s">{{ $isPersonal ? 'photos · notes · also record as normal' : ($mode === 'create' ? 'under parent · voluntary · unlogged · photos · notes' : 'voluntary · unlogged · photos · notes') }}</span><kbd>Alt+O</kbd><span class="xf-sw"></span></button>
+            <button type="button" class="xf-row-h" data-nav data-row-toggle title="More (Alt+O)"><span class="xf-ic"><x-nav-icon name="more" /></span><b>More</b><span class="xf-s">{{ $isPersonal ? 'photos · notes · also record as normal' : ($mode === 'create' ? 'parent · voluntary · unlogged · photos · notes' : 'voluntary · unlogged · photos · notes') }}</span><kbd class="xf-alt">Alt+O</kbd><span class="xf-sw"></span></button>
             <div class="xf-row-b" data-keep-enabled>
                 @if(! $isPersonal && $mode === 'create')
                     <div class="mb-2">
@@ -276,6 +275,7 @@
             </div>
         </div>
     </div>
+    </div>
 
     @if(! $isPersonal && $mode === 'edit')
         <div class="xf-sec">
@@ -285,7 +285,7 @@
     @endif
 
     <div class="xf-save">
-        <span class="xf-keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> save · <kbd>?</kbd> all shortcuts</span>
+        <span class="xf-keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> save · hold <kbd>Alt</kbd> for shortcuts · <kbd>?</kbd> all</span>
         @if($cancelUrl)
             <a href="{{ $cancelUrl }}" class="xf-btn big" data-xf="cancel">Cancel</a>
         @else
