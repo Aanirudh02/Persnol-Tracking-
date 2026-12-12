@@ -17,7 +17,7 @@ Last updated: 2026-12-11 (2.5b)
 | Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
-| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 📝 Planned (build on a separate branch) | — |
+| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 🔄 Part 1 (Settings) built on branch `ui-redesign`, awaiting review; parts 2–4 not started. Do not merge until reviewed | 5445a53 (branch) |
 
 ## Done
 
