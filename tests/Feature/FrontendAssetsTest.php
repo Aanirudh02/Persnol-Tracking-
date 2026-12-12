@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
 
 /**
@@ -10,42 +13,13 @@ use Tests\TestCase;
  */
 class FrontendAssetsTest extends TestCase
 {
+    use RefreshDatabase;
+
     /** @var list<string> */
     private const ENTRIES = ['resources/css/app.css', 'resources/js/app.js'];
 
-    /**
-     * A Vite dev server that crashed or was killed leaves public/hot behind. Laravel then sends
-     * every page's CSS and JS from that dead address and the app shows up unstyled.
-     */
-    public function test_hot_file_only_exists_while_its_dev_server_is_running(): void
-    {
-        $hotFile = public_path('hot');
-
-        if (! is_file($hotFile)) {
-            $this->assertFileDoesNotExist($hotFile);
-
-            return;
-        }
-
-        $devServer = trim((string) file_get_contents($hotFile));
-        $parts = parse_url($devServer);
-        $host = $parts['host'] ?? '127.0.0.1';
-        $port = $parts['port'] ?? 5173;
-
-        $connection = @stream_socket_client("tcp://{$host}:{$port}", $errorCode, $errorMessage, 1);
-        if (is_resource($connection)) {
-            fclose($connection);
-        }
-
-        $this->assertIsResource($connection, "public/hot points to {$devServer} but no Vite dev server is running there, so pages load without CSS/JS. Run `npm run dev`, or delete public/hot to use the build.");
-    }
-
     public function test_build_manifest_lists_every_entry_and_its_files_exist(): void
     {
-        if (is_file(public_path('hot'))) {
-            $this->markTestSkipped('The Vite dev server serves the assets while public/hot exists.');
-        }
-
         $manifestPath = public_path('build/manifest.json');
         $this->assertFileExists($manifestPath, 'No build found. Run `npm run build`.');
 
@@ -58,20 +32,55 @@ class FrontendAssetsTest extends TestCase
         }
     }
 
-    public function test_login_page_links_a_stylesheet_the_browser_can_load(): void
+    public function test_login_and_app_pages_link_a_stylesheet_the_browser_can_load(): void
     {
-        $html = $this->get(route('login'))->assertOk()->getContent();
+        $this->assertStylesheetLoads($this->get(route('login'))->assertOk()->getContent());
 
-        $this->assertMatchesRegularExpression('/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/', $html, 'The login page has no stylesheet.');
-        preg_match('/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/', $html, $match);
+        $this->actingAs(User::factory()->create());
+        $this->assertStylesheetLoads($this->get(route('search', ['q' => 'expense']))->assertOk()->getContent());
+    }
+
+    /**
+     * A dev server closed without cleaning up leaves public/hot behind. Pages must then use the
+     * build instead of asking the dead address for CSS and JS (the "giant icon, no styles" page).
+     */
+    public function test_a_hot_file_left_by_a_stopped_dev_server_is_ignored(): void
+    {
+        $hotFile = public_path('hot');
+        $realHotFile = is_file($hotFile) ? file_get_contents($hotFile) : null;
+
+        try {
+            file_put_contents($hotFile, 'http://127.0.0.1:'.$this->closedPort());
+            $this->refreshApplication();
+
+            $this->assertFalse(Vite::isRunningHot());
+            $this->assertStylesheetLoads($this->get(route('login'))->assertOk()->getContent());
+        } finally {
+            $realHotFile === null ? @unlink($hotFile) : file_put_contents($hotFile, $realHotFile);
+        }
+    }
+
+    private function assertStylesheetLoads(string $html): void
+    {
+        $this->assertSame(1, preg_match('/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/', $html, $match), 'The page has no stylesheet.');
         $href = $match[1];
 
-        if (is_file(public_path('hot'))) {
-            $this->assertStringStartsWith(trim((string) file_get_contents(public_path('hot'))), $href);
+        if (Vite::isRunningHot()) {
+            $this->assertStringStartsWith(trim((string) file_get_contents(Vite::hotFile())), $href);
 
             return;
         }
 
-        $this->assertFileExists(public_path(ltrim((string) parse_url($href, PHP_URL_PATH), '/')), "The login page links {$href}, which is not in public/. Run `npm run build`.");
+        $this->assertStringContainsString('/build/assets/', $href, "The page links {$href} instead of the built CSS.");
+        $this->assertFileExists(public_path(ltrim((string) parse_url($href, PHP_URL_PATH), '/')), "The page links {$href}, which is not in public/. Run `npm run build`.");
+    }
+
+    private function closedPort(): int
+    {
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        $port = (int) substr(strrchr((string) stream_socket_get_name($server, false), ':'), 1);
+        fclose($server);
+
+        return $port;
     }
 }
