@@ -107,8 +107,8 @@ class StatementPrintTotalsTest extends TestCase
         $this->actingAs($user)->get(route('statements.show', $statement))
             ->assertOk()
             ->assertSee('Settled spend')
-            ->assertSee('Closed · not counted')
-            ->assertSeeInOrder(['Page &amp; month total · November 2026 (1 item)', '₹2,760.00', 'Closed/archived, not counted: 1 item', '₹260.00', 'Statement total (1 item)', '₹2,760.00', 'Total including closed/archived', '₹3,020.00'], false)
+            ->assertSee('Settled · not counted')
+            ->assertSeeInOrder(['Page &amp; month total · November 2026 (1 item)', '₹2,760.00', 'Settled/archived, not counted: 1 item', '₹260.00', 'Statement total (1 item)', '₹2,760.00', 'Total including settled/archived', '₹3,020.00'], false)
             ->assertDontSee('items changed since');
     }
 
@@ -131,7 +131,7 @@ class StatementPrintTotalsTest extends TestCase
         $this->actingAs($user)->get(route('statements.show', $statement))
             ->assertOk()
             ->assertSee('Archived · not counted')
-            ->assertDontSee('Closed · not counted')
+            ->assertDontSee('Settled · not counted')
             ->assertSeeInOrder(['Statement total (2 items)', '₹500.00'], false);
     }
 
@@ -154,8 +154,8 @@ class StatementPrintTotalsTest extends TestCase
         $this->actingAs($user)->get(route('statements.show', $statement))
             ->assertOk()
             ->assertSee('Archived · not counted')
-            ->assertSee('Closed · not counted')
-            ->assertSeeInOrder(['Statement total (2 items)', '₹1,518.00', 'Total including closed/archived', '₹1,848.00'], false);
+            ->assertSee('Settled · not counted')
+            ->assertSeeInOrder(['Statement total (2 items)', '₹1,518.00', 'Total including settled/archived', '₹1,848.00'], false);
     }
 
     public function test_items_can_be_left_out_of_a_saved_statement_and_put_back(): void

@@ -309,7 +309,7 @@
         {{-- 3. Expenses with the income that paid for them --}}
         <section class="list-section">
             <h2>Expenses &amp; the income they were tallied to</h2>
-            <p class="small muted">Money that left your wallet: closed expenses are included; expenses a friend paid fully and unlogged ones are not, the same as the register.</p>
+            <p class="small muted">Money that left your wallet: settled expenses are included; expenses a friend paid fully and unlogged ones are not, the same as the register.</p>
             @forelse($expenseList['pages'] as $pageIndex => $page)
                 @php $monthTotal = $page['month_total']; @endphp
                 <div class="table-wrap ledger-page">

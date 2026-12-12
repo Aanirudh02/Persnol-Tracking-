@@ -227,7 +227,7 @@
                                             @endif
                                         </span>
                                         @if(!$isGroup && $exp->is_closed)
-                                            <span class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">🔒 Closed{{ $exp->closed_reason === 'debt_closed' ? ' (debt closed)' : '' }}</span>
+                                            <span class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">🔒 Settled{{ $exp->closed_reason === 'debt_closed' ? ' (debt closed)' : '' }}</span>
                                         @endif
                                         @if($isGroup)
                                             <span class="text-[11px] text-slate-400 block mt-0.5">{{ $groupExpenses->count() }} grouped transactions · {{ $displayMethods }}</span>
@@ -313,7 +313,7 @@
                                         @else
                                             <form action="{{ route($exp->is_closed ? 'personal-expenses.reopen' : 'personal-expenses.close', $exp) }}" method="POST" class="inline">
                                                 @csrf
-                                                <button type="submit" class="text-xs font-semibold mr-2 cursor-pointer {{ $exp->is_closed ? 'text-amber-600 hover:underline' : 'text-slate-700 dark:text-slate-300 hover:underline' }}">{{ $exp->is_closed ? 'Reopen' : 'Close' }}</button>
+                                                <button type="submit" class="text-xs font-semibold mr-2 cursor-pointer {{ $exp->is_closed ? 'text-amber-600 hover:underline' : 'text-slate-700 dark:text-slate-300 hover:underline' }}">{{ $exp->is_closed ? 'Reopen' : 'Settle' }}</button>
                                             </form>
                                             <a href="{{ route('personal-expenses.show', $exp) }}" class="text-xs font-semibold text-teal-700 hover:underline mr-2" title="Change, refund, paid back">↩ Money back</a>
                                             <button type="button" onclick="openEditPersonalModal({{ json_encode($exp) }})" class="text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition mr-2 cursor-pointer">

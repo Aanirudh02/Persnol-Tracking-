@@ -290,7 +290,7 @@ class ExpenseController extends Controller
 
         $expense->markClosed();
 
-        return back()->with('success', 'Expense marked as settled & closed.');
+        return back()->with('success', 'Expense marked as settled.');
     }
 
     public function reopen(Request $request, Expense $expense): RedirectResponse

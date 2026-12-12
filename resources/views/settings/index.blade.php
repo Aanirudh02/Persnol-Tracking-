@@ -9,7 +9,7 @@
         ],
         'Money' => [
             ['categories', '🗂', 'Expense categories', 'Normal and personal, subcategories', true],
-            ['income', '💰', 'Income', 'Money received categories', true],
+            ['income', '💰', 'Income', 'Categories, close-out period', true],
             ['payments', '💳', 'Payments & wallets', 'Payment types, wallet balances', true],
             ['classifications', '🏷', 'Classifications', 'Expense classification types', true],
         ],

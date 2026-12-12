@@ -10,13 +10,13 @@
             @unless($expense->trashed())
                 <div class="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border px-3.5 py-3 text-xs {{ $expense->is_closed ? 'border-slate-300 bg-slate-100 text-slate-800' : 'border-slate-200 bg-white text-slate-600' }}">
                     @if($expense->is_closed)
-                        <span class="font-bold">🔒 Settled & closed{{ $expense->closed_at ? ' on '.$expense->closed_at->format('d M Y') : '' }}{{ $expense->closed_reason === 'debt_closed' ? ' — its debt was closed' : '' }}</span>
+                        <span class="font-bold">🔒 Settled{{ $expense->closed_at ? ' on '.$expense->closed_at->format('d M Y') : '' }}{{ $expense->closed_reason === 'debt_closed' ? ' — its debt was closed' : '' }}</span>
                     @else
                         <span class="font-medium">Open expense</span>
                     @endif
                     <form action="{{ route($expense->is_closed ? 'expenses.reopen' : 'expenses.close', $expense) }}" method="POST" class="ml-auto">
                         @csrf
-                        <button type="submit" class="rounded-xl px-3 py-1.5 font-bold text-white cursor-pointer {{ $expense->is_closed ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-900 hover:bg-slate-800' }}">{{ $expense->is_closed ? 'Reopen' : 'Mark settled & closed' }}</button>
+                        <button type="submit" class="rounded-xl px-3 py-1.5 font-bold text-white cursor-pointer {{ $expense->is_closed ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-900 hover:bg-slate-800' }}">{{ $expense->is_closed ? 'Reopen' : 'Mark settled' }}</button>
                     </form>
                 </div>
             @endunless

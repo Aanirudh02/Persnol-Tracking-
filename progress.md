@@ -2,7 +2,7 @@
 
 Status of the plan in [`personalfinanceplan.md`](personalfinanceplan.md). Update this file whenever a phase or fix is pushed.
 
-Last updated: 2026-12-12 (UI redesign part 3)
+Last updated: 2026-12-12 (UI redesign part 4)
 
 | Phase | What | Status | Commit |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Last updated: 2026-12-12 (UI redesign part 3)
 | Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
-| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 🚧 Branch `ui-redesign`: Part 1 (Settings), Part 2 (searchable dropdowns, compact Add/Edit expense and personal pop-up, personal payment lines) and Part 3 (Bulk add sheet) done; Part 4 Income close-out next | 5445a53…b68e522, 752f26b, e037735 |
+| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 🚧 Branch `ui-redesign`: Part 1 (Settings), Part 2 (searchable dropdowns, compact Add/Edit expense and personal pop-up, personal payment lines), Part 3 (Bulk add sheet) and Part 4 (Income close-out) done; waiting for review before merging to main | 5445a53…b68e522, 752f26b, e037735, Part 4 commit |
 
 ## Done
 
@@ -49,6 +49,16 @@ Last updated: 2026-12-12 (UI redesign part 3)
 - [x] **Edit items** on a saved statement: tick items to leave out (for example "Sent to dad"), Save items. They are not deleted: listed under "Left out of this statement" and can be put back. The total is recounted.
 
 ## Pending
+
+### UI redesign part 4 — Income close-out (branch `ui-redesign`, not merged)
+- [x] Answered 2026-12-12: the setting covers all incomes, counted from each income's date (turning it Off opens them again); Standalone incomes never auto-close; reopening removes an adjustment its close added.
+- [x] Settings → Income: "Close income after" Off / 30 / 60 / 90 days.
+- [x] Auto-close: an income with money left untallied past the period counts as **Closed · Unaccounted (auto)**. It is worked out when shown, so nothing is written and no scheduled job is needed. Reopened and Standalone incomes never auto-close.
+- [x] Money Received: All / Open / Closed tabs with counts, a status pill per row ("Closes itself in N days" in the last week), Close… and Reopen. The total stays the same on every tab.
+- [x] Income tally page: Close-out card. Choose **Kept** (still with me) or **Unaccounted** (spent, not recorded). Unaccounted can: leave the register alone (default), link to an existing negative adjustment in the same method (no change), or **add an adjustment** of −leftover on a day you pick (1 Dec 2026 to today). An auto-closed income can still be marked Kept or linked. While it is closed, tallies can't be added or removed: "Reopen to tally". Reopening removes exactly the adjustment its close added; such an income never auto-closes again.
+- [x] Wording: expenses say **Settled** (badge, Settle button, "Settled only" filter, totals, statements "Settled · not counted", dashboard, credits). Incomes say **Closed**, with the leftover **Kept** / **Unaccounted**.
+- [x] Data-safety: one additive migration (`2026_12_12_070140`, six nullable columns on `incomes`); `DailyRegisterService` untouched; 11 new tests (auto-close, reopen, tally blocked or allowed, Kept/link leave the register byte-identical, add adjustment shifts only that method from that day on and reopen restores it, refused days and methods, list filters, totals and register identical across migrate down/up and close-out). Full suite 292/296 (the 4 known GPayAuditorTest failures). Migrate → rollback → migrate checked on local MySQL.
+- [ ] After deploying: `php artisan migrate` and `npm run build`; then pick a period in Settings → Income.
 
 ### UI redesign part 3 — Bulk add sheet (`e037735`, branch `ui-redesign`, not merged)
 - [x] Answered 2026-12-12: personal rows start with "Add to main expenses" ticked (as before); an empty description still saves as the category name; the sheet always opens on All in one.

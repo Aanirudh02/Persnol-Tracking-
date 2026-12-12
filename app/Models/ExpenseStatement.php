@@ -59,7 +59,7 @@ class ExpenseStatement extends Model
             return 'Archived';
         }
         if ($this->isNormal() && $item->is_closed) {
-            return 'Closed';
+            return 'Settled';
         }
 
         return null;

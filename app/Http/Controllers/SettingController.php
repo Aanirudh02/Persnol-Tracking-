@@ -15,9 +15,11 @@ use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\CloudinaryService;
+use App\Services\IncomeCloseOutService;
 use App\Services\OptionsService;
 use App\Services\WalletService;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
@@ -164,12 +166,13 @@ class SettingController extends Controller
         $friendsResyncedAt = Setting::getVal('friends_resynced_at');
         $showPersonalInDashboard = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
         $allowStatementDeletion = (bool) Setting::getVal('allow_statement_deletion', true);
+        $incomeCloseAfterDays = app(IncomeCloseOutService::class)->periodDays();
 
         return view('settings.index', compact(
             'user', 'settings', 'customQuestions', 'auditLogs', 'users', 'roles', 'permissions',
             'expenseCategories', 'personalExpenseCategories', 'incomeCategories', 'foodCategories', 'activityCategories', 'wallets', 'friendRoles',
             'paymentMethods', 'expenseClassifications', 'financeDashboardSections', 'foodDefaultExpenseCategoryId', 'snackDefaultExpenseCategoryId',
-            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion'
+            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays'
         ));
     }
 
@@ -289,6 +292,20 @@ class SettingController extends Controller
         }
 
         return back()->with('success', 'Settings updated successfully!');
+    }
+
+    /**
+     * Settings → Income: "Close income after" Off / 30 / 60 / 90 days.
+     */
+    public function updateIncomeCloseOut(Request $request, IncomeCloseOutService $closeOut): RedirectResponse
+    {
+        $validated = $request->validate([
+            'income_close_after_days' => ['required', 'integer', 'in:'.implode(',', IncomeCloseOutService::PERIOD_CHOICES)],
+        ]);
+
+        $closeOut->savePeriodDays((int) $validated['income_close_after_days']);
+
+        return redirect()->to(route('settings.index').'#income')->with('success', 'Income close-out saved.');
     }
 
     public function archiveCategory(Request $request, string $type, int $id)

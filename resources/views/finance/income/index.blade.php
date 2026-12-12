@@ -20,6 +20,15 @@
             </div>
         </div>
 
+        <nav class="flex flex-wrap items-center gap-2 text-xs" aria-label="Open or closed income">
+            @foreach([null => 'All', 'open' => 'Open ('.$statusCounts['open'].')', 'closed' => 'Closed ('.$statusCounts['closed'].')'] as $statusKey => $statusLabel)
+                <a href="{{ route('income.index', array_filter(array_merge(request()->except(['status', 'page']), ['status' => $statusKey ?: null]))) }}"
+                   @if(($status ?? null) === ($statusKey ?: null)) aria-current="page" @endif
+                   class="rounded-full border px-3 py-1 font-semibold {{ ($status ?? null) === ($statusKey ?: null) ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50' }}">{{ $statusLabel }}</a>
+            @endforeach
+            <span class="text-slate-400">{{ $periodDays > 0 ? 'Closes by itself after '.$periodDays.' days' : 'Auto-close is off' }} · <a href="{{ route('settings.index') }}#income" class="hover:underline">Settings</a></span>
+        </nav>
+
         <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
             @if($incomes->isEmpty())
                 <div class="text-center py-16 text-slate-400 text-xs">
@@ -70,8 +79,22 @@
                                                 + Tally Expenses
                                             </a>
                                         @endif
+                                        @php $closeState = $closeStates[$inc->id] ?? null; @endphp
+                                        @if($closeState && $closeState['state'] === 'closed')
+                                            <span class="mt-1 block w-fit rounded-full px-2 py-0.5 text-[10px] font-bold {{ $closeState['outcome'] === 'kept' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200' }}" title="Left ₹{{ number_format($closeState['left'], 2) }}">Closed · {{ $closeState['outcome'] === 'kept' ? 'Kept' : 'Unaccounted' }}{{ $closeState['is_auto'] ? ' (auto, '.$periodDays.' days)' : '' }}</span>
+                                        @elseif($closeState && $closeState['state'] === 'open' && $closeState['days_left'] !== null && $closeState['days_left'] <= 7)
+                                            <span class="mt-1 block w-fit rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Closes itself in {{ $closeState['days_left'] }} {{ Str::plural('day', $closeState['days_left']) }}</span>
+                                        @endif
                                     </td>
                                     <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+                                        @if($closeState && $closeState['state'] === 'closed')
+                                            <form action="{{ route('income.reopen', $inc) }}" method="POST" class="inline" @if($inc->close_adjustment_amount !== null) onsubmit="return confirm('Reopen this income? The register adjustment of ₹{{ number_format((float) $inc->close_adjustment_amount, 2) }} it added on {{ $inc->close_adjustment_date?->format('d M Y') }} will be removed.');" @endif>
+                                                @csrf
+                                                <button type="submit" class="text-amber-600 hover:underline font-semibold cursor-pointer">Reopen</button>
+                                            </form>
+                                        @elseif($closeState && $closeState['state'] === 'open')
+                                            <a href="{{ route('income.show', $inc) }}#close-out" class="text-slate-700 dark:text-slate-300 hover:underline font-semibold cursor-pointer">Close…</a>
+                                        @endif
                                         @if($inc->tally_mode !== 'separate' || $tallied > 0)
                                             <a href="{{ route('income.show', $inc) }}" class="text-emerald-600 hover:text-emerald-700 font-bold cursor-pointer">Tally</a>
                                         @endif

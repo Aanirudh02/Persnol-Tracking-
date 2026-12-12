@@ -482,7 +482,7 @@ class PersonalExpenseController extends Controller
 
         $personalExpense->markClosed();
 
-        return back()->with('success', 'Personal expense marked as settled & closed.');
+        return back()->with('success', 'Personal expense marked as settled.');
     }
 
     public function reopen(Request $request, PersonalExpense $personalExpense): RedirectResponse
