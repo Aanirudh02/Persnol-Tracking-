@@ -14,6 +14,9 @@
     @if($appIconUrl)
         <link rel="icon" type="image/png" sizes="192x192" href="{{ $appIconUrl }}">
         <link rel="apple-touch-icon" sizes="180x180" href="{{ $authUser->appIconUrl(180) }}">
+    @else
+        {{-- No app logo set: our own LT icon, so the browser never shows another local app's cached icon --}}
+        <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     @endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
