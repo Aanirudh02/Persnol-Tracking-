@@ -1,6 +1,6 @@
 # Personal Finance, Vehicles & Bills Plan — LifeTracker
 
-Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked in [`progress.md`](progress.md). Built phase by phase: each phase is one commit pushed to `main`, and each phase ends with a data-safety check.
+Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06; Phases 4 and 5 revised 2026-12-12. Progress is tracked in [`progress.md`](progress.md). Built phase by phase: each phase is one commit pushed to `main`, and each phase ends with a data-safety check.
 
 **Ground rule:** every change is additive. New columns are optional or have a default, and new screens are separate. Normal expenses, the Daily Cash Register (`DailyRegisterService`) and the income tally keep working exactly as before.
 
@@ -18,8 +18,8 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06. Progress is tracked i
 | 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ✅ Done (not deployed) |
 | 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 |
 | 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A |
-| 4 | Notes in folders, stored as JSON files | ⏸ Later |
-| 5 | Daily To-Do | ⏸ Later |
+| 4 | Notes in sections shown as tabs (My Day diary, Normal notes, your own); text in the database, JSON download | ⏸ Later |
+| 5 | Daily To-Do: Done / Postponed / Left out, morning review, repeating tasks | ⏸ Later |
 | Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A |
 | — | Sort order for statements and lists | 💬 To discuss (see `progress.md`) |
 
@@ -355,36 +355,120 @@ It holds family transfers (Father → Me), your own moves (ATM: HDFC → Cash), 
 
 ---
 
-## Phase 4 — Notes in folders, stored as JSON files ⏸
+## Phase 4 — Notes in sections (each section is a tab) ⏸
 
-**Your decision (2026-12-06):** a note's content is stored as a **JSON file**, not in the database.
-- **Why:** to keep the database small, and because you may later move from Supabase to a stronger AWS setup.
-- **Trade-offs:** opening a note means fetching its file. Search covers titles and tags, not the full note text.
-- **How the trade-offs are kept small (proposed):**
-  - **One file per note**, so saving one note never rewrites the others. This avoids two saves overwriting each other.
-  - **A small index row in the database** for each note (title, folder, pinned, date, tags, file link, last updated). The list, the folder tabs and search work without opening every file.
-  - **Files go through Laravel's storage layer.** Today they're stored on Cloudinary as raw files. Moving to AWS S3 later means changing the configuration, not the code.
+**Your decisions (2026-12-12), replacing the JSON-files plan from 2026-12-06:**
+- **Note text stays in the database (Supabase).** Photos go to Cloudinary in your own folder. A **"Download my notes (JSON)"** button gives a portable copy (for a later move to AWS, or as an extra copy).
+- **Each section is a tab** on the Notes page: **My Day**, **Normal notes**, and any section you add.
+- **My Day is one diary page per day**, with that day's to-do list beside it (once Phase 5 is built).
 
-### 13. Notes page with folders
-- **Full add and edit form on the Notes page.** Today, "Add note" only opens the small Quick Record popup. Quick Record keeps working as a shortcut.
-- **Folders:** one Notes page with a folder list. The default folder is **"Normal notes"**, and you add a folder by typing its name. No sidebar links.
-- **Photos** in notes go to Cloudinary, as today.
-- **The existing Lessons page stays separate.**
+**Why not JSON files in Cloudinary under your username** (your idea, and why it was changed):
+- **Not private:** a Cloudinary file opens for anyone who has its link. Notes are private.
+- **Not in your backup:** `backup-supabase.ps1` saves only the database, so notes in Cloudinary would be missing from every backup.
+- **No full search:** search could only look at titles, not inside the note text.
+- **Usernames change:** a path like `notes/<username>/…` breaks when the name changes. Photo folders use the user id instead.
+- **More moving parts:** every save would be a database write plus a Cloudinary upload, and the two can get out of step.
 
-**Ask before starting Phase 4:**
-1. Should existing notes be **moved** into JSON files (with a backup, and reversible), or **stay as they are**, with only new notes saved as JSON?
-2. Is the small index row per note OK? Without it, every note has to be downloaded just to list them.
-3. Where should the JSON files live for now: Cloudinary raw files, or another store you already use?
+The database keeps it simple. The JSON download gives you the portable copy you wanted.
 
-**Estimate:** about 2–3 hours.
+### 13. Sections as tabs
+- **New table `note_sections`:** `user_id`, `name`, `kind` (`day` for My Day, `list` for the others), `sort_order`, `is_default`.
+  - **My Day** and **Normal notes** are built in. A migration adds both for every user, and a new user gets them when they first open Notes. They can be renamed but not deleted.
+- **`notes` gets a nullable `note_section_id`.** A note with no section is in Normal notes, so every existing note shows there as it is. No existing row is changed.
+- **Tabs:** My Day | Normal notes | your sections | **+ Section**. Each tab shows its note count. On a phone the tabs scroll sideways.
+- **Manage sections:** add one by typing its name, rename it, or move it left or right. Deleting a section warns how many notes it has and moves them to Normal notes; it never deletes them.
+- **Search:** the search box looks in every section by default (title, text, tags), and each result shows its section. An "Only this tab" switch narrows it.
+- **Sort:** newest first (default), oldest first, title A→Z, or pinned first. This answers the Notes part of the pending sort request.
+
+### 14. My Day (one diary page per day)
+- Opens on **today**. Use ← → to move between days, a date picker to jump, and **Today** to come back. A small strip marks the days that have an entry.
+- **One entry per day:** text, tags and photos. You can open an earlier day and write it later.
+- **Saving:** Save button or Ctrl+Enter, like the other forms (Enter never saves). Unsaved text is kept in the browser, and leaving with unsaved changes asks first.
+- **Beside the entry (from Phase 5):** that day's tasks with Done / Postponed / Left out counts, so the day's note and plan sit together.
+- **Quick Record** gets a "My Day" choice that adds the text to today's entry.
+
+### 15. Other sections (lists of notes)
+- **Note cards:** title, first lines, date, tags, pin and photo count. Pinned notes come first.
+- **Full Add / Edit note page** (not only Quick Record), in the same keyboard-first form style as Add expense: Section, Title, Text, Date, Tags, Pin, Photos. Ctrl+Enter saves, and errors show under each field.
+- **Move to another section:** the Section field on Edit, or ⋯ → "Move to…" on a card.
+- **Quick Record** keeps working and saves to Normal notes unless you pick a section.
+- **The Lessons page stays separate.**
+
+### 16. Photos and the JSON download
+- **Photos:** several per note, using the existing `attachments` table and gallery (Phase 1). A note's old single photo (`image_path`) shows first. New photos go to the Cloudinary folder `notes/user-<id>`.
+- **Download my notes (JSON):** one file with every section and note (text, date, tags, pinned, photo links). Each tab also has its own download.
+- **Backups:** the note text is in Supabase, so the existing backup script already covers it.
+
+**Data-safety check for Phase 4:** one new table and one nullable column; existing notes stay unchanged under Normal notes; tests check that search, pin and old photos still work.
+
+**Small questions before starting Phase 4:**
+1. Besides My Day and Normal notes, which sections should be there from the start (for example Ideas, Study, Work)? Or none, and you add them yourself?
+2. Should My Day entries show up in the search on other tabs, or only on the My Day tab?
+
+**Estimate:** about 4 hours.
 
 ---
 
-## Phase 5 — Daily To-Do ⏸ (later)
+## Phase 5 — Daily To-Do ⏸
 
-- **First idea:** tasks for a date, ticked off when done, with unfinished tasks moving to the next day. Possibly shown on the Dashboard.
+**Your decisions (2026-12-12):**
+- Every task ends as one of **Done**, **Postponed** (to a day you choose) or **Left out**.
+- Unfinished tasks are **reviewed the next morning**. Nothing moves by itself.
+- **Repeating tasks:** daily, weekdays, weekly or monthly.
 
-**Ask before starting Phase 5:** do you want repeating tasks (daily or weekly)? Should tasks show on the Dashboard? Should unfinished tasks move to the next day on their own?
+### 17. Tasks and their outcomes
+- **New table `todo_tasks`:** `user_id`, `title`, `notes`, `planned_date` (empty = Someday), optional `time`, `priority` (normal or high), `status` (`open`, `done`, `left_out`), `done_at`, `left_out_reason`, `original_date`, `postponed_count`, `todo_repeat_id`, `sort_order`.
+- **New table `todo_task_events`**, the history of each task: created, done, postponed (from date → to date, reason), left out (reason), reopened. An old day therefore still shows "Postponed → Mon 15 Dec" for a task that moved on.
+- **Three outcomes on every task:**
+  - **✅ Done:** ticked, with the time. Can be undone.
+  - **⏭ Postponed:** pick when (see 18). The task moves to that day and stays open; the old day keeps a greyed "Postponed" line.
+  - **✖ Left out:** not doing it. Optional reason: not needed any more, can't do it, someone else did it, or your own words. It stays in History and is no longer counted as pending.
+- **Reopen** works from Done or Left out.
+
+### 18. Postponing well (planning)
+- **When to:** Later today, Tomorrow, Day after tomorrow, This weekend (Saturday), Next Monday, Pick a date, or **Someday** (no date; it waits in the Someday tab).
+- **See the load before you choose:** each choice shows how many tasks that day already has ("Tomorrow · 6 tasks", "Sat · 2 tasks"). A day over your daily limit (setting, default 8) is shown in amber.
+- **Optional reason** (no time, waiting for something, not urgent), shown in the task's history.
+- **Keeps the story:** "Planned 10 Dec · postponed 2×" stays on the task.
+- **Stuck tasks:** a task postponed 3 or more times gets a "Postponed 3×" badge, and the review suggests doing it today, setting a firm date, splitting it into smaller tasks, or leaving it out.
+- **Repeating tasks:** a day's copy can be postponed only up to the day before its next copy; after that, choose Done or Left out. This avoids two copies of the same task on one day.
+
+### 19. Morning review ("Yesterday's leftovers")
+- When you open To-Do, My Day or the Dashboard and an earlier day still has open tasks, a card lists them by day.
+- **For each task:**
+  - **Done:** you did it but forgot to tick it. It is recorded on its own day.
+  - **Move to today**
+  - **Postpone:** the choices in 18.
+  - **Left out**
+- **All at once:** "Move all to today" and "Leave all out".
+- **Until you review:** they show as **Overdue** with a count, and nothing moves on its own.
+
+### 20. Repeating tasks
+- **New table `todo_repeats`:**
+  - `title`
+  - `rule`: daily, weekdays, weekly on chosen days, or monthly on day N
+  - `start_date`, optional `end_date`
+  - `is_active`
+- **Each day's copy is worked out when the day is shown.** It is saved only when you tick, postpone or leave it out, so no scheduled job is needed. This is the same approach as the income auto-close.
+- **Editing:** "This day only" or "This and all future days". Stopping a series keeps its history.
+
+### 21. Pages
+- **To-Do** in the menu, with tabs: **Today** | **Upcoming** (next 7 days, by day) | **Someday** | **History** (Done and Left out, with filters) | **Repeating**.
+- **Quick add:** type and press Enter. Chips set the day (Today / Tomorrow / Sat / Pick) and High priority. Shortcuts avoid Alt+D/E/F/G.
+- **Day summary line:** "Done 5 · Postponed 2 · Left out 1 · Open 1".
+- **Sort:** time, priority, or the order you drag them into. This answers the To-Do part of the pending sort request.
+- **My Day tab (Phase 4)** shows the day's tasks beside the diary entry.
+- **Dashboard card:** today's tasks, done so far, and an Overdue alert.
+- **Weekly look-back:** % done, how many were postponed or left out, and the most-postponed tasks.
+
+**Data-safety check for Phase 5:** new tables only; nothing existing changes.
+
+**Small questions before starting Phase 5:**
+1. Is a daily limit of 8 tasks right for the amber warning?
+2. Do you want High priority, or are all tasks equal?
+3. Do you want reminders (a notification at a task's time)? That would come later, after the basics.
+
+**Estimate:** about 6–7 hours.
 
 ---
 

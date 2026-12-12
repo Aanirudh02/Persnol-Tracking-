@@ -2,7 +2,7 @@
 
 Status of the plan in [`personalfinanceplan.md`](personalfinanceplan.md). Update this file whenever a phase or fix is pushed.
 
-Last updated: 2026-12-12 (Trips for multiple vehicles)
+Last updated: 2026-12-12 (Phase 4 and 5 plans revised)
 
 | Phase | What | Status | Commit |
 | --- | --- | --- | --- |
@@ -12,8 +12,8 @@ Last updated: 2026-12-12 (Trips for multiple vehicles)
 | 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ✅ Done (not deployed) | `d7b1bbb` |
 | 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 | — |
 | 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A | — |
-| 4 | Notes in folders, stored as JSON files | ⏸ Pending | — |
-| 5 | Daily To-Do | ⏸ Later | — |
+| 4 | Notes in sections as tabs (My Day diary, Normal notes, your own); text in the database, JSON download | ⏸ Pending | — |
+| 5 | Daily To-Do: Done / Postponed / Left out, morning review, repeating tasks | ⏸ Later | — |
 | Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
@@ -144,14 +144,21 @@ Design: plan section "Phase 2.5". Same for normal and personal.
 - [ ] 3A: UPI app sub-choice; account on normal and personal entries; `money_transfers`; Pay card bill; Cards & Dues page; "By account" register (the "By payment method" view stays unchanged).
 - [ ] Ask first: the 3 questions under "Still to answer before building 3A" in the plan.
 
-### Phase 4 — Notes as JSON files (about 2–3 h)
-- [ ] Full add/edit note form on the Notes page (not only Quick Record).
-- [ ] Folders, with "Normal notes" as the default. Add a folder by typing its name. The Lessons page stays separate.
-- [ ] Note content saved as one JSON file per note, through Laravel storage (Cloudinary now, AWS S3 later), with a small index row per note.
-- [ ] Ask first: move existing notes into JSON or keep them as they are; is the index row OK; where to store the files.
+### Phase 4 — Notes in sections as tabs (about 4 h, plan revised 2026-12-12)
+- [x] Answered 2026-12-12: note text stays in the database (private, searchable, covered by the backup), photos go to Cloudinary `notes/user-<id>`, with a "Download my notes (JSON)" button. This replaces the JSON-files-in-Cloudinary plan. My Day = one diary page per day.
+- [ ] `note_sections` (My Day + Normal notes built in, add / rename / reorder / delete, which moves notes to Normal notes); nullable `notes.note_section_id` (no section = Normal notes).
+- [ ] Tabs on the Notes page with counts; search across all sections; sort newest / oldest / title / pinned.
+- [ ] My Day: one entry per day, ← → / date picker / Today, days with an entry marked; Quick Record "My Day" adds to today's entry.
+- [ ] Full Add / Edit note page (keyboard-first form), Move to section, several photos per note (`attachments`), JSON download per tab or all.
+- [ ] Ask first: starting sections besides My Day and Normal notes; should My Day entries show in search on other tabs.
 
-### Phase 5 — Daily To-Do (later)
-- [ ] Ask first: repeating tasks, Dashboard, moving unfinished tasks to the next day.
+### Phase 5 — Daily To-Do (about 6–7 h, plan revised 2026-12-12)
+- [x] Answered 2026-12-12: each task ends as Done, Postponed (to a chosen day) or Left out; unfinished tasks are reviewed the next morning (nothing moves by itself); repeating tasks daily / weekdays / weekly / monthly.
+- [ ] `todo_tasks` + `todo_task_events` (history: postponed from → to, reasons), `todo_repeats` (copies worked out when shown, saved when acted on).
+- [ ] Postpone choices: later today, tomorrow, day after, weekend, next Monday, pick a date, Someday; each shows that day's task count, amber over the daily limit; "Postponed 3×" badge with suggestions.
+- [ ] Morning review card ("Yesterday's leftovers"): Done / Move to today / Postpone / Left out, plus "Move all to today" and "Leave all out"; Overdue count until reviewed.
+- [ ] To-Do page tabs (Today, Upcoming, Someday, History, Repeating), quick add, day summary, Dashboard card, weekly look-back; tasks beside the My Day entry.
+- [ ] Ask first: daily limit (8?), High priority wanted, reminders later.
 
 ### Shop (after 3A, about 5 h)
 - [ ] Shop menu item: shops, lists with items, tick while buying, close the bill paid now or on the shop's tab.
