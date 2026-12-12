@@ -210,9 +210,11 @@ class AnalyticsController extends Controller
             ->get();
 
         // 3. Scooter Analytics
-        $fuelMonthExpression = DB::connection()->getDriverName() === 'pgsql'
-            ? "to_char(date, 'YYYY-MM')"
-            : 'DATE_FORMAT(date, "%Y-%m")';
+        $fuelMonthExpression = match (DB::connection()->getDriverName()) {
+            'pgsql' => "to_char(date, 'YYYY-MM')",
+            'sqlite' => "strftime('%Y-%m', date)",
+            default => 'DATE_FORMAT(date, "%Y-%m")',
+        };
         $scooterDistanceByDay = ScooterTrip::where('user_id', $user->id)
             ->whereBetween('date', [$startDate, $endDate])
             ->selectRaw('date, sum(distance_km) as total_km, count(*) as trips')

@@ -184,6 +184,15 @@ class MultipleVehiclesTest extends TestCase
         $this->assertSame($pep->id, $fill->vehicle_id);
     }
 
+    public function test_analytics_loads_with_petrol_fills_of_several_vehicles(): void
+    {
+        $user = $this->adminUser();
+        $this->fill($user, $this->vehicle($user, 'Scooty Pep+', 'scooty', true), 300);
+        $this->fill($user, $this->vehicle($user, 'Pulsar', 'bike'), 500);
+
+        $this->actingAs($user)->get(route('analytics.index'))->assertOk();
+    }
+
     // ---------- Data fix: the default vehicle becomes "Scooty Pep+" ----------
 
     public function test_migration_on_production_shaped_data_only_renames_tvs_pep_and_changes_no_totals(): void
