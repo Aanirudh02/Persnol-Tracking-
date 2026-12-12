@@ -13,3 +13,6 @@ The shared searchable list (resources/js/app.js) must always open BELOW its fiel
 
 ## Body must not be a scroll container (sticky breaks)
 .app-body uses overflow-x: clip and overflow-y: visible. overflow hidden/auto on <body> (CSS or the overflow-x-hidden class) turns it into a scroll container and position: sticky stops working everywhere (the form save bar fell under the phone bottom nav). The page scrolls on <html>. Also: custom CSS with display (e.g. .xf-substrip { display:flex }) beats Tailwind's layered .hidden, so add a .x.hidden { display:none } rule when toggling hidden.
+
+## Expense form spacing is the user's chosen option B; don't compress it
+The .xf form (expense, personal expense) was rejected as "too compact, ugly" at 12px section padding / 40px fields. The user picked "same rows, more space": sections 22px 26px (phone 20px 18px), labels 13px + 8px gap, inputs/chips/rows 46px, grid gaps 18px 20px, save bar 16px 26px. Keep the payment chips on one line on desktop (.xf-cp 1fr / 1.6fr) and the three phone save buttons on one line (flex: 1 1 auto, nowrap). Don't shrink spacing in future polish passes.
