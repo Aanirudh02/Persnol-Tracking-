@@ -295,6 +295,7 @@ class SettingController extends Controller
     {
         $model = match ($type) {
             'expense' => ExpenseCategory::findOrFail($id),
+            'personal' => PersonalExpenseCategory::findOrFail($id),
             'income' => IncomeCategory::findOrFail($id),
             default => abort(404),
         };
@@ -304,6 +305,11 @@ class SettingController extends Controller
         abort_unless($ownsCategory || $request->user()->isAdmin(), 403);
 
         $model->update(['is_archived' => ! $model->is_archived]);
+
+        // Archiving a main category archives its subcategories too.
+        if ($model->is_archived && $type !== 'income' && $model->parent_id === null) {
+            $model->children()->update(['is_archived' => true]);
+        }
 
         return back()->with('success', ($model->is_archived ? 'Archived' : 'Unarchived').': '.$model->name);
     }

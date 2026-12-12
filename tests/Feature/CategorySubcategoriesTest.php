@@ -324,7 +324,9 @@ class CategorySubcategoriesTest extends TestCase
             ->get(route('settings.index'))
             ->assertOk()
             ->assertSee('openMoveCategoryModal', false)
-            ->assertSee('Under Meals');
+            ->assertSee('data-drop-main="'.$food->id.'"', false)
+            ->assertSeeText('Meals')
+            ->assertSeeText('Chaat');
 
         $this->actingAs($user)
             ->get(route('bulk-entry.create'))

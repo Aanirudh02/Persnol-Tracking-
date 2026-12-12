@@ -16,6 +16,9 @@ use Illuminate\Validation\ValidationException;
 
 class CategoryController extends Controller
 {
+    /** A colour is always a #rrggbb hex value. */
+    private const COLOR_RULES = ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'];
+
     /**
      * Store a new expense category
      */
@@ -27,7 +30,9 @@ class CategoryController extends Controller
                 Rule::unique('expense_categories', 'name')
                     ->where(fn ($query) => $query->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', $request->user()->id))),
             ],
-            'color' => 'nullable|string|max:20',
+            'color' => self::COLOR_RULES,
+            'same_as_main' => ['nullable', 'boolean'],
+            'add_another' => ['nullable', 'boolean'],
             'icon' => 'nullable|string|max:20',
             'parent_id' => ['nullable', 'integer'],
         ]);
@@ -38,11 +43,11 @@ class CategoryController extends Controller
             'user_id' => $request->user()->id,
             'parent_id' => $parent?->id,
             'name' => $validated['name'],
-            'color' => $validated['color'] ?? '#6366f1',
+            'color' => $this->resolveColor($validated, $parent, '#6366f1'),
             'icon' => $validated['icon'] ?? '💸',
         ]);
 
-        return back()->with('success', $parent ? "Subcategory '{$parent->name} → {$validated['name']}' added!" : "Category '{$validated['name']}' added!");
+        return $this->backAfterStore($request, 'expense', $parent, $parent ? "Subcategory '{$parent->name} → {$validated['name']}' added!" : "Category '{$validated['name']}' added!");
     }
 
     public function updateExpense(Request $request, ExpenseCategory $category): RedirectResponse
@@ -56,13 +61,14 @@ class CategoryController extends Controller
                     ->ignore($category->id)
                     ->where(fn ($query) => $query->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', $request->user()->id))),
             ],
-            'color' => ['nullable', 'string', 'max:20'],
+            'color' => self::COLOR_RULES,
+            'same_as_main' => ['nullable', 'boolean'],
             'icon' => ['nullable', 'string', 'max:20'],
         ]);
 
         $category->update([
             'name' => $validated['name'],
-            'color' => $validated['color'] ?? $category->color,
+            'color' => $this->resolveColor($validated, $category->parent, $category->color ?? '#6366f1'),
             'icon' => $validated['icon'] ?? $category->icon,
         ]);
 
@@ -165,7 +171,9 @@ class CategoryController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:80',
-            'color' => 'nullable|string|max:20',
+            'color' => self::COLOR_RULES,
+            'same_as_main' => ['nullable', 'boolean'],
+            'add_another' => ['nullable', 'boolean'],
             'icon' => 'nullable|string|max:20',
             'parent_id' => ['nullable', 'integer'],
         ]);
@@ -176,11 +184,11 @@ class CategoryController extends Controller
             'user_id' => $request->user()->id,
             'parent_id' => $parent?->id,
             'name' => $validated['name'],
-            'color' => $validated['color'] ?? '#ec4899',
+            'color' => $this->resolveColor($validated, $parent, '#ec4899'),
             'icon' => $validated['icon'] ?? '🛍️',
         ]);
 
-        return back()->with('success', $parent ? "Personal subcategory '{$parent->name} → {$validated['name']}' added!" : "Personal expense category '{$validated['name']}' added!");
+        return $this->backAfterStore($request, 'personal', $parent, $parent ? "Personal subcategory '{$parent->name} → {$validated['name']}' added!" : "Personal expense category '{$validated['name']}' added!");
     }
 
     public function updatePersonal(Request $request, PersonalExpenseCategory $category)
@@ -191,13 +199,14 @@ class CategoryController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:80',
-            'color' => 'nullable|string|max:20',
+            'color' => self::COLOR_RULES,
+            'same_as_main' => ['nullable', 'boolean'],
             'icon' => 'nullable|string|max:20',
         ]);
 
         $category->update([
             'name' => $validated['name'],
-            'color' => $validated['color'] ?? $category->color,
+            'color' => $this->resolveColor($validated, $category->parent, $category->color ?? '#ec4899'),
             'icon' => $validated['icon'] ?? $category->icon,
         ]);
 
@@ -318,5 +327,33 @@ class CategoryController extends Controller
         }
 
         return $parent;
+    }
+
+    /**
+     * The colour to save: the main category's colour when "same as main" is chosen, else the chosen colour, else the fallback.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function resolveColor(array $validated, ExpenseCategory|PersonalExpenseCategory|null $parent, string $fallback): string
+    {
+        if (! empty($validated['same_as_main']) && $parent !== null) {
+            return $parent->color ?? $fallback;
+        }
+
+        return $validated['color'] ?? $fallback;
+    }
+
+    /**
+     * Back to Settings after adding a category. "Save & add another" asks the page to reopen the dialog on the same parent.
+     */
+    private function backAfterStore(Request $request, string $type, ExpenseCategory|PersonalExpenseCategory|null $parent, string $message): RedirectResponse
+    {
+        $response = back()->with('success', $message);
+
+        if ($request->boolean('add_another')) {
+            $response->with('category_add_another', ['type' => $type, 'parent_id' => $parent?->id]);
+        }
+
+        return $response;
     }
 }
