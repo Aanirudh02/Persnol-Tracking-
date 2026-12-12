@@ -2,7 +2,9 @@
 
 Status of the plan in [`personalfinanceplan.md`](personalfinanceplan.md). Update this file whenever a phase or fix is pushed.
 
-Last updated: 2026-12-12 (Phase 4 and 5 plans revised)
+Last updated: 2026-12-12 (Phases 3–5 suspended)
+
+> **⏸ SUSPENDED (2026-12-12):** 3A, 3B, Shop, 4 and 5 are on hold as over-engineering. Resume only when the owner says so. Reference: [`plan-flow.html`](plan-flow.html) (overall chart) and [`plan-demo.html`](plan-demo.html) (clickable demo).
 
 | Phase | What | Status | Commit |
 | --- | --- | --- | --- |
@@ -10,11 +12,11 @@ Last updated: 2026-12-12 (Phase 4 and 5 plans revised)
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense, odometer photos | ✅ Done | `930b697` |
 | 2.5a | Subcategories for normal and personal expenses; move a category under another | ✅ Done | `df08793` |
 | 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ✅ Done (not deployed) | `d7b1bbb` |
-| 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 | — |
-| 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A | — |
-| 4 | Notes in sections as tabs (My Day diary, Normal notes, your own); text in the database, JSON download | ⏸ Pending | — |
-| 5 | Daily To-Do: Done / Postponed / Left out, morning review, repeating tasks | ⏸ Later | — |
-| Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A | — |
+| 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ Suspended | — |
+| 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ Suspended | — |
+| 4 | Notes in sections as tabs (My Day diary, Normal notes, your own); text in the database, JSON download | ⏸ Suspended | — |
+| 5 | Daily To-Do: Done / Postponed / Left out, morning review, repeating tasks | ⏸ Suspended | — |
+| Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ Suspended | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
 | UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | ✅ Done, merged to main 2026-12-12 (not deployed): Parts 1–4, review fixes and polish | 5445a53…b68e522, 752f26b, e037735, 96117ca |

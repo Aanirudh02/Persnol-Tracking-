@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LifeTracker: Phases 3–5 flow</title>
+<style>
+  :root {
+    --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --card: #fff;
+    --brand: #334155; --opt: #7c3aed; --opt-bg: #f5f3ff; --ok: #059669; --warn: #b45309;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 18px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .switch { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .switch button { border: 0; background: #fff; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .switch button.on { background: var(--brand); color: #fff; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px; display: grid; gap: 22px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 18px; height: 12px; border-radius: 4px; border: 1.5px solid var(--line); background: #fff; display: inline-block; }
+  .sw.opt { border: 1.5px dashed var(--opt); background: var(--opt-bg); }
+  .sw.key { background: var(--brand); border-color: var(--brand); }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
+  section.card h2 { margin: 0 0 4px; font-size: 16px; }
+  section.card > p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #f1f5f9; color: var(--brand); margin-left: 6px; vertical-align: 2px; }
+
+  /* Flow: columns of nodes joined by arrows */
+  .flow { display: flex; align-items: center; gap: 0; overflow-x: auto; padding-bottom: 4px; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-width: 150px; flex: 1 1 0; }
+  .ar { flex: 0 0 34px; text-align: center; color: #94a3b8; font-size: 20px; }
+  .n { border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 9px 11px; font-size: 13px; transition: opacity .2s; }
+  .n b { display: block; font-size: 13px; }
+  .n small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+  .n.key { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .n.key small { color: #cbd5e1; }
+  .n.opt { border-style: dashed; border-color: var(--opt); background: var(--opt-bg); }
+  .n.opt::before { content: "setting"; float: right; font-size: 10px; font-weight: 700; color: var(--opt); text-transform: uppercase; letter-spacing: .04em; margin-left: 6px; }
+  .n.good { border-color: #a7f3d0; background: #ecfdf5; }
+  .n.no { border-color: #fde68a; background: #fffbeb; }
+  .sub { font-size: 12px; color: var(--muted); margin: 14px 0 8px; font-weight: 600; }
+  body.today .n.opt { opacity: .22; }
+  body.today .only-on { opacity: .22; }
+
+  /* Settings hub */
+  .hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .hub .n { display: grid; gap: 4px; }
+  .hub .off, .hub .on { font-size: 12px; }
+  .hub .off { color: var(--muted); }
+  .hub .on { color: var(--opt); font-weight: 600; }
+  body.today .hub .on { opacity: .25; }
+
+  /* Connection map */
+  .map { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; align-items: stretch; }
+  .map .n { min-height: 70px; }
+  .map .wide { grid-column: 1 / -1; text-align: center; }
+  .links { margin: 12px 0 0; padding-left: 18px; color: var(--ink); font-size: 13px; }
+  .links li { margin: 4px 0; }
+  .order { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .order .n { min-width: 120px; }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+
+  @media (max-width: 760px) {
+    main { padding: 14px; }
+    .flow { flex-direction: column; align-items: stretch; }
+    .ar { transform: rotate(90deg); flex-basis: 26px; }
+    .map { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>LifeTracker: how Phases 3–5 fit together</h1>
+    <p><b style="color:#b45309">SUSPENDED (12 Dec 2026): resumed only when the owner says so.</b> Simple flow chart · every new feature is a per-user setting, off by default</p>
+  </div>
+  <div class="switch" role="group" aria-label="View">
+    <button type="button" data-view="today">Everything off (today's app)</button>
+    <button type="button" data-view="all" class="on">Settings on</button>
+  </div>
+</header>
+
+<main>
+  <div class="legend">
+    <span><i class="sw key"></i> Main step</span>
+    <span><i class="sw"></i> Always there (as today)</span>
+    <span><i class="sw opt"></i> Only when its setting is on</span>
+    <span>Tip: click "Everything off" to see what stays exactly as today.</span>
+  </div>
+
+  <!-- Overall money chart -->
+  <section class="card">
+    <h2>Overall: where money comes from, where it sits, where it goes</h2>
+    <p>Income has many sources (Dad is only one). Moving money between your own places is a <b>self transfer</b>: never income, never expense.</p>
+    <div class="flow">
+      <div class="col">
+        <div class="n"><b>Dad / family</b><small>pocket money</small></div>
+        <div class="n"><b>Salary · Stipend</b></div>
+        <div class="n"><b>Freelance</b></div>
+        <div class="n"><b>Interest</b></div>
+        <div class="n"><b>Gift · Sold something</b></div>
+        <div class="n"><b>Refund · Cashback</b></div>
+        <div class="n"><b>Other</b><small>type your own</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n key"><b>Income</b><small>Source required (exists today)</small></div></div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n good"><b>Cash</b><small>money in hand</small></div>
+        <div class="n good"><b>UPI / Bank</b><small>UPI, debit card, net banking: the same bank account</small></div>
+        <div class="n no"><b>Credit card</b><small>what you OWE, not money you have</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n key"><b>Expense</b><small>category · subcategory</small></div></div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n"><b>Totals, statements, income tally</b></div>
+        <div class="n"><b>Money back</b><small>change, refund, paid back (Phase 2.5)</small></div>
+      </div>
+    </div>
+
+    <div class="sub">Self transfers: between your own places (the one small gap in today's app)</div>
+    <div class="flow">
+      <div class="col"><div class="n"><b>ATM withdrawal</b><small>Bank → Cash</small></div></div>
+      <div class="col"><div class="n"><b>Cash deposit</b><small>Cash → Bank</small></div></div>
+      <div class="col"><div class="n"><b>Pay credit card bill</b><small>Bank → Card: owed goes down</small></div></div>
+      <div class="col"><div class="n opt"><b>Bank → bank</b><small>only with several accounts</small></div></div>
+      <div class="ar">=</div>
+      <div class="col"><div class="n no"><b>Not income, not expense</b><small>Totals stay the same; only where the money sits changes</small></div></div>
+    </div>
+
+    <div class="sub">Debit vs credit card</div>
+    <div class="flow">
+      <div class="col"><div class="n"><b>Debit card ₹500</b></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n good"><b>Bank −500 now</b><small>like UPI</small></div></div>
+      <div class="ar"></div>
+      <div class="col"><div class="n"><b>Credit card ₹999</b></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n no"><b>Expense today, owed +999</b><small>Bill later = self transfer, not a 2nd expense</small></div></div>
+    </div>
+  </section>
+
+  <!-- 0. Connection map -->
+  <section class="card">
+    <h2>The big picture</h2>
+    <p>One Settings page switches each part on. Arrows show what each part needs or feeds.</p>
+    <div class="map">
+      <div class="n key wide"><b>Settings → Features</b><small>All off = the app works exactly as now</small></div>
+      <div class="n opt"><b>3A · Bank accounts</b><small>Indian Bank, credit card · UPI app name · "By account" register</small></div>
+      <div class="n opt"><b>3B · Family money</b><small>Simple (Cash/UPI per person) or Detailed (each person's banks and cards)</small></div>
+      <div class="n opt"><b>Shop</b><small>Lists → tick → bill now or on the shop's tab</small></div>
+      <div class="n opt"><b>4 · Note sections</b><small>Tabs: Normal notes + your own (Diary, About Family…)</small></div>
+      <div class="n opt"><b>5 · To-Do</b><small>Today, Upcoming, Someday, History, Repeating · priority</small></div>
+      <div class="n"><b>Normal expense & income</b><small>Cash · UPI · Card · Others (as today)</small></div>
+    </div>
+    <ul class="links">
+      <li><b>3A → 3B (Detailed):</b> a family member's banks and cards use the same accounts list.</li>
+      <li><b>3A → Shop:</b> "Paid now" picks an account; a shop's tab is a pay-later account. Without 3A, the tab is just an amount owed.</li>
+      <li><b>3B ↔ Normal income:</b> money that reaches <i>you</i> can be added to your main income ("+ Add to Main"), linked both ways.</li>
+      <li><b>5 → 4:</b> a task can carry a note, and "done" can add a line to a note section (e.g. Diary).</li>
+      <li><b>5 → Expenses:</b> a task like "Pay electricity bill" has a "Record expense" button that opens Add expense already filled in.</li>
+      <li><b>Independent:</b> 4 and 5 need nothing from 3, so they can be built earlier.</li>
+    </ul>
+  </section>
+
+  <!-- 1. Settings hub -->
+  <section class="card">
+    <h2>Settings → Features <span class="tag">per user</span></h2>
+    <p>Each setting only adds things. Turning one off hides its screens and keeps its data.</p>
+    <div class="hub">
+      <div class="n opt"><b>Bank accounts</b><span class="off">Off: Cash / UPI / Card / Others, like now</span><span class="on">On: named accounts (Indian Bank, credit card)</span></div>
+      <div class="n opt"><b>UPI app name</b><span class="off">Off: just "UPI"</span><span class="on">On: PhonePe / Google Pay / Paytm / Other</span></div>
+      <div class="n opt"><b>Family money</b><span class="off">Off: personal expenses as today</span><span class="on">On: Simple or Detailed</span></div>
+      <div class="n opt"><b>Money given to me → main income</b><span class="off">Only with Family money</span><span class="on">Ask each time (default) / Always / Never</span></div>
+      <div class="n opt"><b>Pocket money counts as</b><span class="off">Only with Family money</span><span class="on">Transfer (default) / giver's personal expense</span></div>
+      <div class="n opt"><b>Shop</b><span class="off">Off: no Shop menu</span><span class="on">On: shopping lists and bills</span></div>
+      <div class="n opt"><b>Note sections</b><span class="off">Off: one Notes list (Normal notes)</span><span class="on">On: sections as tabs</span></div>
+      <div class="n opt"><b>To-Do</b><span class="off">Off: no To-Do menu</span><span class="on">On: To-Do page and Dashboard card</span></div>
+      <div class="n opt"><b>To-Do ↔ Notes</b><span class="off">Off: separate</span><span class="on">On: attach a note · add a note when done</span></div>
+    </div>
+  </section>
+
+  <!-- 2. Expense flow (3A) -->
+  <section class="card">
+    <h2>Recording a normal expense <span class="tag">3A</span></h2>
+    <p>Your usual case: one bank account, Cash and UPI. With one bank, the account is picked for you and no extra field appears.</p>
+    <div class="flow">
+      <div class="col"><div class="n key"><b>Add expense</b><small>Amount, description, category</small></div></div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n"><b>Cash</b></div>
+        <div class="n"><b>UPI</b> <small>default</small></div>
+        <div class="n"><b>Card</b><small>Debit or Credit</small></div>
+        <div class="n"><b>Others</b><small>net banking, cheque, wallet</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n opt"><b>UPI app</b><small>PhonePe · Google Pay · Paytm · Other</small></div>
+        <div class="n opt"><b>Account</b><small>One bank: auto (Indian Bank). Two or more: chip, default per method</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n good"><b>Expense saved</b><small>Counts in totals and statements on its date</small></div></div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n"><b>Register: By payment method</b><small>Unchanged</small></div>
+        <div class="n opt"><b>Register: By account</b><small>Cash · Indian Bank in hand · card owed</small></div>
+      </div>
+    </div>
+
+    <div class="sub">Credit card (only with Bank accounts on)</div>
+    <div class="flow only-on">
+      <div class="col"><div class="n"><b>Buy ₹999 on credit card</b></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n good"><b>Expense ₹999</b><small>Counted on the purchase date</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n opt"><b>Card owed +₹999</b><small>Shown under "Owed", not money in hand</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n opt"><b>Pay card bill from Indian Bank</b><small>A transfer</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n no"><b>Not an expense again</b><small>Bank −999, owed 0, totals unchanged</small></div></div>
+    </div>
+  </section>
+
+  <!-- 3. Family money (3B) -->
+  <section class="card">
+    <h2>Family money and how it reaches your income <span class="tag">3B</span></h2>
+    <p>Family members come from Settings → Family Members. Simple level: Cash and UPI per person. Detailed: each person's own accounts.</p>
+    <div class="flow only-on">
+      <div class="col"><div class="n key"><b>Who</b><small>Me · Father · Mother · …</small></div></div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n opt"><b>Personal income</b><small>Father's salary ₹40,000</small></div>
+        <div class="n opt"><b>Personal expense</b><small>Paid by Father ₹1,800 electricity</small></div>
+        <div class="n opt"><b>Give money / pocket money</b><small>Father → Me ₹2,000 (a transfer)</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n opt"><b>Simple</b><small>Father Cash / Father UPI</small></div>
+        <div class="n opt"><b>Detailed</b><small>Father SBI · Indian Bank · HDFC card</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n opt"><b>Person's register</b><small>Opening + in − out = closing, per day</small></div>
+        <div class="n opt"><b>People Ledger</b><small>One card per person: in, given, spent, holds, owes</small></div>
+      </div>
+    </div>
+
+    <div class="sub">The link to your normal income and expenses (optional, never automatic unless you choose "Always")</div>
+    <div class="flow only-on">
+      <div class="col">
+        <div class="n opt"><b>Money reaches Me</b><small>Pocket money, or personal income for Me (freelance ₹5,000)</small></div>
+        <div class="n opt"><b>Me pays a family expense</b><small>Personal expense paid by Me</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n opt"><b>+ Add to Main</b><small>Ask each time · Always · Never</small></div></div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n good"><b>Normal income</b><small>"Pocket money / Family transfer" or the linked income</small></div>
+        <div class="n good"><b>Normal expense</b><small>Linked; edits stay in sync</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n"><b>Main register & income tally</b><small>Counted once. Father's salary never enters your main income.</small></div></div>
+    </div>
+    <p class="note">Unlinking keeps both entries. Deleting one deletes its linked partner after a warning. Main totals and family totals each count the money once.</p>
+  </section>
+
+  <!-- 4. Shop -->
+  <section class="card">
+    <h2>Shop: lists and bills <span class="tag">Shop</span></h2>
+    <p>Bought items become one grouped expense (normal by default, personal per list). Unbought items move to the next list.</p>
+    <div class="flow only-on">
+      <div class="col"><div class="n key"><b>Write list</b><small>Items, quantity, approx. price</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n opt"><b>Tick while buying</b><small>Actual price optional</small></div></div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n opt"><b>Paid now</b><small>Cash / UPI / account</small></div>
+        <div class="n opt"><b>On the shop's tab</b><small>Pay later</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n good"><b>One grouped expense</b><small>On the bill date</small></div>
+        <div class="n opt"><b>Shop owed ↑</b><small>Pay the tab later: marked paid, not spent twice</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n"><b>Unbought items</b><small>Carried to the next list</small></div></div>
+    </div>
+  </section>
+
+  <!-- 5. Notes -->
+  <section class="card">
+    <h2>Notes in sections <span class="tag">Phase 4</span></h2>
+    <p>Stored in the database: private, searchable, in your backups. Photos in Cloudinary, one folder per user.</p>
+    <div class="flow">
+      <div class="col">
+        <div class="n"><b>Note sections off</b><small>One list, like today ("Normal notes")</small></div>
+        <div class="n opt"><b>Note sections on</b><small>Tabs: Normal notes · Diary · Mistakes/Lessons · About Friends · About Family</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n key"><b>Add / edit note</b><small>Section, title, text, date, tags, pin, several photos</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n"><b>Search · sort · pin</b><small>Across all sections</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n"><b>Download notes (JSON)</b><small>A portable copy</small></div></div>
+    </div>
+  </section>
+
+  <!-- 6. To-Do -->
+  <section class="card">
+    <h2>To-Do <span class="tag">Phase 5</span></h2>
+    <p>Priority High / Normal / Low. Repeating: daily, weekdays, weekly, monthly. No morning review: a task left alone expires.</p>
+    <div class="flow only-on">
+      <div class="col"><div class="n key"><b>Add task</b><small>Date or Someday · priority · repeat · note</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n opt"><b>Today</b><small>Sorted by priority</small></div></div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n good"><b>✅ Done</b></div>
+        <div class="n opt"><b>⏭ Postponed</b><small>Tomorrow · Weekend · Next Monday · Date · Someday (shows each day's load)</small></div>
+        <div class="n opt"><b>✖ Left out</b><small>Optional reason</small></div>
+        <div class="n no"><b>⌛ Expired</b><small>Day passed with no action</small></div>
+      </div>
+      <div class="ar">→</div>
+      <div class="col">
+        <div class="n opt"><b>Line in a note section</b><small>"Groceries done, 12 Dec" → Diary (setting)</small></div>
+        <div class="n"><b>Record expense</b><small>Opens Add expense already filled in</small></div>
+        <div class="n"><b>History</b><small>Done · Left out · Expired, with "Do today"</small></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Build order -->
+  <section class="card">
+    <h2>Build order <span class="tag" style="background:#fffbeb;color:#b45309">SUSPENDED</span></h2>
+    <p>Each step is one commit with its own data-safety check (tests, additive migrations, totals unchanged).</p>
+    <div class="order">
+      <div class="n good"><b>Deploy 2.5</b><small>Backup first</small></div><span class="ar">→</span>
+      <div class="n"><b>3A</b><small>~8–10 h</small></div><span class="ar">→</span>
+      <div class="n"><b>3B</b><small>~6–8 h</small></div><span class="ar">→</span>
+      <div class="n"><b>Shop</b><small>~5 h</small></div><span class="ar">→</span>
+      <div class="n"><b>4 Notes</b><small>~3–4 h</small></div><span class="ar">→</span>
+      <div class="n"><b>5 To-Do</b><small>~6 h</small></div>
+    </div>
+    <p class="note">4 and 5 don't depend on 3, so they can move earlier for quick wins. To trim the scope, the safest cuts are: Detailed level (keep Simple), credit card EMI and fees, and the To-Do ↔ Notes link.</p>
+  </section>
+</main>
+
+<script>
+  document.querySelectorAll('[data-view]').forEach(button => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('[data-view]').forEach(other => other.classList.toggle('on', other === button));
+      document.body.classList.toggle('today', button.dataset.view === 'today');
+    });
+  });
+</script>
+</body>
+</html>

@@ -2,6 +2,8 @@
 
 Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06; Phases 4 and 5 revised 2026-12-12. Progress is tracked in [`progress.md`](progress.md). Built phase by phase: each phase is one commit pushed to `main`, and each phase ends with a data-safety check.
 
+> **⏸ SUSPENDED (2026-12-12):** Phases 3A, 3B, Shop, 4 and 5 are on hold as over-engineering for now. **Resume only when the owner says so.** The designs below are kept for reference. Overall chart: [`plan-flow.html`](plan-flow.html); clickable demo: [`plan-demo.html`](plan-demo.html). The one small piece worth considering on its own is **Self transfer** (ATM withdrawal, cash deposit, credit card bill payment: never income or expense).
+
 **Ground rule:** every change is additive. New columns are optional or have a default, and new screens are separate. Normal expenses, the Daily Cash Register (`DailyRegisterService`) and the income tally keep working exactly as before.
 
 **Data-safety check at the end of each phase:**
@@ -16,11 +18,11 @@ Plan agreed 2026-12-06; Phases 3 and 4 revised 2026-12-06; Phases 4 and 5 revise
 | 2 | Vehicle types and on/off, petrol/odometer tabs, fuel from expense | ✅ Done (`930b697`) |
 | 2.5a | Subcategories for normal and personal expenses; move a category under another | ✅ Done (`df08793`) |
 | 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ✅ Done (not deployed) |
-| 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ After 2.5 |
-| 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ After 3A |
-| 4 | Notes in sections shown as tabs (My Day diary, Normal notes, your own); text in the database, JSON download | ⏸ Later |
-| 5 | Daily To-Do: Done / Postponed / Left out, morning review, repeating tasks | ⏸ Later |
-| Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A |
+| 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ Suspended |
+| 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ Suspended |
+| 4 | Notes in sections shown as tabs (My Day diary, Normal notes, your own); text in the database, JSON download | ⏸ Suspended |
+| 5 | Daily To-Do: Done / Postponed / Left out, morning review, repeating tasks | ⏸ Suspended |
+| Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ Suspended |
 | — | Sort order for statements and lists | 💬 To discuss (see `progress.md`) |
 
 **After deploying Phases 1–2:**
