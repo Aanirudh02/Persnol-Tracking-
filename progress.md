@@ -17,7 +17,7 @@ Last updated: 2026-12-12 (UI redesign part 3)
 | Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
-| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 🚧 Branch `ui-redesign`: Part 1 (Settings), Part 2 (searchable dropdowns, compact Add/Edit expense and personal pop-up, personal payment lines) and Part 3 (Bulk add sheet) done; Part 4 Income close-out next | 5445a53…b68e522, 752f26b, Part 3 below |
+| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 🚧 Branch `ui-redesign`: Part 1 (Settings), Part 2 (searchable dropdowns, compact Add/Edit expense and personal pop-up, personal payment lines) and Part 3 (Bulk add sheet) done; Part 4 Income close-out next | 5445a53…b68e522, 752f26b, e037735 |
 
 ## Done
 
@@ -50,7 +50,7 @@ Last updated: 2026-12-12 (UI redesign part 3)
 
 ## Pending
 
-### UI redesign part 3 — Bulk add sheet (branch `ui-redesign`, not merged)
+### UI redesign part 3 — Bulk add sheet (`e037735`, branch `ui-redesign`, not merged)
 - [x] Answered 2026-12-12: personal rows start with "Add to main expenses" ticked (as before); an empty description still saves as the category name; the sheet always opens on All in one.
 - [x] Views Expense / Personal / Income / All in one only hide rows; Save all sends every row together. Type column (E / P / I keys) only in All in one; "new rows as" picker.
 - [x] Tally (income) column, default "Tally current expenses"; note under the sheet; footer "Tallied to current expenses". (A request with no tally choice still saves Standalone, as before.)
