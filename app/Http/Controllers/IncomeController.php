@@ -123,6 +123,10 @@ class IncomeController extends Controller
 
         AuditService::log('income', $income->id, 'created', null, $income->toArray(), 'Income created');
 
+        if ($request->boolean('add_another')) {
+            return redirect()->route('income.create')->with('success', 'Income recorded. Add the next one.');
+        }
+
         return redirect()->route('income.index')->with('success', 'Income recorded successfully!');
     }
 

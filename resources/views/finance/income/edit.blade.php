@@ -1,159 +1,9 @@
 <x-app-layout title="Edit Money Received">
-    <div class="max-w-xl mx-auto space-y-6">
+    <div class="mx-auto max-w-3xl space-y-3">
         <x-form-header :back="route('income.index')" back-label="Back to Income" title="Edit Money Received" subtitle="Update the amount, source and payment method." />
 
-        <div class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm">
-            @if ($errors->any())
-                <div class="mb-5 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-                    <ul class="list-disc pl-4 space-y-1">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
-            <form id="edit-income-form" action="{{ route('income.update', $income) }}" method="POST" class="space-y-4 text-xs">
-                @csrf
-                @method('PUT')
-
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Amount (₹) *</label>
-                    <input
-                        type="number"
-                        step="0.01"
-                        name="amount"
-                        required
-                        value="{{ old('amount', $income->amount) }}"
-                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-lg font-bold text-emerald-600 focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
-                    >
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Source *</label>
-                        <select
-                            name="source"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
-                        >
-                            @php $currentSource = old('source', $income->source); @endphp
-                            @if(filled($currentSource) && ! in_array($currentSource, $incomeSources, true))
-                                <option value="{{ $currentSource }}" selected>{{ $currentSource }}</option>
-                            @endif
-                            @foreach($incomeSources as $src)
-                                <option value="{{ $src }}" {{ old('source', $income->source) === $src ? 'selected' : '' }}>{{ $src }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Payment Method *</label>
-                        <select
-                            name="payment_method"
-                            data-current="{{ old('payment_method', $income->payment_method) }}"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
-                        >
-                            @foreach($paymentMethods as $pm)
-                                <option value="{{ $pm }}" {{ old('payment_method', $income->payment_method) === $pm ? 'selected' : '' }}>{{ $pm }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Date *</label>
-                        <input
-                            type="date"
-                            name="date"
-                            required
-                            value="{{ old('date', $income->date ? \Carbon\Carbon::parse($income->date)->format('Y-m-d') : '') }}"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
-                        >
-                    </div>
-                    <div>
-                        <label class="block font-semibold text-slate-700 mb-1">Time</label>
-                        <input
-                            type="time"
-                            name="time"
-                            value="{{ old('time', $income->time) }}"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
-                        >
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Category (Optional)</label>
-                    <select
-                        name="category_id"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
-                    >
-                        <option value="">-- Select Category --</option>
-                        @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}" {{ old('category_id', $income->category_id) == $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Description</label>
-                    <input
-                        type="text"
-                        name="description"
-                        value="{{ old('description', $income->description) }}"
-                        placeholder="Optional description"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
-                    >
-                </div>
-
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Notes</label>
-                    <textarea
-                        name="notes"
-                        rows="2"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
-                    >{{ old('notes', $income->notes) }}</textarea>
-                </div>
-
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1.5">Tally / Allocation Option *</label>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <label class="relative flex flex-col p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:border-emerald-500 transition has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50/40">
-                            <div class="flex items-center gap-2">
-                                <input type="radio" name="tally_mode" value="tally_current" {{ old('tally_mode', $income->tally_mode) === 'tally_current' ? 'checked' : '' }} class="text-emerald-600 focus:ring-emerald-500">
-                                <span class="font-bold text-slate-900 text-xs">Tally Current</span>
-                            </div>
-                            <span class="text-[10px] text-slate-500 mt-1">Offset against current expense</span>
-                        </label>
-                        <label class="relative flex flex-col p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:border-indigo-500 transition has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50/40">
-                            <div class="flex items-center gap-2">
-                                <input type="radio" name="tally_mode" value="tally_future" {{ old('tally_mode', $income->tally_mode) === 'tally_future' ? 'checked' : '' }} class="text-indigo-600 focus:ring-indigo-500">
-                                <span class="font-bold text-slate-900 text-xs">Tally for Future</span>
-                            </div>
-                            <span class="text-[10px] text-slate-500 mt-1">Carry forward / reserve for future</span>
-                        </label>
-                        <label class="relative flex flex-col p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:border-slate-400 transition has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50/30">
-                            <div class="flex items-center gap-2">
-                                <input type="radio" name="tally_mode" value="separate" {{ old('tally_mode', $income->tally_mode ?? 'separate') === 'separate' ? 'checked' : '' }} class="text-emerald-600 focus:ring-emerald-500">
-                                <span class="font-bold text-slate-900 text-xs">Standalone (no tally)</span>
-                            </div>
-                            <span class="text-[10px] text-slate-500 mt-1">Not used to pay for expenses. Does not change the cash register.</span>
-                        </label>
-                    </div>
-                </div>
-
-                <label class="flex items-start gap-2.5 rounded-xl border border-violet-200 bg-violet-50/60 p-3 cursor-pointer select-none dark:border-violet-900 dark:bg-violet-950/20">
-                    <input type="checkbox" name="keep_separate" value="1" @checked(old('keep_separate', $income->keep_separate)) class="mt-0.5 rounded border-slate-300 text-violet-600">
-                    <span>
-                        <span class="block text-xs font-bold text-slate-900 dark:text-white">Don't carry to next day (Daily Cash Register)</span>
-                        <span class="block text-[10px] text-slate-500">Counts on its own day only. From the next day the opening balance is lower by this amount.</span>
-                    </span>
-                </label>
-
-                <div class="pt-2 flex items-center justify-end gap-3">
-                    <a href="{{ route('income.index') }}" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition">Cancel</a>
-                    <button type="submit" class="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-semibold shadow-sm transition active:scale-95">Save Changes</button>
-                </div>
-            </form>
+        <div>
+            @include('finance.income._form', ['formId' => 'edit-income-form', 'action' => route('income.update', $income), 'income' => $income])
             <x-confirm-dialog />
             @php
                 $savedTallies = $income->tallies->map(fn ($tally): array => [
@@ -184,8 +34,8 @@
                     form.addEventListener('submit', async (event) => {
                         if (confirmed) return;
 
-                        const mode = form.querySelector('input[name="tally_mode"]:checked')?.value;
-                        const keepSeparate = form.querySelector('input[name="keep_separate"]').checked;
+                        const mode = form.querySelector('input[name="tally_mode"]').value;
+                        const keepSeparate = form.querySelector('input[name="keep_separate"]').value === '1';
                         const amount = parseFloat(form.querySelector('[name="amount"]').value) || 0;
                         const method = form.querySelector('[name="payment_method"]').value;
                         const date = form.querySelector('[name="date"]').value;

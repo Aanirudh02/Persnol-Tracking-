@@ -222,6 +222,7 @@ input[type="number"] {
 .xf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px; align-items: start; }
 .xf-top { display: grid; grid-template-columns: 200px auto minmax(0, 1fr); gap: 18px 20px; align-items: end; }
 .xf-cp { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+.xf-top2 { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px 20px; align-items: end; }
 .xf-dtm { display: grid; grid-template-columns: 180px 140px minmax(0, 1fr); gap: 18px 20px; align-items: end; }
 .xf-dtm .xf-row { margin-top: 0; }
 .xf-dtm .xf-row.open { grid-column: 1 / -1; }
@@ -238,6 +239,7 @@ input[type="number"] {
     .xf-top { grid-template-columns: minmax(0, 1fr) auto; }
     .xf-top .xf-f-wide { grid-column: 1 / -1; }
     .xf-cp { grid-template-columns: 1fr; }
+    .xf-top2 { grid-template-columns: 1fr; }
     .xf-dtm { grid-template-columns: 1fr 1fr; }
     .xf-dtm .xf-row { grid-column: 1 / -1; }
     .xf-sec { padding: 20px 18px; }

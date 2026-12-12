@@ -726,11 +726,12 @@ document.addEventListener('keydown', (event) => {
     action();
 }, true);
 
-// Alt shortcut badges stay hidden until Alt is held (fewer hints on screen). A bare Alt press is
+// Alt shortcut badges (expense and income forms) stay hidden until Alt is held (fewer hints on screen). A bare Alt press is
 // kept from the browser, so releasing it does not move focus to the browser menu.
-const showAltKeys = (on) => document.querySelectorAll('form[data-expense-form]').forEach((form) => form.classList.toggle('xf-alt-on', on));
+const ALT_FORMS = 'form[data-expense-form], form[data-income-form]';
+const showAltKeys = (on) => document.querySelectorAll(ALT_FORMS).forEach((form) => form.classList.toggle('xf-alt-on', on));
 ['keydown', 'keyup'].forEach((type) => document.addEventListener(type, (event) => {
-    if (event.key !== 'Alt' || !document.querySelector('form[data-expense-form]')) return;
+    if (event.key !== 'Alt' || !document.querySelector(ALT_FORMS)) return;
     event.preventDefault();
     showAltKeys(type === 'keydown');
 }));

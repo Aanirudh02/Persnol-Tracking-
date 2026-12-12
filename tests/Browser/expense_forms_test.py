@@ -317,6 +317,40 @@ class ExpenseFormsBrowserTest(unittest.TestCase):
         self.page.goto('/finance/bulk-entry')
         expect(self.page.locator('a[data-bk="cancel"]')).to_have_text('Cancel')
 
+    def test_income_enter_moves_on_and_never_saves(self) -> None:
+        page = self.page
+        page.goto('/finance/income/create')
+        expect(page.locator('[data-if="amount"]')).to_be_focused()
+        page.keyboard.type('750')
+        page.keyboard.press('Enter')
+        expect(page.locator('[data-if="description"]')).to_be_focused()
+        page.keyboard.type('Browser pocket money')
+        page.keyboard.press('Enter')
+        page.keyboard.press('Enter')
+        page.keyboard.press('Enter')
+        page.keyboard.press('Enter')
+        self.assertIn('/finance/income/create', page.url, 'Enter must never save the income')
+
+    def test_income_chips_rows_and_ctrl_enter_save(self) -> None:
+        page = self.page
+        page.goto('/finance/income/create')
+        page.keyboard.type('640')
+        page.locator('[data-if="pay-chips"]').focus()
+        page.keyboard.press('2')
+        second = page.locator('[data-if="pay-chips"] .xf-kc').nth(1)
+        expect(second).to_have_class(re.compile(r'\bon\b'))
+        expect(page.locator('[data-if="payment-method"]')).to_have_value(second.inner_text().split('\n')[-1].strip())
+        page.locator('[data-if="tally-chips"]').focus()
+        page.keyboard.press('2')
+        expect(page.locator('[data-if="tally-mode"]')).to_have_value('tally_future')
+        page.keyboard.press('Alt+k')
+        expect(page.locator('[data-row="keep"]')).to_have_class(OPEN_CLASS)
+        expect(page.locator('[data-if="keep-separate"]')).to_have_value('1')
+        page.locator('[data-if="description"]').fill('Browser income chips')
+        page.keyboard.press('Control+Enter')
+        page.wait_for_url('**/finance/income')
+        expect(page.get_by_text('Browser income chips').first).to_be_visible()
+
 
 if __name__ == '__main__':
     start_app()

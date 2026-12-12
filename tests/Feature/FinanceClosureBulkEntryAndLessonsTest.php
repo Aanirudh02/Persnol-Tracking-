@@ -443,7 +443,8 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
 
         $this->actingAs($user)->get(route('income.edit', $income))
             ->assertOk()
-            ->assertSee('Standalone (no tally)')
+            ->assertSee('Standalone')
+            ->assertSee('Does not change the cash register.')
             ->assertSee("Don't carry to next day", false)
             ->assertSee('Hostel fee', false)
             ->assertSee('talliedTotal\u0022:10000', false)

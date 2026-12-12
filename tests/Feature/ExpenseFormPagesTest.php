@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ExpenseCategory;
+use App\Models\Income;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\User;
@@ -111,5 +112,43 @@ class ExpenseFormPagesTest extends TestCase
 
         $this->actingAs($user)->get(route('bulk-entry.create'))->assertOk()->assertSee('data-bk="cancel"', false);
         $this->actingAs($user)->get(route('income.create'))->assertOk()->assertSee('href="'.route('income.index').'"', false)->assertSee('Cancel');
+    }
+
+    public function test_add_income_is_a_keyboard_form_and_save_and_add_another_comes_back(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('income.create'))->assertOk()
+            ->assertSee('data-income-form', false)
+            ->assertSee('data-if="save-another"', false)
+            ->assertSee('<kbd class="xf-alt">Alt+K</kbd>', false)
+            ->assertSee('name="tally_mode" value="separate"', false)
+            ->assertSee('name="keep_separate" value="0"', false);
+
+        $payload = ['amount' => 500, 'source' => 'Pocket Money', 'payment_method' => 'UPI', 'date' => now()->toDateString(), 'time' => '09:00', 'tally_mode' => 'tally_future', 'keep_separate' => '0'];
+        $this->actingAs($user)->post(route('income.store'), $payload + ['add_another' => '1'])
+            ->assertRedirect(route('income.create'));
+        $this->actingAs($user)->post(route('income.store'), ['date' => now()->subDay()->toDateString(), 'add_another' => '0'] + $payload)
+            ->assertRedirect(route('income.index'));
+
+        $this->assertSame(2, Income::where('user_id', $user->id)->where('tally_mode', 'tally_future')->where('keep_separate', false)->count());
+    }
+
+    public function test_edit_income_shows_saved_tally_option_carry_and_method(): void
+    {
+        $user = User::factory()->create();
+        $income = Income::create([
+            'user_id' => $user->id, 'amount' => 800, 'source' => 'Salary', 'date' => '2026-12-10',
+            'payment_method' => 'Old Wallet', 'tally_mode' => 'tally_current', 'keep_separate' => true, 'notes' => 'December',
+        ]);
+
+        $this->actingAs($user)->get(route('income.edit', $income))->assertOk()
+            ->assertSee('data-income-form', false)
+            ->assertSee('name="tally_mode" value="tally_current"', false)
+            ->assertSee('name="keep_separate" value="1"', false)
+            ->assertSee('name="payment_method" value="Old Wallet"', false)
+            ->assertSee('"Old Wallet"', false)
+            ->assertSee('Update income')
+            ->assertDontSee('data-if="save-another"', false);
     }
 }
