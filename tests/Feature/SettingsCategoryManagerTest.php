@@ -254,4 +254,27 @@ class SettingsCategoryManagerTest extends TestCase
         $this->assertSame('#a855f7', $shaded->fresh()->color);
         $this->assertSame('#f97316', $same->fresh()->color);
     }
+
+    public function test_a_subcategory_can_be_archived_alone_but_not_unarchived_under_an_archived_main(): void
+    {
+        $user = User::factory()->create();
+        $main = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Meals']);
+        $sub = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Thali', 'parent_id' => $main->id]);
+        $other = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Chai', 'parent_id' => $main->id]);
+
+        $this->actingAs($user)->post(route('categories.archive', ['type' => 'expense', 'id' => $sub->id]));
+        $this->assertTrue($sub->fresh()->is_archived);
+        $this->assertFalse($main->fresh()->is_archived);
+        $this->assertFalse($other->fresh()->is_archived);
+
+        $this->actingAs($user)->post(route('categories.archive', ['type' => 'expense', 'id' => $main->id]));
+        $this->assertTrue($other->fresh()->is_archived);
+
+        $this->actingAs($user)->post(route('categories.archive', ['type' => 'expense', 'id' => $sub->id]))->assertSessionHas('error');
+        $this->assertTrue($sub->fresh()->is_archived);
+
+        $this->actingAs($user)->post(route('categories.archive', ['type' => 'expense', 'id' => $main->id]));
+        $this->actingAs($user)->post(route('categories.archive', ['type' => 'expense', 'id' => $sub->id]));
+        $this->assertFalse($sub->fresh()->is_archived);
+    }
 }

@@ -304,6 +304,10 @@ class SettingController extends Controller
         $ownsCategory = $model->user_id !== null && (int) $model->user_id === (int) $request->user()->id;
         abort_unless($ownsCategory || $request->user()->isAdmin(), 403);
 
+        if ($model->is_archived && $type !== 'income' && $model->parent_id !== null && $model->parent?->is_archived) {
+            return back()->with('error', "Unarchive '{$model->parent->name}' first: a subcategory cannot be active under an archived category.");
+        }
+
         $model->update(['is_archived' => ! $model->is_archived]);
 
         // Archiving a main category archives its subcategories too.

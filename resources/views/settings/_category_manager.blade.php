@@ -116,7 +116,7 @@
                                     'id' => $root->id, 'type' => $kind, 'name' => $root->name, 'color' => $root->color ?? $info['dot'],
                                     'parent' => $root->parent_id, 'used' => $rootUsed, 'children' => (int) ($root->children_count ?? 0),
                                     'locked' => $rootProtected, 'canManage' => $canManageCategory($root, $kind), 'canMove' => $canMoveCategory($root),
-                                    'canArchive' => $canArchiveCategory($root) && ! $rootProtected, 'archived' => false, 'link' => $root->color_link,
+                                    'canArchive' => $canArchiveCategory($root) && ! $rootProtected, 'archived' => false, 'link' => $root->color_link, 'activeChildren' => $children->count(),
                                 ]) }}" @if($canMoveCategory($root)) draggable="true" @endif>
                                     <span class="hidden md:block w-4 text-center text-slate-300 select-none {{ $canMoveCategory($root) ? 'cursor-grab' : 'cursor-not-allowed' }}" title="{{ $canMoveCategory($root) ? 'Drag to move' : 'Cannot be moved' }}">{{ $canMoveCategory($root) ? '⋮⋮' : '🔒' }}</span>
                                     <button type="button" data-toggle-subs aria-label="Show subcategories of {{ $root->name }}" aria-expanded="false" class="w-6 h-6 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs cursor-pointer {{ $children->isEmpty() ? 'invisible' : '' }}"><span data-chevron>▸</span></button>
@@ -501,7 +501,7 @@
             menuItem(box, '↪ Move under…', { disabled: !cat.canMove, why: cat.locked ? 'protected' : 'not yours', onClick: () => openMoveCategoryModal(cat.type, cat.id, cat.name, cat.parent, cat.children) });
             if (isSub) { menuItem(box, '⬆ Make main category', { disabled: !cat.canMove, why: 'not yours', onClick: () => openMoveCategoryModal(cat.type, cat.id, cat.name, cat.parent, cat.children, '') }); }
             box.append(Object.assign(document.createElement('hr'), { className: 'my-1 border-slate-100' }));
-            menuItem(box, '🗄 Archive', { disabled: !cat.canArchive, why: cat.locked ? 'protected' : 'not yours', onClick: () => postForm(categoryUrl(cfg.urls.archive, cat.type, cat.id), 'POST') });
+            menuItem(box, '🗄 Archive', { disabled: !cat.canArchive, why: cat.locked ? 'protected' : 'not yours', onClick: () => { if (cat.activeChildren > 0 && !confirm('Archive "' + cat.name + '"? Its ' + cat.activeChildren + ' subcategor' + (cat.activeChildren === 1 ? 'y' : 'ies') + ' will be archived too, because a subcategory cannot stay active under an archived category. Expenses are not changed.')) { return; } postForm(categoryUrl(cfg.urls.archive, cat.type, cat.id), 'POST'); } });
             const deleteWhy = cat.used > 0 ? cat.used + ' expense' + (cat.used === 1 ? '' : 's') : (cat.children > 0 ? 'has subcategories' : '');
             menuItem(box, '🗑 Delete', { danger: true, disabled: deleteWhy !== '', why: deleteWhy, onClick: () => { if (confirm('Delete "' + cat.name + '"?')) { postForm(categoryUrl(cfg.urls.destroy[cat.type], cat.type, cat.id).replace('__ID__', cat.id), 'DELETE'); } } });
             placeFloating(box, anchor);
