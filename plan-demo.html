@@ -3,830 +3,547 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LifeTracker: Phases 3–5 demo (on hold)</title>
+<title>Demo · Main book & Family book - LifeTracker</title>
+<link rel="icon" href="public/favicon.svg">
 <style>
-  :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f8fafc; --brand:#334155; --soft:#f1f5f9; --ok:#059669; --okbg:#ecfdf5; --warn:#b45309; --warnbg:#fffbeb; --bad:#be123c; --badbg:#fff1f2; --opt:#7c3aed; --optbg:#f5f3ff; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
-  .top { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; padding:10px 18px; background:#fff; border-bottom:1px solid var(--line); }
-  .top h1 { font-size:16px; margin:0; }
-  .top .hold { font-size:11px; font-weight:700; color:var(--warn); background:var(--warnbg); border:1px solid #fde68a; padding:2px 8px; border-radius:999px; margin-left:8px; }
-  .wrap { display:grid; grid-template-columns:220px 1fr; min-height:calc(100vh - 54px); }
-  nav { background:#fff; border-right:1px solid var(--line); padding:12px; display:flex; flex-direction:column; gap:2px; }
-  nav button { text-align:left; border:0; background:none; padding:9px 12px; border-radius:10px; font:inherit; font-weight:600; color:var(--brand); cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
-  nav button:hover { background:var(--soft); }
-  nav button.on { background:var(--brand); color:#fff; }
-  nav button.off { color:#94a3b8; }
-  nav button small { font-size:10px; font-weight:700; text-transform:uppercase; }
-  nav .sep { font-size:10px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:.06em; padding:12px 12px 4px; }
-  main { padding:22px; max-width:1050px; width:100%; }
-  h2 { margin:0 0 4px; font-size:20px; }
-  .lead { color:var(--muted); margin:0 0 16px; font-size:13px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px 18px; margin-bottom:14px; }
-  .card h3 { margin:0 0 10px; font-size:15px; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
-  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
-  label.f { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:var(--muted); min-width:120px; flex:1; }
-  input, select { font:inherit; font-size:14px; padding:9px 10px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:var(--ink); min-height:40px; }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .chip { border:1px solid #cbd5e1; background:#fff; border-radius:999px; padding:7px 13px; font:inherit; font-size:13px; font-weight:600; color:var(--brand); cursor:pointer; }
-  .chip.on { background:var(--brand); border-color:var(--brand); color:#fff; }
-  .chip:disabled { opacity:.4; cursor:not-allowed; }
-  .btn { border:0; border-radius:10px; padding:9px 15px; font:inherit; font-weight:700; cursor:pointer; background:var(--brand); color:#fff; }
-  .btn.ghost { background:#fff; color:var(--brand); border:1px solid #cbd5e1; }
-  .btn.sm { padding:5px 10px; font-size:12px; }
-  .btn.ok { background:var(--ok); } .btn.bad { background:#fff; color:var(--bad); border:1px solid #fecdd3; }
-  .muted { color:var(--muted); font-size:12.5px; }
-  .hint { font-size:12.5px; padding:8px 11px; border-radius:10px; background:var(--soft); color:var(--brand); margin-top:8px; }
-  .hint.ok { background:var(--okbg); color:#065f46; } .hint.warn { background:var(--warnbg); color:#92400e; } .hint.opt { background:var(--optbg); color:#5b21b6; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
-  td.r, th.r { text-align:right; }
-  .pill { display:inline-block; font-size:11px; font-weight:700; padding:1px 8px; border-radius:999px; background:var(--soft); color:var(--brand); }
-  .pill.ok { background:var(--okbg); color:#065f46; } .pill.warn { background:var(--warnbg); color:#92400e; } .pill.bad { background:var(--badbg); color:var(--bad); } .pill.opt { background:var(--optbg); color:#5b21b6; }
-  .flash { position:fixed; right:18px; bottom:18px; background:var(--ink); color:#fff; padding:10px 14px; border-radius:12px; font-size:13px; max-width:380px; z-index:20; box-shadow:0 8px 24px rgba(0,0,0,.18); }
-  .stat { background:var(--soft); border-radius:12px; padding:10px 12px; }
-  .stat b { display:block; font-size:18px; }
-  .stat span { font-size:12px; color:var(--muted); }
-  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
-  .task { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--line); }
-  .task .grow { flex:1; min-width:0; }
-  .task.done b { text-decoration:line-through; color:var(--muted); }
-  .badge { font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:6px; text-transform:uppercase; }
-  .badge.High { background:var(--badbg); color:var(--bad); } .badge.Normal { background:var(--soft); color:var(--brand); } .badge.Low { background:#f0f9ff; color:#0369a1; }
-  .acts { display:flex; flex-wrap:wrap; gap:5px; justify-content:flex-end; }
-  .panel { background:var(--soft); border-radius:12px; padding:10px 12px; margin:6px 0 10px; }
-  .note { border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; }
-  .note .t { font-weight:700; }
-  .notes { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
-  .toggle { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
-  .toggle:last-child { border-bottom:0; }
-  .toggle b { display:block; }
-  .person { border:1px solid var(--line); border-radius:14px; padding:12px; background:#fff; }
-  .person h4 { margin:0 0 6px; }
-  .line { display:flex; justify-content:space-between; font-size:13px; padding:2px 0; }
-  .line.owe { color:var(--bad); }
-  @media (max-width: 820px) {
-    .wrap { grid-template-columns:1fr; }
-    nav { flex-direction:row; overflow-x:auto; border-right:0; border-bottom:1px solid var(--line); }
-    nav .sep { display:none; }
-    nav button { white-space:nowrap; }
-    .grid2, .grid3 { grid-template-columns:1fr; }
-    main { padding:14px; }
+  :root { --canvas:#f7f7f8; --ink:#0f172a; --ink2:#334155; --muted:#64748b; --faint:#94a3b8; --line:#e2e8f0; --soft:#f1f5f9; --acc:#0f172a; --ring:rgba(15,23,42,.14); }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif; color:var(--ink); background:var(--canvas); }
+  button, input, select { font:inherit; }
+  /* ---------- app shell (same as the real layout) ---------- */
+  aside { position:fixed; inset:0 auto 0 0; width:256px; background:#fff; border-right:1px solid var(--line); display:flex; flex-direction:column; z-index:20; }
+  .logo { height:64px; display:flex; align-items:center; gap:12px; padding:0 24px; border-bottom:1px solid var(--line); }
+  .logo i { width:40px; height:40px; border-radius:12px; background:#0f172a; color:#fff; display:grid; place-items:center; font-style:normal; font-weight:700; }
+  .logo b { display:block; font-size:16px; letter-spacing:-.01em; }
+  .logo small { display:block; font-size:11px; font-weight:600; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
+  .snav { flex:1; overflow-y:auto; padding:16px; }
+  .grp { margin-top:14px; }
+  .grp-h { display:flex; align-items:center; gap:8px; padding:6px 12px; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); }
+  .grp-h .tagnew { font-size:9.5px; padding:1px 6px; border-radius:999px; background:#ede9fe; color:#6d28d9; letter-spacing:.04em; }
+  .nl { width:100%; display:flex; align-items:center; gap:10px; border:0; background:none; text-align:left; padding:9px 14px; border-radius:12px; color:#475569; font-weight:500; cursor:pointer; margin-top:2px; }
+  .nl:hover { background:#f8fafc; color:var(--ink); }
+  .nl.on { background:#0f172a; color:#fff; font-weight:600; }
+  .nl .ic { width:18px; text-align:center; opacity:.8; }
+  .sfoot { border-top:1px solid var(--line); padding:14px 16px; }
+  .sw { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12.5px; font-weight:600; color:var(--ink2); }
+  .sw small { display:block; font-weight:500; color:var(--muted); font-size:11px; }
+  .tog { width:42px; height:24px; border-radius:999px; border:0; background:#cbd5e1; position:relative; cursor:pointer; flex:none; }
+  .tog::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+  .tog.on { background:#0f172a; } .tog.on::after { left:21px; }
+  .topbar { position:sticky; top:0; z-index:10; height:64px; margin-left:256px; background:rgba(255,255,255,.92); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; padding:0 28px; gap:12px; }
+  .search { flex:0 1 380px; border:1px solid var(--line); border-radius:12px; padding:9px 14px; color:var(--faint); background:#fff; font-size:13.5px; }
+  .demo-pill { font-size:11px; font-weight:800; color:#92400e; background:#fffbeb; border:1px solid #fde68a; padding:4px 10px; border-radius:999px; white-space:nowrap; }
+  .me { display:flex; align-items:center; gap:10px; font-size:13px; }
+  .me i { width:36px; height:36px; border-radius:50%; background:#e2e8f0; display:grid; place-items:center; font-style:normal; font-weight:700; color:#334155; }
+  .me b { display:block; } .me small { color:var(--muted); }
+  main { margin-left:256px; padding:28px 32px 60px; max-width:1240px; }
+  /* ---------- page parts ---------- */
+  .book { display:inline-flex; align-items:center; gap:6px; font-size:10.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:3px 10px; border-radius:999px; margin-bottom:6px; }
+  .book.main { background:#f1f5f9; color:#334155; }
+  .book.fam { background:#f5f3ff; color:#6d28d9; }
+  .ph { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:14px; margin:14px 0 16px; }
+  .ph h1 { margin:0; font-size:24px; font-weight:800; letter-spacing:-.02em; }
+  .ph p { margin:2px 0 0; color:var(--muted); font-size:12.5px; max-width:720px; }
+  .btn { border:0; border-radius:12px; background:#0f172a; color:#fff; font-weight:600; font-size:12.5px; padding:9px 16px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .btn:hover { background:#1e293b; }
+  .btn.ghost { background:#fff; color:var(--ink2); border:1px solid var(--line); }
+  .btn.sm { padding:5px 10px; font-size:12px; border-radius:10px; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; }
+  .tab { flex:none; border:1px solid var(--line); background:#fff; color:#475569; border-radius:12px; padding:8px 14px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
+  .tab.on { color:#fff; border-color:transparent; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .sep-note { font-size:12px; color:var(--muted); background:#fff; border:1px dashed #cbd5e1; border-radius:12px; padding:8px 12px; margin:12px 0 0; }
+  .sep-note b { color:var(--ink2); }
+  .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:16px; }
+  .mc { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+  .mc .l { font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); }
+  .mc .v { font-size:24px; font-weight:900; letter-spacing:-.02em; margin-top:6px; }
+  .mc .s { font-size:11.5px; color:var(--muted); margin-top:2px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:16px; overflow:hidden; box-shadow:0 1px 2px rgba(15,23,42,.04); margin-bottom:16px; }
+  .panel-h { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid #f1f5f9; font-weight:800; }
+  .panel-h span { font-weight:500; font-size:12px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); background:#f8fafc; padding:10px 16px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:11px 16px; border-bottom:1px solid #f1f5f9; font-size:13px; vertical-align:middle; }
+  tr:last-child td { border-bottom:0; }
+  tr:hover td { background:#fcfcfd; }
+  .r { text-align:right; } .nw { white-space:nowrap; }
+  .amt { font-weight:800; white-space:nowrap; }
+  .in { color:#059669; } .out { color:#e11d48; } .owe { color:#b45309; }
+  .sub { display:block; font-size:11.5px; color:var(--muted); }
+  .pill { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--soft); color:#334155; white-space:nowrap; }
+  .p-link { background:#f5f3ff; color:#6d28d9; } .p-ok { background:#ecfdf5; color:#047857; } .p-warn { background:#fffbeb; color:#b45309; } .p-red { background:#fff1f2; color:#be123c; } .p-blue { background:#eff6ff; color:#1d4ed8; }
+  .chip-row { display:flex; flex-wrap:wrap; gap:6px; }
+  /* dark register card, like the dashboard */
+  .reg { background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%); color:#fff; border-radius:24px; padding:22px 24px; margin-bottom:16px; }
+  .reg-h { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .reg-h b { font-size:15px; letter-spacing:.04em; text-transform:uppercase; }
+  .reg-h small { display:block; color:#94a3b8; font-size:12px; }
+  .today { font-size:10px; font-weight:800; background:#10b981; color:#fff; padding:2px 8px; border-radius:999px; margin-left:6px; vertical-align:2px; }
+  .reg-sum { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:16px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:14px; }
+  .reg-sum .k { font-size:10.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#94a3b8; }
+  .reg-sum .v { font-size:22px; font-weight:900; margin-top:4px; }
+  .reg-sum .close { background:linear-gradient(135deg,#1e3a8a,#312e81); border-radius:12px; padding:10px 12px; margin:-4px; }
+  .pots { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; margin-top:14px; }
+  .pot { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:12px 14px; }
+  .pot b { font-size:14px; } .pot .row2 { display:flex; justify-content:space-between; margin-top:8px; font-size:11px; color:#94a3b8; }
+  .pot .row2 strong { display:block; font-size:16px; color:#fff; }
+  .pot.card strong { color:#fbbf24; }
+  /* add form, same look as the .xf forms */
+  .xf { background:#fff; border:1px solid var(--line); border-radius:18px; box-shadow:0 1px 2px rgba(15,23,42,.04); margin-bottom:16px; }
+  .xf-sec { padding:20px 24px; border-top:1px solid #eef2f6; }
+  .xf-sec:first-child { border-top:0; }
+  .xf-title { font-weight:800; font-size:15px; display:flex; justify-content:space-between; align-items:center; }
+  .xf-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px 18px; align-items:end; }
+  .xf-l { font-size:13px; font-weight:700; color:#334155; margin-bottom:8px; display:block; }
+  .xf-inp { width:100%; border:1px solid #cbd5e1; background:#f8fafc; border-radius:10px; padding:10px 12px; min-height:46px; outline:none; }
+  .xf-inp:focus { border-color:var(--acc); background:#fff; box-shadow:0 0 0 3px var(--ring); }
+  .xf-money { position:relative; }
+  .xf-money::before { content:"₹"; position:absolute; left:11px; top:50%; transform:translateY(-50%); font-weight:700; color:var(--faint); }
+  .xf-money .xf-inp { padding-left:26px; font-size:17px; font-weight:800; }
+  .kc { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px; font-size:13px; font-weight:600; color:#334155; cursor:pointer; }
+  .kc.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .xf-hint { font-size:12px; color:var(--muted); margin-top:8px; }
+  .xf-check { display:flex; align-items:center; gap:10px; border:1px solid #ddd6fe; background:#f5f3ff; color:#5b21b6; border-radius:12px; padding:10px 14px; font-weight:600; font-size:13px; cursor:pointer; }
+  .xf-check input { width:16px; height:16px; }
+  .xf-save { display:flex; justify-content:flex-end; gap:10px; padding:14px 24px; border-top:1px solid #eef2f6; background:#fafbfc; border-radius:0 0 18px 18px; }
+  /* overview */
+  .books { display:grid; grid-template-columns:1fr 70px 1fr; gap:0; align-items:stretch; }
+  .bk { background:#fff; border:1px solid var(--line); border-radius:18px; padding:18px; }
+  .bk.fam { border-color:#ddd6fe; background:#fdfcff; }
+  .bk h3 { margin:0 0 2px; font-size:16px; }
+  .bk p { margin:0 0 12px; color:var(--muted); font-size:12.5px; }
+  .bk .pg { display:flex; justify-content:space-between; gap:10px; align-items:center; border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px 12px; margin-top:8px; cursor:pointer; text-align:left; width:100%; }
+  .bk .pg:hover { border-color:#94a3b8; }
+  .bk .pg b { font-size:13.5px; } .bk .pg small { display:block; color:var(--muted); font-size:11.5px; }
+  .bridge { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:#7c3aed; font-weight:800; font-size:11px; text-align:center; }
+  .bridge .arr { font-size:22px; }
+  .story { display:grid; gap:8px; }
+  .st { display:grid; grid-template-columns:80px 1fr auto; gap:12px; align-items:center; padding:10px 14px; border:1px solid var(--line); border-radius:12px; background:#fff; }
+  .st .who { font-weight:700; }
+  .person-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .pc { background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .pc h4 { margin:0 0 8px; display:flex; justify-content:space-between; align-items:center; }
+  .ln { display:flex; justify-content:space-between; font-size:12.5px; padding:3px 0; color:#475569; }
+  .ln b { color:var(--ink); }
+  .flash { position:fixed; right:20px; bottom:20px; z-index:50; background:#0f172a; color:#fff; padding:11px 16px; border-radius:12px; font-size:13px; max-width:420px; box-shadow:0 10px 30px rgba(0,0,0,.2); }
+  .off-card { background:#fff; border:1px dashed #cbd5e1; border-radius:18px; padding:28px; text-align:center; color:var(--muted); }
+  @media (max-width: 980px) {
+    aside { position:static; width:auto; } .topbar, main { margin-left:0; }
+    .snav { display:flex; gap:4px; overflow-x:auto; padding:10px; } .grp { margin:0; display:flex; gap:4px; } .grp-h { display:none; } .nl { white-space:nowrap; width:auto; }
+    .cards, .person-cards, .reg-sum { grid-template-columns:1fr 1fr; } .xf-grid { grid-template-columns:1fr 1fr; } .books { grid-template-columns:1fr; } .bridge { padding:10px; flex-direction:row; }
+    main { padding:18px; } .search { display:none; }
   }
 </style>
 </head>
 <body>
-<div class="top">
-  <div><h1 style="display:inline">LifeTracker · Phases 3–5 demo</h1><span class="hold">ON HOLD · reference only</span>
-    <div class="muted">Sample data, nothing is saved. Turn parts on in <b>Features</b>.</div></div>
-  <div class="row" style="align-items:center">
-    <span class="muted" id="today"></span>
-    <button class="btn ghost sm" data-act="nextDay">Next day ▶</button>
-    <button class="btn ghost sm" data-act="reset">Reset demo</button>
+<aside>
+  <div class="logo"><i>LT</i><span><b>LifeTracker</b><small>Personal OS</small></span></div>
+  <div class="snav" id="nav"></div>
+  <div class="sfoot">
+    <div class="sw"><span>Family book<small>Per-user setting · off by default</small></span><button class="tog" id="famToggle" data-act="toggleFamily" aria-label="Family book on or off"></button></div>
   </div>
+</aside>
+<div class="topbar">
+  <div class="search">Search expenses, friends, notes, trips…</div>
+  <span class="demo-pill">DEMO · on hold · sample data · nothing is saved</span>
+  <div class="me"><i>A</i><span><b>Aanirudh</b><small>Admin</small></span></div>
 </div>
-<div class="wrap"><nav id="nav"></nav><main id="page"></main></div>
+<main id="page"></main>
 <div class="flash" id="flash" hidden></div>
 
 <script>
-/* ---------- helpers ---------- */
-const pad = n => String(n).padStart(2, '0');
-const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
-const nice = s => s ? parse(s).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Someday';
-const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const rs = n => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-let seq = 100; const nid = () => ++seq;
-
+/* ===== data helpers ===== */
+const DAYS = ['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'];
+const FAMILY = ['Father', 'Mother', 'Abba'];
+const PEOPLE = ['Me', ...FAMILY];
+const POTS = { Me: ['Cash', 'UPI'], Father: ['Cash', 'SBI (UPI)', 'HDFC credit card'], Mother: ['Cash', 'UPI'], Abba: ['Cash', 'Bank (pension)'] };
+const OPEN = { Father: { Cash: 3000, 'SBI (UPI)': 38000, 'HDFC credit card': 0 }, Mother: { Cash: 1500, UPI: 1500 }, Abba: { Cash: 2000, 'Bank (pension)': 15000 } };
+const MAIN_OPEN = { Cash: 1800, UPI: 4200 };
 const INCOME_SOURCES = ['Dad / family (pocket money)', 'Salary', 'Stipend', 'Freelance', 'Interest', 'Gift', 'Refund / cashback', 'Sold something', 'Other'];
-const PERSONAL_SOURCES = ['Salary', 'Pension', 'Rent received', 'Interest', 'Gift', 'Other'];
-const EXP_CATS = ['Food', 'Groceries', 'Petrol', 'College', 'Bills', 'Medical', 'Shopping', 'Bank charges', 'Other'];
-const PEOPLE = ['Me', 'Father', 'Mother'];
-const FAM = {
-  simple: { Me: ['Cash', 'UPI'], Father: ['Cash', 'UPI'], Mother: ['Cash', 'UPI'] },
-  detailed: { Me: ['Cash', 'Indian Bank'], Father: ['Cash', 'Indian Bank', 'SBI', 'HDFC credit card'], Mother: ['Cash'] },
-};
-const FAM_OPEN = {
-  simple: { Me: { Cash: 500, UPI: 3000 }, Father: { Cash: 4000, UPI: 42000 }, Mother: { Cash: 2500, UPI: 0 } },
-  detailed: { Me: { Cash: 500, 'Indian Bank': 3000 }, Father: { Cash: 4000, 'Indian Bank': 12000, SBI: 30000, 'HDFC credit card': 0 }, Mother: { Cash: 2500 } },
-};
-const PR = { High: 0, Normal: 1, Low: 2 };
-const DAILY_LIMIT = 8;
+const EXP_CATS = ['Food', 'College', 'Petrol', 'Bills', 'Medical', 'Shopping', 'Family', 'Other'];
+const P_CATS = ['Bills', 'Groceries', 'Medical', 'Petrol', 'Household', 'Education', 'Temple / donation', 'Other'];
+const P_SOURCES = ['Salary', 'Pension', 'Rent received', 'Tailoring / side income', 'Interest', 'Gift', 'Other'];
+const KINDS = { household: ['Household / gift', 'p-blue'], pocket: ['Pocket money', 'p-ok'], loan: ['To be returned', 'p-warn'], return: ['Giving back', 'p-ok'], own: ['Own move', ''] };
+const NAME = p => p === 'Abba' ? 'Abba (Grandpa)' : p;
+const isCard = pot => /credit card/i.test(pot);
+const pad = n => String(n).padStart(2, '0');
+const nice = d => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }); };
+const rs = n => (n < 0 ? '-₹' : '₹') + Math.abs(Number(n || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rs0 = n => (n < 0 ? '-₹' : '₹') + Math.abs(Number(n || 0)).toLocaleString('en-IN');
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const methodOf = pot => pot === 'Cash' ? 'Cash' : 'UPI';
+let seq = 500; const nid = () => ++seq;
 
 function fresh() {
-  const day = '2026-12-12';
   return {
-    day, page: 'overview',
-    set: { accounts: false, upiApp: false, family: 'off', giveToMain: 'ask', pocketAs: 'transfer', shop: false, notes: false, todo: false, todoNotes: false, doneSection: 'Diary' },
-    accounts: [
-      { id: 'cash', name: 'Cash', kind: 'cash', open: 1500 },
-      { id: 'ib', name: 'Indian Bank', kind: 'bank', open: 8000 },
-      { id: 'cc', name: 'HDFC credit card', kind: 'credit', open: 0, limit: 50000, due: '5 Jan' },
+    page: 'overview', family: true, add: null, person: 'Father',
+    incomes: [
+      { id: 1, date: '2026-12-08', source: 'Freelance', method: 'UPI', amount: 1500, note: 'Logo design' },
+      { id: 2, date: '2026-12-10', source: 'Dad / family (pocket money)', method: 'UPI', amount: 2000, note: 'From Father', link: 't3' },
+      { id: 3, date: '2026-12-11', source: 'Interest', method: 'UPI', amount: 42, note: 'Savings interest' },
+      { id: 4, date: '2026-12-12', source: 'Refund / cashback', method: 'UPI', amount: 120, note: 'Amazon return' },
     ],
     expenses: [
-      { id: 1, date: day, desc: 'Lunch', cat: 'Food', amount: 120, method: 'UPI', app: 'Google Pay' },
-      { id: 2, date: day, desc: 'Bus pass', cat: 'College', amount: 300, method: 'Cash' },
-      { id: 3, date: day, desc: 'Headphones', cat: 'Shopping', amount: 999, method: 'Card', card: 'Credit' },
+      { id: 11, date: '2026-12-08', desc: 'Lunch', cat: 'Food', method: 'UPI', amount: 120 },
+      { id: 12, date: '2026-12-08', desc: 'Bus pass', cat: 'College', method: 'Cash', amount: 300 },
+      { id: 13, date: '2026-12-09', desc: 'Petrol', cat: 'Petrol', method: 'Cash', amount: 200 },
+      { id: 14, date: '2026-12-10', desc: 'Notes and pen', cat: 'College', method: 'Cash', amount: 280 },
+      { id: 15, date: '2026-12-11', desc: 'Mobile recharge', cat: 'Bills', method: 'UPI', amount: 299 },
+      { id: 16, date: '2026-12-11', desc: "Abba's medicines", cat: 'Medical', method: 'Cash', amount: 650, link: 'pe4' },
+      { id: 17, date: '2026-12-12', desc: 'Tea and snacks', cat: 'Food', method: 'Cash', amount: 60 },
     ],
-    incomes: [
-      { id: 4, date: day, source: 'Dad / family (pocket money)', amount: 2000, method: 'UPI' },
-      { id: 5, date: day, source: 'Freelance', amount: 1500, method: 'UPI' },
-      { id: 6, date: day, source: 'Interest', amount: 42, method: 'UPI' },
+    pExpenses: [
+      { id: 'pe1', date: '2026-12-08', desc: 'Electricity bill', cat: 'Bills', paidBy: 'Father', pot: 'SBI (UPI)', forWhom: 'Family', amount: 1800 },
+      { id: 'pe2', date: '2026-12-09', desc: 'Vegetables', cat: 'Groceries', paidBy: 'Mother', pot: 'Cash', forWhom: 'Family', amount: 240 },
+      { id: 'pe3', date: '2026-12-09', desc: 'Car petrol', cat: 'Petrol', paidBy: 'Father', pot: 'HDFC credit card', forWhom: 'Family', amount: 1500 },
+      { id: 'pe6', date: '2026-12-10', desc: 'Temple donation', cat: 'Temple / donation', paidBy: 'Abba', pot: 'Cash', forWhom: 'Abba', amount: 101 },
+      { id: 'pe4', date: '2026-12-11', desc: "Abba's medicines", cat: 'Medical', paidBy: 'Me', pot: 'Cash', forWhom: 'Abba', amount: 650, link: 16 },
+      { id: 'pe5', date: '2026-12-12', desc: 'Milk for the month', cat: 'Groceries', paidBy: 'Mother', pot: 'UPI', forWhom: 'Family', amount: 1080 },
     ],
-    transfers: [{ id: 7, date: day, kind: 'ATM withdrawal', from: 'bank', to: 'cash', amount: 500 }],
-    fam: [], log: [],
-    shops: [{ name: 'Ravi Kirana', owed: 0 }, { name: 'Aavin milk', owed: 0 }],
-    list: { shop: 'Ravi Kirana', kind: 'Normal', items: [
-      { n: 'Rice 5 kg', q: 1, a: 320, t: false, act: '' }, { n: 'Toor dal 1 kg', q: 1, a: 160, t: false, act: '' },
-      { n: 'Oil 1 L', q: 2, a: 150, t: false, act: '' }, { n: 'Soap', q: 3, a: 40, t: false, act: '' } ] },
-    bills: [],
-    sections: ['Normal notes', 'Diary', 'Mistakes/Lessons', 'About Friends', 'About Family'],
-    notes: [
-      { id: 11, section: 'Normal notes', title: 'Wi-Fi password', text: 'Router at home: check the sticker', pinned: true, date: '2026-12-01' },
-      { id: 12, section: 'Diary', title: '11 Dec', text: 'Finished the vehicle pages. Long day.', pinned: false, date: '2026-12-11' },
-      { id: 13, section: 'Mistakes/Lessons', title: 'Check bill before paying', text: 'Kirana added ₹40 twice.', pinned: false, date: '2026-12-08' },
-      { id: 14, section: 'About Family', title: "Mom's medicines", text: 'Refill on the 20th every month.', pinned: false, date: '2026-12-05' },
+    pIncomes: [
+      { id: 'pi1', date: '2026-12-08', who: 'Father', source: 'Salary', pot: 'SBI (UPI)', amount: 42000 },
+      { id: 'pi2', date: '2026-12-10', who: 'Abba', source: 'Pension', pot: 'Bank (pension)', amount: 9000 },
+      { id: 'pi3', date: '2026-12-11', who: 'Mother', source: 'Tailoring / side income', pot: 'Cash', amount: 1200 },
+      { id: 'pi4', date: '2026-12-12', who: 'Father', source: 'Rent received', pot: 'SBI (UPI)', amount: 6000 },
     ],
-    tasks: [
-      { id: 21, title: 'Pay electricity bill', date: day, pr: 'High', status: 'open', postponed: 0, money: true, note: '' },
-      { id: 22, title: 'Buy groceries', date: day, pr: 'Normal', status: 'open', postponed: 0, money: true, note: 'Rice, dal, oil' },
-      { id: 23, title: 'Call bank about card limit', date: day, pr: 'Low', status: 'open', postponed: 2, money: false, note: '' },
-      { id: 24, title: 'Return library book', date: addDays(day, 1), pr: 'Normal', status: 'open', postponed: 0, money: false, note: '' },
-      { id: 25, title: 'Clean the bike', date: null, pr: 'Low', status: 'open', postponed: 0, money: false, note: '' },
-    ],
-    repeats: [
-      { id: 31, title: 'Review expenses', rule: 'Daily', pr: 'Normal' },
-      { id: 32, title: 'Check petrol', rule: 'Weekly', dow: 0, pr: 'Normal' },
-      { id: 33, title: 'Pay rent', rule: 'Monthly', dom: 1, pr: 'High', money: true },
+    transfers: [
+      { id: 't1', date: '2026-12-08', from: 'Father', fromPot: 'Cash', to: 'Mother', toPot: 'Cash', amount: 1000, kind: 'household', note: 'Household money for the week' },
+      { id: 't2', date: '2026-12-09', from: 'Mother', fromPot: 'Cash', to: 'Me', toPot: 'Cash', amount: 100, kind: 'household', note: 'Snacks money' },
+      { id: 't9', date: '2026-12-09', from: 'Father', fromPot: 'Cash', to: 'Abba', toPot: 'Cash', amount: 300, kind: 'loan', note: 'Auto fare, give back later' },
+      { id: 't3', date: '2026-12-10', from: 'Father', fromPot: 'SBI (UPI)', to: 'Me', toPot: 'UPI', amount: 2000, kind: 'pocket', note: 'Pocket money', link: 2 },
+      { id: 't4', date: '2026-12-10', from: 'Me', fromPot: 'Cash', to: 'Abba', toPot: 'Cash', amount: 500, kind: 'loan', note: 'Abba needed change' },
+      { id: 't6', date: '2026-12-11', from: 'Father', fromPot: 'SBI (UPI)', to: 'Father', toPot: 'HDFC credit card', amount: 1500, kind: 'own', note: 'Credit card bill' },
+      { id: 't7', date: '2026-12-11', from: 'Father', fromPot: 'SBI (UPI)', to: 'Father', toPot: 'Cash', amount: 2000, kind: 'own', note: 'ATM withdrawal' },
+      { id: 't5', date: '2026-12-12', from: 'Abba', fromPot: 'Cash', to: 'Me', toPot: 'Cash', amount: 500, kind: 'return', note: 'Gave back the change', returnOf: 't4' },
+      { id: 't8', date: '2026-12-12', from: 'Mother', fromPot: 'Cash', to: 'Father', toPot: 'Cash', amount: 200, kind: 'household', note: 'Unused household money back' },
     ],
     f: {
-      exp: { amount: '', desc: '', cat: 'Food', method: 'UPI', app: 'PhonePe', card: 'Debit', account: '' },
-      inc: { amount: '', source: 'Salary', other: '', method: 'UPI', account: '' },
-      tr: { kind: 'ATM withdrawal', from: 'bank', to: 'cash', amount: '' },
-      acc: { name: '', kind: 'bank' },
-      fam: { tab: 'transfer', who: 'Father', from: 'Father', to: 'Me', amount: '', via: '', toVia: '', desc: 'Pocket money', src: 'Salary', pocket: true, main: true },
-      shop: { item: '', qty: '1', approx: '', pay: 'now', method: 'Cash', tabAmount: '', tabMethod: 'Cash', newShop: '' },
-      card: { amount: '' },
-      note: { tab: 'Normal notes', q: '', sort: 'pinned', title: '', text: '', section: 'Normal notes', newSection: '' },
-      todo: { tab: 'today', title: '', when: 'today', date: '', pr: 'Normal', repeat: 'none', note: '', money: false, postpone: null, pick: '' },
+      inc: { date: '2026-12-12', source: 'Salary', method: 'UPI', amount: '', note: '' },
+      exp: { date: '2026-12-12', desc: '', cat: 'Food', method: 'Cash', amount: '' },
+      pexp: { date: '2026-12-12', paidBy: 'Father', pot: 'Cash', forWhom: 'Family', desc: '', cat: 'Groceries', amount: '', main: true },
+      pinc: { date: '2026-12-12', who: 'Father', pot: 'SBI (UPI)', source: 'Salary', amount: '', main: true },
+      tr: { date: '2026-12-12', from: 'Father', fromPot: 'Cash', to: 'Mother', toPot: 'Cash', amount: '', kind: 'household', note: '', main: true, returnOf: '' },
     },
   };
 }
 let S = fresh();
 
-function flash(text) {
-  const box = document.getElementById('flash');
-  box.textContent = text; box.hidden = false;
-  clearTimeout(flash.t); flash.t = setTimeout(() => { box.hidden = true; }, 3800);
-}
+function flash(text) { const el = document.getElementById('flash'); el.textContent = text; el.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(() => { el.hidden = true; }, 4200); }
 
-/* ---------- money pots: Cash / UPI-Bank / Credit card, or named accounts ---------- */
-function pots() {
-  if (S.set.accounts) return S.accounts.map(a => ({ id: a.id, name: a.name, credit: a.kind === 'credit', open: a.open || 0, kind: a.kind }));
-  return [
-    { id: 'cash', name: 'Cash', open: 1500, kind: 'cash' },
-    { id: 'bank', name: 'UPI / Bank (debit card too)', open: 8000, kind: 'bank' },
-    { id: 'credit', name: 'Credit card', credit: true, open: 0, kind: 'credit' },
-  ];
-}
-const baseKind = (method, card) => method === 'Cash' ? 'cash' : (method === 'Card' && card === 'Credit') ? 'credit' : 'bank';
-function resolve(value) {
-  const account = S.accounts.find(a => a.id === value);
-  if (!S.set.accounts) return account ? account.kind : value;
-  if (account) return account.id;
-  const first = S.accounts.find(a => a.kind === value);
-  return first ? first.id : 'cash';
-}
-const potName = id => (pots().find(p => p.id === resolve(id)) || {}).name || id;
-const expPot = e => resolve(e.account || baseKind(e.method, e.card));
-const incPot = i => resolve(i.account || (i.method === 'Cash' ? 'cash' : 'bank'));
-
-function register() {
-  const rows = {};
-  pots().forEach(p => { rows[p.id] = { p, open: p.open, inc: 0, exp: 0, tin: 0, tout: 0 }; });
-  const add = (id, field, amount) => { if (rows[id]) rows[id][field] += amount; };
-  S.incomes.forEach(i => add(incPot(i), 'inc', i.amount));
-  S.expenses.forEach(e => { if (e.method !== 'Shop tab') add(expPot(e), 'exp', e.amount); });
-  S.transfers.forEach(t => { add(resolve(t.from), 'tout', t.amount); if (!String(t.to).startsWith('tab:')) add(resolve(t.to), 'tin', t.amount); });
-  return Object.values(rows).map(r => ({ ...r, close: r.p.credit ? r.open + r.exp + r.tout - r.inc - r.tin : r.open + r.inc + r.tin - r.exp - r.tout }));
-}
-
-function expLabel(e) {
-  if (e.method === 'Shop tab') return 'On shop tab';
-  const parts = [e.method];
-  if (e.method === 'UPI' && e.app && S.set.upiApp) parts.push(e.app);
-  if (e.method === 'Card') parts.push(e.card || 'Debit');
-  if (S.set.accounts) parts.push(potName(expPot(e)));
-  return parts.join(' · ');
-}
-
-/* ---------- family money ---------- */
-const famVias = person => FAM[S.set.family][person];
-const isCreditVia = v => /credit card/i.test(v);
-function mapVia(person, via) {
-  const list = famVias(person);
-  if (list.includes(via)) return via;
-  if (via === 'Cash') return 'Cash';
-  if (S.set.family === 'simple') return 'UPI';
-  return list.find(v => v !== 'Cash' && !isCreditVia(v)) || 'Cash';
-}
-function famBalances() {
-  const level = S.set.family;
-  const bal = JSON.parse(JSON.stringify(FAM_OPEN[level]));
-  const sums = Object.fromEntries(PEOPLE.map(p => [p, { outside: 0, got: 0, given: 0, spent: 0 }]));
-  const move = (person, via, amount, isIn) => { const v = mapVia(person, via); bal[person][v] += (isCreditVia(v) ? -1 : 1) * (isIn ? amount : -amount); };
-  S.fam.forEach(e => {
-    if (e.type === 'income') { move(e.who, e.via, e.amount, true); sums[e.who].outside += e.amount; }
-    if (e.type === 'expense') { move(e.who, e.via, e.amount, false); sums[e.who].spent += e.amount; }
-    if (e.type === 'transfer') {
-      move(e.from, e.via, e.amount, false); move(e.to, e.toVia, e.amount, true);
-      sums[e.from].given += e.amount; sums[e.to].got += e.amount;
-      if (e.pocket && S.set.pocketAs === 'expense') sums[e.from].spent += e.amount;
-    }
-  });
-  return { bal, sums };
-}
-const toMain = f => S.set.giveToMain === 'always' ? true : S.set.giveToMain === 'never' ? false : !!f.main;
-
-/* ---------- to-do ---------- */
-function repeatMatches(r, day) {
-  const d = parse(day), dow = d.getDay();
-  return r.rule === 'Daily' || (r.rule === 'Weekdays' && dow >= 1 && dow <= 5) || (r.rule === 'Weekly' && dow === r.dow) || (r.rule === 'Monthly' && d.getDate() === r.dom);
-}
-function ensureRepeats(day) {
-  S.repeats.forEach(r => {
-    if (repeatMatches(r, day) && !S.tasks.some(t => t.rep === r.id && t.origDate === day)) {
-      S.tasks.push({ id: nid(), title: r.title, date: day, origDate: day, pr: r.pr, status: 'open', postponed: 0, rep: r.id, money: !!r.money, note: '' });
-    }
+/* ===== calculations ===== */
+function mainRegister() {
+  let open = { ...MAIN_OPEN };
+  return DAYS.map(d => {
+    const inc = { Cash: 0, UPI: 0 }, out = { Cash: 0, UPI: 0 };
+    S.incomes.filter(i => i.date === d).forEach(i => { inc[i.method] += i.amount; });
+    S.expenses.filter(e => e.date === d).forEach(e => { out[e.method] += e.amount; });
+    const close = { Cash: open.Cash + inc.Cash - out.Cash, UPI: open.UPI + inc.UPI - out.UPI };
+    const row = { d, open: { ...open }, inc, out, close };
+    open = close;
+    return row;
   });
 }
-function nextRepeatDay(r, after) { for (let i = 1; i <= 62; i++) { const d = addDays(after, i); if (repeatMatches(r, d)) return d; } return null; }
-const openOn = day => S.tasks.filter(t => t.status === 'open' && t.date === day).length;
-const byPriority = (a, b) => PR[a.pr] - PR[b.pr];
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+const hand = (o) => Object.entries(o).filter(([p]) => !isCard(p)).reduce((a, [, v]) => a + v, 0);
+const owed = (o) => Object.entries(o).filter(([p]) => isCard(p)).reduce((a, [, v]) => a + v, 0);
 
-/* ---------- small renderers ---------- */
-const chips = (path, options, current, disabled = []) => `<div class="chips">${options.map(o => {
-  const [value, label] = Array.isArray(o) ? o : [o, o];
-  return `<button type="button" class="chip ${String(value) === String(current) ? 'on' : ''}" data-act="set" data-arg="${path}" data-val="${esc(value)}" ${disabled.includes(value) ? 'disabled' : ''}>${esc(label)}</button>`;
-}).join('')}</div>`;
-const input = (path, value, attrs = '') => `<input data-f="${path}" value="${esc(value)}" ${attrs}>`;
-const select = (path, options, current, re = false) => `<select data-f="${path}" ${re ? 'data-re' : ''}>${options.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(v) === String(current) ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
-const offCard = (what, key) => `<div class="card"><h3>${what} is off</h3><p class="muted">This part is switched off, so the app works as it does today.</p><button class="btn" data-act="go" data-arg="features">Turn it on in Features</button> <span class="muted">(${key})</span></div>`;
+function personRegister(person) {
+  let bal = { ...OPEN[person] };
+  return DAYS.map(d => {
+    const open = { ...bal };
+    const r = { d, open, income: 0, got: 0, gave: 0, spentHand: 0, spentCard: 0, own: 0 };
+    const move = (pot, signed) => { bal[pot] = (bal[pot] || 0) + (isCard(pot) ? -signed : signed); };
+    S.pIncomes.filter(x => x.date === d && x.who === person).forEach(x => { move(x.pot, x.amount); r.income += x.amount; });
+    S.transfers.filter(t => t.date === d && (t.from === person || t.to === person)).forEach(t => {
+      if (t.from === person) move(t.fromPot, -t.amount);
+      if (t.to === person) move(t.toPot, t.amount);
+      if (t.from === person && t.to === person) { r.own += (isCard(t.toPot) ? 0 : t.amount) - (isCard(t.fromPot) ? 0 : t.amount); }
+      else if (t.from === person) r.gave += t.amount; else r.got += t.amount;
+    });
+    S.pExpenses.filter(x => x.date === d && x.paidBy === person).forEach(x => { move(x.pot, -x.amount); if (isCard(x.pot)) r.spentCard += x.amount; else r.spentHand += x.amount; });
+    r.close = { ...bal };
+    return r;
+  });
+}
+const returnedOf = t => S.transfers.filter(x => x.returnOf === t.id).reduce((a, x) => a + x.amount, 0);
+const openLoans = () => S.transfers.filter(t => t.kind === 'loan').map(t => ({ t, left: t.amount - returnedOf(t) })).filter(x => x.left > 0);
 
-/* ---------- pages ---------- */
-const PAGES = [
-  ['sep', 'Start'], ['overview', 'Overview'], ['features', 'Features (settings)'],
-  ['sep', 'Money (3A)'], ['income', 'Income'], ['expense', 'Add expense'], ['transfer', 'Self transfer'], ['register', 'Register'], ['cards', 'Cards & dues', () => S.set.accounts || S.set.shop],
-  ['sep', 'Family (3B)'], ['family', 'Family money', () => S.set.family !== 'off'],
-  ['sep', 'Shop'], ['shop', 'Shop', () => S.set.shop],
-  ['sep', 'Notes & To-Do (4, 5)'], ['notes', 'Notes'], ['todo', 'To-Do', () => S.set.todo],
+/* ===== shared UI ===== */
+const NAV = [
+  { group: null, items: [['overview', '◎', 'How it fits'], ['dash', '⌂', 'Dashboard', true]] },
+  { group: 'Main book · yours', items: [['income', '↗', 'Income'], ['expenses', '↘', 'Expenses'], ['register', '▤', 'Daily Cash Register']] },
+  { group: 'Family book', fam: true, items: [['pexp', '👤', 'Personal Expenses'], ['pinc', '₹', 'Personal Income'], ['transfers', '⇄', 'Family Transfers'], ['preg', '▤', 'Personal Daily Register'], ['ledger', '☰', 'People Ledger']] },
 ];
+const MAIN_TABS = [['income', '↗', 'Income', '#059669'], ['expenses', '↘', 'Expenses', '#e11d48'], ['register', '▤', 'Daily Cash Register', '#0f172a']];
+const FAM_TABS = [['pexp', '👤', 'Personal Expenses', '#db2777'], ['pinc', '₹', 'Personal Income', '#0d9488'], ['transfers', '⇄', 'Family Transfers', '#7c3aed'], ['preg', '▤', 'Personal Daily Register', '#4f46e5'], ['ledger', '☰', 'People Ledger', '#b45309']];
 
-const render_ = {};
+function tabs(list) {
+  return `<div class="tabs">${list.map(([k, ic, l, c]) => `<button class="tab ${S.page === k ? 'on' : ''}" style="${S.page === k ? `background:${c}` : ''}" data-act="go" data-arg="${k}">${ic} ${l}</button>`).join('')}</div>`;
+}
+const SEP_MAIN = '<div class="sep-note"><b>Main book:</b> only your own wallet (Cash, UPI). The family pages never change these numbers, except entries you add with <b>“+ Add to Main”</b>; those carry a 🔗 badge.</div>';
+const SEP_FAM = '<div class="sep-note"><b>Family book (separate):</b> family members\' money. Nothing here changes your Income, Expenses or Daily Cash Register unless you tick <b>“+ Add to Main”</b> on an entry that involves you.</div>';
+function header(book, title, sub, addKey, addLabel) {
+  return `${tabs(book === 'main' ? MAIN_TABS : FAM_TABS)}${book === 'main' ? SEP_MAIN : SEP_FAM}
+  <div class="ph"><div><span class="book ${book === 'main' ? 'main' : 'fam'}">${book === 'main' ? 'Main book · yours · as today' : 'Family book · separate · new'}</span><h1>${title}</h1><p>${sub}</p></div>
+  ${addKey ? `<button class="btn" data-act="openAdd" data-arg="${addKey}">＋ ${addLabel}</button>` : ''}</div>`;
+}
+const opt = (list, cur) => list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`; }).join('');
+const sel = (path, list, cur, re = true) => `<select class="xf-inp" data-f="${path}" ${re ? 'data-re' : ''}>${opt(list, cur)}</select>`;
+const inp = (path, val, attrs = '') => `<input class="xf-inp" data-f="${path}" value="${esc(val)}" ${attrs}>`;
+const money = (path, val) => `<div class="xf-money">${inp(path, val, 'type="number" min="1" placeholder="0"')}</div>`;
+const kcs = (path, list, cur) => `<div class="chip-row">${list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<button type="button" class="kc ${v === cur ? 'on' : ''}" data-act="set" data-arg="${path}" data-val="${esc(v)}">${esc(l)}</button>`; }).join('')}</div>`;
+const field = (label, html, span = 1) => `<div style="grid-column:span ${span}"><span class="xf-l">${label}</span>${html}</div>`;
+const dayOpts = DAYS.map(d => [d, nice(d)]);
+const linkPill = text => `<span class="pill p-link">🔗 ${text}</span>`;
+const potsOf = p => POTS[p];
+const fixPot = (p, pot) => potsOf(p).includes(pot) ? pot : potsOf(p)[0];
+function formShell(title, body, save) {
+  return `<div class="xf"><div class="xf-sec"><div class="xf-title">${title}<button class="btn ghost sm" data-act="closeAdd">Cancel</button></div></div><div class="xf-sec">${body}</div>
+  <div class="xf-save"><button class="btn ghost" data-act="closeAdd">Cancel</button><button class="btn" data-act="${save}">Save</button></div></div>`;
+}
 
-render_.overview = () => `
-  <h2>Overview</h2>
-  <p class="lead">A clickable reference for Phases 3A, 3B, Shop, 4 and 5. <b>All of it is on hold</b> (decided 12 Dec 2026, to avoid over-engineering). Nothing here changes the real app.</p>
-  <div class="card">
-    <h3>"Dad sends me money: is that income?"</h3>
-    <p>Yes, on <b>your</b> side it is income, but only <b>one source among many</b>. Every income has a Source: Dad / family, Salary, Stipend, Freelance, Interest, Gift, Refund / cashback, Sold something, Other. The real app already has this Source list.</p>
-    <p><b>Lean way (works today, nothing to build):</b> record Dad's ₹2,000 on the Income page with Source "Dad / family", and keep tracking personal expenses as you do now.</p>
-    <p><b>Full way (3B, on hold):</b> track Dad's own money too (his salary, his banks, what he gives each person), and only the part that reaches you is added to your income ("+ Add to Main").</p>
-    <div class="row"><button class="btn" data-act="preset" data-arg="lean">Try the lean setup</button><button class="btn ghost" data-act="preset" data-arg="all">Turn everything on</button><button class="btn ghost" data-act="preset" data-arg="off">Everything off (today)</button></div>
+/* ===== pages ===== */
+const P = {};
+
+P.overview = () => `
+  <div class="ph" style="margin-top:0"><div><span class="book fam">Demo · how it would sit in LifeTracker</span><h1>Two separate books</h1>
+  <p>Your <b>main book</b> stays exactly as today. The <b>family book</b> is a separate set of pages for family members' money. They only meet through <b>“+ Add to Main”</b>, and only on entries that involve you.</p></div></div>
+  <div class="books">
+    <div class="bk"><h3>📒 Main book · yours</h3><p>Your own wallet: Cash and UPI. Exactly today's app.</p>
+      <button class="pg" data-act="go" data-arg="income"><span><b>Income</b><small>Money you received: Dad / family, freelance, interest, refund…</small></span><span class="pill">${S.incomes.length}</span></button>
+      <button class="pg" data-act="go" data-arg="expenses"><span><b>Expenses</b><small>What you spent</small></span><span class="pill">${S.expenses.length}</span></button>
+      <button class="pg" data-act="go" data-arg="register"><span><b>Daily Cash Register</b><small>Your Cash and UPI, opening → closing each day</small></span><span class="pill">${DAYS.length} days</span></button>
+    </div>
+    <div class="bridge"><span class="arr">⇄</span>+ Add to Main<span style="font-weight:600;color:#64748b">only entries<br>that involve you</span></div>
+    <div class="bk fam"><h3>📗 Family book · separate</h3><p>${S.family ? 'Family members\' money. On/off per user (sidebar switch).' : '<b>Off</b>: these pages are hidden; you only see the main book, as today.'}</p>
+      ${[['pexp', 'Personal Expenses', 'What any family member spent, and who paid', S.pExpenses.length], ['pinc', 'Personal Income', "Father's salary, Abba's pension, Mother's tailoring…", S.pIncomes.length], ['transfers', 'Family Transfers', 'Dad → Mom, Mom → Me, Me → Abba… and giving it back', S.transfers.length], ['preg', 'Personal Daily Register', "Each member's Cash / Bank / Card, day by day", FAMILY.length + ' people'], ['ledger', 'People Ledger', 'One card per person + who owes whom', openLoans().length + ' open']]
+        .map(([k, t, s, n]) => `<button class="pg" data-act="go" data-arg="${k}" ${S.family ? '' : 'disabled style="opacity:.45"'}><span><b>${t}</b><small>${s}</small></span><span class="pill p-link">${n}</span></button>`).join('')}
+    </div>
   </div>
-  <div class="card">
-    <h3>Things to try</h3>
-    <ol class="muted" style="margin:0;padding-left:18px;line-height:1.9">
-      <li><b>Self transfer:</b> withdraw cash at an ATM, then open the Register. Cash goes up and Bank goes down, while income and expense totals stay the same.</li>
-      <li><b>Credit card:</b> add a Card → Credit expense (owed goes up), then pay the bill on Cards & dues. Owed drops and it isn't counted as an expense twice.</li>
-      <li><b>Bank accounts:</b> turn them on and add a second bank in Features. The expense form then asks which account.</li>
-      <li><b>Family money:</b> Simple vs Detailed. Give pocket money Father → Me, then tick or untick "+ Add to Main".</li>
-      <li><b>Shop:</b> tick items, close the bill on the shop's tab, then pay the tab.</li>
-      <li><b>To-Do:</b> postpone a task (see each day's load), leave one out, then press <b>Next day ▶</b>: unfinished tasks expire.</li>
-    </ol>
-  </div>`;
+  <div class="panel" style="margin-top:18px"><div class="panel-h">Family transfers: give and take back <span>These are what you called "self transfers": money moving between us</span></div>
+    <div style="padding:14px 18px" class="story">${S.transfers.slice().sort((a, b) => a.date.localeCompare(b.date)).map(t => `<div class="st"><span class="sub">${nice(t.date)}</span>
+      <span><span class="who">${NAME(t.from)}</span> → <span class="who">${NAME(t.to)}</span> · ${esc(t.note)} <span class="pill ${KINDS[t.kind][1]}">${KINDS[t.kind][0]}</span>${t.link ? ' ' + linkPill('also in your Income') : ''}</span>
+      <span class="amt">${rs0(t.amount)}</span></div>`).join('')}</div></div>
+  <div class="panel"><div class="panel-h">What each page counts</div><table>
+    <tr><th>Page</th><th>Book</th><th>Counts</th><th>Changes your main numbers?</th></tr>
+    <tr><td><b>Income</b></td><td><span class="book main">Main</span></td><td>Money you received, from any source</td><td>Yes, it is the main book</td></tr>
+    <tr><td><b>Expenses</b></td><td><span class="book main">Main</span></td><td>What you spent</td><td>Yes, it is the main book</td></tr>
+    <tr><td><b>Daily Cash Register</b></td><td><span class="book main">Main</span></td><td>Your Cash and UPI each day</td><td>Yes, it is the main book</td></tr>
+    <tr><td><b>Personal Expenses</b></td><td><span class="book fam">Family</span></td><td>Spending by any family member</td><td>Only with + Add to Main, when <b>you</b> paid</td></tr>
+    <tr><td><b>Personal Income</b></td><td><span class="book fam">Family</span></td><td>Family members' earnings (salary, pension, rent)</td><td>Only with + Add to Main, when it is <b>yours</b></td></tr>
+    <tr><td><b>Family Transfers</b></td><td><span class="book fam">Family</span></td><td>Money moving between family members, and giving it back</td><td>Only with + Add to Main, when <b>you</b> give or get</td></tr>
+    <tr><td><b>Personal Daily Register</b></td><td><span class="book fam">Family</span></td><td>Each member's Cash / Bank / Card, opening → closing</td><td>Never</td></tr>
+    <tr><td><b>People Ledger</b></td><td><span class="book fam">Family</span></td><td>Summary per person, who owes whom</td><td>Never</td></tr>
+  </table></div>`;
 
-render_.features = () => {
-  const t = (key, title, desc) => `<div class="toggle"><div><b>${title}</b><span class="muted">${desc}</span></div>${chips('set.' + key, [['false', 'Off'], ['true', 'On']], String(S.set[key]))}</div>`;
-  const fam = S.set.family !== 'off';
-  return `
-  <h2>Features</h2>
-  <p class="lead">Per user, all off by default. Off = the app works exactly as now. Turning a part off hides it and keeps its data.</p>
-  <div class="card">
-    ${t('upiApp', 'UPI app name', 'Ask PhonePe / Google Pay / Paytm / Other when the method is UPI.')}
-    ${t('accounts', 'Bank accounts', 'Named accounts (Indian Bank, a second bank, a credit card). With one bank it is picked for you.')}
-    <div class="toggle"><div><b>Family money</b><span class="muted">Simple: Cash/UPI per person. Detailed: each person's banks and cards.</span></div>${chips('set.family', [['off', 'Off'], ['simple', 'Simple'], ['detailed', 'Detailed']], S.set.family)}</div>
-    ${fam ? `<div class="toggle"><div><b>Money that reaches me → my main income</b><span class="muted">Pocket money, or personal income for Me.</span></div>${chips('set.giveToMain', [['ask', 'Ask each time'], ['always', 'Always'], ['never', 'Never']], S.set.giveToMain)}</div>
-    <div class="toggle"><div><b>Pocket money counts as</b><span class="muted">A transfer (family total unchanged) or the giver's spending.</span></div>${chips('set.pocketAs', [['transfer', 'Transfer'], ['expense', "Giver's expense"]], S.set.pocketAs)}</div>` : ''}
-    ${t('shop', 'Shop', 'Shopping lists, tick while buying, bill now or on the shop\'s tab.')}
-    ${t('notes', 'Note sections', 'Sections as tabs: Normal notes + your own.')}
-    ${t('todo', 'To-Do', 'Tasks with priority, postpone, left out, expiry, repeating.')}
-    ${S.set.todo ? t('todoNotes', 'To-Do ↔ Notes', 'Attach a note to a task, and add a line to a note section when a task is done.') : ''}
-    ${S.set.todo && S.set.todoNotes ? `<div class="toggle"><div><b>Done tasks go to</b><span class="muted">Note section that gets "✅ task done" lines.</span></div>${select('set.doneSection', S.set.notes ? S.sections : ['Normal notes'], S.set.notes ? S.set.doneSection : 'Normal notes')}</div>` : ''}
-  </div>
-  ${S.set.accounts ? `<div class="card"><h3>Your accounts</h3>
-    <table><tr><th>Name</th><th>Kind</th><th class="r">Opening</th><th></th></tr>
-    ${S.accounts.map(a => `<tr><td>${esc(a.name)}</td><td>${a.kind === 'credit' ? 'Credit card' : a.kind === 'bank' ? 'Bank (UPI, debit card, net banking)' : 'Cash'}</td><td class="r">${rs(a.open)}</td><td class="r">${a.id === 'cash' ? '' : `<button class="btn bad sm" data-act="removeAccount" data-arg="${a.id}">Remove</button>`}</td></tr>`).join('')}
-    </table>
-    <div class="row" style="margin-top:10px"><label class="f">Name${input('acc.name', S.f.acc.name, 'placeholder="e.g. SBI"')}</label><div>${chips('acc.kind', [['bank', 'Bank'], ['credit', 'Credit card']], S.f.acc.kind)}</div><button class="btn" data-act="addAccount">Add account</button></div>
-    <div class="hint">UPI, debit card and net banking all take money from the <b>same bank account</b>. A credit card is its own account: it shows what you <b>owe</b>.</div></div>` : ''}`;
-};
+P.dash = () => `<div class="off-card"><h2 style="color:#0f172a">Dashboard</h2>The real Dashboard is unchanged in this plan. With the family book on, it would get one small card: "Family: ₹X held · Y open loans".</div>`;
 
-render_.income = () => {
+P.income = () => {
+  const total = S.incomes.reduce((a, i) => a + i.amount, 0);
+  const bySource = {}; S.incomes.forEach(i => { bySource[i.source] = (bySource[i.source] || 0) + i.amount; });
   const f = S.f.inc;
-  const accOptions = S.set.accounts ? S.accounts.filter(a => a.kind !== 'credit' && (f.method === 'Cash' ? a.kind === 'cash' : a.kind === 'bank')) : [];
-  const bySource = {};
-  S.incomes.forEach(i => { bySource[i.source] = (bySource[i.source] || 0) + i.amount; });
-  return `
-  <h2>Income</h2>
-  <p class="lead">Every income has a <b>Source</b>. Dad / family is one of them, next to salary, stipend, freelance, interest and more.</p>
-  <div class="card"><h3>Add income</h3>
-    <div class="row">
-      <label class="f">Amount${input('inc.amount', f.amount, 'type="number" min="1" placeholder="0"')}</label>
-      <label class="f">Source${select('inc.source', INCOME_SOURCES, f.source, true)}</label>
-      ${f.source === 'Other' ? `<label class="f">Which source?${input('inc.other', f.other, 'placeholder="e.g. Prize money"')}</label>` : ''}
-    </div>
-    <div style="margin-top:10px">${chips('inc.method', ['Cash', 'UPI', 'Others'], f.method)}</div>
-    ${accOptions.length > 1 ? `<div style="margin-top:8px">${chips('inc.account', accOptions.map(a => [a.id, a.name]), f.account || accOptions[0].id)}</div>` : accOptions.length === 1 ? `<div class="hint">Into: <b>${esc(accOptions[0].name)}</b> (only one, picked for you)</div>` : ''}
-    <div style="margin-top:12px"><button class="btn" data-act="saveIncome">Save income</button></div>
-  </div>
-  <div class="grid2">
-    <div class="card"><h3>Received</h3>
-      <table><tr><th>Source</th><th>Into</th><th class="r">Amount</th></tr>
-      ${S.incomes.slice().reverse().map(i => `<tr><td>${esc(i.source)} ${i.link ? '<span class="pill opt">🔗 from Family money</span>' : ''}</td><td class="muted">${esc(i.method)}${S.set.accounts ? ' · ' + esc(potName(incPot(i))) : ''}</td><td class="r">${rs(i.amount)}</td></tr>`).join('')}
-      </table></div>
-    <div class="card"><h3>By source</h3>
-      <table>${Object.entries(bySource).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<tr><td>${esc(s)}</td><td class="r">${rs(v)}</td></tr>`).join('')}
-      <tr><th>Total income</th><th class="r">${rs(S.incomes.reduce((a, i) => a + i.amount, 0))}</th></tr></table>
-      <div class="hint">Self transfers (ATM, card bill) are <b>never</b> income, so they're not in this total.</div></div>
-  </div>`;
+  return `${header('main', 'Income', 'Money <b>you</b> received. Dad / family is one source among many.', 'inc', 'Add Income')}
+  ${S.add === 'inc' ? formShell('Add income', `<div class="xf-grid">${field('Amount', money('inc.amount', f.amount))}${field('Source', sel('inc.source', INCOME_SOURCES, f.source))}${field('Date', sel('inc.date', dayOpts, f.date))}${field('Note', inp('inc.note', f.note, 'placeholder="Optional"'))}</div>
+    <div style="margin-top:16px"><span class="xf-l">Received by</span>${kcs('inc.method', ['Cash', 'UPI'], f.method)}</div>`, 'saveIncome') : ''}
+  <div class="cards"><div class="mc"><div class="l">Total received</div><div class="v in">${rs(total)}</div><div class="s">8–12 Dec · ${S.incomes.length} entries</div></div>
+    <div class="mc"><div class="l">Sources</div><div class="v">${Object.keys(bySource).length}</div><div class="s">${Object.keys(bySource).map(esc).join(' · ')}</div></div>
+    <div class="mc"><div class="l">From the family book</div><div class="v" style="color:#7c3aed">${rs(S.incomes.filter(i => i.link).reduce((a, i) => a + i.amount, 0))}</div><div class="s">Added with “+ Add to Main” (🔗)</div></div></div>
+  <div class="panel"><div class="panel-h">Money received <span>Newest first</span></div><table><tr><th>Date</th><th>Source</th><th>Note</th><th>Method</th><th class="r">Amount</th></tr>
+    ${S.incomes.slice().sort((a, b) => b.date.localeCompare(a.date)).map(i => `<tr><td class="nw">${nice(i.date)}</td><td><b>${esc(i.source)}</b> ${i.link ? linkPill('Family Transfers') : ''}</td><td class="sub">${esc(i.note)}</td><td><span class="pill">${i.method}</span></td><td class="r amt in">+${rs(i.amount)}</td></tr>`).join('')}</table></div>`;
 };
 
-render_.expense = () => {
+P.expenses = () => {
+  const total = S.expenses.reduce((a, e) => a + e.amount, 0);
   const f = S.f.exp;
-  const kind = baseKind(f.method, f.card);
-  const eligible = S.set.accounts ? S.accounts.filter(a => a.kind === kind) : [];
-  const noCredit = S.set.accounts && !S.accounts.some(a => a.kind === 'credit');
-  return `
-  <h2>Add expense</h2>
-  <p class="lead">Methods: Cash · UPI (default) · Card (Debit / Credit) · Others. Extra choices only appear when their setting is on.</p>
-  <div class="card">
-    <div class="row">
-      <label class="f">Amount${input('exp.amount', f.amount, 'type="number" min="1" placeholder="0"')}</label>
-      <label class="f" style="flex:2">Description${input('exp.desc', f.desc, 'placeholder="What was it?"')}</label>
-      <label class="f">Category${select('exp.cat', EXP_CATS, f.cat)}</label>
-    </div>
-    <div style="margin-top:12px" class="muted">Payment method</div>
-    ${chips('exp.method', ['Cash', 'UPI', 'Card', 'Others'], f.method)}
-    ${f.method === 'UPI' && S.set.upiApp ? `<div style="margin-top:8px" class="muted">UPI app</div>${chips('exp.app', ['PhonePe', 'Google Pay', 'Paytm', 'Other'], f.app)}` : ''}
-    ${f.method === 'Card' ? `<div style="margin-top:8px" class="muted">Card type</div>${chips('exp.card', ['Debit', 'Credit'], f.card, noCredit ? ['Credit'] : [])}
-      <div class="hint ${f.card === 'Credit' ? 'warn' : ''}">${f.card === 'Credit'
-        ? 'Credit: counted as spending <b>today</b>; what you owe on the card goes up. Paying the bill later is a <b>self transfer</b>, not a second expense.'
-        : 'Debit: money leaves your bank now, the same as UPI.'}${noCredit ? ' (Add a credit card in Features to use Credit.)' : ''}</div>` : ''}
-    ${S.set.accounts ? (eligible.length > 1
-      ? `<div style="margin-top:8px" class="muted">From account</div>${chips('exp.account', eligible.map(a => [a.id, a.name]), eligible.some(a => a.id === f.account) ? f.account : eligible[0].id)}`
-      : eligible.length === 1 ? `<div class="hint ok">From: <b>${esc(eligible[0].name)}</b> (your only one, picked for you; no extra field)</div>` : '') : ''}
-    <div style="margin-top:12px"><button class="btn" data-act="saveExpense">Save expense</button></div>
-  </div>
-  <div class="card"><h3>Today's expenses</h3>
-    <table><tr><th>Description</th><th>Paid by</th><th class="r">Amount</th></tr>
-    ${S.expenses.slice().reverse().map(e => `<tr><td>${esc(e.desc)} <span class="muted">${esc(e.cat)}</span>${e.items ? `<div class="muted">${e.items.map(esc).join(', ')}</div>` : ''}</td><td class="muted">${esc(expLabel(e))}</td><td class="r">${rs(e.amount)}</td></tr>`).join('')}
-    <tr><th colspan="2">Total spent</th><th class="r">${rs(S.expenses.reduce((a, e) => a + e.amount, 0))}</th></tr></table>
-  </div>`;
+  return `${header('main', 'Expenses', 'Your out-of-pocket spending: <b style="color:#e11d48">' + rs(total) + '</b>', 'exp', 'Add Expense')}
+  ${S.add === 'exp' ? formShell('Add expense', `<div class="xf-grid">${field('Amount', money('exp.amount', f.amount))}${field('Description', inp('exp.desc', f.desc, 'placeholder="What was it?"'), 2)}${field('Category', sel('exp.cat', EXP_CATS, f.cat))}${field('Date', sel('exp.date', dayOpts, f.date))}</div>
+    <div style="margin-top:16px"><span class="xf-l">Payment</span>${kcs('exp.method', ['Cash', 'UPI'], f.method)}</div>`, 'saveExpense') : ''}
+  <div class="cards"><div class="mc"><div class="l">Total expense</div><div class="v out">${rs(total)}</div><div class="s">8–12 Dec</div></div>
+    <div class="mc"><div class="l">Cash · UPI</div><div class="v">${rs0(S.expenses.filter(e => e.method === 'Cash').reduce((a, e) => a + e.amount, 0))} · ${rs0(S.expenses.filter(e => e.method === 'UPI').reduce((a, e) => a + e.amount, 0))}</div><div class="s">By payment method</div></div>
+    <div class="mc"><div class="l">Paid for family</div><div class="v" style="color:#7c3aed">${rs(S.expenses.filter(e => e.link).reduce((a, e) => a + e.amount, 0))}</div><div class="s">Personal expenses you paid, added with 🔗</div></div></div>
+  <div class="panel"><div class="panel-h">Expenses <span>Newest first</span></div><table><tr><th>Date</th><th>Description</th><th>Category</th><th>Method</th><th class="r">Amount</th></tr>
+    ${S.expenses.slice().sort((a, b) => b.date.localeCompare(a.date)).map(e => `<tr><td class="nw">${nice(e.date)}</td><td><b>${esc(e.desc)}</b> ${e.link ? linkPill('Personal Expenses') : ''}</td><td><span class="pill">${esc(e.cat)}</span></td><td><span class="pill">${e.method}</span></td><td class="r amt out">-${rs(e.amount)}</td></tr>`).join('')}</table></div>`;
 };
 
-render_.transfer = () => {
-  const f = S.f.tr;
-  const list = pots();
-  const presets = [['ATM withdrawal', 'ATM withdrawal (bank → cash)'], ['Cash deposit', 'Cash deposit (cash → bank)'], ['Card bill payment', 'Pay credit card bill (bank → card)']];
-  if (S.set.accounts && S.accounts.filter(a => a.kind === 'bank').length > 1) presets.push(['Bank to bank', 'Bank → bank']);
-  presets.push(['Other move', 'Other move']);
-  return `
-  <h2>Self transfer</h2>
-  <p class="lead">Moving <b>your own</b> money from one place to another. It is <b>never income and never expense</b>: totals stay the same, only where the money sits changes. (This is the one small gap in today's app.)</p>
-  <div class="card">
-    ${chips('tr.kind', presets, f.kind)}
-    <div class="row" style="margin-top:12px">
-      <label class="f">From${select('tr.from', list.map(p => [p.id, p.name]), resolve(f.from))}</label>
-      <label class="f">To${select('tr.to', list.map(p => [p.id, p.name]), resolve(f.to))}</label>
-      <label class="f">Amount${input('tr.amount', f.amount, 'type="number" min="1" placeholder="0"')}</label>
-      <button class="btn" data-act="saveTransfer">Save transfer</button>
-    </div>
-    <div class="hint">ATM ₹500: Bank −500, Cash +500. Card bill ₹999: Bank −999, card owed −999. Income and expense totals don't move.</div>
-  </div>
-  <div class="card"><h3>Transfers</h3>
-    <table><tr><th>What</th><th>From → To</th><th class="r">Amount</th></tr>
-    ${S.transfers.slice().reverse().map(t => `<tr><td>${esc(t.kind)}</td><td class="muted">${esc(potName(t.from))} → ${String(t.to).startsWith('tab:') ? esc(t.to.slice(4)) + ' tab' : esc(potName(t.to))}</td><td class="r">${rs(t.amount)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">None yet</td></tr>'}
-    </table></div>`;
+function regCard(title, subtitle, row, potList) {
+  const openH = hand(row.open), closeH = hand(row.close);
+  return `<div class="reg"><div class="reg-h"><div><b>${title}</b><span class="today">LATEST</span><small>${subtitle}</small></div></div>
+    <div class="reg-sum"><div><div class="k">Day opening</div><div class="v">${rs(openH)}</div></div>
+      <div><div class="k" style="color:#34d399">Day inflow (+)</div><div class="v" style="color:#34d399">+${rs(row.inflow)}</div></div>
+      <div><div class="k" style="color:#fb7185">Day outflow (−)</div><div class="v" style="color:#fb7185">-${rs(row.outflow)}</div></div>
+      <div class="close"><div class="k" style="color:#c7d2fe">Current closing</div><div class="v">${rs(closeH)}</div></div></div>
+    <div class="pots">${potList.map(p => `<div class="pot ${isCard(p) ? 'card' : ''}"><b>${isCard(p) ? '💳' : p === 'Cash' ? '💵' : '🏦'} ${esc(p)}</b><div class="row2"><span>${isCard(p) ? 'OWED AT OPENING' : 'OPENING'}<strong>${rs(row.open[p] || 0)}</strong></span><span style="text-align:right">${isCard(p) ? 'OWED NOW' : 'CLOSING'}<strong>${rs(row.close[p] || 0)}</strong></span></div></div>`).join('')}</div></div>`;
+}
+
+P.register = () => {
+  const rows = mainRegister();
+  const last = rows[rows.length - 1];
+  return `${header('main', 'Daily Cash Register', 'Your Cash and UPI each day. Family entries appear here only when they were added to Main (🔗).')}
+  ${regCard('Daily Cash Register', nice(last.d) + ' · your wallet only', { ...last, inflow: sum(last.inc), outflow: sum(last.out) }, ['Cash', 'UPI'])}
+  <div class="panel"><div class="panel-h">Register table</div><table><tr><th>Date</th><th>Opening</th><th style="color:#047857">Inflow (+)</th><th style="color:#be123c">Outflow (−)</th><th>Cash flow</th><th>UPI flow</th><th>Closing</th></tr>
+    ${rows.slice().reverse().map(r => `<tr><td class="nw"><b>${nice(r.d)}</b></td><td>${rs(sum(r.open))}</td><td class="in amt">+${rs(sum(r.inc))}</td><td class="out amt">-${rs(sum(r.out))}</td>
+      <td class="nw">${rs(r.open.Cash)} → <b>${rs(r.close.Cash)}</b></td><td class="nw">${rs(r.open.UPI)} → <b>${rs(r.close.UPI)}</b></td><td class="amt">${rs(sum(r.close))}</td></tr>`).join('')}</table></div>`;
 };
 
-render_.register = () => {
-  const rows = register();
-  const hand = rows.filter(r => !r.p.credit).reduce((a, r) => a + r.close, 0);
-  const owedCards = rows.filter(r => r.p.credit).reduce((a, r) => a + r.close, 0);
-  const owedTabs = S.set.shop ? S.shops.reduce((a, s) => a + s.owed, 0) : 0;
-  const totalIn = S.incomes.reduce((a, i) => a + i.amount, 0);
-  const totalOut = S.expenses.reduce((a, e) => a + e.amount, 0);
-  const moved = S.transfers.reduce((a, t) => a + t.amount, 0);
-  return `
-  <h2>Register</h2>
-  <p class="lead">${S.set.accounts ? 'One line per account.' : 'One line per place money sits: Cash, UPI/Bank, Credit card.'} A credit card line shows what you <b>owe</b>, not money you have.</p>
-  <div class="card">
-    <table><tr><th>${S.set.accounts ? 'Account' : 'Where'}</th><th class="r">Opening</th><th class="r">+ Income</th><th class="r">− Expense</th><th class="r">+ Moved in</th><th class="r">− Moved out</th><th class="r">Closing</th></tr>
-    ${rows.map(r => `<tr><td>${esc(r.p.name)} ${r.p.credit ? '<span class="pill bad">owed</span>' : ''}</td><td class="r">${rs(r.open)}</td><td class="r">${rs(r.inc)}</td><td class="r">${rs(r.exp)}</td><td class="r">${rs(r.tin)}</td><td class="r">${rs(r.tout)}</td><td class="r"><b>${rs(r.close)}</b></td></tr>`).join('')}
-    </table>
-  </div>
-  <div class="grid3">
-    <div class="stat"><b>${rs(hand)}</b><span>Money in hand (cash + bank)</span></div>
-    <div class="stat"><b style="color:var(--bad)">${rs(owedCards + owedTabs)}</b><span>Owed (cards${S.set.shop ? ' + shop tabs' : ''})</span></div>
-    <div class="stat"><b>${rs(hand - owedCards - owedTabs)}</b><span>Net</span></div>
-  </div>
-  <div class="card" style="margin-top:14px">
-    <div class="line"><span>Income total</span><b>${rs(totalIn)}</b></div>
-    <div class="line"><span>Expense total</span><b>${rs(totalOut)}</b></div>
-    <div class="line"><span>Self transfers</span><b>${rs(moved)}</b></div>
-    <div class="hint">Self transfers are not income or expense, so they're left out of both totals. In the real app the current "By payment method" register would stay as it is; this view would be added next to it.</div>
-  </div>`;
+const famOff = () => `<div class="off-card"><h2 style="color:#0f172a">Family book is off</h2><p>With it off, LifeTracker works exactly as today: Income, Expenses and the Daily Cash Register only.</p><button class="btn" data-act="toggleFamily">Turn the family book on</button></div>`;
+
+P.pexp = () => {
+  if (!S.family) return famOff();
+  const f = S.f.pexp; f.pot = fixPot(f.paidBy, f.pot);
+  const total = S.pExpenses.reduce((a, x) => a + x.amount, 0);
+  const byPerson = PEOPLE.map(p => [p, S.pExpenses.filter(x => x.paidBy === p).reduce((a, x) => a + x.amount, 0)]).filter(([, v]) => v > 0);
+  return `${header('fam', 'Personal Expenses', 'What any family member spent, who paid, and from where. Separate from your Expenses.', 'pexp', 'Add Personal Expense')}
+  ${S.add === 'pexp' ? formShell('Add personal expense', `<div class="xf-grid">${field('Amount', money('pexp.amount', f.amount))}${field('Description', inp('pexp.desc', f.desc, 'placeholder="e.g. Gas cylinder"'), 2)}${field('Category', sel('pexp.cat', P_CATS, f.cat))}
+    ${field('Paid by', sel('pexp.paidBy', PEOPLE.map(p => [p, NAME(p)]), f.paidBy))}${field('Paid from', sel('pexp.pot', potsOf(f.paidBy), f.pot))}${field('For', sel('pexp.forWhom', ['Family', ...PEOPLE].map(p => [p, p === 'Family' ? 'Family (all)' : NAME(p)]), f.forWhom))}${field('Date', sel('pexp.date', dayOpts, f.date))}</div>
+    ${isCard(f.pot) ? '<div class="xf-hint">💳 On a credit card: counted as spending today; the card\'s "owed" goes up. Paying the card bill later is an own move, not a second expense.</div>' : ''}
+    ${f.paidBy === 'Me' ? `<label class="xf-check" style="margin-top:14px"><input type="checkbox" data-f="pexp.main" ${f.main ? 'checked' : ''}> + Add to Main: you paid, so also add it to your Expenses (keeps your Daily Cash Register right)</label>` : ''}`, 'savePexp') : ''}
+  <div class="cards"><div class="mc"><div class="l">Family spending</div><div class="v out">${rs(total)}</div><div class="s">8–12 Dec · ${S.pExpenses.length} entries</div></div>
+    <div class="mc"><div class="l">By who paid</div><div class="v" style="font-size:15px;line-height:1.7">${byPerson.map(([p, v]) => `${NAME(p)} <b>${rs0(v)}</b>`).join('<br>')}</div></div>
+    <div class="mc"><div class="l">Put on credit card</div><div class="v owe">${rs(S.pExpenses.filter(x => isCard(x.pot)).reduce((a, x) => a + x.amount, 0))}</div><div class="s">Owed until the card bill is paid</div></div></div>
+  <div class="panel"><div class="panel-h">Personal expenses <span>Newest first</span></div><table><tr><th>Date</th><th>Description</th><th>For</th><th>Paid by · from</th><th class="r">Amount</th></tr>
+    ${S.pExpenses.slice().sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td class="nw">${nice(x.date)}</td><td><b>${esc(x.desc)}</b> <span class="pill">${esc(x.cat)}</span> ${x.link ? linkPill('also in your Expenses') : ''}</td>
+      <td>${x.forWhom === 'Family' ? 'Family (all)' : NAME(x.forWhom)}</td><td><b>${NAME(x.paidBy)}</b><span class="sub">${esc(x.pot)}${isCard(x.pot) ? ' · owed' : ''}</span></td><td class="r amt ${isCard(x.pot) ? 'owe' : 'out'}">-${rs(x.amount)}</td></tr>`).join('')}</table></div>`;
 };
 
-render_.cards = () => {
-  if (!S.set.accounts && !S.set.shop) return offCard('Cards & dues', 'Bank accounts or Shop');
-  const rows = register().filter(r => r.p.credit);
-  const banks = pots().filter(p => p.kind === 'bank');
-  return `
-  <h2>Cards & dues</h2>
-  <p class="lead">What you owe, and paying it off. Paying is a self transfer, never a second expense.</p>
-  ${rows.map(r => { const acc = S.accounts.find(a => a.id === r.p.id); return `<div class="card"><h3>💳 ${esc(r.p.name)}</h3>
-    <div class="grid3"><div class="stat"><b style="color:var(--bad)">${rs(r.close)}</b><span>Owed</span></div>
-    <div class="stat"><b>${acc && acc.limit ? rs(acc.limit - r.close) : '—'}</b><span>Available of ${acc && acc.limit ? rs(acc.limit) : 'limit'}</span></div>
-    <div class="stat"><b>${acc && acc.due ? esc(acc.due) : '—'}</b><span>Due date</span></div></div>
-    <div class="row" style="margin-top:10px"><label class="f">Pay amount${input('card.amount', S.f.card.amount || r.close, 'type="number" min="1"')}</label>
-    <button class="btn" data-act="payCard" data-arg="${r.p.id}">Pay bill from ${esc(banks[0] ? banks[0].name : 'bank')}</button></div></div>`; }).join('')}
-  ${S.set.shop ? `<div class="card"><h3>🏪 Shop tabs</h3><table><tr><th>Shop</th><th class="r">Owed</th></tr>${S.shops.map(s => `<tr><td>${esc(s.name)}</td><td class="r">${rs(s.owed)}</td></tr>`).join('')}</table><p class="muted">Pay a tab on the Shop page.</p></div>` : ''}`;
+P.pinc = () => {
+  if (!S.family) return famOff();
+  const f = S.f.pinc; f.pot = fixPot(f.who, f.pot);
+  const total = S.pIncomes.reduce((a, x) => a + x.amount, 0);
+  return `${header('fam', 'Personal Income', "Money family members earn: salary, pension, rent, side income. Separate from your Income.", 'pinc', 'Add Personal Income')}
+  ${S.add === 'pinc' ? formShell('Add personal income', `<div class="xf-grid">${field('Amount', money('pinc.amount', f.amount))}${field('Who received', sel('pinc.who', PEOPLE.map(p => [p, NAME(p)]), f.who))}${field('Into', sel('pinc.pot', potsOf(f.who), f.pot))}${field('Source', sel('pinc.source', P_SOURCES, f.source))}${field('Date', sel('pinc.date', dayOpts, f.date))}</div>
+    ${f.who === 'Me' ? `<label class="xf-check" style="margin-top:14px"><input type="checkbox" data-f="pinc.main" ${f.main ? 'checked' : ''}> + Add to Main: it's your money, so also add it to your Income</label>` : ''}`, 'savePinc') : ''}
+  <div class="cards"><div class="mc"><div class="l">Family income</div><div class="v in">${rs(total)}</div><div class="s">8–12 Dec</div></div>
+    ${FAMILY.slice(0, 2).map(p => `<div class="mc"><div class="l">${NAME(p)}</div><div class="v">${rs(S.pIncomes.filter(x => x.who === p).reduce((a, x) => a + x.amount, 0))}</div><div class="s">${S.pIncomes.filter(x => x.who === p).map(x => esc(x.source)).join(' · ') || '—'}</div></div>`).join('')}</div>
+  <div class="panel"><div class="panel-h">Personal income <span>Newest first</span></div><table><tr><th>Date</th><th>Who</th><th>Source</th><th>Into</th><th class="r">Amount</th></tr>
+    ${S.pIncomes.slice().sort((a, b) => b.date.localeCompare(a.date)).map(x => `<tr><td class="nw">${nice(x.date)}</td><td><b>${NAME(x.who)}</b></td><td>${esc(x.source)} ${x.link ? linkPill('also in your Income') : ''}</td><td><span class="pill">${esc(x.pot)}</span></td><td class="r amt in">+${rs(x.amount)}</td></tr>`).join('')}</table></div>`;
 };
 
-render_.family = () => {
-  if (S.set.family === 'off') {
-    return `<h2>Family money</h2>
-    <div class="card"><h3>Off: the lean way (as today)</h3>
-      <p>You track <b>your</b> money only. Personal expenses keep working as they do now.</p>
-      <p>When Dad sends you money, record it on <b>Income</b> with Source "Dad / family". It sits next to your other sources (salary, freelance, interest…).</p>
-      <button class="btn" data-act="dadIncome">Record "Dad sent me ₹2,000" as income</button>
-    </div>${offCard('Family money (Simple / Detailed)', 'Family money')}`;
-  }
-  const f = S.f.fam;
-  const { bal, sums } = famBalances();
-  const viaFor = person => { const list = famVias(person); return list.includes(f.via) ? f.via : list[0]; };
-  const toViaFor = person => { const list = famVias(person); return list.includes(f.toVia) ? f.toVia : list[0]; };
-  const mainBox = (show, text) => !show ? '' : S.set.giveToMain === 'ask'
-    ? `<label class="hint opt" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="fam.main" ${f.main ? 'checked' : ''} style="min-height:auto"> ${text}</label>`
-    : `<div class="hint opt">${S.set.giveToMain === 'always' ? 'Will be added to your main income (setting: Always).' : 'Stays on the family side only (setting: Never).'}</div>`;
-  let form = '';
-  if (f.tab === 'transfer') {
-    form = `<div class="row"><label class="f">From${select('fam.from', PEOPLE, f.from, true)}</label><label class="f">Out of${select('fam.via', famVias(f.from), viaFor(f.from))}</label>
-      <label class="f">To${select('fam.to', PEOPLE, f.to, true)}</label><label class="f">Into${select('fam.toVia', famVias(f.to), toViaFor(f.to))}</label></div>
-      <div class="row" style="margin-top:8px"><label class="f">Amount${input('fam.amount', f.amount, 'type="number" min="1"')}</label><label class="f">Note${input('fam.desc', f.desc)}</label>
-      <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="fam.pocket" ${f.pocket ? 'checked' : ''} style="min-height:auto"> Pocket money</label></div>
-      ${f.pocket && S.set.pocketAs === 'expense' ? `<div class="hint warn">Counted as ${esc(f.from)}'s spending (setting).</div>` : '<div class="hint">A transfer: the family total stays the same.</div>'}
-      ${mainBox(f.to === 'Me', '+ Add to Main: also record it as my income (Source: Dad / family)')}
-      ${f.from === 'Me' ? `<label class="hint opt" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="fam.main" ${f.main ? 'checked' : ''} style="min-height:auto"> + Add to Main: also record it as my expense (Family transfer)</label>` : ''}`;
-  } else if (f.tab === 'income') {
-    form = `<div class="row"><label class="f">Who received${select('fam.who', PEOPLE, f.who, true)}</label><label class="f">Into${select('fam.via', famVias(f.who), viaFor(f.who))}</label>
-      <label class="f">Source${select('fam.src', PERSONAL_SOURCES, f.src)}</label><label class="f">Amount${input('fam.amount', f.amount, 'type="number" min="1"')}</label></div>
-      ${mainBox(f.who === 'Me', '+ Add to Main: also record it as my income')}`;
-  } else {
-    form = `<div class="row"><label class="f">Paid by${select('fam.who', PEOPLE, f.who, true)}</label><label class="f">From${select('fam.via', famVias(f.who), viaFor(f.who))}</label>
-      <label class="f">For${input('fam.desc', f.desc)}</label><label class="f">Amount${input('fam.amount', f.amount, 'type="number" min="1"')}</label></div>
-      ${f.who === 'Me' ? `<label class="hint opt" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="fam.main" ${f.main ? 'checked' : ''} style="min-height:auto"> + Add to Main: also record it as my expense</label>` : ''}`;
-  }
-  return `
-  <h2>Family money <span class="pill opt">${S.set.family === 'simple' ? 'Simple' : 'Detailed'}</span></h2>
-  <p class="lead">${S.set.family === 'simple' ? 'Each person has Cash and UPI. No bank details needed.' : "Each person's own accounts: Father has Indian Bank, SBI and a credit card."} Only money that reaches <b>you</b> can be added to your main income.</p>
-  <div class="grid3">${PEOPLE.map(p => { const hold = Object.entries(bal[p]).filter(([v]) => !isCreditVia(v)); const owe = Object.entries(bal[p]).filter(([v]) => isCreditVia(v));
-    return `<div class="person"><h4>${p === 'Me' ? '🙂' : '👤'} ${p}</h4>
-      ${hold.map(([v, x]) => `<div class="line"><span>${esc(v)}</span><b>${rs(x)}</b></div>`).join('')}
-      ${owe.map(([v, x]) => `<div class="line owe"><span>${esc(v)} owed</span><b>${rs(x)}</b></div>`).join('')}
-      <div class="muted" style="margin-top:6px">In from outside ${rs(sums[p].outside)} · got ${rs(sums[p].got)} · gave ${rs(sums[p].given)} · spent ${rs(sums[p].spent)}</div></div>`; }).join('')}</div>
-  <div class="card" style="margin-top:14px">
-    <div class="tabs">${chips('fam.tab', [['transfer', 'Give money / pocket money'], ['income', 'Personal income'], ['expense', 'Personal expense']], f.tab)}</div>
-    ${form}
-    <div style="margin-top:12px"><button class="btn" data-act="saveFam">Save</button></div>
-  </div>
-  <div class="card"><h3>Entries</h3><table><tr><th>What</th><th>Who</th><th class="r">Amount</th></tr>
-    ${S.fam.slice().reverse().map(e => `<tr><td>${e.type === 'transfer' ? (e.pocket ? 'Pocket money' : 'Transfer') : e.type === 'income' ? 'Income · ' + esc(e.src) : 'Expense · ' + esc(e.desc)} ${e.linked ? '<span class="pill opt">🔗 in Main</span>' : ''}</td>
-      <td class="muted">${e.type === 'transfer' ? `${esc(e.from)} (${esc(mapVia(e.from, e.via))}) → ${esc(e.to)} (${esc(mapVia(e.to, e.toVia))})` : `${esc(e.who)} · ${esc(mapVia(e.who, e.via))}`}</td><td class="r">${rs(e.amount)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nothing yet. Try: Father → Me ₹2,000 pocket money.</td></tr>'}
+P.transfers = () => {
+  if (!S.family) return famOff();
+  const f = S.f.tr; f.fromPot = fixPot(f.from, f.fromPot); f.toPot = fixPot(f.to, f.toPot);
+  const same = f.from === f.to;
+  const meInvolved = !same && (f.from === 'Me' || f.to === 'Me') && f.kind !== 'loan' && !f.returnOf;
+  const moved = S.transfers.filter(t => t.from !== t.to).reduce((a, t) => a + t.amount, 0);
+  return `${header('fam', 'Family Transfers', 'Money moving between family members: Dad → Mom, Mom → Me, Me → Abba, and giving it back. Never income, never expense: the family total stays the same.', 'tr', 'Add Transfer')}
+  ${S.add === 'tr' ? formShell(f.returnOf ? 'Give it back' : 'Add transfer', `<div class="xf-grid">${field('From', sel('tr.from', PEOPLE.map(p => [p, NAME(p)]), f.from))}${field('Out of', sel('tr.fromPot', potsOf(f.from), f.fromPot))}${field('To', sel('tr.to', PEOPLE.map(p => [p, NAME(p)]), f.to))}${field('Into', sel('tr.toPot', potsOf(f.to), f.toPot))}
+    ${field('Amount', money('tr.amount', f.amount))}${field('Note', inp('tr.note', f.note, 'placeholder="e.g. Household money"'), 2)}${field('Date', sel('tr.date', dayOpts, f.date))}</div>
+    <div style="margin-top:16px"><span class="xf-l">What is it?</span>${same ? '<span class="pill">Own move: same person, e.g. ATM withdrawal or paying a credit card bill</span>' : f.returnOf ? '<span class="pill p-ok">Giving back an earlier transfer</span>' : kcs('tr.kind', [['household', 'Household / gift'], ['pocket', 'Pocket money'], ['loan', 'To be returned']], f.kind)}</div>
+    ${f.kind === 'loan' && !same && !f.returnOf ? `<div class="xf-hint">${NAME(f.to)} will owe ${NAME(f.from)} this amount. It shows in the People Ledger until it is given back.</div>` : ''}
+    ${meInvolved ? `<label class="xf-check" style="margin-top:14px"><input type="checkbox" data-f="tr.main" ${f.main ? 'checked' : ''}> + Add to Main: ${f.to === 'Me' ? 'also add it to your Income (Source: Dad / family)' : 'also add it to your Expenses (Family)'}</label>` : ''}`, 'saveTransfer') : ''}
+  <div class="cards"><div class="mc"><div class="l">Moved between people</div><div class="v" style="color:#7c3aed">${rs(moved)}</div><div class="s">Family total unchanged</div></div>
+    <div class="mc"><div class="l">Still to be given back</div><div class="v owe">${rs(openLoans().reduce((a, x) => a + x.left, 0))}</div><div class="s">${openLoans().map(x => `${NAME(x.t.to)} → ${NAME(x.t.from)}`).join(' · ') || 'Nothing open'}</div></div>
+    <div class="mc"><div class="l">Own moves</div><div class="v">${rs(S.transfers.filter(t => t.from === t.to).reduce((a, t) => a + t.amount, 0))}</div><div class="s">ATM, card bill: same person, different place</div></div></div>
+  <div class="panel"><div class="panel-h">Transfers <span>Newest first</span></div><table><tr><th>Date</th><th>From → To</th><th>What</th><th class="r">Amount</th><th class="r"></th></tr>
+    ${S.transfers.slice().sort((a, b) => b.date.localeCompare(a.date)).map(t => {
+      const left = t.kind === 'loan' ? t.amount - returnedOf(t) : 0;
+      const status = t.kind === 'loan' ? (left > 0 ? `<span class="pill p-warn">To be returned · ${rs0(left)} open</span>` : '<span class="pill p-ok">Returned ✓</span>') : `<span class="pill ${KINDS[t.kind][1]}">${KINDS[t.kind][0]}</span>`;
+      return `<tr><td class="nw">${nice(t.date)}</td><td><b>${NAME(t.from)}</b> <span class="sub" style="display:inline">${esc(t.fromPot)}</span> → <b>${NAME(t.to)}</b> <span class="sub" style="display:inline">${esc(t.toPot)}</span></td>
+        <td>${esc(t.note)} ${status} ${t.link ? linkPill('also in your Income') : ''}</td><td class="r amt">${rs(t.amount)}</td>
+        <td class="r">${left > 0 ? `<button class="btn ghost sm" data-act="giveBack" data-arg="${t.id}">↩ Give back</button>` : ''}</td></tr>`; }).join('')}</table></div>`;
+};
+
+P.preg = () => {
+  if (!S.family) return famOff();
+  const person = S.person;
+  const rows = personRegister(person).map(r => ({ ...r, inflow: r.income + r.got, outflow: r.gave + r.spentHand }));
+  const last = rows[rows.length - 1];
+  return `${header('fam', 'Personal Daily Register', "Each family member's money, opening → closing, every day. Separate from your Daily Cash Register.")}
+  <div class="tabs" style="margin-bottom:14px">${FAMILY.map(p => `<button class="tab ${person === p ? 'on' : ''}" style="${person === p ? 'background:#4f46e5' : ''}" data-act="person" data-arg="${p}">👤 ${NAME(p)}</button>`).join('')}
+    <button class="tab" data-act="go" data-arg="register" title="Your own money is the main Daily Cash Register">🙂 Me → see Daily Cash Register</button></div>
+  ${regCard(NAME(person) + "'s register", nice(last.d) + ' · in hand = cash + bank; a credit card shows what is owed', last, potsOf(person))}
+  <div class="panel"><div class="panel-h">${NAME(person)} · day by day <span>Own moves = ATM or card bill (same person)</span></div><table>
+    <tr><th>Date</th><th>Opening</th><th style="color:#047857">+ Income</th><th style="color:#047857">+ Got</th><th style="color:#be123c">− Gave</th><th style="color:#be123c">− Spent</th><th>Own moves</th><th>Closing (in hand)</th><th>Card owed</th></tr>
+    ${rows.slice().reverse().map(r => `<tr><td class="nw"><b>${nice(r.d)}</b></td><td>${rs(hand(r.open))}</td><td class="in">${r.income ? '+' + rs(r.income) : '—'}</td><td class="in">${r.got ? '+' + rs(r.got) : '—'}</td><td class="out">${r.gave ? '-' + rs(r.gave) : '—'}</td>
+      <td class="out">${r.spentHand ? '-' + rs(r.spentHand) : '—'}${r.spentCard ? `<span class="sub owe">+${rs0(r.spentCard)} on card</span>` : ''}</td><td>${r.own ? rs(r.own) : '—'}</td><td class="amt">${rs(hand(r.close))}</td><td class="owe">${POTS[person].some(isCard) ? rs(owed(r.close)) : '—'}</td></tr>`).join('')}</table></div>`;
+};
+
+P.ledger = () => {
+  if (!S.family) return famOff();
+  const card = p => {
+    const income = S.pIncomes.filter(x => x.who === p).reduce((a, x) => a + x.amount, 0);
+    const got = S.transfers.filter(t => t.to === p && t.from !== p).reduce((a, t) => a + t.amount, 0);
+    const gave = S.transfers.filter(t => t.from === p && t.to !== p).reduce((a, t) => a + t.amount, 0);
+    const spent = S.pExpenses.filter(x => x.paidBy === p).reduce((a, x) => a + x.amount, 0);
+    const last = p === 'Me' ? null : personRegister(p).at(-1).close;
+    return `<div class="pc"><h4>${p === 'Me' ? '🙂' : '👤'} ${NAME(p)}${p === 'Me' ? '<span class="pill">main book</span>' : ''}</h4>
+      <div class="ln"><span>Earned</span><b class="in">${rs0(income)}</b></div><div class="ln"><span>Got from family</span><b class="in">${rs0(got)}</b></div>
+      <div class="ln"><span>Gave to family</span><b class="out">${rs0(gave)}</b></div><div class="ln"><span>Spent for family</span><b class="out">${rs0(spent)}</b></div>
+      <hr style="border:0;border-top:1px solid #f1f5f9;margin:8px 0">
+      ${last ? `<div class="ln"><span>Holds now</span><b>${rs0(hand(last))}</b></div>${POTS[p].some(isCard) ? `<div class="ln"><span>Card owed</span><b class="owe">${rs0(owed(last))}</b></div>` : ''}` : '<div class="ln"><span>Your wallet</span><button class="btn ghost sm" data-act="go" data-arg="register">Daily Cash Register</button></div>'}
+    </div>`;
+  };
+  const loans = openLoans();
+  return `${header('fam', 'People Ledger', 'One card per person, and who still owes whom inside the family.')}
+  <div class="person-cards">${PEOPLE.map(card).join('')}</div>
+  <div class="panel" style="margin-top:16px"><div class="panel-h">Who owes whom <span>From transfers marked "To be returned"</span></div><table><tr><th>Owes</th><th>To</th><th>For</th><th class="r">Still open</th><th></th></tr>
+    ${loans.map(({ t, left }) => `<tr><td><b>${NAME(t.to)}</b></td><td>${NAME(t.from)}</td><td>${esc(t.note)} <span class="sub">since ${nice(t.date)}</span></td><td class="r amt owe">${rs(left)}</td><td class="r"><button class="btn ghost sm" data-act="giveBack" data-arg="${t.id}">↩ Give back</button></td></tr>`).join('') || '<tr><td colspan="5" class="sub" style="text-align:center;padding:18px">Nobody owes anything. Everything was given back ✓</td></tr>'}
+    ${S.transfers.filter(t => t.kind === 'loan' && returnedOf(t) >= t.amount).map(t => `<tr><td class="sub">${NAME(t.to)}</td><td class="sub">${NAME(t.from)}</td><td class="sub">${esc(t.note)}</td><td class="r"><span class="pill p-ok">Returned ✓ ${rs0(t.amount)}</span></td><td></td></tr>`).join('')}
   </table></div>`;
 };
 
-render_.shop = () => {
-  if (!S.set.shop) return offCard('Shop', 'Shop');
-  const f = S.f.shop, list = S.list;
-  const lineTotal = it => Number(it.act) > 0 ? Number(it.act) : it.q * it.a;
-  const est = list.items.reduce((a, it) => a + it.q * it.a, 0);
-  const ticked = list.items.filter(it => it.t);
-  const shop = S.shops.find(s => s.name === list.shop);
-  return `
-  <h2>Shop</h2>
-  <p class="lead">Write a list → tick while buying → close the bill: paid now, or on the shop's tab. Bought items become one grouped expense.</p>
-  <div class="card"><h3>Shop</h3>${chips('list.shop', S.shops.map(s => s.name), list.shop)}
-    <div class="row" style="margin-top:8px"><label class="f">New shop${input('shop.newShop', f.newShop, 'placeholder="e.g. Medical shop"')}</label><button class="btn ghost" data-act="addShop">Add shop</button></div></div>
-  <div class="card"><h3>List for ${esc(list.shop)}</h3>
-    <table><tr><th></th><th>Item</th><th class="r">Qty</th><th class="r">Approx.</th><th class="r">Actual (optional)</th></tr>
-    ${list.items.map((it, i) => `<tr><td><input type="checkbox" data-act="tick" data-arg="${i}" ${it.t ? 'checked' : ''} style="min-height:auto"></td><td>${esc(it.n)}</td><td class="r">${it.q}</td><td class="r">${rs(it.q * it.a)}</td>
-      <td class="r"><input data-item="${i}" value="${esc(it.act)}" type="number" min="0" placeholder="${it.q * it.a}" style="width:100px"></td></tr>`).join('')}
-    </table>
-    <div class="row" style="margin-top:10px"><label class="f">Item${input('shop.item', f.item, 'placeholder="e.g. Sugar 1 kg"')}</label><label class="f">Qty${input('shop.qty', f.qty, 'type="number" min="1"')}</label><label class="f">Approx. price each${input('shop.approx', f.approx, 'type="number" min="0"')}</label><button class="btn ghost" data-act="addItem">Add item</button></div>
-    <div class="grid3" style="margin-top:12px"><div class="stat"><b>${rs(est)}</b><span>Estimated</span></div><div class="stat"><b>${ticked.length} / ${list.items.length}</b><span>Ticked</span></div><div class="stat"><b>${rs(ticked.reduce((a, it) => a + lineTotal(it), 0))}</b><span>Bill so far</span></div></div>
-  </div>
-  <div class="card"><h3>Close the bill</h3>
-    ${chips('shop.pay', [['now', 'Paid now'], ['tab', "On the shop's tab"]], f.pay)}
-    ${f.pay === 'now' ? `<div style="margin-top:8px">${chips('shop.method', ['Cash', 'UPI', 'Card'], f.method)}</div>` : `<div class="hint warn">${esc(list.shop)} tab now: ${rs(shop ? shop.owed : 0)} owed. The items count as spending today; paying the tab later is not spending again.</div>`}
-    <div style="margin-top:8px">${chips('list.kind', ['Normal', 'Personal'], list.kind)}</div>
-    <div style="margin-top:12px"><button class="btn" data-act="closeBill">Close bill (${ticked.length} items)</button> <span class="muted">Unticked items move to the next list.</span></div>
-  </div>
-  <div class="card"><h3>Shop tabs</h3>
-    <table><tr><th>Shop</th><th class="r">Owed</th></tr>${S.shops.map(s => `<tr><td>${esc(s.name)}</td><td class="r">${rs(s.owed)}</td></tr>`).join('')}</table>
-    <div class="row" style="margin-top:10px"><label class="f">Pay ${esc(list.shop)} tab${input('shop.tabAmount', f.tabAmount, 'type="number" min="1"')}</label><div>${chips('shop.tabMethod', ['Cash', 'UPI'], f.tabMethod)}</div><button class="btn" data-act="payTab">Pay tab</button></div>
-  </div>
-  ${S.bills.length ? `<div class="card"><h3>Bills</h3><table>${S.bills.slice().reverse().map(b => `<tr><td>${esc(b.shop)} · ${b.items.length} items <span class="muted">${b.items.map(esc).join(', ')}</span></td><td>${b.kind === 'Personal' ? '<span class="pill">Personal expenses</span>' : ''} ${b.tab ? '<span class="pill warn">on tab</span>' : '<span class="pill ok">paid</span>'}</td><td class="r">${rs(b.total)}</td></tr>`).join('')}</table></div>` : ''}`;
-};
-
-render_.notes = () => {
-  const f = S.f.note, on = S.set.notes;
-  const q = f.q.trim().toLowerCase();
-  let list = S.notes.filter(n => !q || (n.title + ' ' + n.text).toLowerCase().includes(q));
-  if (on && !q) list = list.filter(n => n.section === f.tab);
-  const sorts = { pinned: (a, b) => (b.pinned - a.pinned) || b.date.localeCompare(a.date), new: (a, b) => b.date.localeCompare(a.date), old: (a, b) => a.date.localeCompare(b.date), title: (a, b) => a.title.localeCompare(b.title) };
-  list.sort(sorts[f.sort]);
-  return `
-  <h2>Notes</h2>
-  <p class="lead">${on ? 'Each section is a tab. Search looks in every section.' : 'Note sections are off: one list, as today.'} Notes are stored in the database (private, searchable, in your backup).</p>
-  ${on ? `<div class="tabs">${chips('note.tab', S.sections.map(s => [s, `${s} (${S.notes.filter(n => n.section === s).length})`]), f.tab)}</div>
-    <div class="row" style="margin-bottom:12px"><label class="f">New section${input('note.newSection', f.newSection, 'placeholder="e.g. Study"')}</label><button class="btn ghost" data-act="addSection">+ Section</button>
-    ${f.tab !== 'Normal notes' ? `<button class="btn bad" data-act="deleteSection">Delete "${esc(f.tab)}" (notes move to Normal notes)</button>` : ''}</div>` : ''}
-  <div class="card"><h3>Add note</h3>
-    <div class="row">${on ? `<label class="f">Section${select('note.section', S.sections, f.section)}</label>` : ''}<label class="f" style="flex:2">Title${input('note.title', f.title)}</label></div>
-    <label class="f" style="margin-top:8px">Text${input('note.text', f.text, 'placeholder="Write the note"')}</label>
-    <div style="margin-top:10px"><button class="btn" data-act="addNote">Save note</button> <span class="muted">Photos: several per note (Cloudinary, one folder per user).</span></div></div>
-  <div class="row" style="margin-bottom:10px"><label class="f" style="flex:3">Search${input('note.q', f.q, 'placeholder="Search all notes" data-re')}</label><label class="f">Sort${select('note.sort', [['pinned', 'Pinned first'], ['new', 'Newest'], ['old', 'Oldest'], ['title', 'Title A→Z']], f.sort, true)}</label></div>
-  <div class="notes">${list.map(n => `<div class="note"><div class="t">${n.pinned ? '📌 ' : ''}${esc(n.title)}</div><div class="muted">${esc(n.text)}</div>
-    <div class="row" style="margin-top:6px;align-items:center">${on ? `<span class="pill">${esc(n.section)}</span>` : ''}<span class="muted">${nice(n.date)}</span><button class="btn ghost sm" data-act="pin" data-arg="${n.id}">${n.pinned ? 'Unpin' : 'Pin'}</button></div></div>`).join('') || '<p class="muted">No notes here.</p>'}</div>
-  <p class="muted" style="margin-top:12px">⬇ "Download notes (JSON)" would sit here: a portable copy.</p>`;
-};
-
-function postponePanel(t) {
-  const base = S.day;
-  const nextOf = dow => { let d = addDays(base, 1); while (parse(d).getDay() !== dow) d = addDays(d, 1); return d; };
-  const rep = t.rep ? S.repeats.find(r => r.id === t.rep) : null;
-  const limit = rep ? nextRepeatDay(rep, t.origDate) : null;
-  const options = [['Tomorrow', addDays(base, 1)], ['Weekend', nextOf(6)], ['Next Monday', nextOf(1)]];
-  const btn = (label, day) => { const n = openOn(day); const blocked = limit && day >= limit;
-    return `<button class="chip" data-act="postpone" data-arg="${t.id}" data-val="${day}" ${blocked ? 'disabled title="The next repeat comes first"' : ''} style="${n >= DAILY_LIMIT ? 'border-color:#f59e0b;background:#fffbeb' : ''}">${label} · ${nice(day)} · ${n} task${n === 1 ? '' : 's'}</button>`; };
-  return `<div class="panel"><div class="muted" style="margin-bottom:6px">Postpone to (each choice shows that day's load, amber at ${DAILY_LIMIT}+):</div>
-    <div class="chips">${options.map(([l, d]) => btn(l, d)).join('')}
-    ${rep ? '' : `<button class="chip" data-act="postpone" data-arg="${t.id}" data-val="someday">Someday</button>`}</div>
-    <div class="row" style="margin-top:8px"><label class="f">Pick a date${input('todo.pick', S.f.todo.pick, `type="date" min="${addDays(base, 1)}" ${limit ? `max="${addDays(limit, -1)}"` : ''}`)}</label><button class="btn sm" data-act="postponePick" data-arg="${t.id}">Postpone</button></div>
-    ${rep ? `<div class="hint">A repeating task can only move up to the day before its next copy (${nice(limit)}).</div>` : ''}
-    ${t.postponed >= 3 ? '<div class="hint warn">Postponed 3+ times. Do it today, set a firm date, split it into smaller tasks, or leave it out.</div>' : ''}</div>`;
-}
-
-function taskRow(t, opts = {}) {
-  const done = t.status !== 'open';
-  const status = { done: '<span class="pill ok">Done</span>', left: '<span class="pill">Left out</span>', expired: '<span class="pill bad">Expired</span>' }[t.status] || '';
-  return `<div class="task ${t.status === 'done' ? 'done' : ''}"><span class="badge ${t.pr}">${t.pr}</span>
-    <div class="grow"><b>${esc(t.title)}</b> ${t.rep ? '<span class="pill">↻ repeats</span>' : ''} ${t.postponed ? `<span class="pill warn">Postponed ${t.postponed}×</span>` : ''} ${status}
-      ${opts.showDate ? `<span class="muted"> · ${nice(t.date)}</span>` : ''}${t.reason ? `<div class="muted">Reason: ${esc(t.reason)}</div>` : ''}
-      ${t.note && S.set.todoNotes ? `<div class="muted">📝 ${esc(t.note)}</div>` : ''}</div>
-    <div class="acts">${!done ? `<button class="btn ok sm" data-act="done" data-arg="${t.id}">✓ Done</button>
-      <button class="btn ghost sm" data-act="postponeOpen" data-arg="${t.id}">⏭ Postpone</button>
-      <button class="btn ghost sm" data-act="leftOut" data-arg="${t.id}">✖ Left out</button>
-      ${t.money ? `<button class="btn ghost sm" data-act="recordExpense" data-arg="${t.id}">₹ Record expense</button>` : ''}
-      ${!t.date ? `<button class="btn ghost sm" data-act="doToday" data-arg="${t.id}">Plan for today</button>` : ''}`
-      : t.status !== 'done' ? `<button class="btn ghost sm" data-act="doToday" data-arg="${t.id}">Do today</button>` : `<button class="btn ghost sm" data-act="reopen" data-arg="${t.id}">Undo</button>`}</div></div>
-    ${S.f.todo.postpone === t.id && !done ? postponePanel(t) : ''}`;
-}
-
-render_.todo = () => {
-  if (!S.set.todo) return offCard('To-Do', 'To-Do');
-  const f = S.f.todo;
-  ensureRepeats(S.day);
-  const today = S.tasks.filter(t => t.date === S.day && t.status === 'open').sort(byPriority);
-  const doneToday = S.tasks.filter(t => t.status === 'done' && t.doneOn === S.day);
-  const ev = type => S.log.filter(l => l.day === S.day && l.type === type).length;
-  let body = '';
-  if (f.tab === 'today') {
-    body = `<div class="muted" style="margin-bottom:6px">Today, ${nice(S.day)}: Done ${doneToday.length} · Postponed ${ev('postponed')} · Left out ${ev('left')} · Open ${today.length}${openOn(S.day) >= DAILY_LIMIT ? ' · <b style="color:var(--warn)">over your daily limit</b>' : ''}</div>
-      ${today.map(t => taskRow(t)).join('') || '<p class="muted">Nothing open today.</p>'}${doneToday.map(t => taskRow(t)).join('')}`;
-  } else if (f.tab === 'upcoming') {
-    for (let i = 1; i <= 7; i++) ensureRepeats(addDays(S.day, i));
-    body = Array.from({ length: 7 }, (_, i) => addDays(S.day, i + 1)).map(d => { const list = S.tasks.filter(t => t.date === d && t.status === 'open').sort(byPriority);
-      return list.length ? `<h3 style="margin:12px 0 2px">${nice(d)} <span class="muted">${list.length} task${list.length === 1 ? '' : 's'}</span></h3>${list.map(t => taskRow(t)).join('')}` : ''; }).join('') || '<p class="muted">Nothing in the next 7 days.</p>';
-  } else if (f.tab === 'someday') {
-    body = S.tasks.filter(t => !t.date && t.status === 'open').map(t => taskRow(t)).join('') || '<p class="muted">Nothing for someday.</p>';
-  } else if (f.tab === 'history') {
-    body = S.tasks.filter(t => t.status !== 'open').sort((a, b) => String(b.date).localeCompare(String(a.date))).map(t => taskRow(t, { showDate: true })).join('') || '<p class="muted">No history yet. Press "Next day ▶" to see expiry.</p>';
-  } else {
-    body = `<table><tr><th>Task</th><th>Repeats</th><th>Priority</th><th></th></tr>${S.repeats.map(r => `<tr><td>${esc(r.title)}</td><td>${r.rule}${r.rule === 'Weekly' ? ' · ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][r.dow] : r.rule === 'Monthly' ? ' · day ' + r.dom : ''}</td><td><span class="badge ${r.pr}">${r.pr}</span></td><td class="r"><button class="btn bad sm" data-act="stopRepeat" data-arg="${r.id}">Stop</button></td></tr>`).join('')}</table>
-      <p class="muted">Each day's copy can be Done, Postponed or Left out on its own. A missed copy expires, and the next one still comes. Stopping a series keeps its history.</p>`;
-  }
-  return `
-  <h2>To-Do</h2>
-  <p class="lead">Priority High / Normal / Low. Every task ends as ✅ Done, ⏭ Postponed, ✖ Left out, or ⌛ Expired (the day passed with no action; kept in History, not deleted).</p>
-  <div class="card"><h3>Add task</h3>
-    <div class="row"><label class="f" style="flex:3">Task${input('todo.title', f.title, 'placeholder="e.g. Pay electricity bill"')}</label></div>
-    <div class="row" style="margin-top:8px"><div>${chips('todo.when', [['today', 'Today'], ['tomorrow', 'Tomorrow'], ['date', 'Pick date'], ['someday', 'Someday']], f.when)}</div>
-      ${f.when === 'date' ? `<label class="f">Date${input('todo.date', f.date, `type="date" min="${S.day}"`)}</label>` : ''}</div>
-    <div class="row" style="margin-top:8px"><div>${chips('todo.pr', ['High', 'Normal', 'Low'], f.pr)}</div><label class="f">Repeat${select('todo.repeat', [['none', 'Does not repeat'], 'Daily', 'Weekdays', 'Weekly', 'Monthly'], f.repeat)}</label></div>
-    <div class="row" style="margin-top:8px">${S.set.todoNotes ? `<label class="f" style="flex:2">Note${input('todo.note', f.note, 'placeholder="e.g. rice, dal, oil"')}</label>` : ''}
-      <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="todo.money" ${f.money ? 'checked' : ''} style="min-height:auto"> Involves money (shows "Record expense")</label></div>
-    <div style="margin-top:10px"><button class="btn" data-act="addTask">Add task</button></div></div>
-  <div class="tabs">${chips('todo.tab', [['today', 'Today'], ['upcoming', 'Upcoming'], ['someday', 'Someday'], ['history', 'History'], ['repeating', 'Repeating']], f.tab)}</div>
-  <div class="card">${body}</div>`;
-};
-
-/* ---------- render ---------- */
+/* ===== render + events ===== */
 function render() {
-  document.getElementById('today').textContent = 'Demo day: ' + nice(S.day);
-  document.getElementById('nav').innerHTML = PAGES.map(([id, label, enabled]) => id === 'sep'
-    ? `<div class="sep">${label}</div>`
-    : `<button class="${S.page === id ? 'on' : ''} ${enabled && !enabled() ? 'off' : ''}" data-act="go" data-arg="${id}">${label}${enabled && !enabled() ? '<small>off</small>' : ''}</button>`).join('');
+  document.getElementById('nav').innerHTML = NAV.map(g => {
+    if (g.fam && !S.family) return `<div class="grp"><div class="grp-h">Family book <span class="tagnew">off</span></div></div>`;
+    return `<div class="grp">${g.group ? `<div class="grp-h">${g.group}${g.fam ? ' <span class="tagnew">new</span>' : ''}</div>` : ''}${g.items.map(([k, ic, l]) => `<button class="nl ${S.page === k ? 'on' : ''}" data-act="go" data-arg="${k}"><span class="ic">${ic}</span>${l}</button>`).join('')}</div>`;
+  }).join('');
+  document.getElementById('famToggle').classList.toggle('on', S.family);
   const active = document.activeElement?.dataset?.f;
-  document.getElementById('page').innerHTML = render_[S.page]();
-  if (active) { const el = document.querySelector(`[data-f="${active}"]`); if (el && el.tagName === 'INPUT' && el.type !== 'checkbox') { el.focus(); const v = el.value; if (el.type !== 'number' && el.type !== 'date') el.setSelectionRange(v.length, v.length); } }
+  document.getElementById('page').innerHTML = P[S.page]();
+  if (active) { const el = document.querySelector(`[data-f="${active}"]`); if (el && el.tagName === 'INPUT' && el.type !== 'checkbox') el.focus(); }
 }
 
-function target(path) {
-  const [head, key] = path.split('.');
-  if (head === 'set') return [S.set, key];
-  if (head === 'list') return [S.list, key];
-  return [S.f[head], key];
-}
+function setPath(path, value) { const [form, key] = path.split('.'); S.f[form][key] = value; }
 
 document.addEventListener('input', e => {
-  const el = e.target;
-  if (el.dataset.item !== undefined) { S.list.items[+el.dataset.item].act = el.value; return; }
-  if (!el.dataset.f) return;
-  const [obj, key] = target(el.dataset.f);
-  obj[key] = el.type === 'checkbox' ? el.checked : el.value;
-  if (el.dataset.re !== undefined || el.dataset.f === 'set.doneSection') render();
+  const el = e.target; if (!el.dataset.f) return;
+  setPath(el.dataset.f, el.type === 'checkbox' ? el.checked : el.value);
+  if (el.dataset.re !== undefined) render();
 });
 
 const num = v => Number(v) || 0;
 const A = {
-  go: arg => { S.page = arg; window.scrollTo(0, 0); },
-  set: (arg, el) => {
-    const [obj, key] = target(arg);
-    let v = el.dataset.val; if (v === 'true') v = true; if (v === 'false') v = false;
-    obj[key] = v;
-    if (arg === 'tr.kind') {
-      const map = { 'ATM withdrawal': ['bank', 'cash'], 'Cash deposit': ['cash', 'bank'], 'Card bill payment': ['bank', 'credit'] };
-      if (map[v]) { S.f.tr.from = resolve(map[v][0]); S.f.tr.to = resolve(map[v][1]); }
-      if (v === 'Bank to bank') { const banks = S.accounts.filter(a => a.kind === 'bank'); S.f.tr.from = banks[0].id; S.f.tr.to = banks[1].id; }
-    }
-    if (arg === 'note.tab') S.f.note.section = v;
-    if (arg === 'fam.tab') { S.f.fam.desc = v === 'transfer' ? 'Pocket money' : v === 'expense' ? 'Electricity bill' : ''; S.f.fam.via = ''; S.f.fam.toVia = ''; }
-  },
-  preset: arg => {
-    const all = arg === 'all';
-    Object.assign(S.set, { upiApp: arg !== 'off', accounts: all, family: all ? 'simple' : 'off', shop: all, notes: all, todo: all, todoNotes: all });
-    flash(arg === 'lean' ? 'Lean setup: only the UPI app name is on. Everything else works as today.' : all ? 'Everything is on. Explore each page.' : 'Everything off: the app as it is today.');
-  },
-  addAccount: () => {
-    const f = S.f.acc; if (!f.name.trim()) return flash('Type the account name.');
-    S.accounts.push({ id: 'a' + nid(), name: f.name.trim(), kind: f.kind, open: f.kind === 'bank' ? 2000 : 0, limit: f.kind === 'credit' ? 30000 : null, due: f.kind === 'credit' ? '10 Jan' : null });
-    f.name = ''; flash('Account added. The expense form now asks which account when there is a choice.');
-  },
-  removeAccount: arg => { S.accounts = S.accounts.filter(a => a.id !== arg); },
-  saveIncome: () => {
-    const f = S.f.inc; if (num(f.amount) <= 0) return flash('Enter an amount.');
-    const source = f.source === 'Other' ? (f.other.trim() || 'Other') : f.source;
-    S.incomes.push({ id: nid(), date: S.day, source, amount: num(f.amount), method: f.method, account: S.set.accounts ? f.account : '' });
-    f.amount = ''; flash(`Income saved: ${rs(S.incomes.at(-1).amount)} from ${source}.`);
-  },
-  saveExpense: () => {
-    const f = S.f.exp; if (num(f.amount) <= 0 || !f.desc.trim()) return flash('Enter an amount and a description.');
-    const kind = baseKind(f.method, f.card);
-    const eligible = S.accounts.filter(a => a.kind === kind);
-    const account = S.set.accounts ? (eligible.some(a => a.id === f.account) ? f.account : eligible[0]?.id || '') : '';
-    S.expenses.push({ id: nid(), date: S.day, desc: f.desc.trim(), cat: f.cat, amount: num(f.amount), method: f.method, app: f.app, card: f.method === 'Card' ? f.card : '', account });
-    flash(`Saved: ${f.desc} ${rs(f.amount)} · ${expLabel(S.expenses.at(-1))}`); f.amount = ''; f.desc = '';
-  },
-  saveTransfer: () => {
-    const f = S.f.tr; const from = resolve(f.from), to = resolve(f.to);
-    if (num(f.amount) <= 0) return flash('Enter an amount.'); if (from === to) return flash('From and To must be different.');
-    S.transfers.push({ id: nid(), date: S.day, kind: f.kind, from, to, amount: num(f.amount) });
-    f.amount = ''; flash('Self transfer saved: not income, not expense. See the Register.');
-  },
-  payCard: arg => {
-    const amount = num(S.f.card.amount) || register().find(r => r.p.id === arg)?.close || 0;
-    if (amount <= 0) return flash('Nothing owed on this card.');
-    S.transfers.push({ id: nid(), date: S.day, kind: 'Card bill payment', from: resolve('bank'), to: arg, amount });
-    S.f.card.amount = ''; flash(`Card bill ${rs(amount)} paid: a self transfer, so expense totals stay the same.`);
-  },
-  dadIncome: () => { Object.assign(S.f.inc, { amount: '2000', source: 'Dad / family (pocket money)', method: 'UPI' }); S.page = 'income'; flash('Filled in on Income: press Save income.'); },
-  saveFam: () => {
-    const f = S.f.fam; const amount = num(f.amount); if (amount <= 0) return flash('Enter an amount.');
-    const pick = (person, value) => famVias(person).includes(value) ? value : famVias(person)[0];
-    const entry = { id: nid(), date: S.day, type: f.tab, amount };
-    if (f.tab === 'transfer') {
-      if (f.from === f.to) return flash('From and To must be different people.');
-      Object.assign(entry, { from: f.from, to: f.to, via: pick(f.from, f.via), toVia: pick(f.to, f.toVia), desc: f.desc, pocket: f.pocket });
-      if (f.to === 'Me' && toMain(f)) { S.incomes.push({ id: nid(), date: S.day, source: 'Dad / family (pocket money)', amount, method: entry.toVia === 'Cash' ? 'Cash' : 'UPI', link: entry.id }); entry.linked = true; }
-      if (f.from === 'Me' && f.main) { S.expenses.push({ id: nid(), date: S.day, desc: `Gave ${f.to}: ${f.desc}`, cat: 'Other', amount, method: entry.via === 'Cash' ? 'Cash' : 'UPI', link: entry.id }); entry.linked = true; }
-    } else if (f.tab === 'income') {
-      Object.assign(entry, { who: f.who, via: pick(f.who, f.via), src: f.src });
-      if (f.who === 'Me' && toMain(f)) { S.incomes.push({ id: nid(), date: S.day, source: f.src, amount, method: entry.via === 'Cash' ? 'Cash' : 'UPI', link: entry.id }); entry.linked = true; }
-    } else {
-      Object.assign(entry, { who: f.who, via: pick(f.who, f.via), desc: f.desc || 'Expense' });
-      if (f.who === 'Me' && f.main) { S.expenses.push({ id: nid(), date: S.day, desc: entry.desc, cat: 'Other', amount, method: entry.via === 'Cash' ? 'Cash' : 'UPI', link: entry.id }); entry.linked = true; }
-    }
-    S.fam.push(entry); f.amount = '';
-    flash(entry.linked ? 'Saved, and linked to your main side (see Income / Add expense).' : 'Saved on the family side only.');
-  },
-  tick: arg => { const it = S.list.items[+arg]; it.t = !it.t; },
-  addItem: () => { const f = S.f.shop; if (!f.item.trim()) return flash('Type an item.'); S.list.items.push({ n: f.item.trim(), q: num(f.qty) || 1, a: num(f.approx), t: false, act: '' }); f.item = ''; f.approx = ''; },
-  addShop: () => { const f = S.f.shop; if (!f.newShop.trim()) return; S.shops.push({ name: f.newShop.trim(), owed: 0 }); S.list.shop = f.newShop.trim(); f.newShop = ''; },
-  closeBill: () => {
-    const list = S.list, f = S.f.shop; const bought = list.items.filter(it => it.t);
-    if (!bought.length) return flash('Tick the items you bought first.');
-    const total = bought.reduce((a, it) => a + (num(it.act) > 0 ? num(it.act) : it.q * it.a), 0);
-    const tab = f.pay === 'tab';
-    if (list.kind === 'Normal') S.expenses.push({ id: nid(), date: S.day, desc: `${list.shop} bill · ${bought.length} items`, cat: 'Groceries', amount: total, method: tab ? 'Shop tab' : f.method, card: 'Debit', items: bought.map(it => it.n) });
-    if (tab) S.shops.find(s => s.name === list.shop).owed += total;
-    S.bills.push({ shop: list.shop, items: bought.map(it => it.n), total, tab, kind: list.kind });
-    list.items = list.items.filter(it => !it.t).map(it => ({ ...it, act: '' }));
-    flash(`Bill closed: ${rs(total)} as one grouped expense${list.kind === 'Personal' ? ' in Personal expenses' : ''}${tab ? ', on the tab' : ''}. Unbought items moved to the next list.`);
-  },
-  payTab: () => {
-    const f = S.f.shop; const shop = S.shops.find(s => s.name === S.list.shop); const amount = num(f.tabAmount) || shop.owed;
-    if (amount <= 0) return flash('Nothing owed on this tab.');
-    shop.owed = Math.max(0, shop.owed - amount);
-    S.transfers.push({ id: nid(), date: S.day, kind: 'Shop tab payment', from: resolve(f.tabMethod === 'Cash' ? 'cash' : 'bank'), to: 'tab:' + shop.name, amount });
-    f.tabAmount = ''; flash(`Paid ${rs(amount)} to ${shop.name}: money left your ${f.tabMethod}, but it isn't counted as spending again.`);
-  },
-  addSection: () => { const f = S.f.note; const name = f.newSection.trim(); if (!name || S.sections.includes(name)) return flash('Type a new section name.'); S.sections.push(name); f.tab = name; f.section = name; f.newSection = ''; },
-  deleteSection: () => { const f = S.f.note; const n = S.notes.filter(x => x.section === f.tab).length;
-    if (!confirm(`Delete "${f.tab}"? Its ${n} note(s) move to Normal notes.`)) return;
-    S.notes.forEach(x => { if (x.section === f.tab) x.section = 'Normal notes'; }); S.sections = S.sections.filter(s => s !== f.tab); f.tab = 'Normal notes'; f.section = 'Normal notes'; },
-  addNote: () => { const f = S.f.note; if (!f.title.trim()) return flash('Give the note a title.'); S.notes.push({ id: nid(), section: S.set.notes ? f.section : 'Normal notes', title: f.title.trim(), text: f.text, pinned: false, date: S.day }); f.title = ''; f.text = ''; flash('Note saved.'); },
-  pin: arg => { const n = S.notes.find(x => x.id === +arg); n.pinned = !n.pinned; },
-  addTask: () => {
-    const f = S.f.todo; if (!f.title.trim()) return flash('Type the task.');
-    const date = f.when === 'today' ? S.day : f.when === 'tomorrow' ? addDays(S.day, 1) : f.when === 'date' ? (f.date || S.day) : null;
-    if (f.repeat !== 'none') {
-      const start = date || S.day;
-      S.repeats.push({ id: nid(), title: f.title.trim(), rule: f.repeat, pr: f.pr, dow: parse(start).getDay(), dom: parse(start).getDate(), money: f.money });
-      ensureRepeats(S.day); flash(`Repeating task added (${f.repeat}).`);
-    } else {
-      S.tasks.push({ id: nid(), title: f.title.trim(), date, pr: f.pr, status: 'open', postponed: 0, money: f.money, note: f.note });
-      flash(`Task added for ${nice(date)}.`);
-    }
-    Object.assign(f, { title: '', note: '', money: false });
-  },
-  done: arg => {
-    const t = S.tasks.find(x => x.id === +arg); t.status = 'done'; t.doneOn = S.day;
-    if (S.set.todoNotes) {
-      const section = S.set.notes ? S.set.doneSection : 'Normal notes';
-      S.notes.push({ id: nid(), section, title: `✅ ${t.title}`, text: `Done on ${nice(S.day)}${t.note ? ' · ' + t.note : ''}`, pinned: false, date: S.day });
-      flash(`Done. A line was added to the "${section}" note section.`);
-    }
-  },
-  reopen: arg => { const t = S.tasks.find(x => x.id === +arg); t.status = 'open'; t.doneOn = null; },
-  postponeOpen: arg => { S.f.todo.postpone = S.f.todo.postpone === +arg ? null : +arg; },
-  postpone: (arg, el) => {
-    const t = S.tasks.find(x => x.id === +arg); const to = el.dataset.val;
-    S.log.push({ day: S.day, type: 'postponed' });
-    t.date = to === 'someday' ? null : to; t.postponed++; S.f.todo.postpone = null;
-    flash(`Postponed to ${nice(t.date)}.`);
-  },
-  postponePick: arg => { const d = S.f.todo.pick; if (!d || d <= S.day) return flash('Pick a later date.'); A.postpone(arg, { dataset: { val: d } }); S.f.todo.pick = ''; },
-  leftOut: arg => {
-    const reason = prompt('Why leave it out? (optional)\ne.g. not needed any more, can\'t do it, someone else did it', '');
-    if (reason === null) return;
-    const t = S.tasks.find(x => x.id === +arg); t.status = 'left'; t.reason = reason.trim(); S.log.push({ day: S.day, type: 'left' });
-  },
-  doToday: arg => { const t = S.tasks.find(x => x.id === +arg); t.status = 'open'; t.date = S.day; t.reason = ''; flash('Planned for today.'); },
-  recordExpense: arg => { const t = S.tasks.find(x => x.id === +arg); Object.assign(S.f.exp, { desc: t.title, amount: '' }); S.page = 'expense'; flash('Add expense opened with the task filled in.'); },
-  stopRepeat: arg => { S.repeats = S.repeats.filter(r => r.id !== +arg); flash('Series stopped. Past copies stay in History.'); },
-  nextDay: () => {
-    ensureRepeats(S.day);
-    S.day = addDays(S.day, 1);
-    let expired = 0;
-    S.tasks.forEach(t => { if (t.status === 'open' && t.date && t.date < S.day) { t.status = 'expired'; expired++; } });
-    ensureRepeats(S.day);
-    flash(`New day: ${nice(S.day)}.${expired ? ` ${expired} unfinished task(s) expired → History.` : ''}`);
-  },
-  reset: () => { S = fresh(); flash('Demo reset.'); },
+  go: k => { S.page = k; S.add = null; window.scrollTo(0, 0); },
+  set: (arg, el) => setPath(arg, el.dataset.val),
+  openAdd: k => { S.add = k; if (k === 'tr') Object.assign(S.f.tr, { returnOf: '', amount: '', note: '' }); },
+  closeAdd: () => { S.add = null; },
+  person: p => { S.person = p; },
+  toggleFamily: () => { S.family = !S.family; if (!S.family && !['overview', 'income', 'expenses', 'register', 'dash'].includes(S.page)) S.page = 'overview';
+    flash(S.family ? 'Family book on: five new pages appear. Your main book is unchanged.' : 'Family book off: the app is exactly as today (main book only).'); },
+  saveIncome: () => { const f = S.f.inc; if (num(f.amount) <= 0) return flash('Enter an amount.');
+    S.incomes.push({ id: nid(), date: f.date, source: f.source, method: f.method, amount: num(f.amount), note: f.note }); S.add = null; f.amount = ''; f.note = ''; flash('Income saved in your main book.'); },
+  saveExpense: () => { const f = S.f.exp; if (num(f.amount) <= 0 || !f.desc.trim()) return flash('Enter an amount and a description.');
+    S.expenses.push({ id: nid(), date: f.date, desc: f.desc.trim(), cat: f.cat, method: f.method, amount: num(f.amount) }); S.add = null; f.amount = ''; f.desc = ''; flash('Expense saved in your main book.'); },
+  savePexp: () => { const f = S.f.pexp; f.pot = fixPot(f.paidBy, f.pot); if (num(f.amount) <= 0 || !f.desc.trim()) return flash('Enter an amount and a description.');
+    const entry = { id: 'pe' + nid(), date: f.date, desc: f.desc.trim(), cat: f.cat, paidBy: f.paidBy, pot: f.pot, forWhom: f.forWhom, amount: num(f.amount) };
+    if (f.paidBy === 'Me' && f.main) { const id = nid(); S.expenses.push({ id, date: f.date, desc: entry.desc, cat: 'Family', method: methodOf(f.pot), amount: entry.amount, link: entry.id }); entry.link = id; }
+    S.pExpenses.push(entry); S.add = null; f.amount = ''; f.desc = '';
+    flash(entry.link ? 'Saved in the family book, and added to your Expenses (🔗).' : 'Saved in the family book only. Your main book is unchanged.'); },
+  savePinc: () => { const f = S.f.pinc; f.pot = fixPot(f.who, f.pot); if (num(f.amount) <= 0) return flash('Enter an amount.');
+    const entry = { id: 'pi' + nid(), date: f.date, who: f.who, source: f.source, pot: f.pot, amount: num(f.amount) };
+    if (f.who === 'Me' && f.main) { const id = nid(); S.incomes.push({ id, date: f.date, source: f.source === 'Salary' ? 'Salary' : 'Other', method: methodOf(f.pot), amount: entry.amount, note: f.source, link: entry.id }); entry.link = id; }
+    S.pIncomes.push(entry); S.add = null; f.amount = '';
+    flash(entry.link ? 'Saved, and added to your Income (🔗).' : 'Saved in the family book only.'); },
+  saveTransfer: () => { const f = S.f.tr; f.fromPot = fixPot(f.from, f.fromPot); f.toPot = fixPot(f.to, f.toPot);
+    if (num(f.amount) <= 0) return flash('Enter an amount.');
+    if (f.from === f.to && f.fromPot === f.toPot) return flash('Pick two different places for an own move.');
+    const kind = f.from === f.to ? 'own' : f.returnOf ? 'return' : f.kind;
+    const entry = { id: 't' + nid(), date: f.date, from: f.from, fromPot: f.fromPot, to: f.to, toPot: f.toPot, amount: num(f.amount), kind, note: f.note.trim() || KINDS[kind][0], returnOf: f.returnOf || undefined };
+    const meInvolved = f.from !== f.to && (f.from === 'Me' || f.to === 'Me') && kind !== 'loan' && kind !== 'return';
+    if (meInvolved && f.main) { const id = nid();
+      if (f.to === 'Me') S.incomes.push({ id, date: f.date, source: 'Dad / family (pocket money)', method: methodOf(f.toPot), amount: entry.amount, note: 'From ' + NAME(f.from), link: entry.id });
+      else S.expenses.push({ id, date: f.date, desc: 'Gave ' + NAME(f.to) + ': ' + entry.note, cat: 'Family', method: methodOf(f.fromPot), amount: entry.amount, link: entry.id });
+      entry.link = id; }
+    S.transfers.push(entry); S.add = null; Object.assign(f, { amount: '', note: '', returnOf: '' });
+    flash(kind === 'return' ? 'Given back. The People Ledger is updated.' : entry.link ? 'Transfer saved, and added to your main book (🔗).' : 'Transfer saved in the family book: not income, not expense.'); },
+  giveBack: id => { const t = S.transfers.find(x => x.id === id); const left = t.amount - returnedOf(t);
+    Object.assign(S.f.tr, { from: t.to, fromPot: POTS[t.to].includes(t.toPot) ? t.toPot : POTS[t.to][0], to: t.from, toPot: t.fromPot, amount: String(left), note: 'Giving back: ' + t.note, returnOf: t.id, kind: 'household', date: '2026-12-12' });
+    S.page = 'transfers'; S.add = 'tr'; window.scrollTo(0, 0); },
 };
 
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
-  const action = A[el.dataset.act]; if (!action) return;
-  action(el.dataset.arg, el);
+  A[el.dataset.act]?.(el.dataset.arg, el);
   render();
 });
 

@@ -122,7 +122,7 @@
       </div>
     </div>
 
-    <div class="sub">Self transfers: between your own places (the one small gap in today's app)</div>
+    <div class="sub">Own moves: the same person, between their own places (ATM, card bill)</div>
     <div class="flow">
       <div class="col"><div class="n"><b>ATM withdrawal</b><small>Bank → Cash</small></div></div>
       <div class="col"><div class="n"><b>Cash deposit</b><small>Cash → Bank</small></div></div>
@@ -142,6 +142,43 @@
       <div class="ar">→</div>
       <div class="col"><div class="n no"><b>Expense today, owed +999</b><small>Bill later = self transfer, not a 2nd expense</small></div></div>
     </div>
+  </section>
+
+  <!-- Separate books -->
+  <section class="card">
+    <h2>Two separate books <span class="tag">Main · Family</span></h2>
+    <p>Each page below is separate. The family book never changes your main numbers, except entries you add with <b>"+ Add to Main"</b> (only entries that involve you).</p>
+    <div class="flow">
+      <div class="col">
+        <div class="n key"><b>📒 Main book · yours (as today)</b><small>Your own wallet: Cash, UPI</small></div>
+        <div class="n"><b>Income</b><small>Dad / family · salary · stipend · freelance · interest · gift · refund · other</small></div>
+        <div class="n"><b>Expenses</b><small>What you spent</small></div>
+        <div class="n"><b>Daily Cash Register</b><small>Your Cash and UPI, opening → closing each day</small></div>
+      </div>
+      <div class="ar">⇄<br><small style="font-size:10px;color:#7c3aed;font-weight:700">+ Add<br>to Main</small></div>
+      <div class="col">
+        <div class="n key" style="background:#6d28d9;border-color:#6d28d9"><b>📗 Family book · separate (setting)</b><small>Family members' money</small></div>
+        <div class="n opt"><b>Personal Expenses</b><small>Who spent, who paid, from where</small></div>
+        <div class="n opt"><b>Personal Income</b><small>Father's salary, Abba's pension, Mother's tailoring</small></div>
+        <div class="n opt"><b>Family Transfers</b><small>Money between people, and giving it back</small></div>
+        <div class="n opt"><b>Personal Daily Register</b><small>Each member's Cash / Bank / Card, every day</small></div>
+        <div class="n opt"><b>People Ledger</b><small>One card per person · who owes whom</small></div>
+      </div>
+    </div>
+
+    <div class="sub">Family transfers: give and take back (never income, never expense; the family total stays the same)</div>
+    <div class="flow only-on">
+      <div class="col"><div class="n opt"><b>Dad → Mom ₹1,000</b><small>Household money</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n opt"><b>Mom → Me ₹100</b><small>Snacks money</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n opt"><b>Me → Abba ₹500</b><small>"To be returned": Abba owes me</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n good"><b>Abba → Me ₹500</b><small>"Give back": Returned ✓</small></div></div>
+      <div class="ar">→</div>
+      <div class="col"><div class="n opt"><b>Dad → Me ₹2,000 pocket money</b><small>+ Add to Main → also in my Income</small></div></div>
+    </div>
+    <p class="note">Clickable version with sample data: <a href="plan-demo.html">plan-demo.html</a>.</p>
   </section>
 
   <!-- 0. Connection map -->
