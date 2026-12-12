@@ -17,6 +17,7 @@ class PersonalExpenseCategory extends Model
         'name',
         'icon',
         'color',
+        'color_link',
         'is_archived',
     ];
 

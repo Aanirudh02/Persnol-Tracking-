@@ -71,7 +71,7 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
         $this->assertTrue($lendingExpense->is_closed);
         $this->assertSame('debt_closed', $lendingExpense->closed_reason);
 
-        $this->actingAs($user)->get(route('expenses.index'))->assertOk()->assertSee('Closed (debt closed)');
+        $this->actingAs($user)->get(route('expenses.index'))->assertOk()->assertSee('Settled (debt closed)');
 
         // Undo the closing payment: the debt is open again, so its expense reopens
         $closingPayment = CreditDebtPayment::where('credit_debt_id', $debt->id)->firstOrFail();
@@ -121,7 +121,7 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
         $this->assertTrue($expense->fresh()->is_closed);
         $this->assertTrue($personal->fresh()->is_closed);
 
-        $this->actingAs($user)->get(route('expenses.show', $expense))->assertOk()->assertSee('Settled & closed', false);
+        $this->actingAs($user)->get(route('expenses.show', $expense))->assertOk()->assertSee('🔒 Settled', false);
 
         $this->actingAs($user)->post(route('expenses.reopen', $expense))->assertRedirect();
         $this->actingAs($user)->post(route('personal-expenses.reopen', $personal))->assertRedirect();
@@ -307,13 +307,13 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
         $this->actingAs($user)->get(route('expenses.index'))
             ->assertOk()
             ->assertViewHas('ownedTotalAmount', 100.0)
-            ->assertSee('Excludes ₹40.00 closed (1)')
-            ->assertSee('Total with closed: ₹140.00');
+            ->assertSee('Excludes ₹40.00 settled (1)')
+            ->assertSee('Total with settled: ₹140.00');
 
         $this->actingAs($user)->get(route('expenses.index', ['include_closed' => 1]))
             ->assertOk()
             ->assertViewHas('ownedTotalAmount', 140.0)
-            ->assertSee('Includes ₹40.00 closed (1)');
+            ->assertSee('Includes ₹40.00 settled (1)');
     }
 
     public function test_dashboard_totals_leave_out_closed_expenses_and_link_to_the_total_with_them(): void
@@ -330,7 +330,7 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
             ->assertViewHas('closedInPeriod', ['amount' => 40.0, 'count' => 1])
             ->assertViewHas('monthlyExpensesTotal', 100.0)
             ->assertViewHas('closedInMonth', ['amount' => 40.0, 'count' => 1])
-            ->assertSee('With closed: ₹140')
+            ->assertSee('With settled: ₹140')
             ->assertSee('include_closed=1', false);
     }
 

@@ -2,7 +2,7 @@
 
 Status of the plan in [`personalfinanceplan.md`](personalfinanceplan.md). Update this file whenever a phase or fix is pushed.
 
-Last updated: 2026-12-11 (2.5b)
+Last updated: 2026-12-12 (UI redesign part 4)
 
 | Phase | What | Status | Commit |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Last updated: 2026-12-11 (2.5b)
 | Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
-| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 🔄 Part 1 (Settings) built on branch `ui-redesign`, awaiting review; parts 2–4 not started. Do not merge until reviewed | 5445a53 (branch) |
+| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | ✅ Done, merged to main 2026-12-12 (not deployed): Parts 1–4, review fixes and polish | 5445a53…b68e522, 752f26b, e037735, 96117ca |
 
 ## Done
 
@@ -49,6 +49,45 @@ Last updated: 2026-12-11 (2.5b)
 - [x] **Edit items** on a saved statement: tick items to leave out (for example "Sent to dad"), Save items. They are not deleted: listed under "Left out of this statement" and can be put back. The total is recounted.
 
 ## Pending
+
+### UI polish (2026-12-12)
+- [x] **One accent colour:** the app's slate (brand) instead of indigo on forms, dropdowns and Bulk add; the Add buttons on Expenses / Income / Personal and the income form buttons are all slate (they were sky, green and pink). Green / red stay for money meaning only.
+- [x] **Compact forms:** Amount + Include GST + Description on one row; Change received / More than one method / Combination as tiles side by side (one that is on opens full width); Date + Time + More on one row (Date and Time share a row on phones too). Payment chips fit on one line.
+- [x] **Calmer hints:** a field's hint shows only while it is focused; Alt badges show only while Alt is held; key numbers on chips only with keyboard focus; the "Space turns it on or off" line is gone; one short footer line.
+- [x] **System icons** (the sidebar's outline icons) instead of emoji on the option rows and the fuel box.
+- [x] **Small fixes:** one page header (`x-form-header`) on Add/Edit expense, personal and income; "Manage" sits in the Category label; GST amount labelled like other fields; inputs one height so labels line up.
+- [x] Fixes found while testing: the empty "Sub" strip no longer shows without a category (custom `display` beat Tailwind's `hidden`); a category with no subcategories shows only "+ Add subcategory"; clicking a sub chip (None) picks it and moves on with no flicker; the save bar sticks again, above the phone bottom bar (the page body was a scroll container, which breaks sticky).
+- [x] Tests: 13 Playwright browser tests (5 new: one-row date/time/More, phone save bar above the bottom nav, no empty Sub strip, None moves on without flicker, Alt badges); full suite 298/302 (the 4 known GPayAuditorTest failures).
+
+### UI redesign fixes after review (2026-12-12, branch `ui-redesign`)
+- [x] Searchable dropdowns always open **below** the field and stay there while you type (before, the list could open above and jump below as it filtered). On opening, the page scrolls to make room.
+- [x] Add expense starts with **no category** (it was Snacks): Enter opens the list, Enter picks.
+- [x] Include GST is now **Alt+X**: Chrome opens Gemini on Alt+G. Alt+R and the other shortcuts are unchanged.
+- [x] **Cancel** on every form: Add/Edit expense, Add/Edit personal expense, Bulk add, Add income, income close-out.
+- [x] **Add / Edit personal expense are pages** (same look as Add expense, with Save & add another on Add); the pop-up is gone. The personal expense page has an Edit button.
+- [x] Tests: 6 new feature tests (`ExpenseFormPagesTest`); 8 Playwright browser tests (`tests/Browser/expense_forms_test.py`, Python, on a throwaway SQLite database: list opens below, no default category, Enter picks, Alt+X / Alt+G, Alt+R, Cancel, personal pages, Bulk add Cancel). The "opens below" test fails on the old code. Full suite 298/302 (the 4 known GPayAuditorTest failures).
+- [ ] After pulling: `npm run build`.
+
+### UI redesign part 4 — Income close-out (`96117ca`, branch `ui-redesign`, not merged)
+- [x] Answered 2026-12-12: the setting covers all incomes, counted from each income's date (turning it Off opens them again); Standalone incomes never auto-close; reopening removes an adjustment its close added.
+- [x] Settings → Income: "Close income after" Off / 30 / 60 / 90 days.
+- [x] Auto-close: an income with money left untallied past the period counts as **Closed · Unaccounted (auto)**. It is worked out when shown, so nothing is written and no scheduled job is needed. Reopened and Standalone incomes never auto-close.
+- [x] Money Received: All / Open / Closed tabs with counts, a status pill per row ("Closes itself in N days" in the last week), Close… and Reopen. The total stays the same on every tab.
+- [x] Income tally page: Close-out card. Choose **Kept** (still with me) or **Unaccounted** (spent, not recorded). Unaccounted can: leave the register alone (default), link to an existing negative adjustment in the same method (no change), or **add an adjustment** of −leftover on a day you pick (1 Dec 2026 to today). An auto-closed income can still be marked Kept or linked. While it is closed, tallies can't be added or removed: "Reopen to tally". Reopening removes exactly the adjustment its close added; such an income never auto-closes again.
+- [x] Wording: expenses say **Settled** (badge, Settle button, "Settled only" filter, totals, statements "Settled · not counted", dashboard, credits). Incomes say **Closed**, with the leftover **Kept** / **Unaccounted**.
+- [x] Data-safety: one additive migration (`2026_12_12_070140`, six nullable columns on `incomes`); `DailyRegisterService` untouched; 11 new tests (auto-close, reopen, tally blocked or allowed, Kept/link leave the register byte-identical, add adjustment shifts only that method from that day on and reopen restores it, refused days and methods, list filters, totals and register identical across migrate down/up and close-out). Full suite 292/296 (the 4 known GPayAuditorTest failures). Migrate → rollback → migrate checked on local MySQL.
+- [ ] After deploying: `php artisan migrate` and `npm run build`; then pick a period in Settings → Income.
+
+### UI redesign part 3 — Bulk add sheet (`e037735`, branch `ui-redesign`, not merged)
+- [x] Answered 2026-12-12: personal rows start with "Add to main expenses" ticked (as before); an empty description still saves as the category name; the sheet always opens on All in one.
+- [x] Views Expense / Personal / Income / All in one only hide rows; Save all sends every row together. Type column (E / P / I keys) only in All in one; "new rows as" picker.
+- [x] Tally (income) column, default "Tally current expenses"; note under the sheet; footer "Tallied to current expenses". (A request with no tally choice still saves Standalone, as before.)
+- [x] Options drawer under each row (Alt+O; ⋯ shows how many differ from the defaults): time; unlogged, change received + came back by (expense, new); done by, done to, add to main (personal); don't carry, income category (income).
+- [x] Keyboard: Enter / Shift+Enter, Ctrl+D (Category only from a row of the same type), Alt+N, Alt+Backspace (with Undo), Ctrl+Enter, ? sheet (reuses the Part 2 shortcut sheet). Part 2 searchable dropdowns in every cell. Phone: each row is a card.
+- [x] Rules: changing a row's type clears its category and options; fields of another type are disabled and the server drops them; a row with a description but no amount is a problem, not skipped; Split is refused; any problem row blocks Save all, nothing is saved, the row is marked.
+- [x] Fix: the "Other" text box no longer appears for a disabled dropdown; a hidden searchable dropdown now really hides.
+- [x] Data-safety: no migration; `DailyRegisterService` untouched; 7 new tests (each type, mixed batch, change received, register closings, earlier closings unchanged); full suite passes except the 4 known GPayAuditorTest failures.
+
 
 ### Phase 2.5 — Subcategories and money that comes back (before 3A)
 Design: plan section "Phase 2.5". Same for normal and personal.

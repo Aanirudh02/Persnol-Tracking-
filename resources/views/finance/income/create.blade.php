@@ -1,10 +1,6 @@
 <x-app-layout title="Record Money Received">
     <div class="max-w-xl mx-auto space-y-6">
-        <div>
-            <a href="{{ route('income.index') }}" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">&larr; Back to Income</a>
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">Record Money Received</h1>
-            <p class="text-xs text-slate-500">Record pocket money, salary, friend returned money, or other income.</p>
-        </div>
+        <x-form-header :back="route('income.index')" back-label="Back to Income" title="Record Money Received" subtitle="Pocket money, salary, money a friend returned, or other income." />
 
         <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
             <form action="{{ route('income.store') }}" method="POST" class="space-y-4 text-xs">
@@ -85,8 +81,9 @@
                     </span>
                 </label>
 
-                <div class="pt-2">
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-md shadow-emerald-600/25 transition">
+                <div class="pt-2 flex items-center gap-3">
+                    <a href="{{ route('income.index') }}" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">Cancel</a>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition">
                         Save Income Record
                     </button>
                 </div>

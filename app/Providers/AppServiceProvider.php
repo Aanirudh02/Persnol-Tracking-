@@ -12,6 +12,7 @@ use App\Services\OptionsService;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -24,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::defaultView('vendor.pagination.custom');
+
+        $this->ignoreStaleViteHotFile();
 
         if ($this->app->environment('production') || str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');
@@ -56,5 +59,34 @@ class AppServiceProvider extends ServiceProvider
                 'quickAddOptions' => $quickAddOptions,
             ]);
         });
+    }
+
+    /**
+     * A Vite dev server that was closed without cleaning up leaves public/hot behind, and every
+     * page then asks that dead address for its CSS and JS and shows up unstyled. When nothing is
+     * listening there, use the built assets in public/build instead. A running dev server is
+     * used as usual.
+     */
+    private function ignoreStaleViteHotFile(): void
+    {
+        $hotFile = public_path('hot');
+
+        if ($this->app->environment('production') || ! is_file($hotFile) || ! is_file(public_path('build/manifest.json'))) {
+            return;
+        }
+
+        $devServer = parse_url(trim((string) file_get_contents($hotFile)));
+        $host = $devServer['host'] ?? '127.0.0.1';
+        $port = $devServer['port'] ?? 5173;
+
+        $connection = @stream_socket_client("tcp://{$host}:{$port}", $errorCode, $errorMessage, 0.2);
+
+        if (is_resource($connection)) {
+            fclose($connection);
+
+            return;
+        }
+
+        Vite::useHotFile(storage_path('framework/vite.hot.ignored'));
     }
 }

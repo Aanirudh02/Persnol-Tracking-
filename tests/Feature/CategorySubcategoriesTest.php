@@ -243,7 +243,7 @@ class CategorySubcategoriesTest extends TestCase
         $this->actingAs($user)
             ->get(route('expenses.create'))
             ->assertOk()
-            ->assertSee('data-category-picker', false)
+            ->assertSee('data-xf="category"', false)
             ->assertSee('data-parent-id="'.$college->id.'"', false);
 
         $this->actingAs($user)->post(route('expenses.store'), [
@@ -324,7 +324,9 @@ class CategorySubcategoriesTest extends TestCase
             ->get(route('settings.index'))
             ->assertOk()
             ->assertSee('openMoveCategoryModal', false)
-            ->assertSee('Under Meals');
+            ->assertSee('data-drop-main="'.$food->id.'"', false)
+            ->assertSeeText('Meals')
+            ->assertSeeText('Chaat');
 
         $this->actingAs($user)
             ->get(route('bulk-entry.create'))

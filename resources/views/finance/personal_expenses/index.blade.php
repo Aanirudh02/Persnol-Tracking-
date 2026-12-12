@@ -12,9 +12,9 @@
                 <a href="{{ route('statements.create', ['type' => 'personal']) }}" style="background-color: #db2777; color: #ffffff;" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer active:scale-95">
                     <span>📄</span> Take Statement
                 </a>
-                <button type="button" onclick="openPersonalModal()" style="background-color: #be185d; color: #ffffff;" class="px-4 py-2 rounded-xl bg-pink-700 hover:bg-pink-800 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer active:scale-95">
+                <a href="{{ route('personal-expenses.create') }}" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 self-start transition active:scale-95 cursor-pointer">
                     <span>+</span> Add Personal Expense
-                </button>
+                </a>
             </div>
         </div>
 
@@ -227,7 +227,7 @@
                                             @endif
                                         </span>
                                         @if(!$isGroup && $exp->is_closed)
-                                            <span class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">🔒 Closed{{ $exp->closed_reason === 'debt_closed' ? ' (debt closed)' : '' }}</span>
+                                            <span class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">🔒 Settled{{ $exp->closed_reason === 'debt_closed' ? ' (debt closed)' : '' }}</span>
                                         @endif
                                         @if($isGroup)
                                             <span class="text-[11px] text-slate-400 block mt-0.5">{{ $groupExpenses->count() }} grouped transactions · {{ $displayMethods }}</span>
@@ -313,12 +313,12 @@
                                         @else
                                             <form action="{{ route($exp->is_closed ? 'personal-expenses.reopen' : 'personal-expenses.close', $exp) }}" method="POST" class="inline">
                                                 @csrf
-                                                <button type="submit" class="text-xs font-semibold mr-2 cursor-pointer {{ $exp->is_closed ? 'text-amber-600 hover:underline' : 'text-slate-700 dark:text-slate-300 hover:underline' }}">{{ $exp->is_closed ? 'Reopen' : 'Close' }}</button>
+                                                <button type="submit" class="text-xs font-semibold mr-2 cursor-pointer {{ $exp->is_closed ? 'text-amber-600 hover:underline' : 'text-slate-700 dark:text-slate-300 hover:underline' }}">{{ $exp->is_closed ? 'Reopen' : 'Settle' }}</button>
                                             </form>
                                             <a href="{{ route('personal-expenses.show', $exp) }}" class="text-xs font-semibold text-teal-700 hover:underline mr-2" title="Change, refund, paid back">↩ Money back</a>
-                                            <button type="button" onclick="openEditPersonalModal({{ json_encode($exp) }})" class="text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition mr-2 cursor-pointer">
+                                            <a href="{{ route('personal-expenses.edit', $exp) }}" class="text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition mr-2 cursor-pointer">
                                                 Edit
-                                            </button>
+                                            </a>
                                             <button type="button" onclick="openPersonalDeleteModal({{ $exp->id }}, @js($exp->description ?: 'Personal Expense'), {{ $exp->totalAmount() }}, @js($displayDate->format('d M Y')), false)" class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer">
                                                 Delete
                                             </button>
@@ -392,9 +392,9 @@
                                                                     </td>
                                                                     <td class="py-2 px-3 text-right whitespace-nowrap space-x-2">
                                                                         <a href="{{ route('personal-expenses.show', $child) }}" class="text-xs font-semibold text-teal-700 hover:underline mr-1" title="Change, refund, paid back">↩</a>
-                                                                        <button type="button" onclick="openEditPersonalModal({{ json_encode($child) }})" class="text-xs font-semibold text-indigo-600 hover:text-indigo-500 cursor-pointer">
+                                                                        <a href="{{ route('personal-expenses.edit', $child) }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-500 cursor-pointer">
                                                                             Edit
-                                                                        </button>
+                                                                        </a>
                                                                         <form action="{{ route('personal-expense-groups.expenses.detach', [$exp->personalExpenseGroup, $child]) }}" method="POST" class="inline" onsubmit="return confirm('Detach this expense from group?');">
                                                                             @csrf
                                                                             @method('DELETE')
@@ -529,127 +529,6 @@
             </div>
         </div>
 
-        <!-- ADD/EDIT MODAL (VANILLA JS, NO OVERLAPPING) -->
-        <div id="personal-expense-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target === this) closePersonalModal()">
-            <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
-                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xl">🛍️</span>
-                        <h3 id="personal-modal-title" class="font-bold text-base text-slate-900 dark:text-white">Add Personal Expense</h3>
-                    </div>
-                    <button type="button" onclick="closePersonalModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-2xl font-bold cursor-pointer">&times;</button>
-                </div>
-
-                <form id="personal-expense-form" action="{{ route('personal-expenses.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
-                    @csrf
-                    <input type="hidden" name="_method" id="personal-method-input" value="POST">
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Category</label>
-                        <select name="category_id" id="personal-category-input" data-category-picker required class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-pink-500">
-                            <option value="" disabled selected>-- Select Category --</option>
-                            <x-category-options :categories="$categories" />
-                        </select>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Amount (₹)</label>
-                            <input type="number" step="0.01" min="0.01" name="amount" id="personal-amount-input" required placeholder="0.00" class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold focus:bg-white focus:ring-2 focus:ring-pink-500">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Date</label>
-                            <input type="date" name="date" id="personal-date-input" value="{{ date('Y-m-d') }}" required class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-pink-500">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Time</label>
-                            <input type="time" name="time" id="personal-time-input" value="{{ date('H:i') }}" class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-pink-500">
-                        </div>
-                    </div>
-
-                    <div class="space-y-2 rounded-xl border border-pink-100 bg-pink-50/60 p-3 dark:border-pink-900/50 dark:bg-pink-950/20">
-                        <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                            <input type="checkbox" id="personal-has-gst" class="rounded border-slate-300 text-pink-600 focus:ring-pink-500">
-                            <span>Include GST</span>
-                        </label>
-                        <div id="personal-gst-field" class="hidden">
-                            <label for="personal-gst-input" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">GST amount (₹)</label>
-                            <input type="number" step="0.01" min="0" name="gst_amount" id="personal-gst-input" value="0" disabled class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Description (e.g. Hotel with Family, Shopping, Spotify)</label>
-                        <input type="text" name="description" id="personal-desc-input" placeholder="e.g. Weekend snacks or Shopping" class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-pink-500">
-                    </div>
-
-                    <div>
-                        <label for="personal-receipt-input" class="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">Receipt image (optional)</label>
-                        <input type="file" name="receipt_image" id="personal-receipt-input" accept="image/*" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-pink-600 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white">
-                        <a id="personal-current-receipt" href="#" target="_blank" rel="noopener" class="mt-2 hidden text-xs font-semibold text-pink-700 underline dark:text-pink-300">View current receipt</a>
-                        <x-attachments-field class="mt-3" />
-                        <div id="personal-saved-photos" class="mt-2 hidden flex-wrap gap-2"></div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
-                        <select name="payment_method" id="personal-pm-input" class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-pink-500">
-                            @foreach($paymentMethods as $pm)
-                                <option value="{{ $pm }}">{{ $pm }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <x-change-received :methods="$paymentMethods" id-prefix="personal" />
-
-                    <!-- Done By & Done To Fields -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Done By</label>
-                            <select name="done_by" id="personal-done-by-input" class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-pink-500">
-                                <option value="Me">Me</option>
-                                @foreach($familyMembers as $fm)
-                                    <option value="{{ $fm->name }}">{{ $fm->name }}{{ $fm->relationship ? ' ('.$fm->relationship.')' : '' }}</option>
-                                @endforeach
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Done To (Optional)</label>
-                            <select name="done_to" id="personal-done-to-input" class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-pink-500">
-                                <option value="">None / Self</option>
-                                <option value="Me">Me (Self)</option>
-                                <option value="Family (all)">Family (all)</option>
-                                @foreach($familyMembers as $fm)
-                                    <option value="{{ $fm->name }}">{{ $fm->name }}{{ $fm->relationship ? ' ('.$fm->relationship.')' : '' }}</option>
-                                @endforeach
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Notes (Optional)</label>
-                        <textarea name="notes" id="personal-notes-input" rows="2" placeholder="Optional notes..." class="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-pink-500"></textarea>
-                    </div>
-
-                    <!-- Dual Record Link Toggle Card -->
-                    <div class="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-1.5">
-                        <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" name="record_as_normal_expense" id="personal-dual-input" value="1" class="rounded border-slate-300 text-pink-600 focus:ring-pink-500">
-                            <span class="text-xs font-bold text-slate-900 dark:text-white">Also record as normal expense</span>
-                        </label>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Automatically creates and connects a matching expense entry in your regular expenses and updates opening balance.</p>
-                    </div>
-
-                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <button type="button" onclick="closePersonalModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancel</button>
-                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold shadow-md transition cursor-pointer">
-                            Save Expense
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
     </div>
 
     <script>
@@ -714,155 +593,6 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
         }
-
-        function setSelectValueOrAdd(selectElement, val, defaultVal = '') {
-            if (!selectElement) return;
-            const targetVal = (val !== null && val !== undefined && val !== '') ? String(val).trim() : defaultVal;
-            if (!targetVal) {
-                selectElement.value = '';
-                return;
-            }
-            let found = false;
-            for (let i = 0; i < selectElement.options.length; i++) {
-                if (selectElement.options[i].value.toLowerCase() === targetVal.toLowerCase()) {
-                    selectElement.selectedIndex = i;
-                    found = true;
-                    break;
-                }
-            }
-            if (!found && targetVal) {
-                const opt = new Option(targetVal, targetVal, true, true);
-                selectElement.add(opt);
-                selectElement.value = targetVal;
-            }
-        }
-
-        // Saved extra photos of the expense being edited; tick one to remove it on save.
-        function showPersonalSavedPhotos(attachments) {
-            const holder = document.getElementById('personal-saved-photos');
-            holder.replaceChildren();
-            document.querySelectorAll('#personal-expense-form input[type=file][name="images[]"]').forEach((input) => { input.value = ''; });
-            attachments.filter((attachment) => attachment.url).forEach((attachment) => {
-                const item = document.createElement('label');
-                item.className = 'block';
-                const img = document.createElement('img');
-                img.src = attachment.url;
-                img.alt = 'Saved photo';
-                img.loading = 'lazy';
-                img.className = 'h-16 w-16 rounded-lg border border-slate-200 object-cover cursor-zoom-in';
-                img.setAttribute('data-lightbox-img', attachment.url);
-                const remove = document.createElement('span');
-                remove.className = 'mt-1 flex items-center gap-1 text-[10px] text-rose-600';
-                const checkbox = document.createElement('input');
-                checkbox.type = 'checkbox';
-                checkbox.name = 'remove_attachment_ids[]';
-                checkbox.value = attachment.id;
-                remove.append(checkbox, document.createTextNode(' Remove'));
-                item.append(img, remove);
-                holder.append(item);
-            });
-            holder.classList.toggle('hidden', attachments.length === 0);
-            holder.classList.toggle('flex', attachments.length > 0);
-        }
-
-        function openPersonalModal() {
-            document.getElementById('personal-modal-title').textContent = 'Add Personal Expense';
-            document.getElementById('personal-expense-form').action = "{{ route('personal-expenses.store') }}";
-            document.getElementById('personal-method-input').value = 'POST';
-            document.getElementById('personal-amount-input').value = '';
-            document.getElementById('personal-gst-input').value = '0';
-            document.getElementById('personal-has-gst').checked = false;
-            document.getElementById('personal-gst-input').disabled = true;
-            document.getElementById('personal-gst-field').classList.add('hidden');
-            document.getElementById('personal-receipt-input').value = '';
-            document.getElementById('personal-current-receipt').classList.add('hidden');
-            showPersonalSavedPhotos([]);
-            document.getElementById('personal-desc-input').value = '';
-            setSelectValueOrAdd(document.getElementById('personal-done-by-input'), 'Me', 'Me');
-            setSelectValueOrAdd(document.getElementById('personal-done-to-input'), '', '');
-            document.getElementById('personal-notes-input').value = '';
-            document.getElementById('personal-date-input').value = "{{ date('Y-m-d') }}";
-            document.getElementById('personal-time-input').value = "{{ date('H:i') }}";
-            document.getElementById('personal-dual-input').checked = false;
-            document.getElementById('personal-category-input').value = '';
-            document.getElementById('personal-change-input').value = '';
-            document.getElementById('personal-change-method-input').value = '';
-            document.getElementById('personal-change-box').open = false;
-            document.getElementById('personal-expense-form').dataset.linkedRecords = '[]';
-            
-            const modal = document.getElementById('personal-expense-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function openEditPersonalModal(exp) {
-            document.getElementById('personal-modal-title').textContent = 'Edit Personal Expense';
-            document.getElementById('personal-expense-form').action = '/finance/personal-expenses/' + exp.id;
-            document.getElementById('personal-method-input').value = 'PUT';
-            
-            if (exp.category_id) {
-                document.getElementById('personal-category-input').value = exp.category_id;
-            }
-            document.getElementById('personal-amount-input').value = exp.amount;
-            const personalGst = Number(exp.gst_amount || 0);
-            document.getElementById('personal-gst-input').value = personalGst.toFixed(2);
-            document.getElementById('personal-has-gst').checked = personalGst > 0;
-            document.getElementById('personal-gst-input').disabled = personalGst <= 0;
-            document.getElementById('personal-gst-field').classList.toggle('hidden', personalGst <= 0);
-            document.getElementById('personal-receipt-input').value = '';
-            const currentReceipt = document.getElementById('personal-current-receipt');
-            if (exp.receipt_image) {
-                const receiptUrl = /^https?:\/\//i.test(exp.receipt_image)
-                    ? exp.receipt_image
-                    : `${@json(asset('storage'))}/${String(exp.receipt_image).replace(/^\/+/, '')}`;
-                currentReceipt.href = receiptUrl;
-                currentReceipt.classList.remove('hidden');
-            } else {
-                currentReceipt.classList.add('hidden');
-            }
-            showPersonalSavedPhotos(exp.attachments || []);
-            document.getElementById('personal-date-input').value = exp.date ? exp.date.substring(0, 10) : "{{ date('Y-m-d') }}";
-            document.getElementById('personal-time-input').value = exp.time ? exp.time.substring(0, 5) : "{{ date('H:i') }}";
-            document.getElementById('personal-desc-input').value = exp.description || '';
-            setSelectValueOrAdd(document.getElementById('personal-done-by-input'), exp.done_by || 'Me', 'Me');
-            setSelectValueOrAdd(document.getElementById('personal-done-to-input'), exp.done_to || '', '');
-            if (exp.payment_method) {
-                document.getElementById('personal-pm-input').value = exp.payment_method;
-            }
-            document.getElementById('personal-notes-input').value = exp.notes || '';
-            document.getElementById('personal-dual-input').checked = !!exp.expense_id;
-            const personalChange = Number(exp.change_received || 0);
-            document.getElementById('personal-change-input').value = personalChange > 0 ? personalChange.toFixed(2) : '';
-            document.getElementById('personal-change-method-input').value = exp.change_method || '';
-            document.getElementById('personal-change-box').open = personalChange > 0;
-
-            // Ask before changing the credit this expense was filed from
-            const personalForm = document.getElementById('personal-expense-form');
-            personalForm.dataset.linkedRecords = JSON.stringify(exp.credit_debt_id
-                ? [{ label: `Credit #${exp.credit_debt_id} (repayment filed as this expense)`, url: `/finance/credits/${exp.credit_debt_id}/edit` }]
-                : []);
-            window.resetLinkedSyncPrompt?.['personal-expense-form']?.();
-
-            const modal = document.getElementById('personal-expense-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closePersonalModal() {
-            const modal = document.getElementById('personal-expense-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        document.getElementById('personal-has-gst').addEventListener('change', event => {
-            const enabled = event.target.checked;
-            const gstInput = document.getElementById('personal-gst-input');
-            document.getElementById('personal-gst-field').classList.toggle('hidden', !enabled);
-            gstInput.disabled = !enabled;
-            if (!enabled) {
-                gstInput.value = '0';
-            }
-        });
 
         let currentActivePersonalGroupId = null;
         let personalGroupFetchTimeout = null;
@@ -938,5 +668,4 @@
             if (label) label.textContent = count + ' selected';
         }
     </script>
-    <x-linked-sync-prompt form-id="personal-expense-form" :dynamic="true" target-label="the linked credit" />
 </x-app-layout>

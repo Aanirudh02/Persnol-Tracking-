@@ -193,7 +193,7 @@
                                 <span class="font-semibold text-emerald-700 inline-flex items-center gap-1">
                                     <span>✅</span> Recorded as Normal Expense
                                     @if($item->linkedExpense->is_closed)
-                                        <span class="ml-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">🔒 Expense closed</span>
+                                        <span class="ml-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">🔒 Expense settled</span>
                                     @endif
                                 </span>
                             @else

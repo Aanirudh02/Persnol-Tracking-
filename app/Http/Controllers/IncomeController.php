@@ -11,6 +11,7 @@ use App\Models\MoneyBack;
 use App\Services\AuditService;
 use App\Services\CreditDebtLinkService;
 use App\Services\FinanceService;
+use App\Services\IncomeCloseOutService;
 use App\Services\MoneyBackService;
 use App\Services\MonthFilter;
 use App\Services\OptionsService;
@@ -18,13 +19,14 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class IncomeController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, IncomeCloseOutService $closeOut)
     {
         $user = $request->user();
         $query = Income::where('user_id', $user->id)->with(['category', 'moneyBacks']);
@@ -44,7 +46,27 @@ class IncomeController extends Controller
         }
 
         $month = $request->get('month');
-        $incomes = $query->orderByDesc('date')->orderByDesc('created_at')->paginate(15)->withQueryString();
+        $periodDays = $closeOut->periodDays();
+        $status = in_array($request->get('status'), [IncomeCloseOutService::STATE_OPEN, IncomeCloseOutService::STATE_CLOSED], true) ? $request->get('status') : null;
+
+        // Open / Closed depend on tallies and the close-out period, so they are worked out per income
+        $listQuery = (clone $query)->withSum('tallies as tallied_sum', 'allocated_amount');
+        $closeStates = (clone $listQuery)->get()->mapWithKeys(fn (Income $income): array => [$income->id => $closeOut->stateOf($income, $periodDays)]);
+        $statusCounts = [
+            IncomeCloseOutService::STATE_OPEN => $closeStates->where('state', IncomeCloseOutService::STATE_OPEN)->count(),
+            IncomeCloseOutService::STATE_CLOSED => $closeStates->where('state', IncomeCloseOutService::STATE_CLOSED)->count(),
+        ];
+
+        $ordered = (clone $listQuery)->orderByDesc('date')->orderByDesc('created_at');
+        if ($status === null) {
+            $incomes = $ordered->paginate(15)->withQueryString();
+        } else {
+            $matching = $ordered->get()->filter(fn (Income $income): bool => $closeStates[$income->id]['state'] === $status)->values();
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $incomes = (new LengthAwarePaginator($matching->forPage($page, 15)->values(), $matching->count(), 15, $page, [
+                'path' => LengthAwarePaginator::resolveCurrentPath(),
+            ]))->withQueryString();
+        }
         $categories = IncomeCategory::all();
         // What was kept: income less anything given back (Phase 2.5b)
         $totalAmount = round((float) (clone $query)->sum('amount') - (float) MoneyBack::query()
@@ -52,7 +74,7 @@ class IncomeController extends Controller
             ->where('kind', MoneyBack::KIND_GIVEN_BACK)
             ->sum('amount'), 2);
 
-        return view('finance.income.index', compact('incomes', 'categories', 'totalAmount', 'month'));
+        return view('finance.income.index', compact('incomes', 'categories', 'totalAmount', 'month', 'status', 'statusCounts', 'closeStates', 'periodDays'));
     }
 
     public function create(OptionsService $options)
@@ -186,7 +208,7 @@ class IncomeController extends Controller
         return redirect()->route('income.index')->with('success', trim('Income record updated! '.implode(' ', $syncSummary)));
     }
 
-    public function show(Request $request, Income $income): View
+    public function show(Request $request, Income $income, IncomeCloseOutService $closeOut): View
     {
         if ($income->user_id !== $request->user()->id) {
             abort(403);
@@ -264,6 +286,11 @@ class IncomeController extends Controller
             'unpaidInOtherMonths' => $unpaidInOtherMonths,
             'talliedTotal' => $income->talliedAmount(),
             'untalliedTotal' => $income->untalliedAmount(),
+            'closeState' => $closeOut->stateOf($income),
+            'closePeriodDays' => $closeOut->periodDays(),
+            'linkableAdjustments' => $closeOut->linkableAdjustments($request->user(), $income),
+            'registerTracksMethod' => $closeOut->registerTracks($request->user(), $income),
+            'earliestAdjustmentDate' => $closeOut->earliestAdjustmentDate(),
         ]);
     }
 
@@ -309,13 +336,14 @@ class IncomeController extends Controller
         }
     }
 
-    public function tallyExpense(Request $request, Income $income): RedirectResponse
+    public function tallyExpense(Request $request, Income $income, IncomeCloseOutService $closeOut): RedirectResponse
     {
         if ($income->user_id !== $request->user()->id) {
             abort(403);
         }
 
         $isBulk = $request->has('expense_ids');
+        $closeOut->assertOpenForTally($income, $isBulk ? 'expense_ids' : 'expense_id');
         $validated = $isBulk
             ? $request->validate([
                 'expense_ids' => ['required', 'array', 'min:1'],
@@ -429,15 +457,61 @@ class IncomeController extends Controller
             ->with('success', $result['count'].' expenses tallied against income for ₹'.number_format($result['amount'], 2).'.');
     }
 
-    public function untallyExpense(Request $request, Income $income, IncomeExpenseTally $tally): RedirectResponse
+    public function untallyExpense(Request $request, Income $income, IncomeExpenseTally $tally, IncomeCloseOutService $closeOut): RedirectResponse
     {
         if ($income->user_id !== $request->user()->id || $tally->income_id !== $income->id) {
             abort(403);
         }
 
+        if ($closeOut->isClosed($income)) {
+            return back()->with('error', 'This income is closed. Reopen it to change its tally.');
+        }
+
         $tally->delete();
 
         return back()->with('success', 'Expense tally removed.');
+    }
+
+    /**
+     * Close the income as Kept or Unaccounted. The register changes only with "add an adjustment".
+     */
+    public function close(Request $request, Income $income, IncomeCloseOutService $closeOut): RedirectResponse
+    {
+        if ($income->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'outcome' => ['required', 'in:'.Income::OUTCOME_KEPT.','.Income::OUTCOME_UNACCOUNTED],
+            'note' => ['nullable', 'string', 'max:255'],
+            'adjustment' => ['nullable', 'in:'.IncomeCloseOutService::ADJUSTMENT_NONE.','.IncomeCloseOutService::ADJUSTMENT_LINK.','.IncomeCloseOutService::ADJUSTMENT_ADD],
+            'adjustment_date' => ['nullable', 'date'],
+        ]);
+
+        $closed = $closeOut->close($income, $request->user(), $validated);
+        $message = 'Income closed as '.($closed->close_outcome === Income::OUTCOME_KEPT ? 'Kept' : 'Unaccounted').'.';
+        if ($closed->close_adjustment_amount !== null) {
+            $message .= ' Register adjustment of ₹'.number_format((float) $closed->close_adjustment_amount, 2).' added on '.$closed->close_adjustment_date->format('d M Y').'.';
+        } elseif ($closed->close_adjustment_date !== null) {
+            $message .= ' Linked to the register adjustment on '.$closed->close_adjustment_date->format('d M Y').'.';
+        }
+
+        return redirect()->route('income.show', $income)->with('success', $message);
+    }
+
+    /**
+     * Reopen a closed income to tally more. It will not close by itself again.
+     */
+    public function reopen(Request $request, Income $income, IncomeCloseOutService $closeOut): RedirectResponse
+    {
+        if ($income->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $hadAdjustment = $income->close_adjustment_amount !== null;
+        $closeOut->reopen($income, $request->user());
+
+        return back()->with('success', 'Income reopened: tally more, then close it again. It will not close by itself again.'.($hadAdjustment ? ' The register adjustment it added was removed.' : ''));
     }
 
     public function destroy(Request $request, Income $income, FinanceService $financeService): RedirectResponse

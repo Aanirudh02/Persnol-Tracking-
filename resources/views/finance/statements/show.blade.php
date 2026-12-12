@@ -75,7 +75,7 @@
                         ₹{{ number_format($itemsTotal, 2) }}
                     </span>
                     @if($closedCount > 0)
-                        <span class="text-[10px] text-slate-500 block">Closed/archived, not counted: ₹{{ number_format($closedTotal, 2) }} ({{ $closedCount }}) · total with them ₹{{ number_format($itemsTotal + $closedTotal, 2) }}</span>
+                        <span class="text-[10px] text-slate-500 block">Settled/archived, not counted: ₹{{ number_format($closedTotal, 2) }} ({{ $closedCount }}) · total with them ₹{{ number_format($itemsTotal + $closedTotal, 2) }}</span>
                     @endif
                 </div>
             </div>
@@ -201,7 +201,7 @@
                                         </tr>
                                         @if($monthTotal['closed_count'] > 0)
                                             <tr>
-                                                <td colspan="4" class="py-1.5 px-4 text-right text-[11px] text-slate-500">Closed/archived, not counted: {{ $monthTotal['closed_count'] }} {{ Str::plural('item', $monthTotal['closed_count']) }}</td>
+                                                <td colspan="4" class="py-1.5 px-4 text-right text-[11px] text-slate-500">Settled/archived, not counted: {{ $monthTotal['closed_count'] }} {{ Str::plural('item', $monthTotal['closed_count']) }}</td>
                                                 <td class="py-1.5 px-4 text-right text-[11px] text-slate-500 whitespace-nowrap">₹{{ number_format($monthTotal['closed_total'], 2) }}</td>
                                             </tr>
                                         @endif
@@ -213,7 +213,7 @@
                                         </tr>
                                         @if($closedCount > 0)
                                             <tr>
-                                                <td colspan="4" class="py-2 px-4 text-right text-[11px] text-slate-500">Total including closed/archived ({{ $items->count() }} items, {{ $closedCount }} not counted ₹{{ number_format($closedTotal, 2) }})</td>
+                                                <td colspan="4" class="py-2 px-4 text-right text-[11px] text-slate-500">Total including settled/archived ({{ $items->count() }} items, {{ $closedCount }} not counted ₹{{ number_format($closedTotal, 2) }})</td>
                                                 <td class="py-2 px-4 text-right text-xs font-bold text-slate-600 whitespace-nowrap">₹{{ number_format($itemsTotal + $closedTotal, 2) }}</td>
                                             </tr>
                                         @endif
@@ -242,7 +242,7 @@
                                         <th class="py-3 px-4">Month</th>
                                         <th class="py-3 px-4 text-right">Items</th>
                                         <th class="py-3 px-4 text-right">Total</th>
-                                        @if($closedCount > 0)<th class="py-3 px-4 text-right">Closed/archived (not counted)</th>@endif
+                                        @if($closedCount > 0)<th class="py-3 px-4 text-right">Settled/archived (not counted)</th>@endif
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">

@@ -15,9 +15,11 @@ use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\CloudinaryService;
+use App\Services\IncomeCloseOutService;
 use App\Services\OptionsService;
 use App\Services\WalletService;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
@@ -164,12 +166,13 @@ class SettingController extends Controller
         $friendsResyncedAt = Setting::getVal('friends_resynced_at');
         $showPersonalInDashboard = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
         $allowStatementDeletion = (bool) Setting::getVal('allow_statement_deletion', true);
+        $incomeCloseAfterDays = app(IncomeCloseOutService::class)->periodDays();
 
         return view('settings.index', compact(
             'user', 'settings', 'customQuestions', 'auditLogs', 'users', 'roles', 'permissions',
             'expenseCategories', 'personalExpenseCategories', 'incomeCategories', 'foodCategories', 'activityCategories', 'wallets', 'friendRoles',
             'paymentMethods', 'expenseClassifications', 'financeDashboardSections', 'foodDefaultExpenseCategoryId', 'snackDefaultExpenseCategoryId',
-            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion'
+            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays'
         ));
     }
 
@@ -291,10 +294,25 @@ class SettingController extends Controller
         return back()->with('success', 'Settings updated successfully!');
     }
 
+    /**
+     * Settings → Income: "Close income after" Off / 30 / 60 / 90 days.
+     */
+    public function updateIncomeCloseOut(Request $request, IncomeCloseOutService $closeOut): RedirectResponse
+    {
+        $validated = $request->validate([
+            'income_close_after_days' => ['required', 'integer', 'in:'.implode(',', IncomeCloseOutService::PERIOD_CHOICES)],
+        ]);
+
+        $closeOut->savePeriodDays((int) $validated['income_close_after_days']);
+
+        return redirect()->to(route('settings.index').'#income')->with('success', 'Income close-out saved.');
+    }
+
     public function archiveCategory(Request $request, string $type, int $id)
     {
         $model = match ($type) {
             'expense' => ExpenseCategory::findOrFail($id),
+            'personal' => PersonalExpenseCategory::findOrFail($id),
             'income' => IncomeCategory::findOrFail($id),
             default => abort(404),
         };
@@ -303,7 +321,16 @@ class SettingController extends Controller
         $ownsCategory = $model->user_id !== null && (int) $model->user_id === (int) $request->user()->id;
         abort_unless($ownsCategory || $request->user()->isAdmin(), 403);
 
+        if ($model->is_archived && $type !== 'income' && $model->parent_id !== null && $model->parent?->is_archived) {
+            return back()->with('error', "Unarchive '{$model->parent->name}' first: a subcategory cannot be active under an archived category.");
+        }
+
         $model->update(['is_archived' => ! $model->is_archived]);
+
+        // Archiving a main category archives its subcategories too.
+        if ($model->is_archived && $type !== 'income' && $model->parent_id === null) {
+            $model->children()->update(['is_archived' => true]);
+        }
 
         return back()->with('success', ($model->is_archived ? 'Archived' : 'Unarchived').': '.$model->name);
     }

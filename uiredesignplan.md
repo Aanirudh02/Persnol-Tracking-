@@ -23,7 +23,8 @@ Other screens (expense lists, statements, register) stay as they are.
 - **Words:** an expense you are done with is **Settled**; an income is **Closed**. The leftover of a closed income is **Kept** (still with you) or **Unaccounted** (spent, not recorded).
 - **Income close-out:** Settings → Income sets "Close income after" (Off / 30 / 60 / 90 days). When it passes, the income closes by itself as **Unaccounted** with no register link. Reopen it to tally more; a reopened income does not auto-close again. When closing early, the user picks Kept or Unaccounted; Unaccounted can link to an existing register adjustment or add one.
 - **Dropdowns:** every `<select>` in a form becomes a searchable list (one shared script in `resources/js/app.js`). The real `<select>` stays hidden underneath, so forms and existing scripts keep working. Opt out with `data-native`. No new package.
-- **Personal expense** keeps its pop-up, widened from `max-w-md` (448 px) to about 660 px, with the same layout as Add expense.
+- **Personal expense** Add and Edit are full pages with the same layout as Add / Edit expense (changed 2026-12-12: the pop-up did not suit the form). Every form has Cancel.
+- **Dropdown lists** always open below their field and never flip while typing. Add expense picks no category for you.
 
 ## 1. Settings page
 
@@ -43,7 +44,7 @@ Every existing option is kept:
 
 | Today | New place |
 |---|---|
-| Include GST, GST amount | Chip beside Amount (Alt+G); GST amount opens inline |
+| Include GST, GST amount | Chip beside Amount (Alt+X; Alt+G is taken by Gemini in Chrome); GST amount opens inline |
 | Petrol: also log fuel, vehicle, litres, odometer, bunk | Box under Category when it is Petrol/Fuel |
 | Payment method (incl. Split) | Chips 1–6 (6 = Split) |
 | Change received, came back by | Row (Alt+R) |
@@ -63,12 +64,12 @@ Personal gains "Pay with more than one method" (needs payment lines for personal
 | Enter, ↓ or typing on a dropdown | Open the list (typing filters); ↑↓ + Enter picks and moves on; Esc closes |
 | Subcategory: 0 / 1–9 / + / Enter / Esc | None / pick / add new / done / back to Category |
 | Payment type: 1–6 or ← → | Pick (6 = Split) |
-| Alt+G, Alt+R, Alt+M, Alt+L, Alt+C, Alt+A, Alt+O | GST, Change, More than one method, + line, Combination, + payer, More |
+| Alt+X, Alt+R, Alt+M, Alt+L, Alt+C, Alt+A, Alt+O | GST, Change, More than one method, + line, Combination, + payer, More |
 | Space / Enter on an option row | Open or close it / skip it |
 | Ctrl+Enter, Ctrl+Shift+Enter | Save, Save & add another |
 | ? | Shortcut list |
 
-Avoid Alt+D, Alt+E and Alt+F: the browser uses them.
+Avoid Alt+D, Alt+E and Alt+F (browser menus) and Alt+G (Chrome opens Gemini).
 
 ## 3. Bulk add
 

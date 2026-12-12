@@ -18,7 +18,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
-<body class="app-body min-h-screen bg-canvas text-slate-900 antialiased font-sans overflow-x-hidden selection:bg-slate-900 selection:text-white">
+<body class="app-body min-h-screen bg-canvas text-slate-900 antialiased font-sans overflow-x-clip selection:bg-slate-900 selection:text-white">
 
     @php
         $creditType = request('type', 'credit');

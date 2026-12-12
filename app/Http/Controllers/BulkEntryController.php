@@ -33,6 +33,21 @@ class BulkEntryController extends Controller
 
     public const TALLY_MODES = ['separate', 'tally_current', 'tally_future'];
 
+    /**
+     * Fields every row has; the rest belong to one row type and are dropped from the others,
+     * so an option left over from a row's earlier type is never saved.
+     */
+    private const COMMON_FIELDS = ['type', 'date', 'time', 'description', 'amount', 'payment_method'];
+
+    /**
+     * @var array<string, list<string>>
+     */
+    private const TYPE_FIELDS = [
+        'expense' => ['category_id', 'is_unlogged', 'change_received', 'change_method'],
+        'personal' => ['category_id', 'done_by', 'done_to', 'add_to_main'],
+        'income' => ['category_id', 'source', 'tally_mode', 'keep_separate'],
+    ];
+
     public function create(Request $request, OptionsService $options, DailyRegisterService $registerService): View
     {
         $user = $request->user();
@@ -43,20 +58,20 @@ class BulkEntryController extends Controller
                 ->where(fn ($query) => $query->whereNull('is_archived')->orWhere('is_archived', false))
                 ->get(['id', 'parent_id', 'name'])
                 ->pipe(fn ($categories) => ExpenseCategory::inTreeOrder($categories))
-                ->map(fn (ExpenseCategory $category): array => ['id' => $category->id, 'name' => $category->option_label])
+                ->map(fn (ExpenseCategory $category): array => ['id' => $category->id, 'parent_id' => $category->parent_id, 'name' => $category->option_label])
                 ->all(),
             'personal' => PersonalExpenseCategory::query()
                 ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
                 ->where('is_archived', false)
                 ->get(['id', 'parent_id', 'name'])
                 ->pipe(fn ($categories) => PersonalExpenseCategory::inTreeOrder($categories))
-                ->map(fn (PersonalExpenseCategory $category): array => ['id' => $category->id, 'name' => $category->option_label])
+                ->map(fn (PersonalExpenseCategory $category): array => ['id' => $category->id, 'parent_id' => $category->parent_id, 'name' => $category->option_label])
                 ->all(),
             'income' => IncomeCategory::query()
                 ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
                 ->orderBy('name')
                 ->get(['id', 'name'])
-                ->map(fn (IncomeCategory $category): array => ['id' => $category->id, 'name' => $category->name])
+                ->map(fn (IncomeCategory $category): array => ['id' => $category->id, 'parent_id' => null, 'name' => $category->name])
                 ->all(),
         ];
 
@@ -67,7 +82,9 @@ class BulkEntryController extends Controller
 
         $incomeSources = $options->names('income_source') ?: ['Other'];
 
-        $familyMembers = FamilyMember::query()->where('user_id', $user->id)->orderBy('name')->pluck('name')->all();
+        $familyMembers = FamilyMember::query()->where('user_id', $user->id)->orderBy('name')->get(['name', 'relationship'])
+            ->map(fn (FamilyMember $member): array => ['name' => $member->name, 'label' => $member->name.($member->relationship ? ' ('.$member->relationship.')' : '')])
+            ->all();
 
         $today = $registerService->getRegisterForDate($user, Carbon::today());
         $currentBalances = collect($today['categories'] ?? [])
@@ -83,7 +100,8 @@ class BulkEntryController extends Controller
 
         /** @var Collection<int|string, array<string, mixed>> $rows */
         $rows = collect($request->input('rows', []))
-            ->filter(fn (mixed $row): bool => is_array($row) && filled($row['amount'] ?? null));
+            ->filter(fn (mixed $row): bool => is_array($row) && (filled($row['amount'] ?? null) || filled($row['description'] ?? null)))
+            ->map(fn (array $row): array => $this->onlyTypeFields($row));
 
         if ($rows->isEmpty()) {
             return back()->withInput()->with('error', 'Add at least one row with an amount.');
@@ -98,7 +116,9 @@ class BulkEntryController extends Controller
             'rows.*.tally_mode' => ['nullable', Rule::in(self::TALLY_MODES)],
             'rows.*.category_id' => ['nullable', 'integer'],
             'rows.*.amount' => ['required', 'numeric', 'min:0.01'],
-            'rows.*.payment_method' => ['required', 'string', 'max:50'],
+            'rows.*.payment_method' => ['required', 'string', 'max:50', 'not_in:Split'],
+            'rows.*.change_received' => ['nullable', 'numeric', 'min:0'],
+            'rows.*.change_method' => ['nullable', 'string', 'max:50', 'not_in:Split'],
             'rows.*.done_by' => ['nullable', 'string', 'max:100'],
             'rows.*.done_to' => ['nullable', 'string', 'max:100'],
             'rows.*.is_unlogged' => ['nullable', 'boolean'],
@@ -110,6 +130,8 @@ class BulkEntryController extends Controller
             'rows.*.payment_method' => 'method',
             'rows.*.source' => 'source',
             'rows.*.tally_mode' => 'tally option',
+            'rows.*.change_received' => 'change received',
+            'rows.*.change_method' => 'came back by',
         ]);
 
         $validator->after(fn (ValidatorInstance $validator) => $this->validateCategories($validator, $rows, $user->id));
@@ -143,6 +165,19 @@ class BulkEntryController extends Controller
             ->implode(', ');
 
         return redirect()->route('bulk-entry.create')->with('success', 'Saved '.$summary.'.');
+    }
+
+    /**
+     * Keep the common fields and the fields of the row's own type.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function onlyTypeFields(array $row): array
+    {
+        $typeFields = self::TYPE_FIELDS[$row['type'] ?? ''] ?? [];
+
+        return array_intersect_key($row, array_flip([...self::COMMON_FIELDS, ...$typeFields]));
     }
 
     /**
@@ -184,6 +219,8 @@ class BulkEntryController extends Controller
     private function storeExpenseRow(array $row, int $userId): Expense
     {
         $category = filled($row['category_id'] ?? null) ? ExpenseCategory::query()->find($row['category_id']) : null;
+        $change = round((float) ($row['change_received'] ?? 0), 2);
+        $changeMethod = $row['change_method'] ?? null;
 
         $expense = Expense::create([
             'user_id' => $userId,
@@ -200,6 +237,9 @@ class BulkEntryController extends Controller
             'is_voluntary' => (bool) ($category?->is_voluntary ?? false),
             'is_unlogged' => filter_var($row['is_unlogged'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'classification' => 'necessary',
+            // Same rule as the Add expense form: the amount stays the real cost, the method only when it differs
+            'change_received' => $change > 0 ? $change : null,
+            'change_method' => $change > 0 && filled($changeMethod) && $changeMethod !== $row['payment_method'] ? $changeMethod : null,
         ]);
 
         AuditService::log('expense', $expense->id, 'created', null, $expense->toArray(), 'Expense created from bulk entry');

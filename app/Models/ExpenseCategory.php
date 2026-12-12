@@ -10,7 +10,7 @@ class ExpenseCategory extends Model
 {
     use HasSubcategories;
 
-    protected $fillable = ['user_id', 'parent_id', 'name', 'icon', 'color', 'is_archived', 'is_voluntary'];
+    protected $fillable = ['user_id', 'parent_id', 'name', 'icon', 'color', 'color_link', 'is_archived', 'is_voluntary'];
 
     protected $casts = [
         'is_archived' => 'boolean',

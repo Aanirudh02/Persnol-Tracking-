@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ExpenseCategory;
+use App\Models\PersonalExpenseCategory;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Input rules shared by the compact Add / Edit expense and personal expense forms (UI redesign part 2).
+ *
+ * The form sends each option row's state as 0/1 (has_gst, has_change, has_payers, add_group_expense).
+ * A row that is off is never saved: its fields are dropped here even if the browser sent them.
+ * Forms that do not send these flags (bulk add, quick add, older screens) are left as they were.
+ */
+class ExpenseFormInput
+{
+    /**
+     * @var array<string, list<string>>
+     */
+    private const ROW_FIELDS = [
+        'has_gst' => ['gst_amount'],
+        'has_change' => ['change_received', 'change_method'],
+        'has_payers' => [
+            'splits', 'split_my_share', 'split_paid_by_me_amount', 'record_as_combination',
+            'split_with_friend_id', 'split_friend_share', 'split_paid_by_type',
+            'split_paid_by_friend_amount', 'split_friend_payment_method',
+        ],
+        'add_group_expense' => ['group_expenses'],
+    ];
+
+    public function __construct(private CategoryTreeService $tree) {}
+
+    /**
+     * Drop the fields of every row the form sent as off, and keep "Split" and
+     * "Pay with more than one method" as one switch.
+     */
+    public function dropOffRows(Request $request): void
+    {
+        foreach (self::ROW_FIELDS as $flag => $fields) {
+            if ($request->has($flag) && ! $request->boolean($flag)) {
+                foreach ($fields as $field) {
+                    $request->request->remove($field);
+                }
+            }
+        }
+
+        if ($request->has('add_group_expense') && ! $request->boolean('add_group_expense') && $request->input('payment_method') === 'Split') {
+            throw ValidationException::withMessages([
+                'payment_method' => 'Split means paying with more than one method: turn that row on, or pick how you paid.',
+            ]);
+        }
+    }
+
+    /**
+     * What the form held when the server sent it back with errors, in the shape the form fills
+     * itself from (resources/js/expense-form.js reset()). Null when nothing was sent back.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function oldValues(): ?array
+    {
+        if (! session()->hasOldInput()) {
+            return null;
+        }
+
+        $old = fn (string $key, mixed $default = null): mixed => old($key, $default);
+
+        return [
+            'amount' => $old('amount'),
+            'gst_amount' => $old('has_gst') ? $old('gst_amount') : null,
+            'description' => $old('description'),
+            'category_id' => $old('category_id'),
+            'new_subcategory' => $old('new_subcategory'),
+            'payment_method' => $old('payment_method'),
+            'change_received' => $old('has_change') ? $old('change_received') : null,
+            'change_method' => $old('change_method'),
+            'lines' => $old('add_group_expense') ? array_values((array) $old('group_expenses', [])) : [],
+            'payers' => $old('has_payers') ? array_values((array) $old('splits', [])) : [],
+            'my_share' => $old('split_my_share'),
+            'my_paid' => $old('split_paid_by_me_amount'),
+            'date' => $old('date'),
+            'time' => $old('time'),
+            'notes' => $old('notes'),
+            'parent_id' => $old('parent_id'),
+            'is_voluntary' => (bool) $old('is_voluntary'),
+            'is_unlogged' => (bool) $old('is_unlogged'),
+            'record_as_normal_expense' => (bool) $old('record_as_normal_expense'),
+            'done_by' => $old('done_by'),
+            'done_to' => $old('done_to'),
+            'log_fuel' => (bool) $old('log_fuel'),
+        ];
+    }
+
+    /**
+     * Petrol, fuel or diesel, as the main category or a subcategory of one.
+     */
+    public function isFuelCategory(?ExpenseCategory $category): bool
+    {
+        if ($category === null) {
+            return false;
+        }
+
+        return preg_match('/petrol|fuel|diesel/i', $category->name.' '.($category->parent?->name ?? '')) === 1;
+    }
+
+    /**
+     * The subcategory typed with "+ Add subcategory" in the form, created now (on save) under the
+     * chosen main category. A subcategory with that name already under it is reused.
+     */
+    public function subcategoryFor(string $type, int $mainId, string $name, int $userId): ExpenseCategory|PersonalExpenseCategory
+    {
+        $name = trim($name);
+        $class = $this->tree->modelClass($type);
+        $visible = fn ($query) => $query->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', $userId));
+
+        /** @var ExpenseCategory|PersonalExpenseCategory|null $main */
+        $main = $class::query()->where($visible)->whereKey($mainId)->first();
+
+        if ($main === null || $main->parent_id !== null || $main->is_archived || $this->tree->isProtected($main) || mb_strlen($name) > 80 || $name === '') {
+            throw ValidationException::withMessages([
+                'new_subcategory' => $main && $this->tree->isProtected($main)
+                    ? "{$main->name} cannot have subcategories."
+                    : 'Pick a main category for the new subcategory (up to 80 characters).',
+            ]);
+        }
+
+        $existing = $class::query()->where($visible)->where('parent_id', $main->id)->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        // Normal category names are unique across the list; personal ones among siblings
+        if ($type === 'expense' && $class::query()->where($visible)->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()) {
+            throw ValidationException::withMessages([
+                'new_subcategory' => "A category called \"{$name}\" already exists. Pick it from the list.",
+            ]);
+        }
+
+        return $class::query()->create([
+            'user_id' => $userId,
+            'parent_id' => $main->id,
+            'name' => $name,
+            'color' => $this->tree->shade($main->color ?? '#6366f1', $main->children()->count()),
+            'color_link' => 'shade',
+            'icon' => $main->icon,
+        ]);
+    }
+}

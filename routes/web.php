@@ -145,6 +145,8 @@ Route::middleware('auth')->group(function () {
         Route::resource('income', IncomeController::class)->names('income');
         Route::post('/income/{income}/tally', [IncomeController::class, 'tallyExpense'])->name('income.tally');
         Route::delete('/income/{income}/tally/{tally}', [IncomeController::class, 'untallyExpense'])->name('income.untally');
+        Route::post('/income/{income}/close', [IncomeController::class, 'close'])->name('income.close');
+        Route::post('/income/{income}/reopen', [IncomeController::class, 'reopen'])->name('income.reopen');
 
         // GPay statement auditor
         Route::get('/reconcile/gpay-auditor', [GPayAuditorController::class, 'index'])->name('finance.gpay-auditor.index');
@@ -280,6 +282,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/profile', [SettingController::class, 'updateProfile'])->name('settings.profile');
         Route::post('/password', [SettingController::class, 'updatePassword'])->name('settings.password');
         Route::post('/system', [SettingController::class, 'updateSettings'])->name('settings.system');
+        Route::post('/income-close-out', [SettingController::class, 'updateIncomeCloseOut'])->name('settings.income-close-out');
         Route::post('/test-cloudinary', [SettingController::class, 'testCloudinary'])->name('settings.test-cloudinary');
         Route::post('/resync-friends', [SettingController::class, 'resyncFriends'])->name('settings.resync-friends');
         Route::get('/old-entries', [OldEntryFixController::class, 'index'])->name('old-entries.index');

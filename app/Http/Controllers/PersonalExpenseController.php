@@ -11,6 +11,7 @@ use App\Models\PersonalExpenseGroup;
 use App\Services\AttachmentService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
+use App\Services\ExpenseFormInput;
 use App\Services\MoneyBackService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
@@ -18,7 +19,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PersonalExpenseController extends Controller
@@ -43,6 +46,8 @@ class PersonalExpenseController extends Controller
                 'linkedExpense',
                 'moneyBacks',
                 'personalExpenseGroup.personalExpenses.category.parent',
+                'personalExpenseGroup.personalExpenses.paymentLines',
+                'paymentLines',
             ]);
 
         if ($status === 'archived') {
@@ -158,6 +163,44 @@ class PersonalExpenseController extends Controller
     }
 
     /**
+     * Add personal expense page (same layout as Add expense).
+     */
+    public function create(Request $request, OptionsService $options): View
+    {
+        return view('finance.personal_expenses.create', $this->formOptions($request, $options));
+    }
+
+    /**
+     * Edit personal expense page.
+     */
+    public function edit(Request $request, PersonalExpense $personalExpense, OptionsService $options): View
+    {
+        if ($personalExpense->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $personalExpense->load(['attachments', 'paymentLines']);
+
+        return view('finance.personal_expenses.edit', array_merge($this->formOptions($request, $options), [
+            'expense' => $personalExpense,
+        ]));
+    }
+
+    /**
+     * Choices the add and edit pages offer.
+     *
+     * @return array{categories: Collection<int, PersonalExpenseCategory>, paymentMethods: array<int, string>, familyMembers: Collection<int, FamilyMember>}
+     */
+    private function formOptions(Request $request, OptionsService $options): array
+    {
+        return [
+            'categories' => PersonalExpenseCategory::query()->where('is_archived', false)->orderBy('name')->get(),
+            'paymentMethods' => $options->names('payment_method'),
+            'familyMembers' => FamilyMember::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
+        ];
+    }
+
+    /**
      * One personal expense with its money back (change, refund, paid back) and "To be paid back by".
      */
     public function show(Request $request, PersonalExpense $personalExpense): View
@@ -171,9 +214,10 @@ class PersonalExpenseController extends Controller
         return view('finance.personal_expenses.show', ['expense' => $personalExpense]);
     }
 
-    public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments): RedirectResponse
+    public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
     {
         $user = $request->user();
+        $formInput->dropOffRows($request);
 
         $validated = $request->validate([
             'category_id' => 'required|exists:personal_expense_categories,id',
@@ -193,7 +237,12 @@ class PersonalExpenseController extends Controller
             'classification' => 'nullable|string|in:necessary,unwanted,emergency',
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
+            'new_subcategory' => 'nullable|string|max:80',
         ]);
+        $paymentLines = $this->paymentLinesFrom($request, round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2));
+        if (filled($validated['new_subcategory'] ?? null)) {
+            $validated['category_id'] = $formInput->subcategoryFor('personal', (int) $validated['category_id'], $validated['new_subcategory'], $user->id)->id;
+        }
 
         $receiptImage = $request->hasFile('receipt_image')
             ? $cloudinary->upload($request->file('receipt_image'), 'receipts')
@@ -207,8 +256,7 @@ class PersonalExpenseController extends Controller
             'date' => $validated['date'],
             'time' => $validated['time'] ?? now()->format('H:i'),
             'description' => $validated['description'] ?? null,
-            'payment_method' => $validated['payment_method'] ?? 'Cash',
-            ...self::changeFields($validated),
+            ...self::paymentFields($validated, $paymentLines),
             'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
             'done_to' => $validated['done_to'] ?? null,
             'notes' => $validated['notes'] ?? null,
@@ -219,17 +267,19 @@ class PersonalExpenseController extends Controller
         ]);
 
         $attachments->syncFromRequest($request, $personalExpense);
+        $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
 
         if ($request->boolean('record_as_normal_expense')) {
             $personalExpense->syncLinkedNormalExpense();
         }
 
-        return redirect()->route('personal-expenses.index')->with('success', 'Personal expense recorded successfully!');
+        return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', 'Personal expense recorded successfully!');
     }
 
-    public function update(Request $request, PersonalExpense $personalExpense, CloudinaryService $cloudinary, CreditDebtLinkService $creditLinkService, AttachmentService $attachments): RedirectResponse
+    public function update(Request $request, PersonalExpense $personalExpense, CloudinaryService $cloudinary, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
     {
         abort_if($personalExpense->user_id !== auth()->id(), 403);
+        $formInput->dropOffRows($request);
 
         $valuesBeforeEdit = [
             'payment_method' => $personalExpense->payment_method,
@@ -255,7 +305,12 @@ class PersonalExpenseController extends Controller
             'classification' => 'nullable|string|in:necessary,unwanted,emergency',
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
+            'new_subcategory' => 'nullable|string|max:80',
         ]);
+        $paymentLines = $this->paymentLinesFrom($request, round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2));
+        if (filled($validated['new_subcategory'] ?? null)) {
+            $validated['category_id'] = $formInput->subcategoryFor('personal', (int) $validated['category_id'], $validated['new_subcategory'], $request->user()->id)->id;
+        }
         app(MoneyBackService::class)->assertAmountCoversMoneyBack($personalExpense, round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2));
 
         if ($request->hasFile('receipt_image')) {
@@ -269,8 +324,7 @@ class PersonalExpenseController extends Controller
             'date' => $validated['date'],
             'time' => $validated['time'] ?? $personalExpense->time ?? now()->format('H:i'),
             'description' => $validated['description'] ?? null,
-            'payment_method' => $validated['payment_method'] ?? 'Cash',
-            ...self::changeFields($validated),
+            ...self::paymentFields($validated, $paymentLines),
             'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
             'done_to' => $validated['done_to'] ?? null,
             'notes' => $validated['notes'] ?? null,
@@ -280,6 +334,10 @@ class PersonalExpenseController extends Controller
         ]);
 
         $attachments->syncFromRequest($request, $personalExpense);
+        // Forms that do not show the row (no add_group_expense sent) leave the lines as they are
+        if ($request->has('add_group_expense')) {
+            $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
+        }
 
         if ($request->boolean('record_as_normal_expense')) {
             $personalExpense->syncLinkedNormalExpense();
@@ -462,7 +520,7 @@ class PersonalExpenseController extends Controller
 
         $personalExpense->markClosed();
 
-        return back()->with('success', 'Personal expense marked as settled & closed.');
+        return back()->with('success', 'Personal expense marked as settled.');
     }
 
     public function reopen(Request $request, PersonalExpense $personalExpense): RedirectResponse
@@ -520,6 +578,90 @@ class PersonalExpenseController extends Controller
             ->sum('amount');
 
         return round($cost - $back, 2);
+    }
+
+    /**
+     * "Pay with more than one method": the lines as given (amount, method, change back), turned into
+     * what each method really paid. Null when the row is off. They must add up to the bill.
+     *
+     * @return Collection<int, array{payment_method: string, amount: float, change_received: ?float}>|null
+     */
+    private function paymentLinesFrom(Request $request, float $bill): ?Collection
+    {
+        if (! $request->boolean('add_group_expense')) {
+            return null;
+        }
+
+        $lines = collect($request->input('group_expenses', []))
+            ->filter(fn ($line): bool => is_array($line) && (filled($line['amount'] ?? null) || filled($line['change'] ?? null)))
+            ->values();
+        $request->merge(['group_expenses' => $lines->all()]);
+
+        $request->validate([
+            'group_expenses' => ['required', 'array', 'min:2'],
+            'group_expenses.*.amount' => ['required', 'numeric', 'min:0.01'],
+            'group_expenses.*.payment_method' => ['required', 'string', 'max:50', 'distinct', 'not_in:Split'],
+            'group_expenses.*.change' => ['nullable', 'numeric', 'min:0'],
+        ], [
+            'group_expenses.required' => 'Add at least two payment lines, or turn off "Pay with more than one method".',
+            'group_expenses.min' => 'Add at least two payment lines, or turn off "Pay with more than one method".',
+            'group_expenses.*.amount.required' => 'Enter an amount on every payment line.',
+            'group_expenses.*.payment_method.distinct' => 'Use each payment method only once.',
+        ]);
+
+        $lines = $lines->map(function (array $line, int $index): array {
+            $given = round((float) $line['amount'], 2);
+            $change = round((float) ($line['change'] ?? 0), 2);
+
+            if ($change > 0 && $change >= $given) {
+                throw ValidationException::withMessages(["group_expenses.{$index}.change" => 'Change back must be less than the amount given on that line.']);
+            }
+
+            return ['payment_method' => (string) $line['payment_method'], 'amount' => round($given - $change, 2), 'change_received' => $change > 0 ? $change : null];
+        });
+
+        if ($lines->filter(fn (array $line): bool => $line['change_received'] !== null)->count() > 1) {
+            throw ValidationException::withMessages(['group_expenses' => 'Change back can be on one payment line only.']);
+        }
+
+        if (abs((float) $lines->sum('amount') - $bill) > 0.05) {
+            throw ValidationException::withMessages(['group_expenses' => 'The payment lines must add up to the bill (₹'.number_format($bill, 2).').']);
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Payment method and change for the record: one method as chosen, or "UPI + Cash" with the
+     * change of the line it came back on.
+     *
+     * @param  array<string, mixed>  $validated
+     * @param  Collection<int, array{payment_method: string, amount: float, change_received: ?float}>|null  $lines
+     * @return array{payment_method: string, change_received: ?float, change_method: ?string}
+     */
+    private static function paymentFields(array $validated, ?Collection $lines): array
+    {
+        if ($lines === null) {
+            return ['payment_method' => $validated['payment_method'] ?? 'Cash', ...self::changeFields($validated)];
+        }
+
+        $withChange = $lines->first(fn (array $line): bool => $line['change_received'] !== null);
+
+        return [
+            'payment_method' => $lines->pluck('payment_method')->implode(' + '),
+            'change_received' => $withChange['change_received'] ?? null,
+            'change_method' => $withChange['payment_method'] ?? null,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, array{payment_method: string, amount: float, change_received: ?float}>  $lines
+     */
+    private function savePaymentLines(PersonalExpense $personalExpense, Collection $lines): void
+    {
+        $personalExpense->paymentLines()->delete();
+        $lines->values()->each(fn (array $line, int $position) => $personalExpense->paymentLines()->create([...$line, 'position' => $position]));
+        $personalExpense->load('paymentLines');
     }
 
     /**

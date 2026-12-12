@@ -27,13 +27,27 @@ class Income extends Model
         'is_locked',
         'credit_debt_id',
         'keep_separate',
+        'closed_at',
+        'close_outcome',
+        'close_note',
+        'reopened_at',
+        'close_adjustment_date',
+        'close_adjustment_amount',
     ];
+
+    public const OUTCOME_KEPT = 'kept';
+
+    public const OUTCOME_UNACCOUNTED = 'unaccounted';
 
     protected $casts = [
         'amount' => 'decimal:2',
         'date' => 'date',
         'is_locked' => 'boolean',
         'keep_separate' => 'boolean',
+        'closed_at' => 'datetime',
+        'reopened_at' => 'datetime',
+        'close_adjustment_date' => 'date',
+        'close_adjustment_amount' => 'decimal:2',
     ];
 
     /**
@@ -97,6 +111,11 @@ class Income extends Model
 
     public function talliedAmount(): float
     {
+        // Lists load it once with withSum('tallies as tallied_sum', ...)
+        if (array_key_exists('tallied_sum', $this->attributes)) {
+            return (float) $this->attributes['tallied_sum'];
+        }
+
         return (float) $this->tallies()->sum('allocated_amount');
     }
 

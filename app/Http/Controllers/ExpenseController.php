@@ -16,6 +16,7 @@ use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
+use App\Services\ExpenseFormInput;
 use App\Services\FinanceLinkService;
 use App\Services\FinanceService;
 use App\Services\MoneyBackService;
@@ -289,7 +290,7 @@ class ExpenseController extends Controller
 
         $expense->markClosed();
 
-        return back()->with('success', 'Expense marked as settled & closed.');
+        return back()->with('success', 'Expense marked as settled.');
     }
 
     public function reopen(Request $request, Expense $expense): RedirectResponse
@@ -324,10 +325,14 @@ class ExpenseController extends Controller
         return view('finance.expenses.create', compact('categories', 'friends', 'paymentMethods', 'parents', 'fuelVehicles', 'defaultFuelVehicle'));
     }
 
-    public function store(Request $request, FinanceLinkService $linkService, AttachmentService $attachments): RedirectResponse
+    public function store(Request $request, FinanceLinkService $linkService, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
     {
+        $formInput->dropOffRows($request);
         $validated = $this->validateExpense($request);
-        $fuelLog = $request->boolean('log_fuel') ? $request->validate([
+        // The fuel box only belongs to a Petrol/Fuel category (main or sub)
+        $logsFuel = $request->boolean('log_fuel')
+            && $formInput->isFuelCategory(ExpenseCategory::query()->with('parent')->find($validated['category_id'] ?? null));
+        $fuelLog = $logsFuel ? $request->validate([
             'fuel_vehicle_id' => ['nullable', 'integer', Rule::exists('vehicles', 'id')->where('user_id', $request->user()->id)],
             'fuel_litres' => ['required', 'numeric', 'min:0.1'],
             'fuel_odometer' => ['nullable', 'integer', 'min:0'],
@@ -385,6 +390,13 @@ class ExpenseController extends Controller
             }
 
             $groupTotal = round((float) $groupLines->sum(fn (array $line): float => (float) $line['amount']), 2);
+
+            // Lines that add up to the whole bill (amount + GST) are split back into amount and GST
+            if (! $splitData && $gstAmount > 0 && abs($groupTotal - $totalBill) <= 0.05) {
+                $groupLines = $this->linesWithoutGst($groupLines, (float) $validated['amount']);
+                $groupTotal = (float) $validated['amount'];
+            }
+
             // If friend split is active, payment lines break down what the user paid
             $expectedBreakdown = $splitData ? (float) ($splitData['paid_by_me_amount'] ?? 0) : (float) $validated['amount'];
 
@@ -417,6 +429,11 @@ class ExpenseController extends Controller
             if ($splitData !== null) {
                 return back()->withInput()->withErrors(['split_with_friend_id' => 'Friend split tracking is only supported on top-level expenses.']);
             }
+        }
+
+        // "+ Add subcategory" in the form: created only now, when the expense is saved
+        if (! $parentId && $categoryId && filled($request->input('new_subcategory'))) {
+            $categoryId = $formInput->subcategoryFor('expense', (int) $categoryId, (string) $request->input('new_subcategory'), $request->user()->id)->id;
         }
 
         $category = $categoryId ? ExpenseCategory::query()->find($categoryId) : null;
@@ -555,7 +572,10 @@ class ExpenseController extends Controller
             return redirect()->route('expenses.show', $parentId)->with('success', 'Sub-item added under parent expense.');
         }
 
-        return redirect()->route('expenses.index')->with('success', $expenses->count() > 1 ? 'Grouped expense recorded successfully!' : 'Expense recorded successfully!');
+        $message = $expenses->count() > 1 ? 'Grouped expense recorded successfully!' : 'Expense recorded successfully!';
+
+        // "Save & add another": back to an empty form
+        return redirect()->route($request->boolean('add_another') ? 'expenses.create' : 'expenses.index')->with('success', $message);
     }
 
     public function group(Request $request): RedirectResponse
@@ -786,7 +806,7 @@ class ExpenseController extends Controller
         return view('finance.expenses.edit', compact('expense', 'categories', 'friends', 'paymentMethods', 'isCombination', 'originalBillTotal', 'creditLinked'));
     }
 
-    public function update(Request $request, Expense $expense, FinanceService $financeService, FinanceLinkService $linkService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments): RedirectResponse
+    public function update(Request $request, Expense $expense, FinanceService $financeService, FinanceLinkService $linkService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
     {
         if ($expense->user_id !== auth()->id()) {
             abort(403);
@@ -796,7 +816,11 @@ class ExpenseController extends Controller
             return redirect()->route('expenses.index')->with('error', 'This expense is locked and can no longer be edited.');
         }
 
+        $formInput->dropOffRows($request);
         $validated = $this->validateExpense($request, false);
+        if (! empty($validated['category_id']) && filled($request->input('new_subcategory'))) {
+            $validated['category_id'] = $formInput->subcategoryFor('expense', (int) $validated['category_id'], (string) $request->input('new_subcategory'), $request->user()->id)->id;
+        }
         $oldValues = $expense->only(['amount', 'gst_amount', 'category_id', 'date', 'description', 'payment_method']);
         $valuesBeforeEdit = [
             'payment_method' => $expense->payment_method,
@@ -1096,6 +1120,28 @@ class ExpenseController extends Controller
                 'change_method' => null,
             ];
         })->values();
+    }
+
+    /**
+     * Payment lines entered against the whole bill (amount + GST), turned into lines of the amount
+     * alone: each keeps its share, and the GST is spread over them again when the rows are made.
+     *
+     * @param  Collection<int, array{amount: float, payment_method: string, change_received: ?float, change_method: null}>  $lines
+     * @return Collection<int, array{amount: float, payment_method: string, change_received: ?float, change_method: null}>
+     */
+    private function linesWithoutGst(Collection $lines, float $amount): Collection
+    {
+        $billTotal = (float) $lines->sum('amount');
+        $allocated = 0.0;
+        $last = $lines->count() - 1;
+
+        return $lines->values()->map(function (array $line, int $index) use ($billTotal, $amount, &$allocated, $last): array {
+            $share = $index === $last ? round($amount - $allocated, 2) : round($amount * ((float) $line['amount'] / $billTotal), 2);
+            $allocated += $share;
+            $line['amount'] = $share;
+
+            return $line;
+        });
     }
 
     /**

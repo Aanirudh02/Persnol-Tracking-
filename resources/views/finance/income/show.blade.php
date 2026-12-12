@@ -43,6 +43,8 @@
             </div>
         </div>
 
+        @include('finance.income._close_out')
+
         <x-money-back-panel :record="$income" type="income" />
 
         <!-- Currently Tallied Expenses List -->
@@ -82,11 +84,13 @@
                                     <div class="text-lg font-black text-indigo-700">₹{{ number_format($tally->allocated_amount, 2) }}</div>
                                     <span class="text-[10px] font-semibold uppercase text-slate-400">from this income</span>
                                 </div>
+                                @if($closeState['state'] !== 'closed')
                                 <form action="{{ route('income.untally', [$income, $tally]) }}" method="POST" data-confirm-remove="{{ $tally->expense?->description ?: 'Expense' }}" data-confirm-amount="{{ number_format($tally->allocated_amount, 2) }}">
                                     @csrf
                                     @method('DELETE')
                                     <button class="rounded-lg border border-rose-200 bg-white px-2 py-1 font-bold text-rose-600 hover:bg-rose-50" aria-label="Remove tally">&times;</button>
                                 </form>
+                                @endif
                             </div>
                         </div>
                         @if($tally->expense)
@@ -104,6 +108,9 @@
                 $otherMonthsUnpaidTotal = $unpaidInOtherMonths->sum('count');
             @endphp
             <div class="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 text-xs space-y-3">
+                @if($closeState['state'] === 'closed')
+                    <p class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 font-semibold text-amber-800">This income is closed. <a href="#close-out" class="underline">Reopen it</a> to tally more.</p>
+                @endif
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                         <div class="font-bold text-indigo-950">Expenses paid via {{ $income->payment_method }} · {{ $monthFilter->label() }}</div>
@@ -270,7 +277,7 @@
                         </table>
                     </div>
                     @endif
-                    @if(($expenses->contains('is_selectable', true) || $selectedInOtherMonths->isNotEmpty()) && $untalliedTotal > 0)
+                    @if(($expenses->contains('is_selectable', true) || $selectedInOtherMonths->isNotEmpty()) && $untalliedTotal > 0 && $closeState['state'] !== 'closed')
                         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             <div id="bulk-tally-summary" class="rounded-xl bg-white px-3 py-2 font-semibold text-indigo-800">
                                 0 expenses selected · ₹0.00 total

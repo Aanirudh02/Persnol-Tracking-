@@ -95,6 +95,31 @@ class PersonalExpense extends Model
     }
 
     /**
+     * "Pay with more than one method": what each method really paid, in the order entered.
+     */
+    public function paymentLines(): HasMany
+    {
+        return $this->hasMany(PersonalExpensePaymentLine::class)->orderBy('position');
+    }
+
+    /**
+     * The payment lines in the notes format normal expenses use for one record paid several
+     * ways ("Payment breakdown: UPI ₹300.00, Cash ₹200.00"), which the Daily Cash Register reads.
+     */
+    public function paymentBreakdownNote(): ?string
+    {
+        $lines = $this->paymentLines;
+
+        if ($lines->isEmpty()) {
+            return null;
+        }
+
+        return 'Payment breakdown: '.$lines
+            ->map(fn (PersonalExpensePaymentLine $line): string => $line->payment_method.' ₹'.number_format((float) $line->amount, 2))
+            ->implode(', ');
+    }
+
+    /**
      * Mark this personal expense as settled and closed.
      *
      * @param  string  $reason  'manual' or 'debt_closed' (closed automatically with its debt)
@@ -130,7 +155,11 @@ class PersonalExpense extends Model
             'payment_method' => $this->payment_method ?: 'Cash',
             'change_received' => $this->change_received,
             'change_method' => $this->change_method,
-            'notes' => $this->notes,
+            // Paid several ways: one record, "UPI + Cash" plus the breakdown line, like normal expenses
+            'notes' => $this->paymentBreakdownNote()
+                ? trim(Expense::withoutPaymentBreakdown((string) $this->notes).'
+'.$this->paymentBreakdownNote())
+                : $this->notes,
             'is_voluntary' => $this->is_voluntary,
         ];
 
