@@ -8,3 +8,4 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Http/Controllers/** | .ai/rules/controllers.md |
 | resources/** | .ai/rules/resources.md |
 | app/Services/DailyRegisterService.php | .ai/rules/services.md |
+| tests/** | .ai/rules/tests.md |
