@@ -49,7 +49,7 @@ class AnalyticsController extends Controller
                 ->leftJoin('personal_expense_categories', 'personal_expenses.category_id', '=', 'personal_expense_categories.id')
                 // Subcategories count under their main category.
                 ->leftJoin('personal_expense_categories as main_categories', 'main_categories.id', '=', DB::raw('coalesce(personal_expense_categories.parent_id, personal_expense_categories.id)'))
-                ->selectRaw("coalesce(main_categories.id, 0) as category_id, coalesce(main_categories.name, 'Uncategorized') as name, coalesce(main_categories.color, '#ec4899') as color, coalesce(main_categories.icon, '🛍️') as icon, count(personal_expenses.id) as count, sum(personal_expenses.amount) as total")
+                ->selectRaw("coalesce(main_categories.id, 0) as category_id, coalesce(main_categories.name, 'No category') as name, coalesce(main_categories.color, '#ec4899') as color, coalesce(main_categories.icon, '🛍️') as icon, count(personal_expenses.id) as count, sum(personal_expenses.amount) as total")
                 ->groupBy('main_categories.id', 'main_categories.name', 'main_categories.color', 'main_categories.icon')
                 ->orderByDesc('total')
                 ->get();
@@ -65,7 +65,7 @@ class AnalyticsController extends Controller
             $rawTransactions = PersonalExpense::where('personal_expenses.user_id', $user->id)
                 ->whereBetween('personal_expenses.date', [$startDate, $endDate])
                 ->leftJoin('personal_expense_categories', 'personal_expenses.category_id', '=', 'personal_expense_categories.id')
-                ->selectRaw("personal_expenses.id, personal_expenses.date, personal_expenses.amount, personal_expenses.description, coalesce(personal_expense_categories.name, 'Uncategorized') as category_name, coalesce(personal_expense_categories.color, '#ec4899') as category_color")
+                ->selectRaw("personal_expenses.id, personal_expenses.date, personal_expenses.amount, personal_expenses.description, coalesce(personal_expense_categories.name, 'No category') as category_name, coalesce(personal_expense_categories.color, '#ec4899') as category_color")
                 ->orderBy('personal_expenses.date')
                 ->get();
         } else {
@@ -83,7 +83,7 @@ class AnalyticsController extends Controller
                 ->leftJoin('expense_categories', 'expenses.category_id', '=', 'expense_categories.id')
                 // Subcategories count under their main category.
                 ->leftJoin('expense_categories as main_categories', 'main_categories.id', '=', DB::raw('coalesce(expense_categories.parent_id, expense_categories.id)'))
-                ->selectRaw("coalesce(main_categories.id, 0) as category_id, coalesce(main_categories.name, 'Uncategorized') as name, coalesce(main_categories.color, '#6366f1') as color, coalesce(main_categories.icon, '🏷️') as icon, count(expenses.id) as count, sum(expenses.amount + expenses.gst_amount) as total")
+                ->selectRaw("coalesce(main_categories.id, 0) as category_id, coalesce(main_categories.name, 'No category') as name, coalesce(main_categories.color, '#6366f1') as color, coalesce(main_categories.icon, '🏷️') as icon, count(expenses.id) as count, sum(expenses.amount + expenses.gst_amount) as total")
                 ->groupBy('main_categories.id', 'main_categories.name', 'main_categories.color', 'main_categories.icon')
                 ->orderByDesc('total')
                 ->get();
@@ -101,7 +101,7 @@ class AnalyticsController extends Controller
                 ->whereBetween('expenses.date', [$startDate, $endDate])
                 ->whereNull('expenses.parent_id')
                 ->leftJoin('expense_categories', 'expenses.category_id', '=', 'expense_categories.id')
-                ->selectRaw("expenses.id, expenses.date, (expenses.amount + expenses.gst_amount) as amount, expenses.description, coalesce(expense_categories.name, 'Uncategorized') as category_name, coalesce(expense_categories.color, '#6366f1') as category_color")
+                ->selectRaw("expenses.id, expenses.date, (expenses.amount + expenses.gst_amount) as amount, expenses.description, coalesce(expense_categories.name, 'No category') as category_name, coalesce(expense_categories.color, '#6366f1') as category_color")
                 ->orderBy('expenses.date')
                 ->get();
         }
@@ -313,7 +313,7 @@ class AnalyticsController extends Controller
             } elseif ($categoryId !== null) {
                 if ((int) $categoryId === 0) {
                     $query->whereNull('category_id');
-                    $title = 'Uncategorized Personal Expenses';
+                    $title = 'Personal expenses with no category';
                     $color = '#94a3b8';
                 } else {
                     $query->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories((int) $categoryId));
@@ -337,8 +337,8 @@ class AnalyticsController extends Controller
                     'date' => $item->date ? $item->date->format('d M Y') : '—',
                     'raw_date' => $item->date ? $item->date->toDateString() : '',
                     'description' => $item->description ?? 'Personal Expense',
-                    'category' => $item->category?->label ?? 'Uncategorized',
-                    'main_category' => $item->category?->mainName() ?? 'Uncategorized',
+                    'category' => $item->category?->label ?? 'No category',
+                    'main_category' => $item->category?->mainName() ?? 'No category',
                     'category_color' => $item->category?->color ?? '#ec4899',
                     'amount' => (float) $item->amount,
                     'amount_formatted' => '₹'.number_format($item->amount, 2),
@@ -382,7 +382,7 @@ class AnalyticsController extends Controller
         } elseif ($categoryId !== null) {
             if ((int) $categoryId === 0) {
                 $query->whereNull('category_id');
-                $title = 'Uncategorized Expenses';
+                $title = 'Expenses with no category';
                 $color = '#94a3b8';
             } else {
                 $query->whereIn('category_id', ExpenseCategory::idsWithSubcategories((int) $categoryId));
@@ -411,8 +411,8 @@ class AnalyticsController extends Controller
                 'date' => $item->date ? $item->date->format('d M Y') : '—',
                 'raw_date' => $item->date ? $item->date->toDateString() : '',
                 'description' => $item->description ?? 'Expense',
-                'category' => $item->category?->label ?? 'Uncategorized',
-                'main_category' => $item->category?->mainName() ?? 'Uncategorized',
+                'category' => $item->category?->label ?? 'No category',
+                'main_category' => $item->category?->mainName() ?? 'No category',
                 'category_color' => $item->category?->color ?? '#6366f1',
                 'amount' => (float) $item->amount + (float) ($item->gst_amount ?? 0),
                 'amount_formatted' => '₹'.number_format((float) $item->amount + (float) ($item->gst_amount ?? 0), 2),

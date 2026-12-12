@@ -637,7 +637,7 @@ class ExpenseController extends Controller
             'amount' => number_format($exp->totalAmount(), 2),
             'raw_amount' => $exp->totalAmount(),
             'date' => $exp->date->format('d M Y'),
-            'category' => $exp->category?->name ?? 'Uncategorized',
+            'category' => $exp->category?->name ?? 'No category',
             'payment_method' => $exp->payment_method ?: 'Cash',
         ]));
     }
@@ -1311,10 +1311,36 @@ class ExpenseController extends Controller
             }
         }
 
-        $validator = Validator::make($request->all(), $rules);
+        // The compact form's rows that are on must be filled in (the browser checks the same)
+        if ($request->boolean('has_change')) {
+            $rules['change_received'] = ['required', 'numeric', 'gt:0'];
+        }
+        if (isset($rules['group_expenses.*.payment_method'])) {
+            $rules['group_expenses.*.payment_method'][] = 'distinct';
+        }
+
+        $validator = Validator::make($request->all(), $rules, [
+            'change_received.required' => 'Enter the change you got back, or turn Change received off.',
+            'change_received.gt' => 'Enter the change you got back, or turn Change received off.',
+            'group_expenses.*.payment_method.distinct' => 'Use each payment method only once.',
+            'group_expenses.min' => 'Add a second payment line, or turn off Pay with more than one method.',
+            'group_expenses.required' => 'Add a second payment line, or turn off Pay with more than one method.',
+            'group_expenses.*.amount.required' => 'Enter an amount on every payment line.',
+        ]);
         $validator->after(function ($validator) use ($request): void {
             if ($validator->errors()->isNotEmpty()) {
                 return;
+            }
+
+            if ($request->boolean('has_payers')) {
+                foreach ((array) $request->input('splits', []) as $index => $split) {
+                    if (is_array($split) && blank($split['friend_id'] ?? null)) {
+                        $validator->errors()->add("splits.{$index}.friend_id", 'Pick each payer, or turn off Record as combination.');
+                    }
+                }
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
             }
 
             $rawSplits = collect($request->input('splits', []))
@@ -1581,7 +1607,7 @@ class ExpenseController extends Controller
 
         // All categories: total by main category. One category chosen: show its subcategories separately.
         $oneCategoryChosen = ! empty($categoryId) && $categoryId !== 'all';
-        $breakdown = $expenses->groupBy(fn ($e) => ($oneCategoryChosen ? $e->category?->label : $e->category?->mainName()) ?? 'Uncategorized')
+        $breakdown = $expenses->groupBy(fn ($e) => ($oneCategoryChosen ? $e->category?->label : $e->category?->mainName()) ?? 'No category')
             ->map(function ($group, $name) use ($overallTotal) {
                 $sum = round($group->sum(fn ($e) => $e->totalAmount()), 2);
                 $pct = $overallTotal > 0 ? round(($sum / $overallTotal) * 100, 1) : 0;
@@ -1641,7 +1667,7 @@ class ExpenseController extends Controller
             $monthVoluntary = round((float) $voluntaryGroup->sum(fn ($e) => $e->totalAmount()), 2);
             $monthBase = $monthTotal;
 
-            $categories = $regularGroup->groupBy(fn ($e) => $e->category?->mainName() ?? 'Uncategorized')->map(function ($cGroup, $cName) use ($monthTotal) {
+            $categories = $regularGroup->groupBy(fn ($e) => $e->category?->mainName() ?? 'No category')->map(function ($cGroup, $cName) use ($monthTotal) {
                 $cTotal = round((float) $cGroup->sum(fn ($e) => $e->totalAmount()), 2);
 
                 return [
@@ -1695,7 +1721,7 @@ class ExpenseController extends Controller
         $unassociatedTotal = round((float) $unassociatedFuel->sum('amount'), 2);
 
         // Overall category breakdown for the selected period
-        $overallCategoryBreakdown = $regularExpenses->groupBy(fn ($e) => $e->category?->mainName() ?? 'Uncategorized')->map(function ($group, $name) use ($totalNormalSpend) {
+        $overallCategoryBreakdown = $regularExpenses->groupBy(fn ($e) => $e->category?->mainName() ?? 'No category')->map(function ($group, $name) use ($totalNormalSpend) {
             $catTotal = round((float) $group->sum(fn ($e) => $e->totalAmount()), 2);
 
             return [

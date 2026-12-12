@@ -190,6 +190,10 @@ class BulkEntryController extends Controller
             $categoryId = filled($row['category_id'] ?? null) ? (int) $row['category_id'] : null;
             $key = "rows.{$index}.category_id";
 
+            if ($type === 'income' && blank($row['source'] ?? null)) {
+                $validator->errors()->add("rows.{$index}.source", 'Pick a source.');
+            }
+
             if ($type === 'personal' && $categoryId === null) {
                 $validator->errors()->add($key, 'Pick a category for this personal expense.');
 
@@ -292,7 +296,7 @@ class BulkEntryController extends Controller
             'daily_record_id' => $this->dailyRecordId($userId, $row['date']),
             'category_id' => $category?->id,
             'amount' => round((float) $row['amount'], 2),
-            'source' => filled($row['source'] ?? null) ? $row['source'] : 'Other',
+            'source' => $row['source'],
             'description' => filled($row['description'] ?? null) ? $row['description'] : null,
             'date' => $row['date'],
             'time' => $this->rowTime($row),

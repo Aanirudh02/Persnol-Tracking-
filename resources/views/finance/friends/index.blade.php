@@ -265,7 +265,7 @@
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div>
                                 <label class="mb-1 block font-semibold text-slate-700">Total amount</label>
-                                <input type="number" step="0.01" name="total_amount" id="split-total-amount" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5">
+                                <input type="number" step="0.01" name="total_amount" id="split-total-amount" min="0.01" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5">
                             </div>
                             <div>
                                 <label class="mb-1 block font-semibold text-slate-700">Your share</label>
@@ -342,7 +342,7 @@
                         </div>
                         <div>
                             <label class="mb-1 block text-slate-500">Amount</label>
-                            <input type="number" step="0.01" name="amount" id="settle-amount" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 font-semibold">
+                            <input type="number" step="0.01" name="amount" id="settle-amount" min="0.01" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 font-semibold">
                         </div>
                         <input type="hidden" name="direction" id="settle-direction">
                         <div>

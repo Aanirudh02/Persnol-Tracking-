@@ -227,7 +227,7 @@ class PersonalExpenseController extends Controller
             'time' => 'nullable|string',
             'description' => 'nullable|string|max:255',
             'payment_method' => 'nullable|string|max:100',
-            'change_received' => 'nullable|numeric|min:0',
+            'change_received' => $request->boolean('has_change') ? 'required|numeric|gt:0' : 'nullable|numeric|min:0',
             'change_method' => 'nullable|string|max:50',
             'done_by' => 'nullable|string|max:100',
             'done_to' => 'nullable|string|max:100',
@@ -238,6 +238,10 @@ class PersonalExpenseController extends Controller
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
             'new_subcategory' => 'nullable|string|max:80',
+        ], [
+            'category_id.required' => 'Pick a category.',
+            'change_received.required' => 'Enter the change you got back, or turn Change received off.',
+            'change_received.gt' => 'Enter the change you got back, or turn Change received off.',
         ]);
         $paymentLines = $this->paymentLinesFrom($request, round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2));
         if (filled($validated['new_subcategory'] ?? null)) {
@@ -295,7 +299,7 @@ class PersonalExpenseController extends Controller
             'time' => 'nullable|string',
             'description' => 'nullable|string|max:255',
             'payment_method' => 'nullable|string|max:100',
-            'change_received' => 'nullable|numeric|min:0',
+            'change_received' => $request->boolean('has_change') ? 'required|numeric|gt:0' : 'nullable|numeric|min:0',
             'change_method' => 'nullable|string|max:50',
             'done_by' => 'nullable|string|max:100',
             'done_to' => 'nullable|string|max:100',
@@ -306,6 +310,10 @@ class PersonalExpenseController extends Controller
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
             'new_subcategory' => 'nullable|string|max:80',
+        ], [
+            'category_id.required' => 'Pick a category.',
+            'change_received.required' => 'Enter the change you got back, or turn Change received off.',
+            'change_received.gt' => 'Enter the change you got back, or turn Change received off.',
         ]);
         $paymentLines = $this->paymentLinesFrom($request, round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2));
         if (filled($validated['new_subcategory'] ?? null)) {

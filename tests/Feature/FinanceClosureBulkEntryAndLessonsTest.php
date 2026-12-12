@@ -364,7 +364,7 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
         $this->assertTrue($income->keep_separate);
     }
 
-    public function test_bulk_income_without_source_or_tally_choice_is_standalone_from_other(): void
+    public function test_bulk_income_without_a_source_is_rejected_and_without_tally_choice_is_standalone(): void
     {
         $user = User::factory()->create();
 
@@ -372,10 +372,17 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
             'rows' => [
                 ['type' => 'income', 'date' => '2026-10-10', 'description' => 'Birthday money', 'amount' => '500', 'payment_method' => 'Cash'],
             ],
+        ])->assertSessionHasErrors(['rows.0.source' => 'Pick a source.']);
+        $this->assertSame(0, Income::where('user_id', $user->id)->count());
+
+        $this->actingAs($user)->post(route('bulk-entry.store'), [
+            'rows' => [
+                ['type' => 'income', 'date' => '2026-10-10', 'source' => 'Gift', 'description' => 'Birthday money', 'amount' => '500', 'payment_method' => 'Cash'],
+            ],
         ])->assertSessionHas('success');
 
         $income = Income::where('user_id', $user->id)->firstOrFail();
-        $this->assertSame('Other', $income->source);
+        $this->assertSame('Gift', $income->source);
         $this->assertSame('Birthday money', $income->description);
         $this->assertSame('separate', $income->tally_mode);
     }
@@ -386,7 +393,7 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
 
         $this->actingAs($user)->post(route('bulk-entry.store'), [
             'rows' => [
-                ['type' => 'income', 'date' => '2026-10-10', 'amount' => '500', 'payment_method' => 'Cash', 'tally_mode' => 'sometimes'],
+                ['type' => 'income', 'date' => '2026-10-10', 'source' => 'Gift', 'amount' => '500', 'payment_method' => 'Cash', 'tally_mode' => 'sometimes'],
             ],
         ])->assertSessionHasErrors('rows.0.tally_mode');
 

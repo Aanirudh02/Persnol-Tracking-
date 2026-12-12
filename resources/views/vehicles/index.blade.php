@@ -31,7 +31,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Mileage (km/L)</label>
-                            <input type="number" step="0.1" name="default_mileage_kmpl" value="{{ $v->default_mileage_kmpl }}" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl" placeholder="e.g. 40">
+                            <input type="number" step="0.1" name="default_mileage_kmpl" min="1" max="200" value="{{ $v->default_mileage_kmpl }}" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl" placeholder="e.g. 40">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Make</label>
@@ -76,7 +76,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Mileage (km/L)</label>
-                    <input type="number" step="0.1" name="default_mileage_kmpl" value="40" required placeholder="e.g. 40" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl">
+                    <input type="number" step="0.1" name="default_mileage_kmpl" min="1" max="200" value="40" required placeholder="e.g. 40" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">Make</label>

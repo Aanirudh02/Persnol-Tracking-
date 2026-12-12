@@ -7,7 +7,7 @@
             </div>
             <h1 class="text-2xl font-bold text-slate-900 mt-2">{{ $expense->description ?: ($expense->category?->label ?? 'Personal expense') }}</h1>
             <p class="text-sm text-slate-500">
-                ₹{{ number_format($expense->totalAmount(), 2) }} · {{ $expense->category?->label ?? 'Uncategorized' }} · {{ $expense->date->format('d M Y') }}{{ $expense->time ? ' · '.substr($expense->time, 0, 5) : '' }}
+                ₹{{ number_format($expense->totalAmount(), 2) }} · {{ $expense->category?->label ?? 'No category' }} · {{ $expense->date->format('d M Y') }}{{ $expense->time ? ' · '.substr($expense->time, 0, 5) : '' }}
                 · {{ $expense->payment_method ?: 'Cash' }}
             </p>
             <p class="text-xs text-slate-500 mt-1">

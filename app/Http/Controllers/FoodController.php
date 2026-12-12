@@ -86,6 +86,19 @@ class FoodController extends Controller
 
     public function store(Request $request, OptionsService $options)
     {
+        // Quick Add sends one item as item_name / amount / quantity (and create_expense) instead of items[]
+        if (! $request->has('items') && $request->has('item_name')) {
+            $request->merge([
+                'items' => [[
+                    'item_name' => $request->input('item_name'),
+                    'amount' => $request->input('amount'),
+                    'quantity' => $request->input('quantity'),
+                ]],
+                'expense_mode' => $request->boolean('create_expense') ? 'separate' : 'none',
+            ]);
+            $request->request->remove('amount');
+        }
+
         $validated = $request->validate([
             'item_count' => 'nullable|integer|min:1',
             'items' => 'required|array|min:1',
@@ -115,7 +128,9 @@ class FoodController extends Controller
             ->values();
 
         if ($items->isEmpty()) {
-            return back()->withInput()->with('error', 'Add at least one item name.');
+            $field = $request->has('item_name') ? 'item_name' : 'items.0.item_name';
+
+            return back()->withInput()->withErrors([$field => 'Enter at least one item name.']);
         }
 
         $dailyRecord = DailyRecord::firstOrCreate([
@@ -154,7 +169,7 @@ class FoodController extends Controller
         if ($mode === 'sub_item' && $parentExpenseId) {
             $parent = Expense::where('user_id', $request->user()->id)->whereNull('parent_id')->findOrFail($parentExpenseId);
             if ($totalAmount + $gstAmount > $parent->remainingAmount()) {
-                return back()->withInput()->with('error', 'The food items exceed the remaining amount of the selected expense.');
+                return back()->withInput()->withErrors(['parent_expense_id' => 'The food items exceed the remaining amount of the selected expense.']);
             }
             $expenseId = $parent->id;
         }
@@ -287,7 +302,7 @@ class FoodController extends Controller
                 $remaining += $currentAmount + $currentGst;
             }
             if ($newAmount + $newGst > $remaining) {
-                return back()->withInput()->with('error', 'The food amount exceeds the remaining amount of the selected expense.');
+                return back()->withInput()->withErrors(['parent_expense_id' => 'The food amount exceeds the remaining amount of the selected expense.']);
             }
         }
 

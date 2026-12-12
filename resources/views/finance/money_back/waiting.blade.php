@@ -35,7 +35,7 @@
                         <a href="{{ $detailsUrl }}" class="text-sm font-bold text-slate-900 hover:text-indigo-600 dark:text-white">{{ $record->description ?: ($record->category?->label ?? 'Expense') }}</a>
                         @if($isPersonal)<span class="ml-1 rounded-full bg-pink-100 px-2 py-0.5 text-[10px] font-bold text-pink-700">Personal</span>@endif
                         <div class="text-slate-500">
-                            {{ $record->date->format('d M Y') }} · {{ $record->category?->label ?? 'Uncategorized' }} · ₹{{ number_format($record->totalAmount(), 2) }}
+                            {{ $record->date->format('d M Y') }} · {{ $record->category?->label ?? 'No category' }} · ₹{{ number_format($record->totalAmount(), 2) }}
                             · from <strong class="text-slate-700 dark:text-slate-300">{{ $record->pay_back_expected_from }}</strong>
                         </div>
                         <div class="text-slate-500">

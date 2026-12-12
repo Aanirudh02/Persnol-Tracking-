@@ -434,3 +434,15 @@ td.bk-col-tally { width: 184px; }
 @media (max-width: 767px) {
     .xf-save { bottom: 4rem; }
 }
+
+/* Field-by-field validation (shared, resources/js/app.js window.formErrors): the field is outlined red,
+   its message sits right under it, and a short summary sits by the Save button. */
+.fe-bad, .fe-bad.ss-btn, .xf-chips.fe-bad { border-color: #e11d48 !important; box-shadow: 0 0 0 3px rgba(225, 29, 72, .15) !important; }
+.xf-chips.fe-bad { border: 1px solid #e11d48; border-radius: 12px; padding: 3px; }
+input[type="checkbox"].fe-bad, input[type="radio"].fe-bad { outline: 2px solid #e11d48; outline-offset: 2px; }
+.fe-msg { display: block; margin-top: 5px; font-size: 12px; line-height: 1.35; font-weight: 600; color: #e11d48; text-align: left; white-space: normal; }
+.fe-summary { display: block; width: 100%; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: #e11d48; }
+.fe-summary:empty { display: none; }
+.fe-wrap { min-width: 0; }
+.fe-wrap > input:not([type="checkbox"]):not([type="radio"]), .fe-wrap > select:not(.ss-native), .fe-wrap > textarea, .fe-wrap > .ss-btn, .fe-wrap > label { width: 100%; }
+.fe-bad:focus, .fe-bad:focus-visible { border-color: #e11d48 !important; outline: 2px solid rgba(225, 29, 72, .35) !important; outline-offset: 1px; }

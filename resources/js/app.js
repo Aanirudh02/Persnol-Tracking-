@@ -1133,3 +1133,348 @@ window.closePhotoModal = window.closeImageModal;
         live.forEach((input) => { if (event.target.contains(input)) input.value = now(); });
     }, true);
 })();
+
+// Field-by-field validation for every form (shared). On submit each field's HTML rules (required,
+// min, max, maxlength, type) are checked, plus a form's own checks from form.feCheck() (a list of
+// { field | control, message }). Each problem is shown right under its field, the field is outlined
+// red, a short summary sits by Save and the cursor lands on the first wrong field; nothing is sent.
+// A message clears as soon as its field is fixed. Server errors (<x-field-errors />) are shown the
+// same way on the form that was sent. Opt out with data-no-fe on the form. See .ai/rules/js.md.
+(function () {
+    const SKIP_FORM = '[data-no-fe]';
+    const LAST_FORM = 'fe:last-form';
+    const states = new WeakMap();
+    let uid = 0;
+
+    const visible = (element) => !!element && element.getClientRects().length > 0;
+    const clean = (text) => (text || '').replace(/\s+/g, ' ').replace(/[*:]/g, '').replace(/\b(optional|required)\b/gi, '').replace(/\(\s*\)/g, '').trim().replace(/(\.{2,}|…)$/, '').trim();
+    const lower = (text) => (/^[A-Z]{2,}/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
+    const humanize = (name = '') => name.replace(/\]/g, '').split('[').pop().replace(/_id$/, '').replace(/[_-]+/g, ' ').trim() || 'this field';
+    const controlOf = (field) => field.ssButton || field.feControl || field;
+
+    function labelText(label) {
+        const copy = label.cloneNode(true);
+        copy.querySelectorAll('input, select, textarea, button, kbd, small, a, i, .xf-k, .xf-opt, .xf-link, .fe-msg, [aria-hidden="true"]').forEach((node) => node.remove());
+        return clean(copy.textContent).split(/\s[·—–(]\s?/)[0].slice(0, 60).trim();
+    }
+
+    function labelOf(field) {
+        if (field.dataset?.feLabel) return field.dataset.feLabel;
+        if (field.getAttribute?.('aria-label')) return clean(field.getAttribute('aria-label'));
+        if (field.id) {
+            const label = document.querySelector(`label[for="${CSS.escape(field.id)}"]`);
+            if (label && labelText(label)) return labelText(label);
+        }
+        const wrap = field.closest?.('label');
+        if (wrap && labelText(wrap)) return labelText(wrap);
+        let parent = (field.ssButton || field).parentElement;
+        for (let depth = 0; parent && depth < 3 && parent.tagName !== 'FORM'; depth++, parent = parent.parentElement) {
+            const label = parent.querySelector(':scope > label, :scope > .xf-l, :scope > [data-fe-label-text]');
+            if (label && !label.contains(field) && labelText(label)) return labelText(label);
+        }
+        if (field.placeholder && !/^[\d.,₹\s]+$/.test(field.placeholder)) return clean(field.placeholder.split(/\s\(|e\.g\./i)[0]) || humanize(field.name);
+        return humanize(field.name);
+    }
+
+    function messageFor(field) {
+        const validity = field.validity;
+        if (!validity || validity.valid) return '';
+        if (field.dataset.feMsg && (validity.valueMissing || validity.rangeUnderflow)) return field.dataset.feMsg;
+        const label = labelOf(field);
+        const name = lower(label);
+        const type = field.type;
+        if (validity.valueMissing) {
+            if (type === 'checkbox') return 'Tick this to continue.';
+            if (type === 'file') return `Choose the ${name}.`;
+            if (type === 'radio' || field.tagName === 'SELECT' || ['date', 'time', 'datetime-local', 'month'].includes(type)) return `Pick the ${name}.`;
+            return `Enter the ${name}.`;
+        }
+        if (validity.badInput) return `Enter a valid ${name}.`;
+        if (validity.typeMismatch) {
+            if (type === 'email') return 'Enter a valid email address.';
+            if (type === 'url') return 'Enter a full link, starting with https://.';
+            return `Enter a valid ${name}.`;
+        }
+        if (validity.rangeUnderflow) {
+            if (['date', 'time', 'datetime-local', 'month'].includes(type)) return `${label} must be ${field.min} or later.`;
+            return Number(field.min) > 0 && Number(field.min) <= 0.01 ? `${label} must be more than 0.` : `${label} must be at least ${field.min}.`;
+        }
+        if (validity.rangeOverflow) {
+            if (['date', 'time', 'datetime-local', 'month'].includes(type)) return `${label} must be ${field.max} or earlier.`;
+            return `${label} can be at most ${field.max}.`;
+        }
+        if (validity.tooLong) return `${label} can be at most ${field.maxLength} characters.`;
+        if (validity.tooShort) return `${label} needs at least ${field.minLength} characters.`;
+        if (validity.patternMismatch) return field.title || `${label} is not in the right format.`;
+        if (validity.customError) return field.validationMessage;
+        return ''; // stepMismatch: the server accepts any decimals, so the browser's step is not enforced
+    }
+
+    function nativeProblems(form) {
+        const problems = [];
+        const radios = new Set();
+        for (const field of form.elements) {
+            if (!field.willValidate || field.disabled || field.type === 'hidden') continue;
+            if (field.type === 'radio') {
+                if (radios.has(field.name)) continue;
+                radios.add(field.name);
+            } else if (!visible(controlOf(field))) {
+                continue;
+            }
+            const message = messageFor(field);
+            if (message) problems.push({ field, message });
+        }
+        return problems;
+    }
+
+    function customProblems(form, event) {
+        if (typeof form.feCheck !== 'function') return [];
+        return (form.feCheck(event) || []).filter((problem) => problem && problem.message);
+    }
+
+    function anchorOf(field, control) {
+        const custom = field.closest?.('[data-fe-anchor]');
+        if (custom) return custom;
+        if (field.type === 'checkbox' || field.type === 'radio') return field.closest('label') || field;
+        if (field.tagName === 'SELECT') {
+            const box = field.parentElement?.querySelector(`:scope > [data-other-box-for="${CSS.escape(field.name)}"]`);
+            return box && !box.classList.contains('hidden') ? box : field;
+        }
+        return control.closest('.xf-money') || control;
+    }
+
+    // A field that is a cell of a grid gets a wrapper first, so its message sits under it in the same
+    // cell; in a one-line flex row the message goes under the row.
+    function place(msg, field, anchor) {
+        const parent = anchor.parentElement;
+        const style = parent && !parent.classList.contains('fe-wrap') ? getComputedStyle(parent) : null;
+        if (style && style.display.includes('grid')) {
+            const nodes = field.tagName === 'SELECT' && anchor !== field.closest('label')
+                ? [field.ssButton, field, parent.querySelector(`:scope > [data-other-box-for="${CSS.escape(field.name)}"]`)].filter((node) => node && node.parentElement === parent)
+                : [anchor];
+            const wrap = document.createElement('div');
+            wrap.className = 'fe-wrap';
+            nodes.forEach((node) => [...node.classList].filter((name) => /(^|:)(col|row)-(span|start|end)/.test(name)).forEach((name) => wrap.classList.add(name)));
+            nodes[0].before(wrap);
+            wrap.append(...nodes);
+            wrap.append(msg);
+            return;
+        }
+        if (style && style.display.includes('flex') && !style.flexDirection.startsWith('column')) {
+            if (style.flexWrap === 'wrap') { msg.style.flexBasis = '100%'; anchor.insertAdjacentElement('afterend', msg); }
+            else parent.insertAdjacentElement('afterend', msg);
+            return;
+        }
+        anchor.insertAdjacentElement('afterend', msg);
+    }
+
+    function summarySlot(form, create) {
+        let slot = form.querySelector('[data-fe-summary]') || form.querySelector('.xf-msg');
+        if (slot || !create) return slot;
+        const buttons = [...form.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]')].filter(visible);
+        const submit = buttons[buttons.length - 1];
+        slot = document.createElement('p');
+        slot.className = 'fe-summary';
+        slot.dataset.feSummary = '';
+        slot.setAttribute('role', 'alert');
+        if (!submit) form.append(slot);
+        else (submit.parentElement !== form ? submit.parentElement : submit).insertAdjacentElement('afterend', slot);
+        return slot;
+    }
+
+    function paintSummary(form) {
+        const state = states.get(form);
+        const entries = state ? [...state.fields.values()] : [];
+        const loose = state ? state.loose : [];
+        const count = entries.length + loose.length;
+        // A single field message is enough on its own; a summary is added for two or more, or for errors with no field
+        const slot = summarySlot(form, count > 1 || loose.length > 0);
+        if (!slot) return;
+        if (count === 0) slot.textContent = '';
+        else if (count === 1) slot.textContent = entries[0]?.message || loose[0];
+        else slot.textContent = `Fix ${count} fields: ${[...entries.map((entry) => entry.label), ...loose].filter(Boolean).join(' · ')}`;
+    }
+
+    function removeEntry(entry) {
+        entry.msg.remove();
+        entry.control.classList.remove('fe-bad');
+        entry.control.removeAttribute('aria-invalid');
+        if (entry.control.getAttribute('aria-describedby') === entry.msg.id) entry.control.removeAttribute('aria-describedby');
+    }
+
+    function clear(form, field = null) {
+        const state = states.get(form);
+        if (!state) return;
+        if (field) {
+            const entry = state.fields.get(field);
+            if (!entry) return;
+            removeEntry(entry);
+            state.fields.delete(field);
+        } else {
+            state.fields.forEach(removeEntry);
+            state.fields.clear();
+            state.loose = [];
+        }
+        paintSummary(form);
+    }
+
+    function reveal(form) {
+        form.dispatchEvent(new CustomEvent('fe:reveal', { bubbles: true }));
+        if (visible(form)) return;
+        for (let node = form; node && node !== document.body; node = node.parentElement) {
+            if (node.classList.contains('hidden') && (node.matches('[data-fe-reveal], .fixed, dialog') || node === form)) node.classList.remove('hidden');
+        }
+    }
+
+    function focusFirst(form) {
+        const state = states.get(form);
+        const first = state && state.fields.values().next().value;
+        if (!first) return;
+        reveal(form);
+        const target = first.control;
+        target.scrollIntoView({ block: 'center', behavior: 'instant' });
+        target.focus({ preventScroll: true });
+    }
+
+    const byPosition = (a, b) => {
+        const left = a.control || a.field;
+        const right = b.control || b.field;
+        if (!left || !right) return left ? -1 : right ? 1 : 0;
+        return left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    };
+
+    function show(form, problems, { focus = true, server = false } = {}) {
+        clear(form);
+        const state = { fields: new Map(), loose: [] };
+        states.set(form, state);
+        problems.forEach((problem) => {
+            const field = problem.field || problem.control;
+            if (!field) { state.loose.push(problem.message); return; }
+            if (state.fields.has(field)) return;
+            const control = problem.control || controlOf(field);
+            const msg = document.createElement('p');
+            msg.className = 'fe-msg';
+            msg.id = `fe-msg-${++uid}`;
+            msg.textContent = problem.message;
+            place(msg, field, anchorOf(field, control));
+            control.classList.add('fe-bad');
+            control.setAttribute('aria-invalid', 'true');
+            control.setAttribute('aria-describedby', msg.id);
+            state.fields.set(field, {
+                control, msg, message: problem.message, server: server || !!problem.server,
+                label: problem.label || (problem.field ? labelOf(problem.field) : labelText(control.closest('.xf-f, label, div') || control)),
+            });
+        });
+        paintSummary(form);
+        if (focus) focusFirst(form);
+        form.dispatchEvent(new CustomEvent('fe:invalid', { bubbles: true }));
+    }
+
+    // A message clears as soon as its field is fixed (server messages: as soon as it changes)
+    function recheck(event) {
+        const target = event.target;
+        const form = target.form || target.closest?.('form');
+        const state = form && states.get(form);
+        if (!state || state.fields.size === 0) return;
+        let custom = null;
+        state.fields.forEach((entry, field) => {
+            const touched = field === target || entry.control === target || entry.control.contains(target)
+                || (field.type === 'radio' && target.name === field.name);
+            if (!touched) return;
+            if (entry.server) { clear(form, field); return; }
+            let message = field instanceof HTMLElement && field.validity ? messageFor(field) : '';
+            if (!message) {
+                custom ??= customProblems(form, null);
+                message = custom.find((problem) => (problem.field || problem.control) === field)?.message || '';
+            }
+            if (!message) clear(form, field);
+            else if (message !== entry.message) { entry.message = message; entry.msg.textContent = message; paintSummary(form); }
+        });
+    }
+    ['input', 'change'].forEach((type) => document.addEventListener(type, recheck, true));
+    document.addEventListener('click', (event) => setTimeout(() => recheck(event)), true);
+    document.addEventListener('keyup', (event) => { if (!event.target.matches?.('input, textarea')) recheck(event); }, true);
+
+    function keyOf(form) {
+        if (form.id) return `#${form.id}`;
+        const action = form.getAttribute('action') || '';
+        const same = [...document.forms].filter((other) => !other.id && (other.getAttribute('action') || '') === action);
+        return `${action}|${same.indexOf(form)}`;
+    }
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.matches(SKIP_FORM)) return;
+        if (event.submitter?.hasAttribute('formnovalidate')) return;
+        const problems = [...nativeProblems(form), ...customProblems(form, event)];
+        if (problems.length) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            show(form, problems);
+            return;
+        }
+        clear(form);
+        try { sessionStorage.setItem(LAST_FORM, JSON.stringify({ path: location.pathname, key: keyOf(form) })); } catch { /* private mode */ }
+    }, true);
+
+    // Our messages replace the browser's bubbles on every form
+    const takeOver = (root) => {
+        if (root instanceof HTMLFormElement) root.noValidate = true;
+        root.querySelectorAll?.('form').forEach((form) => { form.noValidate = true; });
+    };
+
+    function locate(form, key) {
+        const parts = key.split('.');
+        const name = parts[0] + parts.slice(1).map((part) => `[${part}]`).join('');
+        for (const candidate of [name, `${name}[]`]) {
+            const fields = [...form.querySelectorAll(`[name="${CSS.escape(candidate)}"]`)].filter((field) => !field.disabled && field.type !== 'hidden');
+            const field = fields.find((item) => visible(controlOf(item))) || fields[0];
+            if (field) return { field };
+        }
+        for (let length = parts.length; length > 0; length--) {
+            const control = form.querySelector(`[data-fe-for="${CSS.escape(parts.slice(0, length).join('.'))}"]`);
+            if (control) return { control };
+        }
+        return {};
+    }
+
+    function applyServerErrors() {
+        const node = document.getElementById('fe-server');
+        let last = null;
+        try { last = JSON.parse(sessionStorage.getItem(LAST_FORM) || 'null'); sessionStorage.removeItem(LAST_FORM); } catch { /* ignore */ }
+        if (!node) return;
+        let errors = {};
+        try { errors = JSON.parse(node.textContent).errors || {}; } catch { return; }
+        const keys = Object.keys(errors);
+        if (keys.length === 0) return;
+        const forms = [...document.forms].filter((form) => !form.matches(SKIP_FORM));
+        let form = last && last.path === location.pathname ? forms.find((item) => keyOf(item) === last.key) : null;
+        if (!form) {
+            let best = 0;
+            forms.forEach((item) => {
+                const score = keys.filter((key) => locate(item, key).field || locate(item, key).control).length - (item.closest('#quick-add-modal') ? 0.5 : 0);
+                if (score > best) { best = score; form = item; }
+            });
+        }
+        if (!form) return;
+        const problems = keys.map((key) => ({ ...locate(form, key), message: errors[key][0] })).sort(byPosition);
+        reveal(form);
+        show(form, problems, { server: true });
+        // The list at the top of a form is only needed for errors that have no field of their own
+        if (problems.every((problem) => problem.field || problem.control)) form.querySelectorAll('.xf-errors').forEach((box) => box.classList.add('hidden'));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        takeOver(document);
+        new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((added) => {
+            if (added.nodeType === 1) takeOver(added);
+        }))).observe(document.body, { childList: true, subtree: true });
+        // After every page script has built its form (payment lines, payer cards)
+        setTimeout(applyServerErrors);
+    });
+
+    window.formErrors = {
+        show, clear, labelOf,
+        check: (form) => [...nativeProblems(form), ...customProblems(form, null)],
+    };
+})();

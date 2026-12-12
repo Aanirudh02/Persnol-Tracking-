@@ -98,7 +98,7 @@ class BulkEntrySheetTest extends TestCase
         $date = now()->toDateString();
 
         $this->actingAs($user)->post(route('bulk-entry.store'), ['rows' => [
-            ['type' => 'income', 'date' => $date, 'description' => 'Gift', 'amount' => '500', 'payment_method' => 'Cash',
+            ['type' => 'income', 'source' => 'Gift', 'date' => $date, 'description' => 'Gift', 'amount' => '500', 'payment_method' => 'Cash',
                 'is_unlogged' => '1', 'change_received' => '50', 'done_by' => 'Dad', 'add_to_main' => '1'],
             ['type' => 'personal', 'date' => $date, 'description' => 'Book', 'category_id' => $family->id, 'amount' => '90', 'payment_method' => 'Cash',
                 'add_to_main' => '0', 'change_received' => '10', 'change_method' => 'UPI', 'tally_mode' => 'nonsense', 'is_unlogged' => '1'],
@@ -107,7 +107,7 @@ class BulkEntrySheetTest extends TestCase
         ]])->assertSessionHasNoErrors()->assertSessionHas('success');
 
         $income = Income::query()->sole();
-        $this->assertSame('Other', $income->source);
+        $this->assertSame('Gift', $income->source);
         $this->assertSame('separate', $income->tally_mode);
         $this->assertFalse((bool) $income->keep_separate);
 
@@ -151,7 +151,7 @@ class BulkEntrySheetTest extends TestCase
 
         $this->actingAs($user)->from(route('bulk-entry.create'))->followingRedirects()->post(route('bulk-entry.store'), ['rows' => [
             ['type' => 'expense', 'date' => now()->toDateString(), 'description' => 'Tea', 'amount' => '20', 'payment_method' => 'Cash'],
-            ['type' => 'income', 'date' => now()->toDateString(), 'description' => 'Forgot the amount', 'amount' => '', 'payment_method' => 'UPI', 'tally_mode' => 'tally_future'],
+            ['type' => 'income', 'source' => 'Gift', 'date' => now()->toDateString(), 'description' => 'Forgot the amount', 'amount' => '', 'payment_method' => 'UPI', 'tally_mode' => 'tally_future'],
         ]])
             ->assertOk()
             ->assertSee('Nothing was saved')
@@ -167,14 +167,14 @@ class BulkEntrySheetTest extends TestCase
         $user = User::factory()->create();
         $earlier = now()->subDays(3)->toDateString();
         $this->actingAs($user)->post(route('bulk-entry.store'), ['rows' => [
-            ['type' => 'income', 'date' => $earlier, 'amount' => '1000', 'payment_method' => 'Cash', 'tally_mode' => 'separate'],
+            ['type' => 'income', 'source' => 'Gift', 'date' => $earlier, 'amount' => '1000', 'payment_method' => 'Cash', 'tally_mode' => 'separate'],
             ['type' => 'expense', 'date' => $earlier, 'description' => 'Lunch', 'amount' => '120', 'payment_method' => 'Cash'],
         ]])->assertSessionHasNoErrors();
         $closingBefore = $this->register($user, $earlier)['Cash']['closing'];
 
         $this->actingAs($user)->post(route('bulk-entry.store'), ['rows' => [
             ['type' => 'expense', 'date' => now()->toDateString(), 'description' => 'Bus', 'amount' => '40', 'payment_method' => 'Cash', 'change_received' => '10', 'change_method' => 'UPI'],
-            ['type' => 'income', 'date' => now()->toDateString(), 'amount' => '300', 'payment_method' => 'UPI', 'tally_mode' => 'tally_current', 'keep_separate' => '1'],
+            ['type' => 'income', 'source' => 'Gift', 'date' => now()->toDateString(), 'amount' => '300', 'payment_method' => 'UPI', 'tally_mode' => 'tally_current', 'keep_separate' => '1'],
         ]])->assertSessionHasNoErrors();
 
         $this->assertEqualsWithDelta($closingBefore, $this->register($user, $earlier)['Cash']['closing'], 0.001);

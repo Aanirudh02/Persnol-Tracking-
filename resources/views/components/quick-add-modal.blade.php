@@ -32,7 +32,7 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Amount (₹)</label>
-                        <input type="number" step="0.01" name="amount" required placeholder="0.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-base font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
+                        <input type="number" step="0.01" min="0.01" name="amount" required placeholder="0.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-base font-bold text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500">
                     </div>
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Method</label>
@@ -53,6 +53,7 @@
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Category</label>
                         <select name="category_id" data-category-picker class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white">
+                            <option value="">No category</option>
                             <x-category-options :categories="$quickAddOptions['expenseCategories']" />
                         </select>
                     </div>
@@ -74,7 +75,7 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Amount (₹)</label>
-                        <input type="number" step="0.01" name="amount" required placeholder="0.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-base font-bold text-emerald-600 dark:text-emerald-400">
+                        <input type="number" step="0.01" min="0.01" name="amount" required placeholder="0.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-base font-bold text-emerald-600 dark:text-emerald-400">
                     </div>
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Source</label>
@@ -358,6 +359,13 @@
     window.closeQuickAdd = function() {
         document.getElementById('quick-add-modal').classList.add('hidden');
     };
+    // A Quick Add form sent back with errors (shared field validation) opens again on its own tab
+    document.addEventListener('fe:reveal', (event) => {
+        const pane = event.target.closest?.('#quick-add-modal .qtab-pane');
+        if (!pane) return;
+        window.openQuickAdd();
+        window.switchQuickTab(pane.id.replace('qtab-', ''));
+    });
     window.switchQuickTab = function(tabName) {
         document.querySelectorAll('.qtab-pane').forEach(el => el.classList.add('hidden'));
         document.querySelectorAll('.qtab-btn').forEach(btn => {

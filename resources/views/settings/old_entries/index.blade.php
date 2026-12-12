@@ -57,7 +57,7 @@
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div>
                             <a href="{{ route('expenses.show', $expense) }}" class="text-sm font-bold text-slate-900 hover:text-indigo-600 dark:text-white">#{{ $expense->id }} {{ $expense->description }}</a>
-                            <div class="text-slate-500">{{ $expense->date->format('d M Y') }} · {{ $expense->payment_method ?: 'Cash' }} · {{ $expense->category?->label ?? 'Uncategorized' }}</div>
+                            <div class="text-slate-500">{{ $expense->date->format('d M Y') }} · {{ $expense->payment_method ?: 'Cash' }} · {{ $expense->category?->label ?? 'No category' }}</div>
                         </div>
                         <div class="text-base font-black text-rose-600">₹{{ number_format($expense->totalAmount(), 2) }}</div>
                     </div>

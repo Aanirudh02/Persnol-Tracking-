@@ -62,7 +62,7 @@
                             <div class="min-w-0 space-y-0.5">
                                 <span class="font-bold text-slate-800 text-sm">{{ $tally->expense?->description ?: 'Expense' }}</span>
                                 <div class="text-slate-500">
-                                    {{ $tally->expense?->date?->format('d M Y') }} · {{ $tally->expense?->category?->label ?? 'Uncategorized' }} · {{ $tally->expense?->payment_method }} · Paid by {{ $tally->expense?->paid_by ?: 'Me' }}
+                                    {{ $tally->expense?->date?->format('d M Y') }} · {{ $tally->expense?->category?->label ?? 'No category' }} · {{ $tally->expense?->payment_method }} · Paid by {{ $tally->expense?->paid_by ?: 'Me' }}
                                     @if($tally->notes)
                                         <span class="text-slate-400">({{ $tally->notes }})</span>
                                     @endif
@@ -168,7 +168,7 @@
                                         >
                                         <span class="font-mono text-slate-500">{{ $exp->date->format('d M Y') }}</span>
                                         <span class="font-semibold text-slate-900">{{ $exp->description ?: 'Expense' }}</span>
-                                        <span class="text-slate-400">{{ $exp->category?->label ?? 'Uncategorized' }}</span>
+                                        <span class="text-slate-400">{{ $exp->category?->label ?? 'No category' }}</span>
                                         <span class="ml-auto font-bold text-rose-600">₹{{ number_format($exp->available_to_tally, 2) }}{{ $exp->total_tallied_amount > 0 ? ' remaining' : '' }}</span>
                                         <a href="{{ request()->fullUrlWithQuery(['month' => $exp->date->format('Y-m')]) }}" class="font-semibold text-indigo-600 hover:underline">{{ $exp->date->format('M Y') }}</a>
                                     </li>
@@ -254,7 +254,7 @@
                                             @endif
                                         </td>
                                         <td class="px-3 py-3">
-                                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-700">{{ $exp->category?->label ?? 'Uncategorized' }}</span>
+                                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-700">{{ $exp->category?->label ?? 'No category' }}</span>
                                         </td>
                                         <td class="whitespace-nowrap px-3 py-3 font-bold {{ $exp->is_selectable ? 'text-rose-600' : 'text-slate-500' }}">
                                             ₹{{ number_format($exp->totalAmount(), 2) }}

@@ -205,7 +205,7 @@ class CategoryTreeService
      * @param  callable(mixed): float  $amountOf
      * @return Collection<string, array{count: int, total: float, share: float, subcategories: array<string, array{count: int, total: float}>}>
      */
-    public function breakdown(Collection $items, float $grandTotal, callable $amountOf, string $uncategorized = 'Uncategorized'): Collection
+    public function breakdown(Collection $items, float $grandTotal, callable $amountOf, string $uncategorized = 'No category'): Collection
     {
         return $items
             ->groupBy(fn ($item): string => $item->category?->mainName() ?? $uncategorized)

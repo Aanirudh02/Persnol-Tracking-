@@ -176,7 +176,7 @@ class DashboardController extends Controller
             ->whereBetween('date', [$startOfMonth, $endOfMonth])
             ->with('category.parent')
             ->get()
-            ->groupBy(fn ($e) => $e->category?->mainName() ?? 'Uncategorized')
+            ->groupBy(fn ($e) => $e->category?->mainName() ?? 'No category')
             ->map(function ($group, $name) use ($monthlyExpensesTotal) {
                 $cTotal = round((float) $group->sum(fn ($e) => (float) $e->amount + (float) $e->gst_amount), 2);
 
@@ -321,7 +321,7 @@ class DashboardController extends Controller
             ->orderByDesc('id')
             ->get()
             ->map(fn (Expense $expense) => [
-                'category' => $expense->category?->mainName() ?? 'Uncategorized',
+                'category' => $expense->category?->mainName() ?? 'No category',
                 'color' => $expense->category?->mainCategory()->color ?? '#94a3b8',
                 'description' => $expense->description ?? 'Expense',
                 'date' => $expense->date?->format('d M Y'),
@@ -338,7 +338,7 @@ class DashboardController extends Controller
                     ->orderByDesc('date')
                     ->get()
                     ->map(fn (PersonalExpense $expense) => [
-                        'category' => 'Personal · '.($expense->category?->mainName() ?? 'Uncategorized'),
+                        'category' => 'Personal · '.($expense->category?->mainName() ?? 'No category'),
                         'color' => $expense->category?->mainCategory()->color ?? '#ec4899',
                         'description' => $expense->description ?? 'Personal expense',
                         'date' => $expense->date?->format('d M Y'),

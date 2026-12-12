@@ -35,5 +35,6 @@
             document.addEventListener('DOMContentLoaded', () => window.showToast && window.showToast("{{ session('error') }}", 'error'));
         </script>
     @endif
+    <x-field-errors />
 </body>
 </html>

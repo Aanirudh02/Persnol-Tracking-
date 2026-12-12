@@ -169,11 +169,11 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-slate-500 mb-1">Amount (₹) *</label>
-                        <input type="number" step="0.01" name="amount" id="petrol-amt" oninput="window.calcFuelPrice()" required placeholder="500.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-base">
+                        <input type="number" step="0.01" name="amount" min="1" id="petrol-amt" oninput="window.calcFuelPrice()" required placeholder="500.00" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-base">
                     </div>
                     <div>
                         <label class="block text-slate-500 mb-1">Litres *</label>
-                        <input type="number" step="0.01" name="litres" id="petrol-litres" oninput="window.calcFuelPrice()" required placeholder="4.85" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-base">
+                        <input type="number" step="0.01" name="litres" min="0.1" id="petrol-litres" oninput="window.calcFuelPrice()" required placeholder="4.85" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-base">
                     </div>
                 </div>
 

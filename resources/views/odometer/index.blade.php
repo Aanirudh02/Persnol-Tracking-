@@ -296,7 +296,7 @@
                         <label for="odometer_km" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                             Odometer Reading (km) <span class="text-rose-500">*</span>
                         </label>
-                        <input type="number" step="0.1" name="odometer_km" id="odometer_km" required oninput="window.refreshOdometerPreview(false)"
+                        <input type="number" step="0.1" name="odometer_km" id="odometer_km" min="0" required oninput="window.refreshOdometerPreview(false)"
                             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                             placeholder="e.g. 38513.6"
                             value="{{ old('odometer_km') }}">
@@ -1029,7 +1029,7 @@
                         <label for="edit_odometer_km" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                             Odometer (km) <span class="text-rose-500">*</span>
                         </label>
-                        <input type="number" step="0.1" name="odometer_km" id="edit_odometer_km" required
+                        <input type="number" step="0.1" name="odometer_km" id="edit_odometer_km" min="0" required
                             class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
                     </div>
 

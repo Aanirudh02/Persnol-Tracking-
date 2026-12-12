@@ -90,8 +90,8 @@ function initIncomeForm(form) {
             else if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); window.focusNextField(box, event.shiftKey ? -1 : 1); }
         });
     }
-    chipKeys(fields.payChips, () => methods, () => state.pay, (method) => { state.pay = method; renderPay(); clearMessage(); });
-    chipKeys(fields.tallyChips, () => modes.map((mode) => mode.key), () => state.tally, (key) => { state.tally = key; renderTally(); clearMessage(); });
+    chipKeys(fields.payChips, () => methods, () => state.pay, (method) => { state.pay = method; renderPay(); });
+    chipKeys(fields.tallyChips, () => modes.map((mode) => mode.key), () => state.tally, (key) => { state.tally = key; renderTally(); });
 
     /* ---------- option rows ---------- */
     function toggleRow(key, focus = true) {
@@ -108,21 +108,16 @@ function initIncomeForm(form) {
         button.addEventListener('click', () => toggleRow(button.closest('[data-row]').dataset.row));
     });
 
-    /* ---------- checks and saving ---------- */
-    function clearMessage() { fields.msg.textContent = ''; }
-    fields.amount.addEventListener('input', clearMessage);
-
-    form.addEventListener('submit', (event) => {
-        let problem = null;
-        if (num(fields.amount.value) <= 0) problem = ['Enter the amount.', fields.amount];
-        else if (!fields.date.value) problem = ['Pick the date.', fields.date];
-        if (!problem) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        el('add-another').value = '0';
-        fields.msg.textContent = problem[0];
-        problem[1].focus();
-    }, true);
+    /* ---------- checks and saving (the server checks again) ---------- */
+    // Shown under each field by the shared validation (app.js window.formErrors)
+    form.feCheck = () => {
+        const list = [];
+        if (num(fields.amount.value) <= 0) list.push({ field: fields.amount, message: 'Enter the amount.' });
+        if (!fields.date.value) list.push({ field: fields.date, message: 'Pick the date.' });
+        if (!el('payment-method').value) list.push({ control: el('pay-chips'), message: 'Pick the payment method.', label: 'Payment method' });
+        return list;
+    };
+    form.addEventListener('fe:invalid', () => { el('add-another').value = '0'; });
 
     const save = (another = false) => {
         if (another && !el('save-another')) return;

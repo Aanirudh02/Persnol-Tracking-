@@ -540,5 +540,6 @@
             }
         });
     </script>
+    <x-field-errors />
 </body>
 </html>

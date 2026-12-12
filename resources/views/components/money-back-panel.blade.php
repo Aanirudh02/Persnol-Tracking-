@@ -108,7 +108,7 @@
         <div class="font-semibold text-slate-700">Add {{ $isIncome ? 'given back' : 'money back' }}</div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             @if(count($kinds) > 1)
-                <select name="kind" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+                <select name="kind" aria-label="Kind" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
                     @foreach($kinds as $kind)
                         <option value="{{ $kind }}" @selected(old('kind') === $kind)>{{ MoneyBack::KIND_LABELS[$kind] }}</option>
                     @endforeach
@@ -116,21 +116,19 @@
             @else
                 <input type="hidden" name="kind" value="{{ $kinds[0] }}">
             @endif
-            <input type="number" step="0.01" min="0.01" max="{{ $net }}" name="amount" required placeholder="Amount" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
-            <select name="payment_method" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+            <input type="number" step="0.01" min="0.01" max="{{ $net }}" name="amount" required aria-label="Amount" placeholder="Amount" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+            <select name="payment_method" required aria-label="Came back by" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
                 @foreach($methodList as $method)
                     <option value="{{ $method }}" @selected(($record->payment_method ?: 'Cash') === $method)>{{ $method }}</option>
                 @endforeach
             </select>
-            <input type="date" name="date" value="{{ now()->toDateString() }}" required class="rounded-xl border border-slate-300 bg-white px-2 py-2">
-            <input type="time" name="time" value="" data-now class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+            <input type="date" name="date" value="{{ now()->toDateString() }}" required aria-label="Date" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+            <input type="time" name="time" value="" data-now aria-label="Time" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
             @unless($isIncome)
                 <input type="text" name="person" maxlength="150" value="{{ $record->pay_back_expected_from }}" placeholder="Paid back by (optional)" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
             @endunless
             <input type="text" name="note" maxlength="1000" placeholder="Note (optional)" class="col-span-2 rounded-xl border border-slate-300 bg-white px-2 py-2">
         </div>
-        @error('amount')<p class="text-rose-600 font-semibold">{{ $message }}</p>@enderror
-        @error('kind')<p class="text-rose-600 font-semibold">{{ $message }}</p>@enderror
         <button class="rounded-xl bg-teal-600 px-3 py-2 font-bold text-white hover:bg-teal-700">Save {{ $isIncome ? 'given back' : 'money back' }}</button>
     </form>
 </div>

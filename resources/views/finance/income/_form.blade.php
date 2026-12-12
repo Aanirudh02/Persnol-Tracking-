@@ -73,7 +73,7 @@
         <div class="xf-grid xf-cp">
             <div class="xf-f">
                 <div class="xf-l"><span>Source <span class="xf-k">Enter or type to search</span></span><a href="{{ route('settings.index') }}#income" target="_blank" rel="noopener" class="xf-link" tabindex="-1">Manage</a></div>
-                <select name="source" data-if="source" class="xf-inp" aria-label="Source">
+                <select name="source" data-if="source" class="xf-inp" aria-label="Source" required>
                     @if(filled($currentSource) && ! in_array($currentSource, $incomeSources, true))
                         <option value="{{ $currentSource }}" selected>{{ $currentSource }}</option>
                     @endif
@@ -84,7 +84,7 @@
             </div>
             <div class="xf-f">
                 <div class="xf-l">Payment method <span class="xf-k" data-if="pay-hint"></span></div>
-                <div class="xf-chips" data-if="pay-chips" tabindex="0" data-nav aria-label="Payment method"></div>
+                <div class="xf-chips" data-if="pay-chips" data-fe-for="payment_method" tabindex="0" data-nav aria-label="Payment method"></div>
             </div>
         </div>
     </div>

@@ -130,6 +130,7 @@ function initBulkEntry(form) {
         if (!(num(amount) > 0)) return 'amount must be more than 0';
         if (!field(row, 'date').value) return 'date missing';
         if (typeOf(row) === 'personal' && !field(row, 'personal_category').value) return 'category missing';
+        if (typeOf(row) === 'income' && !field(row, 'source').value) return 'source missing';
         if (typeOf(row) === 'expense' && num(field(row, 'change_received').value) < 0) return 'change cannot be negative';
         return '';
     }
@@ -361,20 +362,26 @@ function initBulkEntry(form) {
         window.showToast?.(`Added ${added} line${added === 1 ? '' : 's'}`);
     }
 
-    // Save all: blocked while any row has a problem; that row is shown and focused
-    form.addEventListener('submit', (event) => {
-        const bad = rowsOf().find((row) => problemOf(row));
-        if (!bad) return;
-        event.preventDefault();
-        if (!isVisible(bad)) setView(typeOf(bad));
-        const problem = problemOf(bad);
-        const position = visibleRows().indexOf(bad) + 1;
-        window.showToast?.(`Nothing saved. Row ${position}: ${problem}`, 'error');
-        const target = problem.startsWith('category')
-            ? field(bad, 'personal_category').ssButton || field(bad, 'personal_category')
-            : field(bad, problem.startsWith('date') ? 'date' : 'amount');
-        focusElement(target);
-    });
+    // Save all: blocked while any row has a problem. Each bad cell gets its message under it
+    // (shared validation, app.js window.formErrors) and the first one is focused.
+    function cellProblems(row) {
+        if (!isFilled(row)) return [];
+        const list = [];
+        const amount = field(row, 'amount');
+        if (amount.value.trim() === '') list.push({ field: amount, message: 'Enter the amount.' });
+        else if (!(num(amount.value) > 0)) list.push({ field: amount, message: 'Amount must be more than 0.' });
+        if (!field(row, 'date').value) list.push({ field: field(row, 'date'), message: 'Pick the date.' });
+        if (typeOf(row) === 'personal' && !field(row, 'personal_category').value) list.push({ field: field(row, 'personal_category'), message: 'Pick a category.' });
+        if (typeOf(row) === 'income' && !field(row, 'source').value) list.push({ field: field(row, 'source'), message: 'Pick a source.' });
+        if (typeOf(row) === 'expense' && num(field(row, 'change_received').value) < 0) list.push({ field: field(row, 'change_received'), message: 'Change cannot be negative.' });
+        const position = visibleRows().indexOf(row) + 1;
+        return list.map((problem) => ({ ...problem, label: `Row ${position || '?'} ${problem.field.dataset.cell || problem.field.dataset.field || ''}`.trim() }));
+    }
+    form.feCheck = () => {
+        const bad = rowsOf().filter((row) => problemOf(row));
+        if (bad.length && bad.some((row) => !isVisible(row))) setView('all');
+        return bad.flatMap(cellProblems);
+    };
 
     form.addEventListener('input', (event) => {
         const row = event.target.closest('tbody[data-row]');

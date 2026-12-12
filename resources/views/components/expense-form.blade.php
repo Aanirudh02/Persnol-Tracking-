@@ -107,7 +107,7 @@
                     <option value="">{{ $isPersonal ? 'Choose a category' : 'No category' }}</option>
                     <x-category-options :categories="$categories" :selected="$values['category_id'] ?? null" :show-voluntary="! $isPersonal" />
                 </select>
-                <div class="xf-substrip hidden" data-xf="sub-wrap">
+                <div class="xf-substrip hidden" data-xf="sub-wrap" data-fe-for="new_subcategory">
                     <span class="xf-tag">Sub</span>
                     <div class="min-w-0 flex-1">
                         <div class="xf-chips" data-xf="sub-chips" tabindex="0" data-nav aria-label="Subcategory"></div>
@@ -122,14 +122,14 @@
             </div>
             <div class="xf-f">
                 <div class="xf-l">Payment type <span class="xf-k" data-xf="pay-hint"></span></div>
-                <div class="xf-chips" data-xf="pay-chips" tabindex="0" data-nav aria-label="Payment type"></div>
+                <div class="xf-chips" data-xf="pay-chips" data-fe-for="payment_method" tabindex="0" data-nav aria-label="Payment type"></div>
             </div>
         </div>
 
         @if(! $isPersonal && $mode === 'create' && $fuelVehicles->isNotEmpty())
             <div class="xf-fuel hidden" data-xf="fuel">
                 <label class="xf-check" style="padding:0"><input type="checkbox" name="log_fuel" value="1" data-xf="log-fuel" data-nav> <span class="inline-flex items-center gap-1.5"><span class="xf-ic"><x-nav-icon name="fuel" /></span><b>Also log this fill in Petrol</b></span></label>
-                <div class="xf-fuel-g" data-xf="fuel-fields">
+                <div class="xf-fuel-g" data-xf="fuel-fields" data-fe-for="fuel">
                     <select name="fuel_vehicle_id" class="{{ $input }} xf-sm" aria-label="Vehicle">
                         @foreach($fuelVehicles as $vehicle)
                             <option value="{{ $vehicle->id }}" @selected($defaultFuelVehicle?->id === $vehicle->id)>{{ $vehicle->typeIcon() }} {{ $vehicle->label() }}</option>
@@ -197,7 +197,7 @@
             <input type="hidden" name="add_group_expense" value="0" data-row-flag>
             <div class="xf-row-b">
                 <div class="xf-line xf-line-hd"><span>Amount given</span><span>Method</span><span>Change back</span><span></span></div>
-                <div class="xf-lines" data-xf="lines"></div>
+                <div class="xf-lines" data-xf="lines" data-fe-for="group_expenses"></div>
                 <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <button type="button" class="xf-btn" data-xf="add-line">+ Payment line <kbd class="xf-alt">Alt+L</kbd></button>
                     <span class="xf-hint" style="margin:0" data-xf="lines-hint"></span>
@@ -211,7 +211,7 @@
                 <input type="hidden" name="has_payers" value="0" data-row-flag>
                 <div class="xf-row-b">
                     <input type="hidden" name="record_as_combination" value="1">
-                    <div class="xf-lines" data-xf="payers" style="gap:8px"></div>
+                    <div class="xf-lines" data-xf="payers" data-fe-for="splits" style="gap:8px"></div>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
                         <button type="button" class="xf-btn xf-btn-dash" data-xf="add-payer">+ Add payer <kbd class="xf-alt">Alt+A</kbd></button>
                         <span class="xf-hint" style="margin:0">payer names come from your saved friends</span>

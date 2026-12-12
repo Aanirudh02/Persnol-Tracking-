@@ -3,7 +3,7 @@
         <div>
             <a href="{{ route('expenses.index') }}" class="text-sm font-semibold text-slate-600 hover:underline">&larr; Expenses</a>
             <h1 class="text-2xl font-bold text-slate-900 mt-2">{{ $expense->description }}</h1>
-            <p class="text-sm text-slate-500">₹{{ number_format($expense->totalAmount(), 2) }} · {{ $expense->category?->label ?? 'Uncategorized' }} · {{ $expense->date->format('d M Y') }}@if($expense->time) · {{ \Illuminate\Support\Carbon::parse($expense->time)->format('h:i A') }}@endif</p>
+            <p class="text-sm text-slate-500">₹{{ number_format($expense->totalAmount(), 2) }} · {{ $expense->category?->label ?? 'No category' }} · {{ $expense->date->format('d M Y') }}@if($expense->time) · {{ \Illuminate\Support\Carbon::parse($expense->time)->format('h:i A') }}@endif</p>
             @if($expense->is_voluntary)<span class="inline-block mt-2 text-xs font-bold px-2 py-1 rounded-full bg-pink-50 text-pink-700">Voluntary</span>@endif
             @if($expense->is_unlogged)<span class="inline-block mt-2 text-xs font-bold px-2 py-1 rounded-full bg-violet-100 text-violet-700">🕰️ Unlogged</span>@endif
 

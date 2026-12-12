@@ -542,54 +542,54 @@ function initExpenseForm(form) {
                 + `<span>Paid <b class="${ok(paid) ? 'xf-ok' : 'xf-warn'}">${inr(paid)}</b></span>`
                 + `<span>Your registered expense <b>${inr(mine)}</b></span>`;
         }
-        if (fields.msg.textContent) fields.msg.textContent = '';
     }
     [fields.amount, fields.gst, fields.change].forEach((input) => input?.addEventListener('input', update));
 
     /* ---------- checks before saving (the server checks again) ---------- */
-    function problem() {
-        const amount = num(fields.amount.value);
-        if (amount <= 0) return ['Enter the amount.', fields.amount];
-        if (!isPersonal && !fields.description.value.trim()) return ['Enter a description.', fields.description];
-        if (isPersonal && !fields.category.value) return ['Pick a category.', fields.category.ssButton || fields.category];
-        if (isOn('change') && num(fields.change.value) <= 0) return ['Enter the change you got back, or turn Change received off.', fields.change];
+    // Every problem at once, each shown under its own field by the shared validation (app.js window.formErrors)
+    function problems() {
+        const list = [];
+        const add = (field, message) => list.push({ field, message });
+        if (num(fields.amount.value) <= 0) add(fields.amount, 'Enter the amount.');
+        if (!isPersonal && !fields.description.value.trim()) add(fields.description, 'Enter a description.');
+        if (isPersonal && !fields.category.value) add(fields.category, 'Pick a category.');
+        if (isOn('change') && num(fields.change.value) <= 0) add(fields.change, 'Enter the change you got back, or turn Change received off.');
         if (isOn('split')) {
             const lines = [...fields.lines.children];
-            if (lines.length < 2) return ['Add a second payment line, or turn off Pay with more than one method.', el('add-line')];
-            const empty = lines.find((line) => num(line.querySelector('[data-l="amount"]').value) <= 0);
-            if (empty) return ['Enter an amount on every payment line.', empty.querySelector('[data-l="amount"]')];
-            const used = lines.map((line) => line.querySelector('select').value);
-            if (new Set(used).size !== used.length) return ['Use each payment method only once.', lines[0].querySelector('select').ssButton];
-            const net = lines.reduce((sum, line) => sum + num(line.querySelector('[data-l="amount"]').value) - num(line.querySelector('[data-l="change"]').value), 0);
-            if (Math.abs(net - linesTarget()) > 0.05) return [`The payment lines add up to ${inr(net)}, not ${inr(linesTarget())}.`, lines[0].querySelector('[data-l="amount"]')];
+            const amountOf = (line) => line.querySelector('[data-l="amount"]');
+            if (lines.length < 2) list.push({ control: fields.lines, message: 'Add a second payment line, or turn off Pay with more than one method.', label: 'Payment lines' });
+            lines.filter((line) => num(amountOf(line).value) <= 0).forEach((line) => add(amountOf(line), 'Enter an amount on every payment line.'));
+            const selects = lines.map((line) => line.querySelector('select'));
+            selects.forEach((select, index) => {
+                if (selects.findIndex((other) => other.value === select.value) !== index) add(select, 'Use each payment method only once.');
+            });
+            const net = lines.reduce((sum, line) => sum + num(amountOf(line).value) - num(line.querySelector('[data-l="change"]').value), 0);
+            if (lines.length >= 2 && lines.every((line) => num(amountOf(line).value) > 0) && Math.abs(net - linesTarget()) > 0.05) {
+                list.push({ control: fields.lines, message: `The payment lines add up to ${inr(net)}, not ${inr(linesTarget())}.`, label: 'Payment lines' });
+            }
         }
         if (isOn('combo')) {
             const cards = [...fields.payers.children];
-            const missing = cards.find((card) => !card.querySelector('[data-p="friend"]').value);
-            if (missing) return ['Pick each payer, or turn off Record as combination.', missing.querySelector('[data-p="friend"]').ssButton];
+            cards.map((card) => card.querySelector('[data-p="friend"]')).filter((select) => !select.value)
+                .forEach((select) => add(select, 'Pick each payer, or turn off Record as combination.'));
             const paid = cards.reduce((sum, card) => sum + num(card.querySelector('[data-p="paid"]').value), 0) + num(fields.myPaid.value);
-            if (Math.abs(paid - bill()) > 0.05) return [`Paid amounts add up to ${inr(paid)}, not the bill ${inr(bill())}.`, fields.myPaid];
+            if (Math.abs(paid - bill()) > 0.05) add(fields.myPaid, `Paid amounts add up to ${inr(paid)}, not the bill ${inr(bill())}.`);
         }
         if (fields.logFuel && !fields.logFuel.disabled && fields.logFuel.checked) {
             const litres = form.querySelector('[name="fuel_litres"]');
-            if (num(litres.value) <= 0) return ['Enter the litres, or untick "Also log this fill in Petrol".', litres];
+            if (num(litres.value) <= 0) add(litres, 'Enter the litres, or untick "Also log this fill in Petrol".');
         }
         const reason = el('reason');
-        if (reason && !reason.value.trim()) return ['Enter the reason for the change.', reason];
-        return null;
+        if (reason && !reason.value.trim()) add(reason, 'Enter the reason for the change.');
+        return list;
     }
+    form.feCheck = problems;
 
-    form.addEventListener('submit', (event) => {
-        const found = problem();
+    form.addEventListener('submit', () => {
         // Where the form was going, so a pop-up sent back with errors reopens on the same record
         el('action').value = form.action;
-        if (!found) return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        el('add-another').value = '0';
-        fields.msg.textContent = found[0];
-        found[1]?.focus();
     }, true);
+    form.addEventListener('fe:invalid', () => { el('add-another').value = '0'; });
 
     const save = (another = false) => {
         const saveAnother = el('save-another');
@@ -707,7 +707,7 @@ function initExpenseForm(form) {
         renderFuel();
         el('add-another').value = '0';
         update();
-        fields.msg.textContent = '';
+        window.formErrors?.clear(form);
     }
 
     const api = { reset, focus: () => fields.amount.focus(), shortcuts, form };
