@@ -87,6 +87,63 @@ class Vehicle extends Model
     }
 
     /**
+     * "Scooty ride", "Bike ride" or "Car ride": the title a new trip on this vehicle starts with.
+     */
+    public function rideTitle(): string
+    {
+        return (self::TYPES[$this->vehicle_type]['label'] ?? 'Scooty').' ride';
+    }
+
+    /**
+     * The latest price per litre for this vehicle: its own last priced fill; else the last
+     * priced fill with no vehicle or on a vehicle with the same fuel (a new bike has no fills yet).
+     */
+    public function latestFuelPrice(): ?float
+    {
+        $pricedFills = fn () => FuelEntry::where('user_id', $this->user_id)
+            ->where('price_per_litre', '>', 0)
+            ->orderByDesc('date')
+            ->orderByDesc('id');
+
+        $sameFuelVehicleIds = static::where('user_id', $this->user_id)
+            ->where('fuel_type', $this->fuel_type ?: 'Petrol')
+            ->pluck('id');
+
+        $fill = $pricedFills()->where('vehicle_id', $this->id)->first()
+            ?? $pricedFills()->where(fn (Builder $query) => $query->whereNull('vehicle_id')->orWhereIn('vehicle_id', $sameFuelVehicleIds))->first();
+
+        return $fill ? (float) $fill->price_per_litre : null;
+    }
+
+    /**
+     * The highest odometer seen for each vehicle, in an odometer reading or a fuel fill.
+     * Old rows with no vehicle belong to the default vehicle.
+     *
+     * @return array<int, float> vehicle id => km
+     */
+    public static function lastOdometers(int $userId, ?int $vehicleId = null): array
+    {
+        // Grouped by the plain column (MySQL and Postgres refuse a bound expression in GROUP BY)
+        $defaultId = static::defaultFor($userId)?->id ?? 0;
+        $highest = [];
+        foreach ([[OdometerReading::query(), 'odometer_km'], [FuelEntry::query(), 'odometer']] as [$query, $column]) {
+            $rows = $query->where('user_id', $userId)
+                ->select('vehicle_id')
+                ->selectRaw("MAX({$column}) as km")
+                ->groupBy('vehicle_id')
+                ->get();
+            foreach ($rows as $row) {
+                $ownerId = (int) ($row->vehicle_id ?? $defaultId);
+                $highest[$ownerId] = max($highest[$ownerId] ?? 0.0, (float) $row->km);
+            }
+        }
+
+        return collect($highest)
+            ->filter(fn (float $km, int $id) => $km > 0 && ($vehicleId === null || $id === $vehicleId))
+            ->all();
+    }
+
+    /**
      * The default vehicle, preferring ones that are switched on.
      */
     public static function defaultFor(int $userId): ?self

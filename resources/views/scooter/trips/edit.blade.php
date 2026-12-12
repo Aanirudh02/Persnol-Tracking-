@@ -65,8 +65,8 @@
                     <label class="block font-semibold text-slate-700 mb-1">Vehicle</label>
                     <select name="vehicle_id" id="vehicle_id" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
                         @foreach($vehicles as $v)
-                            <option value="{{ $v->id }}" data-mileage="{{ $v->effectiveMileage() }}" @selected(old('vehicle_id', $trip->vehicle_id) == $v->id)>
-                                {{ $v->name }} — Mileage {{ $v->effectiveMileage() }} km/L
+                            <option value="{{ $v->id }}" data-mileage="{{ $vehicleFacts[$v->id]['mileage'] }}" data-price="{{ $vehicleFacts[$v->id]['price'] }}" @selected((int) old('vehicle_id', $trip->vehicle_id ?? $defaultVehicle?->id) === $v->id)>
+                                {{ $v->typeIcon() }} {{ $v->label() }} — {{ $vehicleFacts[$v->id]['mileage'] }} km/L{{ $v->is_active ? '' : ' (inactive)' }}
                             </option>
                         @endforeach
                     </select>
@@ -88,6 +88,7 @@
                 <p>One way: <strong id="preview-one-way">{{ $trip->one_way_km !== null ? number_format($trip->one_way_km, 2) : '—' }}</strong> km</p>
                 <p>Trip distance: <strong id="preview-total">{{ $trip->distance_km !== null ? number_format($trip->distance_km, 2) : '—' }}</strong> km</p>
                 <p>Est. petrol used: <strong id="preview-litres">{{ $trip->estimated_litres !== null ? number_format($trip->estimated_litres, 3) : '—' }}</strong> L</p>
+                <p>Est. petrol cost: <strong id="preview-cost">{{ $trip->estimated_fuel_cost !== null ? '₹'.number_format($trip->estimated_fuel_cost, 2) : '—' }}</strong></p>
                 <a id="dir_maps" href="https://www.google.com/maps/dir/?api=1&origin={{ $trip->start_latitude }},{{ $trip->start_longitude }}&destination={{ $trip->end_latitude }},{{ $trip->end_longitude }}" target="_blank" class="{{ $trip->start_latitude && $trip->end_latitude ? '' : 'hidden' }} inline-block pt-1 text-xs font-semibold text-slate-700 hover:underline">Open route on Google Maps</a>
                 <p id="preview-hint" class="text-xs text-slate-400 {{ $trip->start_latitude && $trip->end_latitude ? 'hidden' : '' }}">Re-pick suggestions if the map pin was wrong.</p>
             </div>

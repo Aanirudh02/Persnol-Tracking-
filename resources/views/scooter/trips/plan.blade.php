@@ -8,7 +8,7 @@
         <div>
             <a href="{{ route('scooter.index') }}" class="text-sm font-semibold text-slate-600 hover:underline">&larr; Back to trips</a>
             <h1 class="text-2xl font-bold tracking-tight text-slate-900 mt-2">Log completed trip</h1>
-            <p class="text-sm text-slate-500">Type a place name and pick a suggestion. Add stops if you went via somewhere. The map updates live.</p>
+            <p class="text-sm text-slate-500">Pick the vehicle, then type a place name and pick a suggestion. Add stops if you went via somewhere. The map updates live.</p>
         </div>
 
         <form action="{{ route('scooter.plan.store') }}" method="POST" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4 text-sm" id="trip-plan-form">
@@ -16,9 +16,31 @@
             {{-- Hidden stops JSON --}}
             <input type="hidden" name="stops" id="stops_json" value="[]">
 
+            {{-- Vehicle first: mileage and fuel price for the estimate come from it --}}
+            <div>
+                <label for="vehicle_id" class="block font-semibold text-slate-700 mb-1">Vehicle</label>
+                <select name="vehicle_id" id="vehicle_id" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
+                    @foreach($vehicles as $v)
+                        @php $facts = $vehicleFacts[$v->id]; @endphp
+                        <option
+                            value="{{ $v->id }}"
+                            data-mileage="{{ $facts['mileage'] }}"
+                            data-price="{{ $facts['price'] }}"
+                            data-odometer="{{ $facts['odometer'] !== null ? number_format($facts['odometer']) : '' }}"
+                            data-title="{{ $facts['title'] }}"
+                            @selected((int) old('vehicle_id', $defaultVehicle?->id) === $v->id)
+                        >{{ $v->typeIcon() }} {{ $v->label() }} &mdash; {{ $facts['mileage'] }} km/L</option>
+                    @endforeach
+                </select>
+                <p id="vehicle-facts" class="mt-1 text-xs text-slate-500"></p>
+                @if($vehicles->isEmpty())
+                    <p class="mt-1 text-xs text-slate-500">No active vehicle. <a href="{{ route('vehicles.create') }}" class="font-semibold text-slate-700 underline">Add a vehicle</a> to estimate petrol.</p>
+                @endif
+            </div>
+
             <div>
                 <label class="block font-semibold text-slate-700 mb-1">Title</label>
-                <input type="text" name="title" value="{{ old('title', 'Scooter Ride') }}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
+                <input type="text" name="title" id="trip_title" value="{{ old('title', $defaultVehicle?->rideTitle() ?? 'Scooter Ride') }}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
             </div>
 
             {{-- Start --}}
@@ -67,23 +89,9 @@
                 <p class="mt-1 text-xs text-slate-400">&#x1F5FA; Live route preview — powered by OpenStreetMap</p>
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Vehicle</label>
-                    <select name="vehicle_id" id="vehicle_id" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
-                        @foreach($vehicles as $v)
-                            <option
-                                value="{{ $v->id }}"
-                                data-mileage="{{ $v->effectiveMileage() }}"
-                                @selected($defaultVehicle?->id === $v->id)
-                            >{{ $v->name }} &mdash; Mileage {{ $v->effectiveMileage() }} km/L</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Date</label>
-                    <input type="date" name="date" value="{{ old('date', date('Y-m-d')) }}" max="{{ date('Y-m-d') }}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
-                </div>
+            <div>
+                <label class="block font-semibold text-slate-700 mb-1">Date</label>
+                <input type="date" name="date" value="{{ old('date', date('Y-m-d')) }}" max="{{ date('Y-m-d') }}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
             </div>
 
             <label class="flex items-center gap-2 font-semibold text-slate-700">
@@ -97,6 +105,7 @@
                 <p>One way: <strong id="preview-one-way">&mdash;</strong> km</p>
                 <p>Trip distance: <strong id="preview-total">&mdash;</strong> km</p>
                 <p>Est. petrol used: <strong id="preview-litres">&mdash;</strong> L</p>
+                <p>Est. petrol cost: <strong id="preview-cost">&mdash;</strong></p>
                 <a id="dir_maps" href="#" target="_blank" class="hidden inline-block pt-1 text-xs font-semibold text-blue-600 hover:underline">&#x1F5FA; Open route in Google Maps &nearr;</a>
                 <p id="preview-hint" class="text-xs text-slate-400">Suggestions appear as you type. Tip: shorter names work better (e.g. Chinniyampalayam Coimbatore).</p>
             </div>
@@ -116,6 +125,25 @@
             const getMileage = () => parseFloat(vehicleSelect?.selectedOptions?.[0]?.dataset?.mileage || '40');
             const refresh = () => window.previewTripRoute(getMileage());
 
+            // Show the chosen vehicle's last odometer and fuel price; a title still on its
+            // automatic value ("Scooty ride") follows the vehicle
+            const titleInput = document.getElementById('trip_title');
+            const factsLine = document.getElementById('vehicle-facts');
+            let autoTitle = vehicleSelect?.selectedOptions?.[0]?.dataset?.title || '';
+            const showVehicleFacts = () => {
+                const data = vehicleSelect?.selectedOptions?.[0]?.dataset;
+                if (!data || !factsLine) return;
+                const parts = [];
+                parts.push(data.odometer ? `Last odometer ${data.odometer} km` : 'No odometer reading yet');
+                parts.push(data.price ? `Fuel ₹${Number(data.price).toFixed(2)}/L` : 'No fuel price yet');
+                factsLine.textContent = parts.join(' · ');
+                if (titleInput && (titleInput.value.trim() === '' || titleInput.value === autoTitle || titleInput.value === 'Scooter Ride')) {
+                    titleInput.value = data.title || titleInput.value;
+                }
+                autoTitle = data.title || autoTitle;
+            };
+            showVehicleFacts();
+
             window.bindPlaceAutocomplete('from_label', 'from_suggest', {
                 lat: 'start_latitude', lng: 'start_longitude', address: 'start_address',
                 picked: 'from_picked', maps: 'from_maps'
@@ -125,7 +153,7 @@
                 picked: 'to_picked', maps: 'to_maps'
             }, refresh);
 
-            vehicleSelect?.addEventListener('change', refresh);
+            vehicleSelect?.addEventListener('change', () => { showVehicleFacts(); refresh(); });
             document.getElementById('to_and_fro')?.addEventListener('change', refresh);
 
             // Restore stops from old() on validation error

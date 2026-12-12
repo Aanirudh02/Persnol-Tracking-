@@ -80,7 +80,7 @@
                         ['notes.index', [], 'Notes', request()->routeIs('notes.*'), 'file-text'],
                     ],
                     'Travel' => [
-                        ['scooter.index', [], 'Scooter Trips', request()->routeIs('scooter.index', 'scooter.start', 'scooter.end', 'scooter.edit'), 'navigation'],
+                        ['scooter.index', [], 'Trips', request()->routeIs('scooter.index', 'scooter.start', 'scooter.end', 'scooter.edit'), 'navigation'],
                         ['scooter.plan', [], 'Trip Planner', request()->routeIs('scooter.plan*'), 'navigation'],
                         ['vehicles.index', [], 'Vehicles', request()->routeIs('vehicles.*'), 'navigation'],
                         ['petrol.index', [], 'Petrol / Fuel', request()->routeIs('petrol.*'), 'fuel'],

@@ -3,18 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Models\DailyRecord;
-use App\Models\FuelEntry;
 use App\Models\ScooterTrip;
 use App\Models\Vehicle;
 use App\Services\CloudinaryService;
 use App\Services\Maps\MapProviderInterface;
 use App\Services\TripDistanceService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\View\View;
 
 class ScooterController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         $user = $request->user();
 
@@ -23,23 +25,46 @@ class ScooterController extends Controller
             ->latest()
             ->first();
 
-        $trips = ScooterTrip::where('user_id', $user->id)
-            ->where('status', 'completed')
+        $vehicles = Vehicle::where('user_id', $user->id)->orderByDesc('is_default')->orderBy('name')->get();
+        $defaultVehicle = Vehicle::defaultFor($user->id);
+
+        $selectedType = array_key_exists((string) $request->query('vehicle_type'), Vehicle::TYPES) ? (string) $request->query('vehicle_type') : null;
+        $selectedVehicle = $request->filled('vehicle_id') ? $vehicles->firstWhere('id', $request->integer('vehicle_id')) : null;
+        if ($selectedVehicle) {
+            $selectedType ??= $selectedVehicle->vehicle_type;
+        }
+
+        $vehiclesInView = match (true) {
+            $selectedVehicle !== null => collect([$selectedVehicle]),
+            $selectedType !== null => $vehicles->where('vehicle_type', $selectedType)->values(),
+            default => $vehicles,
+        };
+        $vehicleIds = ($selectedVehicle || $selectedType) ? $vehiclesInView->pluck('id')->all() : null;
+
+        $completedTrips = fn () => $this->onVehicles(
+            ScooterTrip::where('user_id', $user->id)->where('status', 'completed'),
+            $vehicleIds,
+            $defaultVehicle?->id
+        );
+
+        $trips = $completedTrips()
             ->with('vehicle')
             ->orderByDesc('date')
             ->orderByDesc('start_time')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
-        $totalDistance = (float) ScooterTrip::where('user_id', $user->id)->sum('distance_km');
-        $totalTrips = ScooterTrip::where('user_id', $user->id)->where('status', 'completed')->count();
-        $totalDuration = (int) ScooterTrip::where('user_id', $user->id)->sum('duration_minutes');
-        $totalLitres = (float) ScooterTrip::where('user_id', $user->id)->sum('estimated_litres');
-        $totalFuelCost = (float) ScooterTrip::where('user_id', $user->id)->sum('estimated_fuel_cost');
-        $latestOdometer = FuelEntry::where('user_id', $user->id)->max('odometer')
-            ?? ScooterTrip::where('user_id', $user->id)->max('odometer_reading')
-            ?? 0;
-        $vehicles = Vehicle::where('user_id', $user->id)->orderByDesc('is_default')->get();
-        $defaultVehicle = Vehicle::defaultFor($user->id);
+        $totalDistance = (float) $completedTrips()->sum('distance_km');
+        $totalTrips = $completedTrips()->count();
+        $totalDuration = (int) $completedTrips()->sum('duration_minutes');
+        $totalLitres = (float) $completedTrips()->sum('estimated_litres');
+        $totalFuelCost = (float) $completedTrips()->sum('estimated_fuel_cost');
+
+        $lastOdometers = Vehicle::lastOdometers($user->id);
+        $odometerByVehicle = $vehiclesInView
+            ->filter(fn (Vehicle $vehicle) => isset($lastOdometers[$vehicle->id]))
+            ->map(fn (Vehicle $vehicle) => ['vehicle' => $vehicle, 'km' => $lastOdometers[$vehicle->id]])
+            ->values();
 
         return view('scooter.trips.index', compact(
             'activeTrip',
@@ -49,18 +74,66 @@ class ScooterController extends Controller
             'totalDuration',
             'totalLitres',
             'totalFuelCost',
-            'latestOdometer',
+            'odometerByVehicle',
             'vehicles',
-            'defaultVehicle'
+            'vehiclesInView',
+            'defaultVehicle',
+            'selectedType',
+            'selectedVehicle'
         ));
     }
 
-    public function plan(Request $request)
+    public function plan(Request $request): View
     {
-        $vehicles = Vehicle::where('user_id', $request->user()->id)->orderByDesc('is_default')->get();
-        $defaultVehicle = Vehicle::defaultFor($request->user()->id);
+        $userId = $request->user()->id;
+        $vehicles = Vehicle::where('user_id', $userId)->active()->orderByDesc('is_default')->orderBy('name')->get();
 
-        return view('scooter.trips.plan', compact('vehicles', 'defaultVehicle'));
+        // The vehicle chosen on the Trips tabs comes along; else the first of the chosen type; else the default
+        $chosenType = (string) $request->query('vehicle_type');
+        $defaultVehicle = $vehicles->firstWhere('id', $request->integer('vehicle_id'))
+            ?? $vehicles->firstWhere('vehicle_type', $chosenType)
+            ?? $vehicles->firstWhere('id', Vehicle::defaultFor($userId)?->id)
+            ?? $vehicles->first();
+
+        $vehicleFacts = $this->vehicleFacts($vehicles, $userId);
+
+        return view('scooter.trips.plan', compact('vehicles', 'defaultVehicle', 'vehicleFacts'));
+    }
+
+    /**
+     * Trips of the given vehicles; trips with no vehicle belong to the default vehicle.
+     *
+     * @param  array<int, int>|null  $vehicleIds  null = every vehicle
+     */
+    private function onVehicles(Builder $query, ?array $vehicleIds, ?int $defaultVehicleId): Builder
+    {
+        if ($vehicleIds === null) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $inner) use ($vehicleIds, $defaultVehicleId) {
+            $inner->whereIn('vehicle_id', $vehicleIds);
+            if ($defaultVehicleId !== null && in_array($defaultVehicleId, $vehicleIds, true)) {
+                $inner->orWhereNull('vehicle_id');
+            }
+        });
+    }
+
+    /**
+     * Mileage, latest fuel price and last odometer of each vehicle, for the trip form's preview.
+     *
+     * @return array<int, array{mileage: float, price: float|null, odometer: float|null, title: string}>
+     */
+    private function vehicleFacts(Collection $vehicles, int $userId): array
+    {
+        $lastOdometers = Vehicle::lastOdometers($userId);
+
+        return $vehicles->mapWithKeys(fn (Vehicle $vehicle) => [$vehicle->id => [
+            'mileage' => $vehicle->effectiveMileage(),
+            'price' => $vehicle->latestFuelPrice(),
+            'odometer' => $lastOdometers[$vehicle->id] ?? null,
+            'title' => $vehicle->rideTitle(),
+        ]])->all();
     }
 
     public function storePlanned(Request $request, TripDistanceService $distanceService, MapProviderInterface $maps)
@@ -89,8 +162,8 @@ class ScooterController extends Controller
             'record_date' => $date,
         ]);
 
-        $vehicleId = $validated['vehicle_id'] ?? Vehicle::defaultFor($request->user()->id)?->id;
-        $vehicle = $vehicleId ? Vehicle::where('user_id', $request->user()->id)->find($vehicleId) : null;
+        $vehicle = Vehicle::where('user_id', $request->user()->id)->find($validated['vehicle_id'] ?? 0)
+            ?? Vehicle::defaultFor($request->user()->id);
         $stops = ! empty($validated['stops']) ? json_decode($validated['stops'], true) : [];
 
         $startLat = filled($validated['start_latitude'] ?? null) ? $validated['start_latitude'] : null;
@@ -144,7 +217,7 @@ class ScooterController extends Controller
             'user_id' => $request->user()->id,
             'vehicle_id' => $vehicle?->id,
             'daily_record_id' => $dailyRecord->id,
-            'title' => $validated['title'] ?? 'Scooter Ride',
+            'title' => $validated['title'] ?? $vehicle?->rideTitle() ?? 'Scooter Ride',
             'from_label' => $fromLabel,
             'to_label' => $toLabel,
             'date' => $date,
@@ -271,16 +344,17 @@ class ScooterController extends Controller
         );
     }
 
-    public function edit(Request $request, ScooterTrip $trip)
+    public function edit(Request $request, ScooterTrip $trip): View
     {
         if ($trip->user_id !== $request->user()->id) {
             abort(403);
         }
 
-        $vehicles = Vehicle::where('user_id', $request->user()->id)->orderByDesc('is_default')->get();
+        $vehicles = Vehicle::where('user_id', $request->user()->id)->orderByDesc('is_default')->orderBy('name')->get();
         $defaultVehicle = $trip->vehicle ?? Vehicle::defaultFor($request->user()->id);
+        $vehicleFacts = $this->vehicleFacts($vehicles, $request->user()->id);
 
-        return view('scooter.trips.edit', compact('trip', 'vehicles', 'defaultVehicle'));
+        return view('scooter.trips.edit', compact('trip', 'vehicles', 'defaultVehicle', 'vehicleFacts'));
     }
 
     public function update(Request $request, ScooterTrip $trip, TripDistanceService $distanceService, MapProviderInterface $maps)
@@ -309,8 +383,8 @@ class ScooterController extends Controller
         $stops = ! empty($validated['stops']) ? json_decode($validated['stops'], true) : ($trip->stops ?? []);
         $stops = is_array($stops) ? $stops : [];
 
-        $vehicleId = $validated['vehicle_id'] ?? $trip->vehicle_id;
-        $vehicle = $vehicleId ? Vehicle::where('user_id', $request->user()->id)->find($vehicleId) : null;
+        $vehicle = Vehicle::where('user_id', $request->user()->id)->find($validated['vehicle_id'] ?? $trip->vehicle_id ?? 0)
+            ?? Vehicle::defaultFor($request->user()->id);
 
         [$startLat, $startLng, $startAddress] = $this->resolvePlace(
             $maps,

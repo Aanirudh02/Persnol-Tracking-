@@ -1,15 +1,20 @@
-<x-app-layout title="Scooter Trips">
+<x-app-layout title="Trips">
+    @php
+        $scopeLabel = $selectedVehicle?->name
+            ?? ($selectedType ? 'All '.\App\Models\Vehicle::TYPES[$selectedType]['label'] : 'All vehicles');
+        $planQuery = array_filter(['vehicle_id' => $selectedVehicle?->id, 'vehicle_type' => $selectedType]);
+    @endphp
     <div class="space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight text-slate-900">Scooter Trips</h1>
-                <p class="text-sm text-slate-500 mt-0.5">Log completed rides with start/end places, distance, and petrol from mileage.</p>
+                <h1 class="text-2xl font-bold tracking-tight text-slate-900">Trips</h1>
+                <p class="text-sm text-slate-500 mt-0.5">Log completed rides with start/end places, distance, and petrol from each vehicle's mileage.</p>
             </div>
             <div class="flex items-center gap-2">
-                <a href="{{ route('petrol.index') }}" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm">
+                <a href="{{ route('petrol.index', $planQuery) }}" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm">
                     Petrol Log
                 </a>
-                <a href="{{ route('scooter.plan') }}" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition">
+                <a href="{{ route('scooter.plan', $planQuery) }}" data-log-trip class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition">
                     Log completed trip
                 </a>
             </div>
@@ -32,28 +37,47 @@
             </div>
         @endif
 
-        <!-- Metrics -->
+        @if($vehicles->isNotEmpty())
+            <x-vehicle-tabs :vehicles="$vehicles" route="scooter.index" :selected-type="$selectedType" :selected-vehicle-id="$selectedVehicle?->id" />
+        @endif
+
+        <!-- Metrics: only the trips of the selected type or vehicle -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
                 <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Distance</span>
                 <div class="text-2xl font-bold text-cyan-600 mt-1">{{ number_format($totalDistance, 1) }} <span class="text-base font-medium text-slate-400">km</span></div>
                 <p class="text-xs text-slate-500 mt-1">~{{ number_format($totalLitres ?? 0, 2) }} L · ₹{{ number_format($totalFuelCost ?? 0, 0) }}</p>
-                <span class="text-[11px] text-slate-400">GPS recorded</span>
+                <span class="text-[11px] text-slate-400" data-trip-scope>{{ $scopeLabel }}</span>
             </div>
             <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
                 <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Trips</span>
                 <div class="text-2xl font-bold text-slate-900 mt-1">{{ $totalTrips }}</div>
-                <span class="text-[11px] text-slate-400">Completed</span>
+                <span class="text-[11px] text-slate-400">Completed · {{ $scopeLabel }}</span>
             </div>
             <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
                 <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Riding Time</span>
                 <div class="text-2xl font-bold text-slate-900 mt-1">{{ $totalDuration }} <span class="text-base font-medium text-slate-400">min</span></div>
                 <span class="text-[11px] text-slate-400">~{{ round($totalDuration / 60, 1) }} hrs</span>
             </div>
-            <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm" data-latest-odometer>
                 <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Latest Odometer</span>
-                <div class="text-2xl font-bold text-slate-900 mt-1">{{ number_format($latestOdometer) }} <span class="text-base font-medium text-slate-400">km</span></div>
-                <span class="text-[11px] text-slate-400">Speedometer reading</span>
+                @if($odometerByVehicle->count() === 1)
+                    @php $only = $odometerByVehicle->first(); @endphp
+                    <div class="text-2xl font-bold text-slate-900 mt-1">{{ number_format($only['km']) }} <span class="text-base font-medium text-slate-400">km</span></div>
+                    <span class="text-[11px] text-slate-400">{{ $only['vehicle']->name }}</span>
+                @elseif($odometerByVehicle->isNotEmpty())
+                    <div class="mt-1.5 space-y-0.5">
+                        @foreach($odometerByVehicle as $row)
+                            <div class="flex items-baseline justify-between gap-2 text-xs">
+                                <span class="truncate text-slate-500">{{ $row['vehicle']->typeIcon() }} {{ $row['vehicle']->name }}</span>
+                                <span class="font-bold text-slate-900 whitespace-nowrap">{{ number_format($row['km']) }} km</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="text-2xl font-bold text-slate-900 mt-1">&mdash;</div>
+                    <span class="text-[11px] text-slate-400">No odometer reading or fill yet</span>
+                @endif
             </div>
         </div>
 
@@ -89,8 +113,9 @@
                                     @if($t->to_and_fro)
                                         <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-semibold">Round trip</span>
                                     @endif
-                                    @if($t->vehicle)
-                                        <span class="px-2 py-0.5 rounded-full bg-slate-50 text-slate-500 text-[10px] font-semibold">{{ $t->vehicle->name }} · {{ $t->vehicle->effectiveMileage() }} km/L</span>
+                                    @php $tripVehicle = $t->vehicle ?? $defaultVehicle; @endphp
+                                    @if($tripVehicle)
+                                        <span class="px-2 py-0.5 rounded-full bg-slate-50 text-slate-500 text-[10px] font-semibold" data-trip-vehicle>{{ $tripVehicle->typeIcon() }} {{ $tripVehicle->label() }} · {{ $tripVehicle->effectiveMileage() }} km/L</span>
                                     @endif
                                 </div>
 
@@ -173,7 +198,7 @@
                 @empty
                     <div class="p-10 text-center">
                         <div class="text-4xl mb-3">🛵</div>
-                        <p class="text-slate-400 text-sm">No completed trips yet. Start your first ride!</p>
+                        <p class="text-slate-400 text-sm">No completed trips{{ ($selectedVehicle || $selectedType) ? ' for '.$scopeLabel : '' }} yet. <a href="{{ route('scooter.plan', $planQuery) }}" class="font-semibold text-slate-700 underline">Log one</a>.</p>
                     </div>
                 @endforelse
             </div>

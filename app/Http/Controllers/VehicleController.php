@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\FuelEntry;
 use App\Models\OdometerGroup;
-use App\Models\OdometerReading;
 use App\Models\Vehicle;
 use App\Services\MileageService;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +20,7 @@ class VehicleController extends Controller
     {
         $userId = $request->user()->id;
         $vehicles = Vehicle::where('user_id', $userId)->orderByDesc('is_active')->orderByDesc('is_default')->orderBy('name')->get();
-        $lastOdometer = $this->lastOdometers($userId);
+        $lastOdometer = Vehicle::lastOdometers($userId);
 
         // Type tabs (Scooty / Bike / Car), then one vehicle, like the Petrol page
         $selectedType = array_key_exists((string) $request->query('vehicle_type'), Vehicle::TYPES) ? (string) $request->query('vehicle_type') : null;
@@ -69,7 +68,7 @@ class VehicleController extends Controller
             'untrackedBefore' => $untrackedBefore,
             'untrackedKm' => array_sum($untrackedBefore),
             'mileage' => $mileage,
-            'lastOdometer' => $this->lastOdometers($request->user()->id, $vehicle->id)[$vehicle->id] ?? null,
+            'lastOdometer' => Vehicle::lastOdometers($request->user()->id, $vehicle->id)[$vehicle->id] ?? null,
         ]);
     }
 
@@ -170,34 +169,6 @@ class VehicleController extends Controller
         $vehicle->delete();
 
         return redirect()->route('vehicles.index')->with('success', 'Vehicle removed.');
-    }
-
-    /**
-     * The highest odometer seen for each vehicle, in a reading or a fuel fill.
-     *
-     * @return array<int, float>
-     */
-    private function lastOdometers(int $userId, ?int $vehicleId = null): array
-    {
-        // Old rows with no vehicle belong to the default vehicle
-        // Grouped by the plain column (MySQL and Postgres refuse a bound expression in GROUP BY)
-        $defaultId = Vehicle::defaultFor($userId)?->id ?? 0;
-        $highest = [];
-        foreach ([[OdometerReading::query(), 'odometer_km'], [FuelEntry::query(), 'odometer']] as [$query, $column]) {
-            $rows = $query->where('user_id', $userId)
-                ->select('vehicle_id')
-                ->selectRaw("MAX({$column}) as km")
-                ->groupBy('vehicle_id')
-                ->get();
-            foreach ($rows as $row) {
-                $ownerId = (int) ($row->vehicle_id ?? $defaultId);
-                $highest[$ownerId] = max($highest[$ownerId] ?? 0.0, (float) $row->km);
-            }
-        }
-
-        return collect($highest)
-            ->filter(fn (float $km, int $id) => $km > 0 && ($vehicleId === null || $id === $vehicleId))
-            ->all();
     }
 
     private function authorizeOwner(Request $request, Vehicle $vehicle): void

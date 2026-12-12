@@ -360,6 +360,8 @@ window.previewTripRoute = async function(mileage = 40) {
         document.getElementById('preview-one-way').textContent = '—';
         document.getElementById('preview-total').textContent = '—';
         document.getElementById('preview-litres').textContent = '—';
+        const costEl = document.getElementById('preview-cost');
+        if (costEl) costEl.textContent = '—';
         if (hint) hint.classList.remove('hidden');
         if (dirMaps) dirMaps.classList.add('hidden');
         return;
@@ -390,6 +392,12 @@ window.previewTripRoute = async function(mileage = 40) {
         document.getElementById('preview-one-way').textContent = oneWay.toFixed(2);
         document.getElementById('preview-total').textContent = total.toFixed(2);
         document.getElementById('preview-litres').textContent = litres.toFixed(3);
+        // Cost from the chosen vehicle's latest fuel price (data-price on its option)
+        const costEl = document.getElementById('preview-cost');
+        if (costEl) {
+            const price = parseFloat(document.getElementById('vehicle_id')?.selectedOptions?.[0]?.dataset?.price || '');
+            costEl.textContent = price > 0 ? `₹${(litres * price).toFixed(2)}` : 'no fuel price yet';
+        }
         _updateDirMapsLink(slat, slng, elat, elng, stops);
     } catch (e) {
         if (requestToken !== _tripPreviewToken) return;

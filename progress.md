@@ -2,7 +2,7 @@
 
 Status of the plan in [`personalfinanceplan.md`](personalfinanceplan.md). Update this file whenever a phase or fix is pushed.
 
-Last updated: 2026-12-12 (UI redesign part 4)
+Last updated: 2026-12-12 (Trips for multiple vehicles)
 
 | Phase | What | Status | Commit |
 | --- | --- | --- | --- |
@@ -50,12 +50,14 @@ Last updated: 2026-12-12 (UI redesign part 4)
 
 ## Pending
 
-### To do — Scooter Trips / Trip Planner for multiple vehicles (noted 2026-12-12)
-- [ ] Trips and the Trip Planner work per vehicle, like Petrol and Odometer: the Type tabs (All / Scooty / Bike / Car with counts) and Vehicle tabs (`x-vehicle-tabs`), and a vehicle on every trip (defaults to the default vehicle).
-- [ ] Totals (distance, trips, riding time, litres, cost) for the selected type or vehicle, not all vehicles together.
-- [ ] Latest odometer of the selected vehicle (odometer readings and petrol fills, like `VehicleController::lastOdometers`), not the highest petrol-fill odometer of any vehicle (Scooter Trips showed "0 km").
-- [ ] Petrol estimate from that vehicle's own mileage (each trip card shows "Scooter · 40 km/L" today); planner routes priced with that vehicle's latest fuel price.
-- [ ] Ask first: show old trips with no vehicle under the default vehicle (the Scooty Pep+ migration already gives them one), and whether the planner picks a vehicle before planning.
+### Trips / Trip Planner for multiple vehicles (2026-12-12) ✅
+- [x] Trips page (sidebar "Trips") has the Type tabs (All / Scooty / Bike / Car with counts) and Vehicle tabs (`x-vehicle-tabs`). Trips with no vehicle count under the default vehicle (the Scooty Pep+ migration already gives old trips one).
+- [x] Totals (distance, trips, riding time, litres, cost) follow the selected type or vehicle, with the scope named under each card.
+- [x] Latest odometer comes from that vehicle's odometer readings and petrol fills (`Vehicle::lastOdometers`, moved from VehicleController): one figure for one vehicle, one line per vehicle on All, "—" when there is none (it showed "0 km").
+- [x] Trip Planner picks the vehicle first: it starts on the vehicle (or type) chosen on the Trips tabs, else the default; it lists active vehicles only, and shows the vehicle's last odometer and fuel price. The title follows the vehicle ("Bike ride") until you type your own.
+- [x] Estimates use that vehicle's own mileage and its latest fuel price (`Vehicle::latestFuelPrice`: its own last fill, else the last fill with the same fuel, so a new bike is priced but a diesel car never uses petrol). The preview shows the estimated cost; trip cards show icon, name, registration and km/L.
+- [x] Tests: `TripsPerVehicleTest` (6). No migration; `DailyRegisterService` untouched. Pages checked on local MySQL.
+- [ ] After pulling: `npm run build`.
 
 ### UI polish (2026-12-12)
 - [x] **One accent colour:** the app's slate (brand) instead of indigo on forms, dropdowns and Bulk add; the Add buttons on Expenses / Income / Personal and the income form buttons are all slate (they were sky, green and pink). Green / red stay for money meaning only.

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\FuelEntry;
 use App\Models\Vehicle;
 use App\Services\Maps\MapProviderInterface;
 
@@ -64,7 +63,7 @@ class TripDistanceService
             $mileage = $vehicle->effectiveMileage();
             if ($mileage > 0) {
                 $litres = round($distance / $mileage, 3);
-                $price = $this->latestFuelPrice($userId ?? $vehicle->user_id, $vehicle->id);
+                $price = $vehicle->latestFuelPrice();
                 if ($price) {
                     $cost = round($litres * $price, 2);
                 }
@@ -105,18 +104,5 @@ class TripDistanceService
             + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
 
         return $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
-    }
-
-    protected function latestFuelPrice(int $userId, ?int $vehicleId = null): ?float
-    {
-        $q = FuelEntry::where('user_id', $userId)->whereNotNull('price_per_litre')->where('price_per_litre', '>', 0);
-        if ($vehicleId) {
-            $q->where(function ($inner) use ($vehicleId) {
-                $inner->where('vehicle_id', $vehicleId)->orWhereNull('vehicle_id');
-            });
-        }
-        $entry = $q->latest('date')->first();
-
-        return $entry ? (float) $entry->price_per_litre : null;
     }
 }
