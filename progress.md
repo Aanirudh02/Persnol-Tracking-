@@ -50,6 +50,13 @@ Last updated: 2026-12-12 (UI redesign part 4)
 
 ## Pending
 
+### To do — Scooter Trips / Trip Planner for multiple vehicles (noted 2026-12-12)
+- [ ] Trips and the Trip Planner work per vehicle, like Petrol and Odometer: the Type tabs (All / Scooty / Bike / Car with counts) and Vehicle tabs (`x-vehicle-tabs`), and a vehicle on every trip (defaults to the default vehicle).
+- [ ] Totals (distance, trips, riding time, litres, cost) for the selected type or vehicle, not all vehicles together.
+- [ ] Latest odometer of the selected vehicle (odometer readings and petrol fills, like `VehicleController::lastOdometers`), not the highest petrol-fill odometer of any vehicle (Scooter Trips showed "0 km").
+- [ ] Petrol estimate from that vehicle's own mileage (each trip card shows "Scooter · 40 km/L" today); planner routes priced with that vehicle's latest fuel price.
+- [ ] Ask first: show old trips with no vehicle under the default vehicle (the Scooty Pep+ migration already gives them one), and whether the planner picks a vehicle before planning.
+
 ### UI polish (2026-12-12)
 - [x] **One accent colour:** the app's slate (brand) instead of indigo on forms, dropdowns and Bulk add; the Add buttons on Expenses / Income / Personal and the income form buttons are all slate (they were sky, green and pink). Green / red stay for money meaning only.
 - [x] **Compact forms:** Amount + Include GST + Description on one row; Change received / More than one method / Combination as tiles side by side (one that is on opens full width); Date + Time + More on one row (Date and Time share a row on phones too). Payment chips fit on one line.
