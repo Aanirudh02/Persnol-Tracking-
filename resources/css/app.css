@@ -457,3 +457,5 @@ input[type="checkbox"].fe-bad, input[type="radio"].fe-bad { outline: 2px solid #
     .xf-food-line + .xf-food-line { padding-top: 10px; border-top: 1px dashed #e2e8f0; }
     .xf-line-hd.xf-food-line { display: none; }
 }
+.xf-grid.xf-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .xf-grid.xf-g3 { grid-template-columns: 1fr 1fr; } }

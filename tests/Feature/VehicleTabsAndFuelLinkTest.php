@@ -104,8 +104,10 @@ class VehicleTabsAndFuelLinkTest extends TestCase
             'registration_number' => 'TN09XY0001',
         ])->assertSessionHasNoErrors();
 
-        $this->assertSame('car', Vehicle::query()->where('name', 'Swift')->value('vehicle_type'));
-        $this->actingAs($user)->get(route('vehicles.index'))->assertOk()->assertSee('🚗 Swift', false)->assertSee('Make inactive');
+        $swift = Vehicle::query()->where('name', 'Swift')->sole();
+        $this->assertSame('car', $swift->vehicle_type);
+        $this->actingAs($user)->get(route('vehicles.index'))->assertOk()->assertSee('🚗', false)->assertSee('Swift');
+        $this->actingAs($user)->get(route('vehicles.show', $swift))->assertOk()->assertSee('🚗 Swift', false)->assertSee('Make inactive');
         $this->actingAs($user)->get(route('odometer.index'))->assertOk();
     }
 

@@ -2,19 +2,69 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FuelEntry;
+use App\Models\OdometerGroup;
+use App\Models\OdometerReading;
 use App\Models\Vehicle;
 use App\Services\MileageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class VehicleController extends Controller
 {
-    public function index(Request $request)
+    /**
+     * Compact list: one row per vehicle with its mileage and last odometer.
+     */
+    public function index(Request $request): View
     {
-        $vehicles = Vehicle::where('user_id', $request->user()->id)->orderByDesc('is_default')->orderBy('name')->get();
+        $userId = $request->user()->id;
+        $vehicles = Vehicle::where('user_id', $userId)->orderByDesc('is_active')->orderByDesc('is_default')->orderBy('name')->get();
+        $lastOdometer = $this->lastOdometers($userId);
 
-        return view('vehicles.index', compact('vehicles'));
+        return view('vehicles.index', compact('vehicles', 'lastOdometer'));
+    }
+
+    public function create(): View
+    {
+        return view('vehicles.create', ['vehicle' => new Vehicle(['vehicle_type' => 'scooty', 'fuel_type' => 'Petrol', 'default_mileage_kmpl' => 40])]);
+    }
+
+    /**
+     * One vehicle: details, fuel fills, odometer cycles and mileage history.
+     */
+    public function show(Request $request, Vehicle $vehicle, MileageService $mileageService): View
+    {
+        $this->authorizeOwner($request, $vehicle);
+
+        // Old rows saved before vehicles existed have no vehicle: they belong to the default one
+        $isDefault = Vehicle::defaultFor($request->user()->id)?->id === $vehicle->id;
+        $ownRows = fn ($query) => $query->where('user_id', $request->user()->id)
+            ->where(fn ($q) => $q->where('vehicle_id', $vehicle->id)->when($isDefault, fn ($q) => $q->orWhereNull('vehicle_id')));
+
+        $fills = $ownRows(FuelEntry::query())->orderByDesc('date')->orderByDesc('id')->limit(15)->get();
+        $fuelTotals = $ownRows(FuelEntry::query())->selectRaw('COUNT(*) as fills, COALESCE(SUM(litres), 0) as litres, COALESCE(SUM(amount), 0) as amount')->first();
+        $cycles = $ownRows(OdometerGroup::query())->orderByDesc('id')->limit(15)->get();
+        $cycleCount = $ownRows(OdometerGroup::query())->count();
+        $mileage = $mileageService->history($vehicle)->reverse()->values();
+
+        return view('vehicles.show', [
+            'vehicle' => $vehicle,
+            'fills' => $fills,
+            'fuelTotals' => $fuelTotals,
+            'cycles' => $cycles,
+            'cycleCount' => $cycleCount,
+            'mileage' => $mileage,
+            'lastOdometer' => $this->lastOdometers($request->user()->id, $vehicle->id)[$vehicle->id] ?? null,
+        ]);
+    }
+
+    public function edit(Request $request, Vehicle $vehicle): View
+    {
+        $this->authorizeOwner($request, $vehicle);
+
+        return view('vehicles.edit', compact('vehicle'));
     }
 
     public function store(Request $request)
@@ -40,7 +90,7 @@ class VehicleController extends Controller
             Vehicle::where('user_id', $request->user()->id)->update(['is_default' => false]);
         }
 
-        Vehicle::create([
+        $vehicle = Vehicle::create([
             ...$validated,
             'user_id' => $request->user()->id,
             'is_default' => $request->boolean('is_default'),
@@ -49,14 +99,12 @@ class VehicleController extends Controller
             'is_active' => true,
         ]);
 
-        return back()->with('success', 'Vehicle saved.');
+        return redirect()->route('vehicles.show', $vehicle)->with('success', 'Vehicle saved.');
     }
 
     public function update(Request $request, Vehicle $vehicle, MileageService $mileageService)
     {
-        if ($vehicle->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        $this->authorizeOwner($request, $vehicle);
 
         $validated = $request->validate([
             'name' => 'required|string|max:100',
@@ -87,7 +135,7 @@ class VehicleController extends Controller
 
         $mileageService->recompute($vehicle);
 
-        return back()->with('success', 'Vehicle updated.');
+        return redirect()->route('vehicles.show', $vehicle)->with('success', 'Vehicle updated.');
     }
 
     /**
@@ -95,9 +143,7 @@ class VehicleController extends Controller
      */
     public function toggleActive(Request $request, Vehicle $vehicle): RedirectResponse
     {
-        if ($vehicle->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        $this->authorizeOwner($request, $vehicle);
 
         $vehicle->update(['is_active' => ! $vehicle->is_active]);
 
@@ -106,12 +152,40 @@ class VehicleController extends Controller
 
     public function destroy(Request $request, Vehicle $vehicle)
     {
-        if ($vehicle->user_id !== $request->user()->id) {
-            abort(403);
-        }
+        $this->authorizeOwner($request, $vehicle);
 
         $vehicle->delete();
 
-        return back()->with('success', 'Vehicle removed.');
+        return redirect()->route('vehicles.index')->with('success', 'Vehicle removed.');
+    }
+
+    /**
+     * The highest odometer seen for each vehicle, in a reading or a fuel fill.
+     *
+     * @return array<int, float>
+     */
+    private function lastOdometers(int $userId, ?int $vehicleId = null): array
+    {
+        // Old rows with no vehicle belong to the default vehicle
+        $defaultId = Vehicle::defaultFor($userId)?->id ?? 0;
+        $highest = fn ($query, string $column) => $query->where('user_id', $userId)
+            ->selectRaw("COALESCE(vehicle_id, ?) as owner_id, MAX({$column}) as km", [$defaultId])
+            ->groupByRaw('COALESCE(vehicle_id, ?)', [$defaultId])
+            ->pluck('km', 'owner_id');
+        $readings = $highest(OdometerReading::query(), 'odometer_km');
+        $fills = $highest(FuelEntry::query(), 'odometer');
+
+        return $readings->keys()->merge($fills->keys())->unique()
+            ->filter(fn ($id) => $vehicleId === null || (int) $id === $vehicleId)
+            ->mapWithKeys(fn ($id) => [(int) $id => max((float) ($readings[$id] ?? 0), (float) ($fills[$id] ?? 0))])
+            ->filter(fn (float $km) => $km > 0)
+            ->all();
+    }
+
+    private function authorizeOwner(Request $request, Vehicle $vehicle): void
+    {
+        if ($vehicle->user_id !== $request->user()->id) {
+            abort(403);
+        }
     }
 }

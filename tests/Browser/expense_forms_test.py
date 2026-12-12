@@ -397,6 +397,41 @@ class ExpenseFormsBrowserTest(unittest.TestCase):
         page.locator('[data-food-open]').click()
         expect(page.locator('#food-log-form')).to_be_visible()
 
+    def test_vehicles_list_page_and_keyboard_first_add_and_edit(self) -> None:
+        page = self.page
+        page.goto('/vehicles')
+        page.locator('[data-vehicle-add]').click()
+        page.wait_for_url('**/vehicles/create')
+        form = page.locator('#vehicle-form')
+        name = form.locator('[name="name"]')
+        expect(name).to_be_focused()
+        self.assertEqual(46, round(name.bounding_box()['height']))
+        name.fill('Browser Swift')
+        name.press('Enter')
+        expect(form.locator('[data-pick-for="vehicle_type"]')).to_be_focused()
+        page.keyboard.press('3')
+        expect(form.locator('[name="vehicle_type"]')).to_have_value('car')
+        page.keyboard.press('Enter')
+        expect(form.locator('[name="make"]')).to_be_focused()
+        form.locator('[name="make"]').fill('Maruti')
+        form.locator('[name="make"]').press('Enter')
+        self.assertIn('/vehicles/create', page.url, 'Enter never saves')
+        form.locator('[data-switch="is_default"] .xf-row-h').click()
+        expect(form.locator('[name="is_default"]')).to_have_value('1')
+        page.keyboard.press('Control+Enter')
+        page.wait_for_url(re.compile(r'/vehicles/\d+$'))
+        expect(page.get_by_role('heading', name=re.compile('Browser Swift'))).to_be_visible()
+        expect(page.locator('[data-vehicle-section="fuel"]')).to_be_visible()
+        expect(page.locator('[data-vehicle-section="cycles"]')).to_be_visible()
+        expect(page.locator('[data-vehicle-section="mileage"]')).to_be_visible()
+
+        page.locator('[data-vehicle-edit]').click()
+        page.wait_for_url(re.compile(r'/vehicles/\d+/edit$'))
+        page.locator('#vehicle-form [data-xf-cancel]').click()
+        page.wait_for_url(re.compile(r'/vehicles/\d+$'))
+        page.goto('/vehicles')
+        expect(page.locator('[data-vehicle-row]').filter(has_text='Browser Swift')).to_contain_text('Default')
+
 
 if __name__ == '__main__':
     start_app()

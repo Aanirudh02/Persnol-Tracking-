@@ -1479,3 +1479,74 @@ window.closePhotoModal = window.closeImageModal;
         check: (form) => [...nativeProblems(form), ...customProblems(form, null)],
     };
 })();
+
+// Simple .xf forms (vehicle Add / Edit, odometer reading): data-xf-keys on the form.
+//  - Enter moves to the next field (Shift+Enter: previous) and never saves; Ctrl+Enter saves.
+//  - .xf-chips[data-pick-for="field"] is a chip strip for that hidden input: click, 1–9 or ← →.
+//  - .xf-row[data-switch="field"] is an on/off row for that hidden input (1 / 0); Space or a click switches it.
+(function () {
+    function initChips(form, box) {
+        const input = form.querySelector(`input[name="${CSS.escape(box.dataset.pickFor)}"]`);
+        if (!input) return;
+        const items = () => [...box.querySelectorAll('[data-pick]')];
+        const paint = () => items().forEach((item) => item.classList.toggle('on', item.dataset.pick === input.value));
+        const pick = (value) => {
+            if (value === undefined) return;
+            input.value = value;
+            paint();
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        box.addEventListener('click', (event) => {
+            const item = event.target.closest('[data-pick]');
+            if (!item) return;
+            pick(item.dataset.pick);
+            box.focus();
+        });
+        box.addEventListener('keydown', (event) => {
+            if (event.ctrlKey || event.altKey || event.metaKey) return;
+            const keys = items().map((item) => item.dataset.pick);
+            const index = keys.indexOf(input.value);
+            if (/^[1-9]$/.test(event.key) && keys[Number(event.key) - 1] !== undefined) { event.preventDefault(); pick(keys[Number(event.key) - 1]); }
+            else if (event.key === 'ArrowRight') { event.preventDefault(); pick(keys[Math.min(keys.length - 1, index + 1)]); }
+            else if (event.key === 'ArrowLeft') { event.preventDefault(); pick(keys[Math.max(0, index - 1)]); }
+            else if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); window.focusNextField(box, event.shiftKey ? -1 : 1); }
+        });
+        box.xfPaint = paint;
+        paint();
+    }
+
+    function initSwitch(form, row) {
+        const input = form.querySelector(`input[type="hidden"][name="${CSS.escape(row.dataset.switch)}"]`);
+        const head = row.querySelector('.xf-row-h');
+        if (!input || !head) return;
+        const paint = () => row.classList.toggle('open', input.value === '1');
+        head.addEventListener('click', () => {
+            input.value = input.value === '1' ? '0' : '1';
+            paint();
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        row.xfPaint = paint;
+        paint();
+    }
+
+    function initSimpleForm(form) {
+        form.querySelectorAll('.xf-chips[data-pick-for]').forEach((box) => initChips(form, box));
+        form.querySelectorAll('.xf-row[data-switch]').forEach((row) => initSwitch(form, row));
+        form.addEventListener('keydown', (event) => {
+            const target = event.target;
+            if (event.ctrlKey && event.key === 'Enter') {
+                event.preventDefault();
+                form.requestSubmit(form.querySelector('[data-xf-save]') || undefined);
+                return;
+            }
+            if (event.altKey || event.ctrlKey || event.metaKey || event.key !== 'Enter' || target.tagName === 'TEXTAREA') return;
+            // Enter never saves: from a field or an option row it moves on
+            if (target.matches('input, .xf-row-h')) {
+                event.preventDefault();
+                window.focusNextField(target, event.shiftKey ? -1 : 1);
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('form[data-xf-keys]').forEach(initSimpleForm));
+})();

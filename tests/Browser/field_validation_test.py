@@ -217,8 +217,9 @@ class FieldValidationCases:
     # ---------- vehicles, odometer, petrol ----------
     def test_vehicle_add_name_and_mileage(self) -> None:
         page = self.page
-        page.goto('/vehicles')
-        form = self.form_at('/vehicles')
+        page.goto('/vehicles/create')
+        form = '#vehicle-form'
+        page.locator(f'{form} [name="name"]').fill('')
         page.locator(f'{form} [name="default_mileage_kmpl"]').fill('500')
         self.submit(form)
         self.assert_message(f'{form} [name="name"]', 'Enter the', focused=True)
