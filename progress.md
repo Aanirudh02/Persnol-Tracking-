@@ -50,6 +50,15 @@ Last updated: 2026-12-12 (UI redesign part 4)
 
 ## Pending
 
+### UI redesign fixes after review (2026-12-12, branch `ui-redesign`)
+- [x] Searchable dropdowns always open **below** the field and stay there while you type (before, the list could open above and jump below as it filtered). On opening, the page scrolls to make room.
+- [x] Add expense starts with **no category** (it was Snacks): Enter opens the list, Enter picks.
+- [x] Include GST is now **Alt+X**: Chrome opens Gemini on Alt+G. Alt+R and the other shortcuts are unchanged.
+- [x] **Cancel** on every form: Add/Edit expense, Add/Edit personal expense, Bulk add, Add income, income close-out.
+- [x] **Add / Edit personal expense are pages** (same look as Add expense, with Save & add another on Add); the pop-up is gone. The personal expense page has an Edit button.
+- [x] Tests: 6 new feature tests (`ExpenseFormPagesTest`); 8 Playwright browser tests (`tests/Browser/expense_forms_test.py`, Python, on a throwaway SQLite database: list opens below, no default category, Enter picks, Alt+X / Alt+G, Alt+R, Cancel, personal pages, Bulk add Cancel). The "opens below" test fails on the old code. Full suite 298/302 (the 4 known GPayAuditorTest failures).
+- [ ] After pulling: `npm run build`.
+
 ### UI redesign part 4 — Income close-out (`96117ca`, branch `ui-redesign`, not merged)
 - [x] Answered 2026-12-12: the setting covers all incomes, counted from each income's date (turning it Off opens them again); Standalone incomes never auto-close; reopening removes an adjustment its close added.
 - [x] Settings → Income: "Close income after" Off / 30 / 60 / 90 days.

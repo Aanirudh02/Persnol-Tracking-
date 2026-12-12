@@ -1,8 +1,7 @@
 <x-app-layout title="Add Expense">
     @php
-        $snacks = $categories->first(fn ($category) => strcasecmp($category->name, 'Snacks') === 0);
+        // No category is picked for you: open the list with Enter and pick one
         $values = app(\App\Services\ExpenseFormInput::class)->oldValues() ?? [
-            'category_id' => $snacks?->id ?? $categories->first()?->id,
             'log_fuel' => true,
         ];
     @endphp
@@ -27,6 +26,7 @@
             :fuel-vehicles="$fuelVehicles"
             :default-fuel-vehicle="$defaultFuelVehicle"
             :values="$values"
+            :cancel-url="route('expenses.index')"
         />
     </div>
 </x-app-layout>

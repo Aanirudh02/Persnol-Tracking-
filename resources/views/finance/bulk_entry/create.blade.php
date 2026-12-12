@@ -112,6 +112,7 @@
                 <span data-bk="undo" class="bk-undo hidden"><span data-bk="undo-text"></span> <button type="button" data-bk="undo-btn">Undo</button></span>
                 <span class="flex-1"></span>
                 <span class="bk-hint">empty rows are skipped</span>
+                <a href="{{ route('expenses.index') }}" class="bk-btn" data-bk="cancel">Cancel</a>
                 <button type="submit" class="bk-btn pri">Save all <kbd>Ctrl+Enter</kbd></button>
             </div>
         </form>

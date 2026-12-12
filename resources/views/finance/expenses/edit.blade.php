@@ -63,6 +63,7 @@
             :friends="$friends"
             :record="$expense"
             :values="$values"
+            :cancel-url="route('expenses.show', $expense)"
         >
             @if($expense->receipt_image)
                 <x-slot:receipt>

@@ -105,7 +105,8 @@
                     <label class="mb-1 block font-semibold text-slate-700" for="close-note">Note (optional)</label>
                     <input id="close-note" type="text" name="note" maxlength="255" value="{{ old('note') }}" placeholder="e.g. spent on small snacks, not logged" class="w-full rounded-xl border border-slate-300 px-3 py-2">
                 </div>
-                <div class="flex justify-end">
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="this.closest('details').open = false" class="rounded-xl border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
                     <button type="submit" class="rounded-xl bg-slate-900 px-5 py-2 font-bold text-white hover:bg-slate-800">Close income</button>
                 </div>
             </form>

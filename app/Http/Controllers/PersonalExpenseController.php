@@ -163,6 +163,44 @@ class PersonalExpenseController extends Controller
     }
 
     /**
+     * Add personal expense page (same layout as Add expense).
+     */
+    public function create(Request $request, OptionsService $options): View
+    {
+        return view('finance.personal_expenses.create', $this->formOptions($request, $options));
+    }
+
+    /**
+     * Edit personal expense page.
+     */
+    public function edit(Request $request, PersonalExpense $personalExpense, OptionsService $options): View
+    {
+        if ($personalExpense->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $personalExpense->load(['attachments', 'paymentLines']);
+
+        return view('finance.personal_expenses.edit', array_merge($this->formOptions($request, $options), [
+            'expense' => $personalExpense,
+        ]));
+    }
+
+    /**
+     * Choices the add and edit pages offer.
+     *
+     * @return array{categories: Collection<int, PersonalExpenseCategory>, paymentMethods: array<int, string>, familyMembers: Collection<int, FamilyMember>}
+     */
+    private function formOptions(Request $request, OptionsService $options): array
+    {
+        return [
+            'categories' => PersonalExpenseCategory::query()->where('is_archived', false)->orderBy('name')->get(),
+            'paymentMethods' => $options->names('payment_method'),
+            'familyMembers' => FamilyMember::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
+        ];
+    }
+
+    /**
      * One personal expense with its money back (change, refund, paid back) and "To be paid back by".
      */
     public function show(Request $request, PersonalExpense $personalExpense): View
@@ -235,7 +273,7 @@ class PersonalExpenseController extends Controller
             $personalExpense->syncLinkedNormalExpense();
         }
 
-        return redirect()->route('personal-expenses.index')->with('success', 'Personal expense recorded successfully!');
+        return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', 'Personal expense recorded successfully!');
     }
 
     public function update(Request $request, PersonalExpense $personalExpense, CloudinaryService $cloudinary, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse

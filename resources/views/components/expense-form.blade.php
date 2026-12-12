@@ -14,9 +14,10 @@
     'record' => null,
     'values' => [],
     'title' => null,
+    'cancelUrl' => null,
 ])
-{{-- Compact, keyboard-first Add / Edit expense form (UI redesign part 2). One layout for the normal
-     expense page, its Edit page and the personal expense pop-up. resources/js/expense-form.js drives it:
+{{-- Compact, keyboard-first Add / Edit expense form (UI redesign part 2). One layout for the Add and
+     Edit pages of normal and personal expenses. resources/js/expense-form.js drives it:
      option rows that are off are disabled (not sent) and their has_* flag says 0, so the server drops them too. --}}
 @php
     $isPersonal = $kind === 'personal';
@@ -79,9 +80,9 @@
         <div class="xf-amt">
             <div>
                 <div class="xf-l">Amount <span class="xf-k">Enter → next</span></div>
-                <div class="xf-money"><input name="amount" data-xf="amount" class="{{ $input }}" type="text" inputmode="decimal" placeholder="0.00"></div>
+                <div class="xf-money"><input name="amount" data-xf="amount" class="{{ $input }}" type="text" inputmode="decimal" placeholder="0.00" @if($mode === 'create') autofocus @endif></div>
             </div>
-            <button type="button" class="xf-chip" data-xf="gst-chip" data-nav><span class="xf-box">✓</span>Include GST <kbd>Alt+G</kbd></button>
+            <button type="button" class="xf-chip" data-xf="gst-chip" data-nav><span class="xf-box">✓</span>Include GST <kbd>Alt+X</kbd></button>
         </div>
         <input type="hidden" name="has_gst" value="0" data-xf="has-gst">
         <div data-xf="gst-row" class="hidden mt-2 flex-wrap items-center gap-2">
@@ -285,12 +286,15 @@
 
     <div class="xf-save">
         <span class="xf-keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> save · <kbd>?</kbd> all shortcuts</span>
-        @if($isPersonal)
+        @if($cancelUrl)
+            <a href="{{ $cancelUrl }}" class="xf-btn big" data-xf="cancel">Cancel</a>
+        @else
             <button type="button" class="xf-btn big" data-xf="cancel">Cancel</button>
-        @elseif($mode === 'create')
+        @endif
+        @if($mode === 'create')
             <button type="button" class="xf-btn big" data-xf="save-another">Save &amp; add another</button>
         @endif
-        <button type="submit" class="xf-btn pri" data-xf="save">{{ $mode === 'edit' && ! $isPersonal ? 'Update expense' : 'Save expense' }}</button>
+        <button type="submit" class="xf-btn pri" data-xf="save">{{ $mode === 'edit' ? 'Update expense' : 'Save expense' }}</button>
         <div class="xf-msg" data-xf="msg" role="alert"></div>
     </div>
 </form>

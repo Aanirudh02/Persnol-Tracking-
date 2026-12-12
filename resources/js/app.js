@@ -917,16 +917,30 @@ window.closePhotoModal = window.closeImageModal;
             }
             list.querySelector('.ss-act')?.scrollIntoView({ block: 'nearest' });
         };
+        // The list always opens BELOW its field and never flips above, even while typing
+        // filters it (a flipping list was confusing). See .ai/rules/resources.md.
         const place = () => {
             const rect = button.getBoundingClientRect();
             pop.style.minWidth = `${rect.width}px`;
             pop.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - pop.offsetWidth - 8))}px`;
-            const below = window.innerHeight - rect.bottom;
-            const above = rect.top;
-            const height = pop.offsetHeight;
-            pop.style.top = (below < height + 8 && above > below)
-                ? `${Math.max(8, rect.top - height - 4)}px`
-                : `${rect.bottom + 4}px`;
+            pop.style.top = `${rect.bottom + 4}px`;
+        };
+        // Once, on opening: scroll the page (or the scrolling box around the field) so the list
+        // fits below; if it still can't, the list gets shorter. Its height is then fixed.
+        const makeRoomBelow = () => {
+            const wanted = pop.offsetHeight + 12;
+            let room = window.innerHeight - button.getBoundingClientRect().bottom;
+            if (room < wanted) {
+                let box = button.parentElement;
+                while (box && box !== document.body && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) {
+                    box = box.parentElement;
+                }
+                (box && box !== document.body ? box : window).scrollBy({ top: wanted - room, behavior: 'instant' });
+                room = window.innerHeight - button.getBoundingClientRect().bottom;
+            }
+            if (room < wanted) {
+                list.style.maxHeight = `${Math.max(96, list.offsetHeight - (wanted - room))}px`;
+            }
         };
         const move = (step) => {
             if (!shown.length) return;
@@ -951,6 +965,8 @@ window.closePhotoModal = window.closeImageModal;
         active = Math.max(0, items.findIndex((item) => item.option.selected));
         if (typed) active = 0;
         draw();
+        place();
+        makeRoomBelow();
         place();
         current = { select, button, pop, place };
         button.setAttribute('aria-expanded', 'true');

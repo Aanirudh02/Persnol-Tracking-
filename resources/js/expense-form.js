@@ -7,7 +7,7 @@
 //  5. GST on moves the cursor to the GST amount; bill = amount + GST.
 //  6. Change: the amount stays the real cost; "came back by" never lists Split.
 //  7. Changing the category resets the subcategory; a new subcategory is created only on save.
-//  Shortcuts avoid Alt+D, Alt+E and Alt+F, which the browser uses.
+//  Shortcuts avoid Alt+D, Alt+E and Alt+F (browser menus) and Alt+G (Chrome opens Gemini), so GST is Alt+X.
 
 const num = (value) => Number(String(value ?? '').replace(/,/g, '')) || 0;
 const inr = (value) => `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -26,7 +26,7 @@ const KEYMAP = [
     ['Payment type'],
     ['1 – 9 or ← →', 'Pick (the last one, Split, opens Pay with more than one method)'],
     ['Option rows'],
-    ['Alt+G', 'Include GST'], ['Alt+R', 'Change received'], ['Alt+M', 'Pay with more than one method'], ['Alt+L', '+ payment line'],
+    ['Alt+X', 'Include GST (taX)'], ['Alt+R', 'Change received'], ['Alt+M', 'Pay with more than one method'], ['Alt+L', '+ payment line'],
     ['Alt+C', 'Record as combination (normal expenses)'], ['Alt+A', '+ payer'], ['Alt+O', 'More: parent, voluntary, unlogged, photos, notes'],
     ['Space on a row', 'Open / close it (Enter skips it)'],
     ['Date'],
@@ -622,7 +622,7 @@ function initExpenseForm(form) {
     el('keys-btn')?.addEventListener('click', () => showKeys());
 
     const shortcuts = {
-        KeyG: () => setGst(!fields.gstChip.classList.contains('on')),
+        KeyX: () => setGst(!fields.gstChip.classList.contains('on')),
         KeyR: () => toggleRow('change'),
         KeyM: () => toggleRow('split'),
         KeyL: () => { if (isOn('split')) addLine(true); else toggleRow('split', true); },
@@ -711,7 +711,7 @@ function initExpenseForm(form) {
     return api;
 }
 
-// Alt shortcuts work from any field of the form in use (type the amount, press Alt+G, the GST box opens)
+// Alt shortcuts work from any field of the form in use (type the amount, press Alt+X, the GST box opens)
 document.addEventListener('keydown', (event) => {
     if (!event.altKey || event.ctrlKey || event.metaKey) return;
     const forms = [...document.querySelectorAll('form[data-expense-form]')].filter(isShown);

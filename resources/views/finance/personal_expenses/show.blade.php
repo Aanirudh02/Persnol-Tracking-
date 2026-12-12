@@ -1,7 +1,10 @@
 <x-app-layout title="Personal Expense">
     <div class="max-w-2xl mx-auto space-y-6">
         <div>
-            <a href="{{ route('personal-expenses.index') }}" class="text-sm font-semibold text-slate-600 hover:underline">&larr; Personal Expenses</a>
+            <div class="flex items-center justify-between gap-3">
+                <a href="{{ route('personal-expenses.index') }}" class="text-sm font-semibold text-slate-600 hover:underline">&larr; Personal Expenses</a>
+                <a href="{{ route('personal-expenses.edit', $expense) }}" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</a>
+            </div>
             <h1 class="text-2xl font-bold text-slate-900 mt-2">{{ $expense->description ?: ($expense->category?->label ?? 'Personal expense') }}</h1>
             <p class="text-sm text-slate-500">
                 ₹{{ number_format($expense->totalAmount(), 2) }} · {{ $expense->category?->label ?? 'Uncategorized' }} · {{ $expense->date->format('d M Y') }}{{ $expense->time ? ' · '.substr($expense->time, 0, 5) : '' }}
