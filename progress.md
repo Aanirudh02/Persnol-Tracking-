@@ -17,7 +17,7 @@ Last updated: 2026-12-12 (UI redesign part 4)
 | Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ After 3A | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |
-| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 🚧 Branch `ui-redesign`: Part 1 (Settings), Part 2 (searchable dropdowns, compact Add/Edit expense and personal pop-up, personal payment lines), Part 3 (Bulk add sheet) and Part 4 (Income close-out) done; waiting for review before merging to main | 5445a53…b68e522, 752f26b, e037735, Part 4 commit |
+| UI | Redesign: Settings tabs and categories, compact Add expense / personal, Bulk add views, Income close-out ([plan](uiredesignplan.md), [demo](ui-redesign-demo.html)) | 🚧 Branch `ui-redesign`: Part 1 (Settings), Part 2 (searchable dropdowns, compact Add/Edit expense and personal pop-up, personal payment lines), Part 3 (Bulk add sheet) and Part 4 (Income close-out) done; waiting for review before merging to main | 5445a53…b68e522, 752f26b, e037735, 96117ca |
 
 ## Done
 
@@ -50,7 +50,7 @@ Last updated: 2026-12-12 (UI redesign part 4)
 
 ## Pending
 
-### UI redesign part 4 — Income close-out (branch `ui-redesign`, not merged)
+### UI redesign part 4 — Income close-out (`96117ca`, branch `ui-redesign`, not merged)
 - [x] Answered 2026-12-12: the setting covers all incomes, counted from each income's date (turning it Off opens them again); Standalone incomes never auto-close; reopening removes an adjustment its close added.
 - [x] Settings → Income: "Close income after" Off / 30 / 60 / 90 days.
 - [x] Auto-close: an income with money left untallied past the period counts as **Closed · Unaccounted (auto)**. It is worked out when shown, so nothing is written and no scheduled job is needed. Reopened and Standalone incomes never auto-close.
