@@ -320,7 +320,7 @@
                         </label>
                         <input type="time" name="reading_time" id="reading_time"
                             class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                            value="{{ old('reading_time', now()->format('H:i')) }}">
+                            value="{{ old('reading_time') }}" data-now>
                     </div>
                 </div>
 

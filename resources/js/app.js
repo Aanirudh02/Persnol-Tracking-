@@ -1101,3 +1101,35 @@ window.closePhotoModal = window.closeImageModal;
         }))).observe(document.body, { childList: true, subtree: true });
     });
 })();
+
+// Live "now" time fields (global): an <input type="time" data-now> that is empty on load shows the
+// current time and follows the clock each minute until you change it; on save it takes the exact
+// current time. Add forms use data-now; Edit forms never do (they keep the saved time).
+(function () {
+    const live = new Set();
+    const now = () => {
+        const date = new Date();
+        return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    };
+    const refresh = () => live.forEach((input) => { input.value = now(); });
+
+    window.trackNowTime = function (input) {
+        if (!input || input.dataset.nowBound) return;
+        input.dataset.nowBound = '1';
+        if (input.value !== '') return;
+        input.value = now();
+        live.add(input);
+        const stop = (event) => { if (event.isTrusted) live.delete(input); };
+        input.addEventListener('input', stop);
+        input.addEventListener('change', stop);
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('input[type="time"][data-now]').forEach(window.trackNowTime);
+    });
+    setInterval(refresh, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    document.addEventListener('submit', (event) => {
+        live.forEach((input) => { if (event.target.contains(input)) input.value = now(); });
+    }, true);
+})();

@@ -89,26 +89,28 @@
         </div>
     </div>
 
-    {{-- Tally option and "Don't carry to next day" --}}
+    {{-- Date and time --}}
+    <div class="xf-sec">
+        <div class="xf-dtm xf-dt2">
+            <div class="xf-f"><div class="xf-l">Date <span class="xf-k"><kbd>T</kbd> today · <kbd>Y</kbd> yesterday</span></div><input name="date" data-if="date" type="date" class="xf-inp" value="{{ old('date', $income?->date ? \Carbon\Carbon::parse($income->date)->format('Y-m-d') : now()->toDateString()) }}"></div>
+            <div class="xf-f"><div class="xf-l">Time</div><input name="time" data-if="time" type="time" class="xf-inp" value="{{ old('time', $income?->time ? substr($income->time, 0, 5) : '') }}" @unless($isEdit) data-now @endunless></div>
+        </div>
+    </div>
+
+    {{-- Tally option, then Don't carry to next day and More --}}
     <div class="xf-sec">
         <div class="xf-f">
             <div class="xf-l">Tally option <span class="xf-k">1–3 or ← →</span></div>
             <div class="xf-chips" data-if="tally-chips" tabindex="0" data-nav aria-label="Tally option"></div>
             <p class="xf-hint" data-if="tally-hint"></p>
         </div>
-        <div class="xf-row @if($keepSeparate) open @endif" data-row="keep" style="margin-top:16px">
+        <div class="xf-opts" style="margin-top:16px">
+        <div class="xf-row @if($keepSeparate) open @endif" data-row="keep">
             <button type="button" class="xf-row-h" data-nav data-row-toggle title="Don't carry to next day (Alt+K)"><span class="xf-ic"><x-nav-icon name="calendar" /></span><b>Don't carry to next day</b><span class="xf-s">Daily Cash Register</span><kbd class="xf-alt">Alt+K</kbd><span class="xf-sw"></span></button>
             <div class="xf-row-b">
                 <p class="xf-hint" style="margin:0">Counts on its own day only. From the next day the opening balance is lower by this amount.</p>
             </div>
         </div>
-    </div>
-
-    {{-- Date, time and More --}}
-    <div class="xf-sec">
-        <div class="xf-dtm">
-            <div class="xf-f"><div class="xf-l">Date <span class="xf-k"><kbd>T</kbd> today · <kbd>Y</kbd> yesterday</span></div><input name="date" data-if="date" type="date" class="xf-inp" value="{{ old('date', $income?->date ? \Carbon\Carbon::parse($income->date)->format('Y-m-d') : now()->toDateString()) }}"></div>
-            <div class="xf-f"><div class="xf-l">Time</div><input name="time" data-if="time" type="time" class="xf-inp" value="{{ old('time', $income?->time ? substr($income->time, 0, 5) : now()->format('H:i')) }}"></div>
             <div class="xf-row @if($categoryId || filled($notes)) open @endif" data-row="more">
                 <button type="button" class="xf-row-h" data-nav data-row-toggle title="More (Alt+O)"><span class="xf-ic"><x-nav-icon name="more" /></span><b>More</b><span class="xf-s">category · notes</span><kbd class="xf-alt">Alt+O</kbd><span class="xf-sw"></span></button>
                 <div class="xf-row-b">

@@ -243,7 +243,7 @@
     <div class="xf-sec">
         <div class="xf-dtm">
             <div class="xf-f"><div class="xf-l">Date <span class="xf-k"><kbd>T</kbd> today · <kbd>Y</kbd> yesterday</span></div><input name="date" data-xf="date" type="date" class="{{ $input }}"></div>
-            <div class="xf-f"><div class="xf-l">Time</div><input name="time" data-xf="time" type="time" class="{{ $input }}"></div>
+            <div class="xf-f"><div class="xf-l">Time</div><input name="time" data-xf="time" type="time" class="{{ $input }}" @if($mode === 'create') data-now @endif></div>
         <div class="xf-row" data-row="more">
             <button type="button" class="xf-row-h" data-nav data-row-toggle title="More (Alt+O)"><span class="xf-ic"><x-nav-icon name="more" /></span><b>More</b><span class="xf-s">{{ $isPersonal ? 'photos · notes · also record as normal' : ($mode === 'create' ? 'parent · voluntary · unlogged · photos · notes' : 'voluntary · unlogged · photos · notes') }}</span><kbd class="xf-alt">Alt+O</kbd><span class="xf-sw"></span></button>
             <div class="xf-row-b" data-keep-enabled>

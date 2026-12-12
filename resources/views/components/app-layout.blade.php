@@ -227,7 +227,7 @@
                                     <form action="{{ route('daily.wakeup') }}" method="POST" class="flex items-center gap-2 flex-wrap">
                                         @csrf
                                         <input type="hidden" name="date" value="{{ $prompt['date'] ?? now()->toDateString() }}">
-                                        <input type="time" name="wake_up_time" value="{{ $prompt['currentTime'] }}" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-semibold">
+                                        <input type="time" name="wake_up_time" value="" data-now class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-semibold">
                                         <button type="submit" class="px-4 py-2 rounded-xl bg-white text-slate-900 font-bold text-sm">Save</button>
                                         @if(isset($prompt['dismissUrl']))
                                             <button type="submit" formaction="{{ $prompt['dismissUrl'] }}" formnovalidate class="p-2 text-white/60 hover:text-white text-sm cursor-pointer" title="Dismiss">&times;</button>
@@ -237,7 +237,7 @@
                                     <form action="{{ route('daily.sleep') }}" method="POST" class="flex items-center gap-2 flex-wrap">
                                         @csrf
                                         <input type="hidden" name="date" value="{{ $prompt['date'] ?? now()->toDateString() }}">
-                                        <input type="time" name="sleep_time" value="{{ $prompt['currentTime'] }}" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-semibold">
+                                        <input type="time" name="sleep_time" value="" data-now class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-semibold">
                                         <select name="day_rating" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm">
                                             <option value="5" class="text-slate-900">Excellent</option>
                                             <option value="4" class="text-slate-900" selected>Good</option>

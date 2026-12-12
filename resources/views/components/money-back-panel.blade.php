@@ -123,7 +123,7 @@
                 @endforeach
             </select>
             <input type="date" name="date" value="{{ now()->toDateString() }}" required class="rounded-xl border border-slate-300 bg-white px-2 py-2">
-            <input type="time" name="time" value="{{ now()->format('H:i') }}" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
+            <input type="time" name="time" value="" data-now class="rounded-xl border border-slate-300 bg-white px-2 py-2">
             @unless($isIncome)
                 <input type="text" name="person" maxlength="150" value="{{ $record->pay_back_expected_from }}" placeholder="Paid back by (optional)" class="rounded-xl border border-slate-300 bg-white px-2 py-2">
             @endunless

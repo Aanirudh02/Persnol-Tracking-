@@ -647,7 +647,10 @@ function initExpenseForm(form) {
         fields.description.value = values.description ?? '';
         fields.notes.value = values.notes ?? '';
         fields.date.value = values.date || config.today;
-        fields.time.value = values.time || new Date().toTimeString().slice(0, 5);
+        // Add form: an empty time follows the clock until you change it (window.trackNowTime)
+        fields.time.value = values.time || '';
+        if (!fields.time.value && fields.time.hasAttribute('data-now')) window.trackNowTime?.(fields.time);
+        else if (!fields.time.value) fields.time.value = new Date().toTimeString().slice(0, 5);
         fields.gst.value = num(values.gst_amount) > 0 ? values.gst_amount : '';
         setGst(num(values.gst_amount) > 0, false);
 

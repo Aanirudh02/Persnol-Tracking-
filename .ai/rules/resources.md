@@ -16,3 +16,6 @@ The shared searchable list (resources/js/app.js) must always open BELOW its fiel
 
 ## Expense form spacing is the user's chosen option B; don't compress it
 The .xf form (expense, personal expense) was rejected as "too compact, ugly" at 12px section padding / 40px fields. The user picked "same rows, more space": sections 22px 26px (phone 20px 18px), labels 13px + 8px gap, inputs/chips/rows 46px, grid gaps 18px 20px, save bar 16px 26px. Keep the payment chips on one line on desktop (.xf-cp 1fr / 1.6fr) and the three phone save buttons on one line (flex: 1 1 auto, nowrap). Don't shrink spacing in future polish passes.
+
+## Time fields on Add forms use data-now (live current time)
+Give every Add-form <input type="time"> an empty value plus data-now (not a server now()). resources/js/app.js window.trackNowTime fills the browser's current time, follows the clock until the user edits it, and sets the exact time on submit. Edit forms never use data-now (they keep the saved time). Scripts that fill a form (expense-form.js reset) call window.trackNowTime(input) instead of setting the time themselves.

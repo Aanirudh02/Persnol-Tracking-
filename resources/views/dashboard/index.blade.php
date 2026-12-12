@@ -51,7 +51,7 @@
                             @if($prompt['type'] === 'wakeup')
                                 <form action="{{ route('daily.wakeup') }}" method="POST" class="flex items-center gap-2">
                                     @csrf
-                                    <input type="time" name="wake_up_time" id="prompt-wake-time" value="{{ $prompt['currentTime'] }}" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400">
+                                    <input type="time" name="wake_up_time" id="prompt-wake-time" value="" data-now class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400">
                                     <button type="button" onclick="document.getElementById('prompt-wake-time').value='{{ now()->format('H:i') }}'" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs text-white transition">Current Time</button>
                                     <button type="submit" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-md transition">Save</button>
                                     @if(isset($prompt['dismissUrl']))
@@ -61,7 +61,7 @@
                             @elseif($prompt['type'] === 'sleep')
                                 <form action="{{ route('daily.sleep') }}" method="POST" class="flex items-center gap-2 flex-wrap">
                                     @csrf
-                                    <input type="time" name="sleep_time" id="prompt-sleep-time" value="{{ $prompt['currentTime'] }}" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-xs font-semibold">
+                                    <input type="time" name="sleep_time" id="prompt-sleep-time" value="" data-now class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-xs font-semibold">
                                     <select name="day_rating" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-xs">
                                         <option value="5" class="text-slate-900">⭐⭐⭐⭐⭐ Excellent</option>
                                         <option value="4" class="text-slate-900">⭐⭐⭐⭐ Good</option>
