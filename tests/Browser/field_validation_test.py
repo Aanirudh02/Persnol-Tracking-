@@ -169,9 +169,17 @@ class FieldValidationCases:
     # ---------- food ----------
     def test_food_needs_an_item_name(self) -> None:
         page = self.page
-        page.goto('/food?is_snack=1')
+        page.goto('/food?add=1')
         self.submit('#food-log-form')
-        self.assert_message('#food-log-form [name="items[0][item_name]"]', 'Enter the', focused=True)
+        self.assert_message('#food-log-form [name="items[0][item_name]"]', 'Enter at least one item name.', focused=True)
+        page.locator('#food-log-form [name="items[0][item_name]"]').fill('Dosa')
+        page.locator('#food-log-form [name="items[0][amount]"]').fill('abc')
+        page.locator('#food-log-form [data-ff="mode-chips"]').focus()
+        page.keyboard.press('3')
+        self.submit('#food-log-form')
+        self.assert_clear('#food-log-form [name="items[0][item_name]"]')
+        self.assert_message('#food-log-form [name="items[0][amount]"]', 'Enter a valid amount.', focused=True)
+        self.assert_message('#food-log-form [name="parent_expense_id"]', 'Pick the expense')
 
     # ---------- quick add ----------
     def test_quick_add_expense_empty_and_negative(self) -> None:

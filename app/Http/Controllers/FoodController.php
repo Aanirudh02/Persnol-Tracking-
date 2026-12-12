@@ -113,8 +113,10 @@ class FoodController extends Controller
             'location' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'expense_mode' => 'nullable|in:none,separate,sub_item,voluntary',
-            'parent_expense_id' => 'nullable|exists:expenses,id',
+            'parent_expense_id' => 'nullable|required_if:expense_mode,sub_item|exists:expenses,id',
             'payment_method' => 'nullable|string|max:50',
+        ], [
+            'parent_expense_id.required_if' => 'Pick the expense to put these items under.',
         ]);
 
         $items = collect($validated['items'])
@@ -252,9 +254,11 @@ class FoodController extends Controller
             $msg .= ' Linked expense ₹'.number_format($totalAmount, 2).'.';
         }
 
-        $redirect = $request->boolean('is_snack')
-            ? route('food.index', ['is_snack' => 1])
-            : route('food.index');
+        // Save & add another opens the form again for the next entry
+        $redirect = route('food.index', array_filter([
+            'is_snack' => $request->boolean('is_snack') ? 1 : null,
+            'add' => $request->boolean('add_another') ? 1 : null,
+        ]));
 
         return redirect($redirect)->with('success', $msg);
     }

@@ -351,6 +351,52 @@ class ExpenseFormsBrowserTest(unittest.TestCase):
         page.wait_for_url('**/finance/income')
         expect(page.get_by_text('Browser income chips').first).to_be_visible()
 
+    def test_food_form_is_keyboard_first_with_chips_and_save_and_add_another(self) -> None:
+        page = self.page
+        page.goto('/food?add=1')
+        form = page.locator('#food-log-form')
+        expect(form).to_be_visible()
+        expect(form).to_have_class(re.compile(r'(^|\s)xf(\s|$)'))
+        name = form.locator('[data-i="name"]').first
+        expect(name).to_be_focused()
+        self.assertEqual(46, round(name.bounding_box()['height']), 'fields are 46px like the expense form')
+        expect(form.locator('[data-ff="time"]')).to_have_value(re.compile(r'^\d{2}:\d{2}$'))
+
+        name.fill('Browser dosa')
+        name.press('Enter')
+        expect(form.locator('[data-i="category"]').first.locator('xpath=preceding-sibling::button[1]')).to_be_focused()
+        amount = form.locator('[data-i="amount"]').first
+        amount.fill('60')
+        amount.press('Enter')
+        self.assertIn('add=1', page.url, 'Enter never saves')
+        expect(page.get_by_text('No food entries yet.')).to_be_visible()
+
+        page.keyboard.press('Alt+n')
+        expect(form.locator('.xf-food-line:not(.xf-line-hd)')).to_have_count(2)
+        form.locator('[data-i="name"]').nth(1).fill('Browser coffee')
+        form.locator('[data-i="amount"]').nth(1).fill('25')
+        expect(form.locator('[data-ff="totals"]')).to_contain_text('₹85.00')
+
+        chips = form.locator('[data-ff="mode-chips"]')
+        chips.focus()
+        page.keyboard.press('3')
+        expect(form.locator('[data-ff="link-wrap"]')).to_be_visible()
+        expect(form.locator('[data-ff="mode"]')).to_have_value('sub_item')
+        page.keyboard.press('1')
+        expect(form.locator('[data-ff="link-wrap"]')).to_be_hidden()
+        expect(form.locator('[data-ff="pay-wrap"]')).to_be_hidden()
+
+        page.keyboard.press('Control+Shift+Enter')
+        page.wait_for_url(re.compile(r'/food\?add=1$'))
+        expect(page.get_by_text('Browser dosa').first).to_be_visible()
+        expect(page.locator('#food-log-form')).to_be_visible()
+        expect(page.locator('#food-log-form [data-i="name"]').first).to_have_value('')
+
+        page.locator('#food-log-form [data-ff="cancel"]').click()
+        expect(page.locator('#food-log-form')).to_be_hidden()
+        page.locator('[data-food-open]').click()
+        expect(page.locator('#food-log-form')).to_be_visible()
+
 
 if __name__ == '__main__':
     start_app()

@@ -446,3 +446,14 @@ input[type="checkbox"].fe-bad, input[type="radio"].fe-bad { outline: 2px solid #
 .fe-wrap { min-width: 0; }
 .fe-wrap > input:not([type="checkbox"]):not([type="radio"]), .fe-wrap > select:not(.ss-native), .fe-wrap > textarea, .fe-wrap > .ss-btn, .fe-wrap > label { width: 100%; }
 .fe-bad:focus, .fe-bad:focus-visible { border-color: #e11d48 !important; outline: 2px solid rgba(225, 29, 72, .35) !important; outline-offset: 1px; }
+
+/* Food & Snacks item rows (resources/views/food/_form.blade.php) */
+.xf-food-line { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) 76px 120px 34px; gap: 10px; align-items: start; }
+.xf-food-line .xf-x { height: 46px; }
+.xf-line-hd.xf-food-line { margin-bottom: 6px; }
+@media (max-width: 640px) {
+    .xf-food-line { grid-template-columns: minmax(0, 1fr) 64px 96px 34px; }
+    .xf-food-line > [data-i="name"] { grid-column: 1 / -1; }
+    .xf-food-line + .xf-food-line { padding-top: 10px; border-top: 1px dashed #e2e8f0; }
+    .xf-line-hd.xf-food-line { display: none; }
+}

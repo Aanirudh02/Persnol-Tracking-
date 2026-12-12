@@ -1,6 +1,7 @@
 import Chart from 'chart.js/auto';
 import './expense-form.js';
 import './income-form.js';
+import './food-form.js';
 import './bulk-entry.js';
 
 window.Chart = Chart;

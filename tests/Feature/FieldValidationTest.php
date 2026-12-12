@@ -168,6 +168,27 @@ class FieldValidationTest extends TestCase
         $this->assertDatabaseCount('food_entries', 0);
     }
 
+    public function test_food_under_an_expense_needs_the_expense_and_save_and_add_another_reopens_the_form(): void
+    {
+        $user = $this->adminUser();
+
+        $this->actingAs($user)->post(route('food.store'), [
+            'date' => now()->toDateString(), 'expense_mode' => 'sub_item',
+            'items' => [['item_name' => 'Dosa', 'amount' => 60, 'quantity' => 1]],
+        ])->assertSessionHasErrors(['parent_expense_id' => 'Pick the expense to put these items under.']);
+        $this->assertDatabaseCount('food_entries', 0);
+
+        $this->actingAs($user)->post(route('food.store'), [
+            'date' => now()->toDateString(), 'time' => '09:15', 'expense_mode' => 'none', 'is_snack' => '1', 'add_another' => '1',
+            'items' => [['item_name' => 'Tea', 'amount' => 15, 'quantity' => 1]],
+        ])->assertSessionHasNoErrors()->assertRedirect(route('food.index', ['is_snack' => 1, 'add' => 1]));
+
+        $entry = FoodEntry::query()->sole();
+        $this->assertTrue((bool) $entry->is_snack);
+        $this->assertSame('09:15', substr((string) $entry->time, 0, 5));
+        $this->assertDatabaseCount('expenses', 0);
+    }
+
     public function test_quick_add_food_saves_its_single_item(): void
     {
         $user = $this->adminUser();
