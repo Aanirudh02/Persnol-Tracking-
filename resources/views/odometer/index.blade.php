@@ -56,7 +56,7 @@
         @endif
 
         <!-- Vehicle Switcher: type tabs, then each vehicle of that type -->
-        @if($vehicles->count() > 1)
+        @if($vehicles->isNotEmpty())
             <x-vehicle-tabs :vehicles="$vehicles" route="odometer.index" :allow-all="false" :selected-type="$selectedVehicle?->vehicle_type" :selected-vehicle-id="$selectedVehicle?->id" />
         @endif
 
@@ -383,7 +383,7 @@
                                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
                                 <option value="">-- Select recent refuel (Optional) --</option>
                                 @foreach($recentFuelEntries as $fuel)
-                                    <option value="{{ $fuel->id }}">
+                                    <option value="{{ $fuel->id }}" data-vehicle="{{ $fuel->vehicle_id }}">
                                         {{ \Carbon\Carbon::parse($fuel->date)->format('d M') }} · ₹{{ number_format($fuel->amount, 0) }} ({{ $fuel->litres }} L) {{ $fuel->petrol_station ? 'at ' . $fuel->petrol_station : '' }}
                                     </option>
                                 @endforeach
@@ -450,7 +450,7 @@
                                 class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
                                 <option value="">-- Select ending petrol entry --</option>
                                 @foreach($recentFuelEntries as $fuel)
-                                    <option value="{{ $fuel->id }}">
+                                    <option value="{{ $fuel->id }}" data-vehicle="{{ $fuel->vehicle_id }}">
                                         {{ \Carbon\Carbon::parse($fuel->date)->format('d M') }} · ₹{{ number_format($fuel->amount, 0) }} ({{ $fuel->litres }} L) {{ $fuel->petrol_station ? 'at ' . $fuel->petrol_station : '' }}
                                     </option>
                                 @endforeach
@@ -841,6 +841,17 @@
             if (hasPrevious && !isNaN(current) && current < snapshot.last_km) {
                 cycleMetaEl.textContent = '⚠️ Lower than the previous reading — check for a typo';
             }
+
+            // Petrol fills of another vehicle cannot be linked to this vehicle's cycle
+            ['start_fuel_entry_id', 'end_fuel_entry_id'].forEach((id) => {
+                const select = document.getElementById(id);
+                select?.querySelectorAll('option[data-vehicle]').forEach((option) => {
+                    const other = option.dataset.vehicle !== '' && option.dataset.vehicle !== String(vehicleId);
+                    option.hidden = other;
+                    option.disabled = other;
+                    if (other && option.selected) select.value = '';
+                });
+            });
 
             if (vehicleChanged) {
                 document.getElementById('cycle_choice').value = '';

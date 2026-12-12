@@ -28,6 +28,7 @@ class ExpenseAttachmentsTest extends TestCase
             });
 
         $this->actingAs($user)->post(route('expenses.store'), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 250,
             'date' => '2026-12-06',
             'description' => 'Groceries',

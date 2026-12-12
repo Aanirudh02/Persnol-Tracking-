@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\ExpenseCategory;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use RuntimeException;
@@ -18,6 +19,14 @@ abstract class TestCase extends BaseTestCase
         static::ensureSafeTestDatabase($app['config']->get('database.default'), $app['config']->get('database.connections'));
 
         return $app;
+    }
+
+    /**
+     * Every expense needs a category: a shared one for tests that are not about categories.
+     */
+    protected function anyExpenseCategoryId(): int
+    {
+        return ExpenseCategory::query()->firstOrCreate(['user_id' => null, 'name' => 'General'])->id;
     }
 
     /**

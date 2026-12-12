@@ -24,30 +24,41 @@ class FieldValidationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_an_expense_with_no_category_is_saved_empty_and_listed_as_no_category(): void
+    public function test_an_expense_needs_a_category_and_old_ones_without_one_show_no_category(): void
     {
         $user = User::factory()->create();
-        ExpenseCategory::create(['name' => 'Other']);
 
         $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload(['category_id' => '']))
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasErrors(['category_id' => 'Pick a category.']);
+        $this->assertDatabaseCount('expenses', 0);
 
-        $expense = Expense::query()->sole();
-        $this->assertNull($expense->category_id);
+        Expense::create(['user_id' => $user->id, 'amount' => 100, 'date' => now()->toDateString(), 'description' => 'Lunch', 'payment_method' => 'UPI']);
 
         $this->actingAs($user)->get(route('expenses.index', ['month' => now()->format('Y-m')]))
             ->assertOk()
             ->assertSeeInOrder(['Lunch', 'No category']);
     }
 
-    public function test_quick_add_expense_offers_no_category_first_so_it_never_picks_one_by_itself(): void
+    public function test_a_sub_item_takes_its_parents_category(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload(['amount' => 300, 'description' => 'Shopping']))->assertSessionHasNoErrors();
+        $parent = Expense::query()->sole();
+
+        $this->actingAs($user)->post(route('expenses.store'), $this->expensePayload(['amount' => 50, 'description' => 'Soap', 'category_id' => '', 'parent_id' => $parent->id]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($parent->category_id, Expense::query()->where('description', 'Soap')->sole()->category_id);
+    }
+
+    public function test_quick_add_expense_category_is_required_and_never_picked_by_itself(): void
     {
         $user = User::factory()->create();
         ExpenseCategory::create(['name' => 'Bills']);
 
         $html = $this->actingAs($user)->get(route('expenses.index'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/<form id="qtab-expense".*?<select name="category_id"[^>]*>\s*<option value="">No category<\/option>/s', $html);
+        $this->assertMatchesRegularExpression('/<form id="qtab-expense".*?<select name="category_id"[^>]*required[^>]*>\s*<option value="">Choose a category<\/option>/s', $html);
     }
 
     public function test_change_received_that_is_switched_on_needs_an_amount(): void
@@ -140,7 +151,7 @@ class FieldValidationTest extends TestCase
         $this->assertDatabaseCount('expenses', 0);
     }
 
-    public function test_bulk_expense_row_may_have_no_category_and_personal_row_may_not(): void
+    public function test_bulk_expense_and_personal_rows_need_a_category(): void
     {
         $user = User::factory()->create();
         $date = now()->toDateString();
@@ -151,9 +162,13 @@ class FieldValidationTest extends TestCase
 
         $this->actingAs($user)->post(route('bulk-entry.store'), ['rows' => [
             ['type' => 'expense', 'date' => $date, 'description' => 'Tea', 'amount' => '20', 'payment_method' => 'Cash'],
-        ]])->assertSessionHasNoErrors();
+        ]])->assertSessionHasErrors(['rows.0.category_id' => 'Pick a category for this expense.']);
+        $this->assertDatabaseCount('expenses', 0);
 
-        $this->assertNull(Expense::query()->sole()->category_id);
+        $this->actingAs($user)->post(route('bulk-entry.store'), ['rows' => [
+            ['type' => 'expense', 'date' => $date, 'description' => 'Tea', 'amount' => '20', 'payment_method' => 'Cash', 'category_id' => $this->anyExpenseCategoryId()],
+        ]])->assertSessionHasNoErrors();
+        $this->assertNotNull(Expense::query()->sole()->category_id);
     }
 
     public function test_food_needs_an_item_name_on_its_own_field(): void
@@ -256,6 +271,7 @@ class FieldValidationTest extends TestCase
             'payment_method' => 'UPI',
             'date' => now()->toDateString(),
             'time' => '12:30',
+            'category_id' => $this->anyExpenseCategoryId(),
             ...$overrides,
         ];
     }
@@ -272,6 +288,7 @@ class FieldValidationTest extends TestCase
             'payment_method' => 'UPI',
             'date' => now()->toDateString(),
             'time' => '12:30',
+            'category_id' => $this->anyExpenseCategoryId(),
             ...$overrides,
         ];
     }

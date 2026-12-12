@@ -17,6 +17,7 @@ class ExpenseGroupingTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this->actingAs($user)->post(route('expenses.store'), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 250,
             'description' => 'Polar Bear Ice Cream',
             'payment_method' => 'Cash',
@@ -53,6 +54,7 @@ class ExpenseGroupingTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this->actingAs($user)->from(route('expenses.create'))->post(route('expenses.store'), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 250,
             'description' => 'Polar Bear Ice Cream',
             'payment_method' => 'Cash',

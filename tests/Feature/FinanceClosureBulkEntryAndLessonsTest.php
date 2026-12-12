@@ -345,7 +345,7 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
         $this->actingAs($user)->post(route('bulk-entry.store'), [
             'rows' => [
                 ['type' => 'expense', 'date' => '2026-10-10', 'description' => 'Tea', 'category_id' => $expenseCategory->id, 'amount' => '20', 'payment_method' => 'Cash'],
-                ['type' => 'expense', 'date' => '2026-01-04', 'description' => 'Old bus pass', 'amount' => '300', 'payment_method' => 'Cash', 'is_unlogged' => '1'],
+                ['type' => 'expense', 'category_id' => $this->anyExpenseCategoryId(), 'date' => '2026-01-04', 'description' => 'Old bus pass', 'amount' => '300', 'payment_method' => 'Cash', 'is_unlogged' => '1'],
                 ['type' => 'personal', 'date' => '2026-10-10', 'description' => 'Gift for mom', 'category_id' => $personalCategory->id, 'amount' => '250', 'payment_method' => 'UPI', 'done_to' => 'Mom', 'add_to_main' => '1'],
                 ['type' => 'income', 'date' => '2026-10-10', 'source' => 'Salary', 'description' => 'Stipend', 'amount' => '5000', 'payment_method' => 'UPI', 'tally_mode' => 'tally_current', 'keep_separate' => '1'],
                 ['type' => 'expense', 'date' => '2026-10-10', 'description' => '', 'amount' => '', 'payment_method' => 'Cash'],

@@ -38,6 +38,7 @@ function initBulkEntry(form) {
     const template = document.getElementById('bulk-row-template');
     let view = 'all';
     let newType = 'expense';
+    const BLANK_ROWS = 5;
     let nextIndex = config.nextIndex;
     let removed = null;
 
@@ -130,6 +131,7 @@ function initBulkEntry(form) {
         if (!(num(amount) > 0)) return 'amount must be more than 0';
         if (!field(row, 'date').value) return 'date missing';
         if (typeOf(row) === 'personal' && !field(row, 'personal_category').value) return 'category missing';
+        if (typeOf(row) === 'expense' && !field(row, 'expense_category').value) return 'category missing';
         if (typeOf(row) === 'income' && !field(row, 'source').value) return 'source missing';
         if (typeOf(row) === 'expense' && num(field(row, 'change_received').value) < 0) return 'change cannot be negative';
         return '';
@@ -218,7 +220,8 @@ function initBulkEntry(form) {
         bk('empty-type').textContent = view === 'all' ? '' : LABELS[view].toLowerCase();
     }
 
-    function setView(next) {
+    // retype: the user picked a tab or "new rows as", so blank rows take that type
+    function setView(next, retype = false) {
         view = next;
         if (view !== 'all') newType = view;
         table.dataset.view = view;
@@ -227,7 +230,11 @@ function initBulkEntry(form) {
         bk('new-type-wrap').classList.toggle('hidden', view !== 'all');
         bk('tally-note').classList.toggle('hidden', !['all', 'income'].includes(view));
         bk('cat-head').textContent = { all: 'Category / source', income: 'Source' }[view] || 'Category';
+        // Blank rows follow the chosen type, and there are always 5 blank rows to fill
+        if (retype) rowsOf().filter((row) => !isFilled(row) && typeOf(row) !== newRowType()).forEach((row) => setType(row, newRowType()));
         rowsOf().forEach((row) => row.classList.toggle('hidden', !isVisible(row)));
+        const blankRows = visibleRows().filter((row) => !isFilled(row)).length;
+        for (let added = blankRows; added < BLANK_ROWS; added++) addRow({}, false);
         refresh();
     }
 
@@ -372,6 +379,7 @@ function initBulkEntry(form) {
         else if (!(num(amount.value) > 0)) list.push({ field: amount, message: 'Amount must be more than 0.' });
         if (!field(row, 'date').value) list.push({ field: field(row, 'date'), message: 'Pick the date.' });
         if (typeOf(row) === 'personal' && !field(row, 'personal_category').value) list.push({ field: field(row, 'personal_category'), message: 'Pick a category.' });
+        if (typeOf(row) === 'expense' && !field(row, 'expense_category').value) list.push({ field: field(row, 'expense_category'), message: 'Pick a category.' });
         if (typeOf(row) === 'income' && !field(row, 'source').value) list.push({ field: field(row, 'source'), message: 'Pick a source.' });
         if (typeOf(row) === 'expense' && num(field(row, 'change_received').value) < 0) list.push({ field: field(row, 'change_received'), message: 'Change cannot be negative.' });
         const position = visibleRows().indexOf(row) + 1;
@@ -394,8 +402,8 @@ function initBulkEntry(form) {
         const button = event.target.closest('button');
         if (!button || !form.contains(button)) return;
         const row = button.closest('tbody[data-row]');
-        if (button.dataset.view) setView(button.dataset.view);
-        else if (button.dataset.newType) { newType = button.dataset.newType; setView('all'); }
+        if (button.dataset.view) setView(button.dataset.view, true);
+        else if (button.dataset.newType) { newType = button.dataset.newType; setView('all', true); }
         else if (button.dataset.cell === 'type' && row) {
             const order = ['expense', 'personal', 'income'];
             setType(row, order[(order.indexOf(typeOf(row)) + 1) % 3]);

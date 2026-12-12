@@ -91,6 +91,13 @@ class FieldValidationCases:
         if focused is not None:
             self.assertEqual(focused, info['focused'], f'{selector} has the cursor')
 
+    def pick_any_category(self) -> None:
+        self.page.evaluate("""() => {
+            const select = document.querySelector('#expense-form [data-xf="category"]');
+            select.value = [...select.options].find((option) => option.value).value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }""")
+
     def assert_clear(self, selector: str) -> None:
         info = self.under(selector)
         self.assertFalse(info['bad'], f'{selector} is no longer red')
@@ -113,14 +120,20 @@ class FieldValidationCases:
         self.assertIn('/finance/expenses/create', page.url, 'nothing was sent')
         self.assert_message('[data-xf="amount"]', 'Enter the amount.', focused=True)
         self.assert_message('[data-xf="description"]', 'Enter a description.')
-        expect(page.locator('#expense-form [data-xf="msg"]')).to_contain_text('Fix 2 fields')
+        self.assert_message('[data-xf="category"]', 'Pick a category.')
+        expect(page.locator('#expense-form [data-xf="msg"]')).to_contain_text('Fix 3 fields')
 
         page.locator('[data-xf="amount"]').fill('0')
         self.assert_message('[data-xf="amount"]', 'Enter the amount.')
         page.locator('[data-xf="amount"]').fill('45')
         self.assert_clear('[data-xf="amount"]')
         self.assert_message('[data-xf="description"]')
-        expect(page.locator('#expense-form [data-xf="msg"]')).to_have_text('Enter a description.')
+        expect(page.locator('#expense-form [data-xf="msg"]')).to_contain_text('Fix 2 fields')
+        page.locator('[data-xf="description"]').fill('Browser tea')
+        self.assert_clear('[data-xf="description"]')
+        expect(page.locator('#expense-form [data-xf="msg"]')).to_have_text('Pick a category.')
+        self.pick_any_category()
+        self.assert_clear('[data-xf="category"]')
 
     def test_expense_server_errors_come_back_under_the_field(self) -> None:
         page = self.page
@@ -200,7 +213,8 @@ class FieldValidationCases:
         page.goto('/finance/expenses/create')
         page.locator('[data-xf="amount"]').fill('100')
         page.locator('[data-xf="description"]').fill('Money back browser check')
-        page.keyboard.press('Control+Enter')
+        self.pick_any_category()
+        page.locator('[data-xf="description"]').press('Control+Enter')
         page.wait_for_url('**/finance/expenses')
         page.get_by_text('Money back browser check').first.click()
         page.wait_for_load_state('networkidle')

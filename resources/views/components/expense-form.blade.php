@@ -104,7 +104,7 @@
             <div class="xf-f">
                 <div class="xf-l"><span>Category <span class="xf-k">Enter or type to search</span></span><a href="{{ route('settings.index') }}#categories" target="_blank" rel="noopener" class="xf-link" tabindex="-1">Manage</a></div>
                 <select name="category_id" data-xf="category" data-ss-stay class="{{ $input }}" aria-label="Category">
-                    <option value="">{{ $isPersonal ? 'Choose a category' : 'No category' }}</option>
+                    <option value="">Choose a category</option>
                     <x-category-options :categories="$categories" :selected="$values['category_id'] ?? null" :show-voluntary="! $isPersonal" />
                 </select>
                 <div class="xf-substrip hidden" data-xf="sub-wrap" data-fe-for="new_subcategory">

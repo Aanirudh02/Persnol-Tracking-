@@ -1,15 +1,18 @@
 <x-app-layout title="Vehicles">
+    @php $types = \App\Models\Vehicle::TYPES; @endphp
     <div class="mx-auto max-w-3xl space-y-4">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900">Vehicles</h1>
                 <p class="text-sm text-slate-500">Open a vehicle for its fuel fills, odometer cycles and mileage. An inactive vehicle is hidden from new entries; its history stays.</p>
             </div>
-            <a href="{{ route('vehicles.create') }}" class="xf-btn pri" data-vehicle-add>+ Add vehicle</a>
+            <a href="{{ route('vehicles.create', array_filter(['vehicle_type' => $selectedType])) }}" class="xf-btn pri" data-vehicle-add>+ Add {{ $selectedType ? strtolower($types[$selectedType]['label']) : 'vehicle' }}</a>
         </div>
 
+        <x-vehicle-tabs :vehicles="$vehicles" route="vehicles.index" :selected-type="$selectedType" :selected-vehicle-id="$selectedVehicleId" />
+
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" data-vehicle-list>
-            @forelse($vehicles as $vehicle)
+            @forelse($shown as $vehicle)
                 @php
                     $details = collect([$vehicle->make, $vehicle->model, $vehicle->year])->filter()->implode(' · ');
                     $odometer = $lastOdometer[$vehicle->id] ?? null;
@@ -32,8 +35,12 @@
                     <span class="shrink-0 text-lg text-slate-300" aria-hidden="true">›</span>
                 </a>
             @empty
-                <div class="px-5 py-10 text-center text-sm text-slate-500">
-                    No vehicles yet. <a href="{{ route('vehicles.create') }}" class="font-semibold text-slate-900 underline">Add your first vehicle</a>.
+                <div class="px-5 py-10 text-center text-sm text-slate-500" data-vehicle-empty>
+                    @if($selectedType)
+                        No {{ strtolower($types[$selectedType]['label']) }} yet. <a href="{{ route('vehicles.create', ['vehicle_type' => $selectedType]) }}" class="font-semibold text-slate-900 underline">Add a {{ strtolower($types[$selectedType]['label']) }}</a>.
+                    @else
+                        No vehicles yet. <a href="{{ route('vehicles.create') }}" class="font-semibold text-slate-900 underline">Add your first vehicle</a>.
+                    @endif
                 </div>
             @endforelse
         </div>

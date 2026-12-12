@@ -197,6 +197,7 @@ class MoneyBackTest extends TestCase
         $user = $this->user();
 
         $this->actingAs($user)->post(route('expenses.store'), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 280,
             'description' => 'Note and pen for college',
             'payment_method' => 'Cash',
@@ -221,6 +222,7 @@ class MoneyBackTest extends TestCase
         $user = $this->user();
 
         $this->actingAs($user)->post(route('expenses.store'), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 270,
             'description' => 'Notes',
             'payment_method' => 'Cash',
@@ -234,6 +236,7 @@ class MoneyBackTest extends TestCase
         $this->assertSame('UPI', $expense->change_method);
 
         $this->actingAs($user)->put(route('expenses.update', $expense), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 280,
             'description' => 'Notes',
             'payment_method' => 'Cash',
@@ -256,6 +259,7 @@ class MoneyBackTest extends TestCase
         $this->actingAs($user)->get(route('expenses.edit', $expense))->assertOk()->assertSee('"change":50', false);
 
         $this->actingAs($user)->from(route('expenses.edit', $expense))->put(route('expenses.update', $expense), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 280,
             'description' => 'Notes',
             'payment_method' => 'Cash',
@@ -468,6 +472,7 @@ class MoneyBackTest extends TestCase
         MoneyBack::factory()->givenBack()->create(['user_id' => $user->id, 'income_id' => $income->id, 'amount' => 20, 'date' => '2026-12-10']);
 
         $this->actingAs($user)->put(route('expenses.update', $expense), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 50, 'description' => 'Xerox', 'payment_method' => 'Cash', 'date' => '2026-12-10', 'reason' => 'Typo',
         ])->assertSessionHasErrors('amount');
         $this->assertEquals(100.0, (float) $expense->fresh()->amount);

@@ -9,7 +9,8 @@
 
 {{--
     Two rows of tabs: vehicle type (All / Scooty / Bike / Car), then each vehicle of that type
-    with its registration number. With allowAll off (odometer) a type tab opens its first vehicle.
+    with its registration number. With allowAll off (odometer) a type tab opens its first vehicle,
+    and a type with no vehicle yet opens Add vehicle for that type.
 --}}
 @php
     $vehiclesOfType = $selectedType ? $vehicles->where('vehicle_type', $selectedType) : $vehicles;
@@ -29,8 +30,13 @@
             @php $count = $vehicles->where('vehicle_type', $typeKey)->count(); @endphp
             @if($allowAll || $count > 0)
                 <a href="{{ route($route, array_merge($query, ['vehicle_type' => $typeKey], $allowAll ? [] : ['vehicle_id' => $firstVehicleOf($typeKey)?->id])) }}"
-                    class="{{ $tabClass($selectedType === $typeKey) }}">
+                    class="{{ $tabClass($selectedType === $typeKey) }}" data-type-tab="{{ $typeKey }}">
                     {{ $type['icon'] }} {{ $type['label'] }} <span class="opacity-70">({{ $count }})</span>
+                </a>
+            @else
+                {{-- No vehicle of this type yet: the tab adds one --}}
+                <a href="{{ route('vehicles.create', ['vehicle_type' => $typeKey]) }}" class="{{ $tabClass(false) }}" data-type-tab="{{ $typeKey }}" title="Add a {{ strtolower($type['label']) }}">
+                    {{ $type['icon'] }} {{ $type['label'] }} <span class="opacity-70">(0)</span>
                 </a>
             @endif
         @endforeach

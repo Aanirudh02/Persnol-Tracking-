@@ -132,6 +132,7 @@ class ExpensePaymentBreakdownTest extends TestCase
             'payment_method' => 'Cash',
             'date' => now()->toDateString(),
             'reason' => 'Forgot details',
+            'category_id' => $this->anyExpenseCategoryId(),
         ], $overrides);
     }
 }

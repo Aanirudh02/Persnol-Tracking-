@@ -15,10 +15,29 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\View\View;
 
 class OdometerController extends Controller
 {
+    private const FUEL_MESSAGES = [
+        'start_fuel_entry_id.exists' => 'Pick a petrol fill of this vehicle.',
+        'end_fuel_entry_id.exists' => 'Pick a petrol fill of this vehicle.',
+        'vehicle_id.exists' => 'Pick one of your vehicles.',
+    ];
+
+    /**
+     * A petrol fill linked to a cycle must be the user's own and of the cycle's vehicle
+     * (old fills saved without a vehicle fit any).
+     */
+    private function fuelOfVehicle(int $userId, ?int $vehicleId): Exists
+    {
+        return Rule::exists('fuel_entries', 'id')
+            ->where('user_id', $userId)
+            ->where(fn ($query) => $query->whereNull('vehicle_id')->when($vehicleId, fn ($q) => $q->orWhere('vehicle_id', $vehicleId)));
+    }
+
     /**
      * Display the main Odometer & Mileage dashboard.
      */
@@ -148,18 +167,19 @@ class OdometerController extends Controller
     public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments): RedirectResponse
     {
         $user = $request->user();
+        $requestedVehicleId = $request->integer('vehicle_id') ?: Vehicle::defaultFor($user->id)?->id;
 
         $validated = $request->validate([
             'reading_type' => 'required|in:source,intermediate,ending',
             'odometer_km' => 'required|numeric|min:0',
             'reading_date' => 'required|date',
             'reading_time' => 'nullable|string|max:10',
-            'vehicle_id' => 'nullable|exists:vehicles,id',
+            'vehicle_id' => ['nullable', Rule::exists('vehicles', 'id')->where('user_id', $user->id)],
             'trip_name' => 'nullable|string|max:150',
             'source_location' => 'nullable|string|max:255',
             'destination' => 'nullable|string|max:255',
-            'start_fuel_entry_id' => 'nullable|exists:fuel_entries,id',
-            'end_fuel_entry_id' => 'nullable|exists:fuel_entries,id',
+            'start_fuel_entry_id' => ['nullable', $this->fuelOfVehicle($user->id, $requestedVehicleId)],
+            'end_fuel_entry_id' => ['nullable', $this->fuelOfVehicle($user->id, $requestedVehicleId)],
             'manual_litres' => 'nullable|numeric|min:0',
             'manual_fuel_cost' => 'nullable|numeric|min:0',
             'duration_minutes' => 'nullable|integer|min:1|max:1440',
@@ -169,7 +189,7 @@ class OdometerController extends Controller
             'notes' => 'nullable|string',
             'start_new_cycle' => 'nullable|boolean',
             'cycle_choice' => 'nullable|in:new,continue',
-        ]);
+        ], self::FUEL_MESSAGES);
 
         // Process optional image upload (to Cloudinary or fallback to local public disk)
         try {
@@ -504,14 +524,16 @@ class OdometerController extends Controller
             abort(403);
         }
 
+        $cycleVehicleId = $request->integer('vehicle_id') ?: $group->vehicle_id;
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'notes' => 'nullable|string',
-            'vehicle_id' => 'nullable|exists:vehicles,id',
+            'vehicle_id' => ['nullable', Rule::exists('vehicles', 'id')->where('user_id', $user->id)],
             'status' => 'nullable|in:active,completed',
             'fuel_action' => 'nullable|string|in:link_existing,create_new,manual,unlink',
-            'end_fuel_entry_id' => 'nullable|exists:fuel_entries,id',
-            'start_fuel_entry_id' => 'nullable|exists:fuel_entries,id',
+            'end_fuel_entry_id' => ['nullable', $this->fuelOfVehicle($user->id, $cycleVehicleId)],
+            'start_fuel_entry_id' => ['nullable', $this->fuelOfVehicle($user->id, $cycleVehicleId)],
             'manual_litres' => 'nullable|numeric|min:0',
             'manual_fuel_cost' => 'nullable|numeric|min:0',
             'new_fuel_litres' => 'nullable|numeric|min:0.01',
@@ -522,7 +544,7 @@ class OdometerController extends Controller
             'new_fuel_station' => 'nullable|string|max:150',
             'new_fuel_notes' => 'nullable|string',
             'new_fuel_add_as_expense' => 'nullable|boolean',
-        ]);
+        ], self::FUEL_MESSAGES);
 
         $group->title = $validated['title'];
         $group->notes = $validated['notes'] ?? null;
@@ -545,10 +567,7 @@ class OdometerController extends Controller
             $station = $request->input('new_fuel_station');
             $fuelNotes = $request->input('new_fuel_notes') ?: 'Refuel for cycle: '.$group->title;
 
-            $dailyRecord = DailyRecord::firstOrCreate([
-                'user_id' => $user->id,
-                'record_date' => $fuelDate,
-            ]);
+            $dailyRecord = DailyRecord::forUserOnDate($user->id, $fuelDate);
 
             $fuel = FuelEntry::create([
                 'user_id' => $user->id,

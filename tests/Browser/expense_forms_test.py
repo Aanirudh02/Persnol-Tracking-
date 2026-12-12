@@ -179,16 +179,16 @@ class ExpenseFormsBrowserTest(unittest.TestCase):
         self.assertGreaterEqual(box['popTop'], box['btnBottom'], f'list must open below the field: {box}')
         self.assertLessEqual(box['popBottom'], box['viewport'] + 1, f'list must fit on screen: {box}')
 
-    def test_add_expense_starts_with_no_category(self) -> None:
+    def test_add_expense_starts_with_choose_a_category(self) -> None:
         page = self.open_add_expense()
-        expect(self.category_value(page)).to_have_text('No category')
+        expect(self.category_value(page)).to_have_text('Choose a category')
 
     def test_enter_opens_the_category_list_and_enter_picks(self) -> None:
         page = self.open_add_expense()
         self.category_button(page).focus()
         page.keyboard.press('Enter')
         expect(page.locator('.ss-pop')).to_be_visible()
-        expect(self.category_value(page)).to_have_text('No category')
+        expect(self.category_value(page)).to_have_text('Choose a category')
         page.keyboard.type('Snac')
         page.keyboard.press('Enter')
         expect(page.locator('.ss-pop')).to_have_count(0)
@@ -316,6 +316,30 @@ class ExpenseFormsBrowserTest(unittest.TestCase):
     def test_bulk_add_has_cancel(self) -> None:
         self.page.goto('/finance/bulk-entry')
         expect(self.page.locator('a[data-bk="cancel"]')).to_have_text('Cancel')
+
+    def test_bulk_add_blank_rows_follow_the_chosen_type_and_stay_five(self) -> None:
+        page = self.page
+        page.goto('/finance/bulk-entry')
+        blank_types = """(type) => [...document.querySelectorAll('tbody[data-row]:not(.hidden)')]
+            .filter((row) => !row.querySelector('[data-field=amount]').value && !row.querySelector('[data-field=description]').value)
+            .map((row) => row.querySelector('[data-field=type]').value)"""
+        first = 'tbody[data-row]:not(.hidden) >> nth=0'
+        page.locator(f'{first} >> [data-field="description"]').fill('Browser tea kept as expense')
+        page.locator('[data-new-type="personal"]').click()
+        types = page.evaluate(blank_types)
+        self.assertGreaterEqual(len(types), 5)
+        self.assertEqual({'personal'}, set(types))
+        self.assertEqual('expense', page.evaluate("document.querySelector('tbody[data-row]').querySelector('[data-field=type]').value"))
+
+        page.locator('[data-view="income"]').click()
+        types = page.evaluate(blank_types)
+        self.assertEqual(5, len(types))
+        self.assertEqual({'income'}, set(types))
+
+        page.locator('[data-view="expense"]').click()
+        types = page.evaluate(blank_types)
+        self.assertEqual(5, len(types))
+        self.assertEqual({'expense'}, set(types))
 
     def test_income_enter_moves_on_and_never_saves(self) -> None:
         page = self.page

@@ -21,6 +21,7 @@ class ExpenseGstTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this->actingAs($user)->post(route('expenses.store'), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 250,
             'gst_amount' => 30,
             'description' => 'Ice Cream',
@@ -40,6 +41,7 @@ class ExpenseGstTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this->actingAs($user)->post(route('expenses.store'), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 250,
             'gst_amount' => 30,
             'description' => 'Polar Bear Ice Cream',

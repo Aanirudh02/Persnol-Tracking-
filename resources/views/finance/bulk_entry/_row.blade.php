@@ -31,7 +31,7 @@
         <td class="bk-c-desc"><input type="text" name="{{ $name('description') }}" value="{{ $row['description'] ?? '' }}" maxlength="255" data-field="description" data-cell="description" placeholder="{{ $rowType === 'income' ? 'Details (optional)' : 'What was it?' }}" class="{{ $cell('description') }}"></td>
         <td class="bk-c-cat">
             <select name="{{ $name('category_id') }}" data-for="expense" data-field="expense_category" data-cell="category" aria-label="Category" class="{{ $cell('category_id') }} {{ $for('expense') }}" {{ $off('expense') }}>
-                <option value="">— General —</option>
+                <option value="">Pick category</option>
                 @foreach($categoriesByType['expense'] as $option)
                     <option value="{{ $option['id'] }}" @if($option['parent_id']) data-parent-id="{{ $option['parent_id'] }}" @endif @selected($rowType === 'expense' && $category === (string) $option['id'])>{{ $option['name'] }}</option>
                 @endforeach

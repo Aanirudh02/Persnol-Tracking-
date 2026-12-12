@@ -154,6 +154,7 @@ class VehicleTabsAndFuelLinkTest extends TestCase
         Vehicle::create(['user_id' => $user->id, 'name' => 'TVS Pep+', 'is_default' => true]);
 
         $this->actingAs($user)->post(route('expenses.store'), [
+            'category_id' => $this->anyExpenseCategoryId(),
             'amount' => 50,
             'date' => '2026-12-06',
             'description' => 'Tea',

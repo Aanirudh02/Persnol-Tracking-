@@ -1258,6 +1258,8 @@ class ExpenseController extends Controller
             'amount' => ['required', 'numeric', 'min:0.01'],
             'gst_amount' => ['nullable', 'numeric', 'min:0'],
             'category_id' => [
+                // Every expense has a category; a sub-item takes its parent's
+                Rule::requiredIf(fn (): bool => ! $request->filled('parent_id')),
                 'nullable',
                 'integer',
                 Rule::exists('expense_categories', 'id')->where(
@@ -1322,6 +1324,7 @@ class ExpenseController extends Controller
         $validator = Validator::make($request->all(), $rules, [
             'change_received.required' => 'Enter the change you got back, or turn Change received off.',
             'change_received.gt' => 'Enter the change you got back, or turn Change received off.',
+            'category_id.required' => 'Pick a category.',
             'group_expenses.*.payment_method.distinct' => 'Use each payment method only once.',
             'group_expenses.min' => 'Add a second payment line, or turn off Pay with more than one method.',
             'group_expenses.required' => 'Add a second payment line, or turn off Pay with more than one method.',

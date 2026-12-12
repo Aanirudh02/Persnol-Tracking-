@@ -23,12 +23,22 @@ class VehicleController extends Controller
         $vehicles = Vehicle::where('user_id', $userId)->orderByDesc('is_active')->orderByDesc('is_default')->orderBy('name')->get();
         $lastOdometer = $this->lastOdometers($userId);
 
-        return view('vehicles.index', compact('vehicles', 'lastOdometer'));
+        // Type tabs (Scooty / Bike / Car), then one vehicle, like the Petrol page
+        $selectedType = array_key_exists((string) $request->query('vehicle_type'), Vehicle::TYPES) ? (string) $request->query('vehicle_type') : null;
+        $selectedVehicleId = $vehicles->firstWhere('id', $request->integer('vehicle_id'))?->id;
+        $shown = $vehicles
+            ->when($selectedType, fn ($list) => $list->where('vehicle_type', $selectedType))
+            ->when($selectedVehicleId, fn ($list) => $list->where('id', $selectedVehicleId))
+            ->values();
+
+        return view('vehicles.index', compact('vehicles', 'shown', 'lastOdometer', 'selectedType', 'selectedVehicleId'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('vehicles.create', ['vehicle' => new Vehicle(['vehicle_type' => 'scooty', 'fuel_type' => 'Petrol', 'default_mileage_kmpl' => 40])]);
+        $type = array_key_exists((string) $request->query('vehicle_type'), Vehicle::TYPES) ? (string) $request->query('vehicle_type') : 'scooty';
+
+        return view('vehicles.create', ['vehicle' => new Vehicle(['vehicle_type' => $type, 'fuel_type' => 'Petrol', 'default_mileage_kmpl' => $type === 'car' ? 15 : 40])]);
     }
 
     /**

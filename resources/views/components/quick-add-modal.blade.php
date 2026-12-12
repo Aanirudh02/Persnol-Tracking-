@@ -52,8 +52,8 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Category</label>
-                        <select name="category_id" data-category-picker class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white">
-                            <option value="">No category</option>
+                        <select name="category_id" data-category-picker required aria-label="Category" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white">
+                            <option value="">Choose a category</option>
                             <x-category-options :categories="$quickAddOptions['expenseCategories']" />
                         </select>
                     </div>

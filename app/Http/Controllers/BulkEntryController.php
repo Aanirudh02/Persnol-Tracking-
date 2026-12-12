@@ -194,8 +194,8 @@ class BulkEntryController extends Controller
                 $validator->errors()->add("rows.{$index}.source", 'Pick a source.');
             }
 
-            if ($type === 'personal' && $categoryId === null) {
-                $validator->errors()->add($key, 'Pick a category for this personal expense.');
+            if (in_array($type, ['expense', 'personal'], true) && $categoryId === null) {
+                $validator->errors()->add($key, $type === 'personal' ? 'Pick a category for this personal expense.' : 'Pick a category for this expense.');
 
                 continue;
             }

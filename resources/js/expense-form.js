@@ -552,7 +552,7 @@ function initExpenseForm(form) {
         const add = (field, message) => list.push({ field, message });
         if (num(fields.amount.value) <= 0) add(fields.amount, 'Enter the amount.');
         if (!isPersonal && !fields.description.value.trim()) add(fields.description, 'Enter a description.');
-        if (isPersonal && !fields.category.value) add(fields.category, 'Pick a category.');
+        if (!fields.category.value && !el('parent')?.value) add(fields.category, 'Pick a category.');
         if (isOn('change') && num(fields.change.value) <= 0) add(fields.change, 'Enter the change you got back, or turn Change received off.');
         if (isOn('split')) {
             const lines = [...fields.lines.children];

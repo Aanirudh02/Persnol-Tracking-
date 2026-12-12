@@ -267,6 +267,7 @@ class CompactExpenseFormTest extends TestCase
             'payment_method' => 'UPI',
             'date' => now()->toDateString(),
             'time' => '12:30',
+            'category_id' => $this->anyExpenseCategoryId(),
             ...$overrides,
         ];
     }
@@ -284,6 +285,7 @@ class CompactExpenseFormTest extends TestCase
             'payment_method' => 'UPI',
             'date' => now()->toDateString(),
             'time' => '12:30',
+            'category_id' => $this->anyExpenseCategoryId(),
             ...$overrides,
         ];
     }
