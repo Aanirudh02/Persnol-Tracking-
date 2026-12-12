@@ -121,6 +121,42 @@ class OdometerReading extends Model
             ->first();
     }
 
+    /**
+     * How far one reading may move on from the last one of the same vehicle before it looks like
+     * readings were skipped: a full tank's range when the tank and mileage are known, else five
+     * usual legs of this vehicle (at least 150 km), else 300 km.
+     */
+    public static function unusualJumpKm(int $userId, ?Vehicle $vehicle): float
+    {
+        $tankLitres = (float) ($vehicle?->tank_capacity_litres ?? 0);
+        $kmpl = (float) ($vehicle?->actual_mileage_kmpl ?: $vehicle?->default_mileage_kmpl ?: 0);
+        if ($tankLitres > 0 && $kmpl > 0) {
+            return round($tankLitres * $kmpl, 1);
+        }
+
+        $legs = static::query()
+            ->where('user_id', $userId)
+            ->when(
+                $vehicle,
+                fn (Builder $q) => $q->where('vehicle_id', $vehicle->id),
+                fn (Builder $q) => $q->whereNull('vehicle_id')
+            )
+            ->where('reading_type', '!=', 'source')
+            ->where('distance_km', '>', 0)
+            ->latest('id')
+            ->limit(30)
+            ->pluck('distance_km')
+            ->map(fn ($km) => (float) $km)
+            ->sort()
+            ->values();
+
+        if ($legs->count() < 3) {
+            return 300.0;
+        }
+
+        return max(150.0, round(5 * (float) $legs->median(), 1));
+    }
+
     private static function earlierThanCurrentSql(): string
     {
         $prevTime = "COALESCE(prev.reading_time, '00:00:00')";

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 class OdometerGroup extends Model
 {
@@ -102,6 +103,33 @@ class OdometerGroup extends Model
             ->orderByRaw('CASE WHEN vehicle_id IS NULL THEN 1 ELSE 0 END')
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * Km between each cycle and the one before it of the same vehicle that no cycle covers (readings
+     * that were skipped). They are never part of any cycle's distance, mileage or cost.
+     *
+     * @param  Collection<int, self>  $cycles  every cycle of one vehicle
+     * @return array<int, float> cycle id => untracked km just before that cycle started
+     */
+    public static function untrackedKmBefore(Collection $cycles): array
+    {
+        $gaps = [];
+        $coveredUpTo = null;
+
+        $ordered = $cycles
+            ->filter(fn (self $cycle) => $cycle->start_odometer !== null)
+            ->sort(fn (self $a, self $b) => [(float) $a->start_odometer, $a->id] <=> [(float) $b->start_odometer, $b->id]);
+
+        foreach ($ordered as $cycle) {
+            $start = (float) $cycle->start_odometer;
+            if ($coveredUpTo !== null && $start - $coveredUpTo > 0) {
+                $gaps[$cycle->id] = round($start - $coveredUpTo, 2);
+            }
+            $coveredUpTo = max($coveredUpTo ?? 0.0, (float) ($cycle->end_odometer ?? $cycle->start_odometer));
+        }
+
+        return $gaps;
     }
 
     /**

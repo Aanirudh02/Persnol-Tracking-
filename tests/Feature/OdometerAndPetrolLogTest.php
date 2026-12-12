@@ -89,7 +89,7 @@ class OdometerAndPetrolLogTest extends TestCase
             'odometer_km' => 990,
             'reading_date' => '2026-10-02',
             'vehicle_id' => $scooter->id,
-        ])->assertSessionHas('error');
+        ])->assertSessionHasErrors('odometer_km');
 
         $this->assertSame(1, OdometerReading::count());
     }

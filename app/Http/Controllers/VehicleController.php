@@ -47,6 +47,7 @@ class VehicleController extends Controller
         $fuelTotals = $ownRows(FuelEntry::query())->selectRaw('COUNT(*) as fills, COALESCE(SUM(litres), 0) as litres, COALESCE(SUM(amount), 0) as amount')->first();
         $cycles = $ownRows(OdometerGroup::query())->orderByDesc('id')->limit(15)->get();
         $cycleCount = $ownRows(OdometerGroup::query())->count();
+        $untrackedBefore = OdometerGroup::untrackedKmBefore($ownRows(OdometerGroup::query())->get(['id', 'start_odometer', 'end_odometer']));
         $mileage = $mileageService->history($vehicle)->reverse()->values();
 
         return view('vehicles.show', [
@@ -55,6 +56,8 @@ class VehicleController extends Controller
             'fuelTotals' => $fuelTotals,
             'cycles' => $cycles,
             'cycleCount' => $cycleCount,
+            'untrackedBefore' => $untrackedBefore,
+            'untrackedKm' => array_sum($untrackedBefore),
             'mileage' => $mileage,
             'lastOdometer' => $this->lastOdometers($request->user()->id, $vehicle->id)[$vehicle->id] ?? null,
         ]);
@@ -167,18 +170,23 @@ class VehicleController extends Controller
     private function lastOdometers(int $userId, ?int $vehicleId = null): array
     {
         // Old rows with no vehicle belong to the default vehicle
+        // Grouped by the plain column (MySQL and Postgres refuse a bound expression in GROUP BY)
         $defaultId = Vehicle::defaultFor($userId)?->id ?? 0;
-        $highest = fn ($query, string $column) => $query->where('user_id', $userId)
-            ->selectRaw("COALESCE(vehicle_id, ?) as owner_id, MAX({$column}) as km", [$defaultId])
-            ->groupByRaw('COALESCE(vehicle_id, ?)', [$defaultId])
-            ->pluck('km', 'owner_id');
-        $readings = $highest(OdometerReading::query(), 'odometer_km');
-        $fills = $highest(FuelEntry::query(), 'odometer');
+        $highest = [];
+        foreach ([[OdometerReading::query(), 'odometer_km'], [FuelEntry::query(), 'odometer']] as [$query, $column]) {
+            $rows = $query->where('user_id', $userId)
+                ->select('vehicle_id')
+                ->selectRaw("MAX({$column}) as km")
+                ->groupBy('vehicle_id')
+                ->get();
+            foreach ($rows as $row) {
+                $ownerId = (int) ($row->vehicle_id ?? $defaultId);
+                $highest[$ownerId] = max($highest[$ownerId] ?? 0.0, (float) $row->km);
+            }
+        }
 
-        return $readings->keys()->merge($fills->keys())->unique()
-            ->filter(fn ($id) => $vehicleId === null || (int) $id === $vehicleId)
-            ->mapWithKeys(fn ($id) => [(int) $id => max((float) ($readings[$id] ?? 0), (float) ($fills[$id] ?? 0))])
-            ->filter(fn (float $km) => $km > 0)
+        return collect($highest)
+            ->filter(fn (float $km, int $id) => $km > 0 && ($vehicleId === null || $id === $vehicleId))
             ->all();
     }
 

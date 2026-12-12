@@ -81,6 +81,7 @@ class OdometerController extends Controller
                 'last_type' => $latest?->reading_type,
                 'has_active_cycle' => (bool) $active,
                 'active_title' => $active?->title,
+                'jump_limit' => OdometerReading::unusualJumpKm($user->id, $vehicle),
             ]];
         });
 
@@ -166,6 +167,8 @@ class OdometerController extends Controller
             ...AttachmentService::rules(),
             'group_title' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
+            'start_new_cycle' => 'nullable|boolean',
+            'cycle_choice' => 'nullable|in:new,continue',
         ]);
 
         // Process optional image upload (to Cloudinary or fallback to local public disk)
@@ -191,14 +194,36 @@ class OdometerController extends Controller
             $previousReading = OdometerReading::latestForVehicle($user->id, $vehicleId);
             $previousKm = $previousReading ? (float) $previousReading->odometer_km : null;
             if ($previousKm !== null && $odometerKm < $previousKm && $previousReading->reading_date->lte(Carbon::parse($date))) {
-                return back()->withInput()->with(
-                    'error',
-                    "Odometer {$odometerKm} km is lower than the previous reading of {$previousKm} km (".$previousReading->reading_date->format('d M Y').') for this vehicle.'
-                );
+                return back()->withInput()->withErrors([
+                    'odometer_km' => "Odometer {$odometerKm} km is lower than the previous reading of {$previousKm} km (".$previousReading->reading_date->format('d M Y').') for this vehicle.',
+                ]);
             }
             $previousSummary = $previousKm !== null
                 ? ' Previous: '.number_format($previousKm, 1).' km → this entry +'.number_format($odometerKm - $previousKm, 1).' km.'
                 : '';
+
+            // Skipped readings: a leg or ending reading can start a new cycle instead, so the km since
+            // the last reading fall between cycles and are never counted in any cycle's mileage or cost.
+            $cycleChoice = $validated['cycle_choice'] ?? null;
+            $startsNewCycle = $request->boolean('start_new_cycle') || $cycleChoice === 'new';
+            $skippedKm = null;
+            if ($validated['reading_type'] !== 'source' && $previousKm !== null) {
+                $jumpKm = round($odometerKm - $previousKm, 2);
+                $jumpLimit = OdometerReading::unusualJumpKm($user->id, $vehicleId ? Vehicle::find($vehicleId) : null);
+                if (! $startsNewCycle && $cycleChoice !== 'continue' && $jumpKm > $jumpLimit) {
+                    return back()->withInput()->withErrors([
+                        'cycle_choice' => 'That is '.number_format($jumpKm, 1).' km since the last reading ('.number_format($previousKm, 1).' km). Did you skip readings? Pick Start new cycle or Continue this cycle.',
+                    ]);
+                }
+                if ($startsNewCycle) {
+                    $skippedKm = max(0, $jumpKm);
+                }
+            }
+            if ($startsNewCycle && $validated['reading_type'] !== 'source') {
+                $validated['start_fuel_entry_id'] = ($validated['start_fuel_entry_id'] ?? null) ?: ($validated['end_fuel_entry_id'] ?? null);
+                $validated['trip_name'] = 'New cycle (skipped readings)';
+                $validated['reading_type'] = 'source';
+            }
 
             // -------------------------------------------------------------
             // 1. SOURCE READING (Starts a new cycle group)
@@ -247,9 +272,13 @@ class OdometerController extends Controller
                 ]);
                 $attachments->syncFromRequest($request, $reading, 'odometer', 'odometer');
 
+                $untrackedNote = $skippedKm
+                    ? ' The '.number_format($skippedKm, 1).' km since the last reading ('.number_format($previousKm, 1).' km) stay untracked: they count in no cycle\'s mileage or cost.'
+                    : $previousSummary;
+
                 return redirect()->route('odometer.index', ['vehicle_id' => $vehicleId])->with(
                     'success',
-                    "New cycle \"{$title}\" started with odometer at {$odometerKm} km!{$previousSummary}"
+                    "New cycle \"{$title}\" started with odometer at {$odometerKm} km!{$untrackedNote}"
                 );
             }
 

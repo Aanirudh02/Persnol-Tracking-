@@ -272,7 +272,7 @@
             </div>
 
             <!-- Form -->
-            <form action="{{ route('odometer.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+            <form action="{{ route('odometer.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4" id="odometer-reading-form">
                 @csrf
                 <input type="hidden" name="reading_type" id="reading_type" value="{{ $activeGroup ? 'intermediate' : 'source' }}">
 
@@ -341,6 +341,26 @@
                         <span id="preview-delta-km" class="block text-base font-bold text-emerald-600 dark:text-emerald-400">—</span>
                         <span id="preview-cycle-meta" class="block text-[11px] text-slate-500 dark:text-slate-400"></span>
                     </div>
+                </div>
+
+                <!-- Skipped readings: start a new cycle so the gap is never counted -->
+                <input type="hidden" name="cycle_choice" id="cycle_choice" value="{{ old('cycle_choice') }}">
+                <div id="skip-question" class="hidden p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200" data-fe-for="cycle_choice" role="group" aria-labelledby="skip-question-title">
+                    <p id="skip-question-title" class="text-sm font-bold">Did you skip readings?</p>
+                    <p id="skip-question-detail" class="mt-0.5"></p>
+                    <div class="mt-2.5 flex flex-wrap gap-2">
+                        <button type="button" data-cycle-choice="new" class="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 font-semibold cursor-pointer aria-pressed:bg-amber-500 aria-pressed:text-white aria-pressed:border-amber-500" aria-pressed="false">Start new cycle</button>
+                        <button type="button" data-cycle-choice="continue" class="px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 font-semibold cursor-pointer aria-pressed:bg-amber-500 aria-pressed:text-white aria-pressed:border-amber-500" aria-pressed="false">Continue this cycle</button>
+                    </div>
+                </div>
+                <div id="new-cycle-row" class="hidden">
+                <label for="start_new_cycle" class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs cursor-pointer">
+                    <input type="checkbox" name="start_new_cycle" id="start_new_cycle" value="1" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" @checked(old('start_new_cycle'))>
+                    <span>
+                        <span class="block text-sm font-semibold text-slate-800 dark:text-slate-200">Start a new cycle (skipped readings)</span>
+                        <span id="new-cycle-hint" class="block text-slate-500 dark:text-slate-400">This reading starts a new cycle. The km since the last reading stay untracked: never counted in any cycle's mileage or cost.</span>
+                    </span>
+                </label>
                 </div>
 
                 <!-- SOURCE SPECIFIC FIELDS -->
@@ -780,6 +800,8 @@
                 btnText.textContent = 'Finish Cycle & Calculate Mileage';
                 kmHelper.textContent = 'Enter final odometer reading at refuel point.';
             }
+
+            window.refreshSkipQuestion?.();
         }
 
         const vehicleSnapshots = @json($vehicleSnapshots);
@@ -821,9 +843,66 @@
             }
 
             if (vehicleChanged) {
+                document.getElementById('cycle_choice').value = '';
+                document.getElementById('start_new_cycle').checked = false;
                 switchToTab(snapshot?.has_active_cycle ? 'intermediate' : 'source');
             }
+            window.refreshSkipQuestion?.();
         };
+
+        // Skipped readings: a leg or ending reading far past the last one asks whether readings were
+        // skipped. "Start new cycle" (or the switch) makes it the start of a new cycle, so the gap is
+        // never counted in any cycle; "Continue this cycle" keeps it in the current one.
+        (function () {
+            const form = document.getElementById('odometer-reading-form');
+            const question = document.getElementById('skip-question');
+            const detail = document.getElementById('skip-question-detail');
+            const switchRow = document.getElementById('new-cycle-row');
+            const newCycle = document.getElementById('start_new_cycle');
+            const choice = document.getElementById('cycle_choice');
+            const fmt = (km) => Number(km).toLocaleString('en-IN', { maximumFractionDigits: 1 });
+            let askedOnSubmit = false;
+
+            function jump() {
+                const snapshot = vehicleSnapshots[document.getElementById('vehicle_id')?.value] || null;
+                const current = parseFloat(document.getElementById('odometer_km').value);
+                if (!snapshot || snapshot.last_km === null || isNaN(current)) return null;
+                return { km: current - snapshot.last_km, last: snapshot.last_km, limit: snapshot.jump_limit };
+            }
+
+            window.refreshSkipQuestion = function () {
+                const isLeg = document.getElementById('reading_type').value !== 'source';
+                switchRow.classList.toggle('hidden', !isLeg);
+                const gap = isLeg ? jump() : null;
+                const large = !!gap && gap.km > gap.limit;
+                question.classList.toggle('hidden', !large);
+                if (large) {
+                    detail.textContent = `${fmt(gap.km)} km since the last reading (${fmt(gap.last)} km). Start new cycle keeps those ${fmt(gap.km)} km untracked; Continue this cycle counts them in it.`;
+                }
+                const picked = newCycle.checked ? 'new' : choice.value;
+                question.querySelectorAll('[data-cycle-choice]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.cycleChoice === picked)));
+            };
+
+            question.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-cycle-choice]');
+                if (!button) return;
+                choice.value = button.dataset.cycleChoice;
+                newCycle.checked = choice.value === 'new';
+                window.refreshSkipQuestion();
+                if (askedOnSubmit) form.requestSubmit(document.getElementById('submit-btn'));
+            });
+
+            newCycle.addEventListener('change', () => {
+                choice.value = newCycle.checked ? 'new' : (choice.value === 'new' ? '' : choice.value);
+                window.refreshSkipQuestion();
+            });
+
+            form.feCheck = () => {
+                if (question.classList.contains('hidden') || newCycle.checked || choice.value) return [];
+                askedOnSubmit = true;
+                return [{ control: question, message: 'Pick Start new cycle or Continue this cycle.' }];
+            };
+        })();
 
         // Initialize with proper active tab on page load
         document.addEventListener('DOMContentLoaded', () => {

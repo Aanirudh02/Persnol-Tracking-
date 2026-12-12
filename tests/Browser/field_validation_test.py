@@ -232,6 +232,35 @@ class FieldValidationCases:
         self.submit(form)
         self.assert_message(f'{form} [name="odometer_km"]', 'Enter the', focused=True)
 
+    def test_odometer_large_jump_asks_about_skipped_readings(self) -> None:
+        page = self.page
+        page.goto('/odometer')
+        form = '#odometer-reading-form'
+        base = page.evaluate("() => { const s = vehicleSnapshots[document.getElementById('vehicle_id').value]; return Math.ceil((s && s.last_km) || 35000) + 509; }")
+        page.evaluate("switchToTab('source')")
+        expect(page.locator('#new-cycle-row')).to_be_hidden()
+        page.locator(f'{form} [name="odometer_km"]').fill(str(base))
+        self.submit(form)
+        page.wait_for_load_state('networkidle')
+
+        page.evaluate("switchToTab('intermediate')")
+        expect(page.locator('#new-cycle-row')).to_be_visible()
+        expect(page.locator('#new-cycle-row')).to_contain_text('Start a new cycle (skipped readings)')
+        page.locator(f'{form} [name="odometer_km"]').fill(str(base + 10))
+        expect(page.locator('#skip-question')).to_be_hidden()
+        page.locator(f'{form} [name="odometer_km"]').fill(str(base + 1180))
+        expect(page.locator('#skip-question')).to_be_visible()
+        expect(page.locator('#skip-question')).to_contain_text('Did you skip readings?')
+        expect(page.locator('#skip-question-detail')).to_contain_text('1,180 km since the last reading')
+
+        self.submit(form)
+        self.assertIn('/odometer', page.url)
+        self.assert_message('#skip-question', 'Pick Start new cycle or Continue this cycle.')
+
+        page.locator('#skip-question [data-cycle-choice="new"]').click()
+        page.wait_for_load_state('networkidle')
+        expect(page.get_by_text('stay untracked').first).to_be_visible()
+
     def test_petrol_fill_amount_and_litres(self) -> None:
         page = self.page
         page.goto('/petrol')

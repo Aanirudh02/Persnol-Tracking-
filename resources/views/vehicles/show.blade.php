@@ -38,7 +38,7 @@
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="text-xs font-semibold text-slate-500">Mileage</div><div class="mt-1 text-xl font-bold text-slate-900">{{ $kmpl($vehicle->effectiveMileage()) }}</div><div class="text-[11px] text-slate-400">{{ $vehicle->actual_mileage_kmpl ? 'measured' : 'set by you' }}</div></div>
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="text-xs font-semibold text-slate-500">Last odometer</div><div class="mt-1 text-xl font-bold text-slate-900">{{ $lastOdometer ? number_format($lastOdometer).' km' : '—' }}</div></div>
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="text-xs font-semibold text-slate-500">Fuel fills</div><div class="mt-1 text-xl font-bold text-slate-900">{{ (int) $fuelTotals->fills }}</div><div class="text-[11px] text-slate-400">{{ number_format((float) $fuelTotals->litres, 2) }} L · ₹{{ number_format((float) $fuelTotals->amount, 2) }}</div></div>
-            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="text-xs font-semibold text-slate-500">Odometer cycles</div><div class="mt-1 text-xl font-bold text-slate-900">{{ $cycleCount }}</div></div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="text-xs font-semibold text-slate-500">Odometer cycles</div><div class="mt-1 text-xl font-bold text-slate-900">{{ $cycleCount }}</div>@if($untrackedKm > 0)<div class="text-[11px] text-slate-400" data-untracked-total>{{ number_format($untrackedKm, 1) }} km untracked (skipped readings)</div>@endif</div>
         </div>
 
         {{-- Details --}}
@@ -126,7 +126,7 @@
                             @foreach($cycles as $cycle)
                                 <tr>
                                     <td class="px-5 py-2.5"><a href="{{ route('odometer.show', $cycle) }}" class="font-semibold text-slate-900 hover:underline">{{ $cycle->title ?: 'Cycle #'.$cycle->id }}</a> <span class="ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold {{ $cycle->status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500' }}">{{ ucfirst($cycle->status) }}</span></td>
-                                    <td class="px-3 py-2.5 whitespace-nowrap text-slate-500">{{ $cycle->start_odometer ? number_format((float) $cycle->start_odometer) : '—' }} → {{ $cycle->end_odometer ? number_format((float) $cycle->end_odometer) : '…' }}</td>
+                                    <td class="px-3 py-2.5 whitespace-nowrap text-slate-500">{{ $cycle->start_odometer ? number_format((float) $cycle->start_odometer) : '—' }} → {{ $cycle->end_odometer ? number_format((float) $cycle->end_odometer) : '…' }}@isset($untrackedBefore[$cycle->id])<span class="block text-[10px] text-amber-600" data-untracked-before>{{ number_format($untrackedBefore[$cycle->id], 1) }} km untracked before</span>@endisset</td>
                                     <td class="px-3 py-2.5 text-right">{{ $cycle->total_km !== null ? number_format((float) $cycle->total_km) : '—' }}</td>
                                     <td class="px-3 py-2.5 text-right">{{ $cycle->total_litres ? number_format((float) $cycle->total_litres, 2) : '—' }}</td>
                                     <td class="px-3 py-2.5 text-right font-bold">{{ $cycle->calculated_mileage ? $kmpl((float) $cycle->calculated_mileage) : '—' }}</td>
