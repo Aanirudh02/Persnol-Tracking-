@@ -29,7 +29,7 @@
             'archived' => $archived,
             'names' => $names,
             'mainChoices' => $active->filter(fn ($category) => $category->parent_id === null && ! $categoryTree->isProtected($category))
-                ->map(fn ($category) => ['id' => $category->id, 'name' => $category->name, 'color' => $category->color ?? $info['dot']])->values(),
+                ->map(fn ($category) => ['id' => $category->id, 'name' => $category->name, 'color' => $category->color ?? $info['dot'], 'siblings' => (int) ($category->children_count ?? 0)])->values(),
             'subCount' => $active->whereNotNull('parent_id')->count(),
         ];
     }
@@ -41,13 +41,13 @@
         'name' => old('name'),
         'parent' => old('parent_id'),
         'color' => old('color'),
-        'same' => (bool) old('same_as_main'),
+        'link' => old('color_link'),
         'error' => $errors->first('name') ?: ($errors->first('parent_id') ?: $errors->first('color')),
     ] : (session('category_add_another') ? [
         'mode' => 'create',
         'type' => session('category_add_another.type'),
         'parent' => session('category_add_another.parent_id'),
-        'same' => session('category_add_another.parent_id') !== null,
+        'link' => session('category_add_another.parent_id') !== null ? 'shade' : null,
     ] : null);
 @endphp
 
@@ -116,7 +116,7 @@
                                     'id' => $root->id, 'type' => $kind, 'name' => $root->name, 'color' => $root->color ?? $info['dot'],
                                     'parent' => $root->parent_id, 'used' => $rootUsed, 'children' => (int) ($root->children_count ?? 0),
                                     'locked' => $rootProtected, 'canManage' => $canManageCategory($root, $kind), 'canMove' => $canMoveCategory($root),
-                                    'canArchive' => $canArchiveCategory($root) && ! $rootProtected, 'archived' => false,
+                                    'canArchive' => $canArchiveCategory($root) && ! $rootProtected, 'archived' => false, 'link' => $root->color_link,
                                 ]) }}" @if($canMoveCategory($root)) draggable="true" @endif>
                                     <span class="hidden md:block w-4 text-center text-slate-300 select-none {{ $canMoveCategory($root) ? 'cursor-grab' : 'cursor-not-allowed' }}" title="{{ $canMoveCategory($root) ? 'Drag to move' : 'Cannot be moved' }}">{{ $canMoveCategory($root) ? '⋮⋮' : '🔒' }}</span>
                                     <button type="button" data-toggle-subs aria-label="Show subcategories of {{ $root->name }}" aria-expanded="false" class="w-6 h-6 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs cursor-pointer {{ $children->isEmpty() ? 'invisible' : '' }}"><span data-chevron>▸</span></button>
@@ -149,7 +149,7 @@
                                                     'id' => $child->id, 'type' => $kind, 'name' => $child->name, 'color' => $child->color ?? $info['dot'],
                                                     'parent' => $child->parent_id, 'used' => $childUsed, 'children' => 0, 'locked' => false,
                                                     'canManage' => $canManageCategory($child, $kind), 'canMove' => $canMoveCategory($child),
-                                                    'canArchive' => $canArchiveCategory($child), 'archived' => false,
+                                                    'canArchive' => $canArchiveCategory($child), 'archived' => false, 'link' => $child->color_link, 'index' => $children->pluck('id')->sort()->values()->search($child->id),
                                                 ];
                                             @endphp
                                             <div class="flex items-center gap-2 pl-4 md:pl-10 pr-3 py-1.5 min-h-[38px]" data-cat="{{ json_encode($childData) }}" @if($canMoveCategory($child)) draggable="true" @endif>
@@ -216,7 +216,7 @@
                 <input type="hidden" name="_type" value="expense">
                 <input type="hidden" name="_id" value="">
                 <input type="hidden" name="color" value="#6366f1">
-                <input type="hidden" name="same_as_main" value="" disabled>
+                <input type="hidden" name="color_link" value="" disabled>
                 <input type="hidden" name="add_another" value="" disabled>
 
                 <div>
@@ -237,7 +237,10 @@
 
                 <div>
                     <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">Colour</span>
-                    <button type="button" data-same-as-main aria-pressed="false" class="hidden mb-2 items-center gap-2 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 aria-pressed:border-slate-900 aria-pressed:ring-1 aria-pressed:ring-slate-900 cursor-pointer"><span data-same-dot class="inline-block w-4 h-4 rounded-full"></span><span data-same-label></span></button>
+                    <div data-link-buttons class="hidden mb-2 flex-wrap gap-2">
+                        <button type="button" data-link="shade" aria-pressed="false" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 aria-pressed:border-slate-900 aria-pressed:ring-1 aria-pressed:ring-slate-900 cursor-pointer"><span data-shade-dot class="inline-block w-4 h-4 rounded-full"></span><span data-shade-label></span></button>
+                        <button type="button" data-link="same" aria-pressed="false" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 aria-pressed:border-slate-900 aria-pressed:ring-1 aria-pressed:ring-slate-900 cursor-pointer"><span data-same-dot class="inline-block w-4 h-4 rounded-full"></span><span data-same-label></span></button>
+                    </div>
                     <div class="cat-swatches" data-swatches></div>
                     <div class="mt-3 flex items-center gap-2">
                         <span class="text-[11px] text-slate-500">Custom</span>
@@ -515,14 +518,19 @@
             title.textContent = cat.name + ' colour';
             box.append(title);
             if (parentColor) {
-                const same = document.createElement('button');
-                same.type = 'button';
-                same.className = 'mb-2 inline-flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 cursor-pointer';
-                same.innerHTML = '<span class="inline-block w-4 h-4 rounded-full"></span><span></span>';
-                same.firstChild.style.backgroundColor = parentColor.color;
-                same.lastChild.textContent = 'Same as ' + parentColor.name;
-                same.addEventListener('click', () => postForm(categoryUrl(cfg.urls.update[cat.type], cat.type, cat.id).replace('__ID__', cat.id), 'PUT', { name: cat.name, same_as_main: 1 }));
-                box.append(same);
+                const row = document.createElement('div');
+                row.className = 'mb-2 flex flex-wrap gap-2';
+                [['shade', 'Shade of ' + parentColor.name, shadeOf(parentColor.color, cat.index || 0)], ['same', 'Same as ' + parentColor.name, parentColor.color]].forEach(([link, label, color]) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'inline-flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 cursor-pointer' + (cat.link === link ? ' border-slate-900 ring-1 ring-slate-900' : '');
+                    button.innerHTML = '<span class="inline-block w-4 h-4 rounded-full"></span><span></span>';
+                    button.firstChild.style.backgroundColor = color;
+                    button.lastChild.textContent = label;
+                    button.addEventListener('click', () => postForm(categoryUrl(cfg.urls.update[cat.type], cat.type, cat.id).replace('__ID__', cat.id), 'PUT', { name: cat.name, color_link: link }));
+                    row.append(button);
+                });
+                box.append(row);
             }
             const grid = document.createElement('div');
             grid.className = 'cat-swatches';
@@ -551,31 +559,46 @@
             return { name: main.name, color: main.color };
         }
 
+        /* ---- colour of the nth subcategory: same recipe as CategoryTreeService::shade ---- */
+        function shadeOf(hex, index) {
+            const steps = [[255, 0.30], [0, 0.22], [255, 0.55], [0, 0.40], [255, 0.72], [0, 0.55]];
+            const [target, amount] = steps[index % steps.length];
+            const channels = hex.replace('#', '').match(/.{2}/g).map((channel) => parseInt(channel, 16));
+            return '#' + channels.map((value) => Math.round(value + (target - value) * amount).toString(16).padStart(2, '0')).join('');
+        }
+
         /* ---- add / edit dialog ---- */
         const dialog = $('#cat-dialog');
         const form = $('#cat-dialog-form');
         const field = (name) => form.elements[name];
-        const state = { mode: 'create', type: 'expense', parent: null, same: false, color: '#6366f1' };
+        const state = { mode: 'create', type: 'expense', parent: null, link: null, index: 0, color: '#6366f1' };
 
         function mainsFor(type) { return cfg.mainChoices[type]; }
         function parentChoice() { return state.parent === null ? null : mainsFor(state.type).find((main) => String(main.id) === String(state.parent)) || null; }
-        function effectiveColor() { const parent = parentChoice(); return state.same && parent ? parent.color : state.color; }
+        function linkColor(link, parent) { return link === 'same' ? parent.color : shadeOf(parent.color, state.index); }
+        function effectiveColor() { const parent = parentChoice(); return state.link && parent ? linkColor(state.link, parent) : state.color; }
 
         function paintDialog() {
             const parent = parentChoice();
-            if (!parent) { state.same = false; }
+            if (!parent) { state.link = null; }
+            if (parent && state.mode === 'create') { state.index = parent.siblings; }
             const color = effectiveColor();
             field('color').value = color;
-            field('same_as_main').value = state.same ? '1' : '';
-            field('same_as_main').disabled = !state.same;
+            field('color_link').value = state.link || '';
+            field('color_link').disabled = !state.link;
             $('[data-color-picker]').value = color;
-            if (document.activeElement !== $('[data-color-hex]')) { $('[data-color-hex]').value = state.same ? '' : color; }
+            if (document.activeElement !== $('[data-color-hex]')) { $('[data-color-hex]').value = state.link ? '' : color; }
 
-            const sameButton = $('[data-same-as-main]');
-            sameButton.classList.toggle('hidden', !parent);
-            sameButton.classList.toggle('inline-flex', !!parent);
-            sameButton.setAttribute('aria-pressed', state.same ? 'true' : 'false');
-            if (parent) { $('[data-same-dot]').style.backgroundColor = parent.color; $('[data-same-label]').textContent = 'Same as ' + parent.name; }
+            const linkBox = $('[data-link-buttons]');
+            linkBox.classList.toggle('hidden', !parent);
+            linkBox.classList.toggle('flex', !!parent);
+            $$('[data-link]', linkBox).forEach((button) => button.setAttribute('aria-pressed', state.link === button.dataset.link ? 'true' : 'false'));
+            if (parent) {
+                $('[data-shade-dot]').style.backgroundColor = linkColor('shade', parent);
+                $('[data-shade-label]').textContent = 'Shade of ' + parent.name;
+                $('[data-same-dot]').style.backgroundColor = parent.color;
+                $('[data-same-label]').textContent = 'Same as ' + parent.name;
+            }
 
             const grid = $('[data-swatches]');
             grid.innerHTML = '';
@@ -585,8 +608,8 @@
                 swatch.className = 'cat-swatch';
                 swatch.style.backgroundColor = swatchColor;
                 swatch.title = swatchColor;
-                swatch.setAttribute('aria-pressed', !state.same && swatchColor.toLowerCase() === color.toLowerCase() ? 'true' : 'false');
-                swatch.addEventListener('click', () => { state.same = false; state.color = swatchColor; paintDialog(); });
+                swatch.setAttribute('aria-pressed', !state.link && swatchColor.toLowerCase() === color.toLowerCase() ? 'true' : 'false');
+                swatch.addEventListener('click', () => { state.link = null; state.color = swatchColor; paintDialog(); });
                 grid.append(swatch);
             });
 
@@ -613,7 +636,7 @@
                 state.parent = select.value;
             }
             if (sub && !state.parent) { state.parent = select.value || null; }
-            if (sub && state.parent && state.mode === 'create' && !state.touchedColor) { state.same = true; }
+            if (sub && state.parent && state.mode === 'create' && !state.touchedColor) { state.link = 'shade'; }
             paintDialog();
         }
 
@@ -627,7 +650,7 @@
             closeFloating();
             state.mode = edit || (reopen && reopen.mode !== 'create') ? 'edit' : 'create';
             state.type = type;
-            state.touchedColor = !!(reopen && reopen.color && !reopen.same);
+            state.touchedColor = !!(reopen && reopen.color && !reopen.link);
             const editing = edit || (reopen && reopen.mode !== 'create' ? { id: reopen.id, parent: null } : null);
 
             field('_dialog').value = state.mode;
@@ -650,12 +673,13 @@
                 title.textContent = 'Edit ' + (cat.name || 'category');
                 field('name').value = reopen ? (reopen.name || '') : cat.name;
                 state.color = reopen ? (reopen.color || cfg.defaults[type]) : (cat.color || cfg.defaults[type]);
-                state.same = reopen ? !!reopen.same : false;
+                state.link = reopen ? (reopen.link || null) : (edit.link || null);
+                state.index = edit && edit.index !== undefined ? edit.index : 0;
                 state.parent = edit ? (edit.parent !== null ? String(edit.parent) : null) : null;
                 $('[data-where-block]').classList.add('hidden');
                 const note = $('[data-edit-parent-note]');
                 note.classList.toggle('hidden', state.parent === null);
-                // Subcategory being edited: parent is only needed to offer "Same as <main>".
+                // Subcategory being edited: its main category is needed to offer "Shade of" / "Same as".
                 if (state.parent !== null && !mainsFor(type).some((main) => String(main.id) === state.parent)) { state.parent = null; }
                 select.disabled = true;
                 field('parent_id').value = state.parent || '';
@@ -665,7 +689,7 @@
                 title.textContent = parent !== null ? 'New subcategory' : 'New category';
                 field('name').value = reopen ? (reopen.name || '') : '';
                 state.color = reopen && reopen.color ? reopen.color : cfg.defaults[type];
-                state.same = reopen ? !!reopen.same : parent !== null;
+                state.link = reopen ? (reopen.link || null) : (parent !== null ? 'shade' : null);
                 state.parent = parent !== null ? String(parent) : null;
                 $('[data-where-block]').classList.remove('hidden');
                 $('[data-edit-parent-note]').classList.add('hidden');
@@ -685,12 +709,12 @@
         $$('[data-dialog-close]', dialog).forEach((button) => button.addEventListener('click', closeDialog));
         dialog.addEventListener('click', (event) => { if (event.target === dialog) { closeDialog(); } });
         $$('[data-where]', dialog).forEach((button) => button.addEventListener('click', () => setWhere(button.dataset.where === 'sub')));
-        field('parent_id').addEventListener('change', () => { state.parent = field('parent_id').value || null; if (!state.touchedColor) { state.same = state.parent !== null; } paintDialog(); });
-        $('[data-same-as-main]').addEventListener('click', () => { state.same = true; paintDialog(); });
-        $('[data-color-picker]').addEventListener('input', (event) => { state.touchedColor = true; state.same = false; state.color = event.target.value; paintDialog(); });
+        field('parent_id').addEventListener('change', () => { state.parent = field('parent_id').value || null; if (!state.touchedColor) { state.link = state.parent !== null ? 'shade' : null; } paintDialog(); });
+        $$('[data-link]', dialog).forEach((button) => button.addEventListener('click', () => { state.link = button.dataset.link; state.touchedColor = true; paintDialog(); }));
+        $('[data-color-picker]').addEventListener('input', (event) => { state.touchedColor = true; state.link = null; state.color = event.target.value; paintDialog(); });
         $('[data-color-hex]').addEventListener('input', (event) => {
             const value = event.target.value.trim();
-            if (/^#[0-9a-f]{6}$/i.test(value)) { state.touchedColor = true; state.same = false; state.color = value; paintDialog(); }
+            if (/^#[0-9a-f]{6}$/i.test(value)) { state.touchedColor = true; state.link = null; state.color = value; paintDialog(); }
         });
         field('name').addEventListener('input', () => { showError(''); paintDialog(); });
         field('name').addEventListener('keydown', (event) => {

@@ -264,4 +264,36 @@ class CategoryTreeService
             ? PersonalExpense::query()->where('user_id', $userId)
             : Expense::query()->where('user_id', $userId)->whereNull('parent_id');
     }
+
+    /**
+     * The colour of the nth subcategory of a main category: a lighter or darker shade of the main's colour.
+     */
+    public function shade(string $hex, int $index): string
+    {
+        $steps = [[255, 0.30], [0, 0.22], [255, 0.55], [0, 0.40], [255, 0.72], [0, 0.55]];
+        [$target, $amount] = $steps[$index % count($steps)];
+        $hex = ltrim($hex, '#');
+
+        return '#'.collect(str_split($hex, 2))
+            ->map(fn (string $channel): string => str_pad(dechex((int) round(hexdec($channel) + ($target - hexdec($channel)) * $amount)), 2, '0', STR_PAD_LEFT))
+            ->implode('');
+    }
+
+    /**
+     * Gives every subcategory that follows its main category the colour its link asks for.
+     */
+    public function syncLinkedColors(ExpenseCategory|PersonalExpenseCategory $main): void
+    {
+        $main->children()->orderBy('id')->get()->each(function (ExpenseCategory|PersonalExpenseCategory $child, int $index) use ($main): void {
+            $color = match ($child->color_link) {
+                'same' => $main->color,
+                'shade' => $this->shade($main->color ?? '#6366f1', $index),
+                default => null,
+            };
+
+            if ($color !== null && $child->color !== $color) {
+                $child->update(['color' => $color]);
+            }
+        });
+    }
 }

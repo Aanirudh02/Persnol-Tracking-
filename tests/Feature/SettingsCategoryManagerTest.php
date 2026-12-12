@@ -8,6 +8,7 @@ use App\Models\Permission;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\CategoryTreeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -83,7 +84,7 @@ class SettingsCategoryManagerTest extends TestCase
         $college = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'College', 'color' => '#3b82f6']);
 
         $this->actingAs($user)
-            ->post(route('categories.expense.store'), ['name' => 'Lab fees', 'parent_id' => $college->id, 'same_as_main' => 1, 'color' => '#ef4444'])
+            ->post(route('categories.expense.store'), ['name' => 'Lab fees', 'parent_id' => $college->id, 'color_link' => 'same'])
             ->assertSessionHas('success');
 
         $this->assertSame('#3b82f6', ExpenseCategory::where('name', 'Lab fees')->firstOrFail()->color);
@@ -110,7 +111,7 @@ class SettingsCategoryManagerTest extends TestCase
         $main = PersonalExpenseCategory::create(['user_id' => $user->id, 'name' => 'Family']);
 
         $this->actingAs($user)
-            ->post(route('categories.personal.store'), ['name' => 'Gifts', 'parent_id' => $main->id, 'same_as_main' => 1, 'add_another' => 1])
+            ->post(route('categories.personal.store'), ['name' => 'Gifts', 'parent_id' => $main->id, 'color_link' => 'shade', 'add_another' => 1])
             ->assertSessionHas('category_add_another', ['type' => 'personal', 'parent_id' => $main->id]);
 
         $this->actingAs($user)
@@ -127,7 +128,7 @@ class SettingsCategoryManagerTest extends TestCase
         $sub = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Chaat', 'parent_id' => $main->id, 'color' => '#ef4444']);
 
         $this->actingAs($user)
-            ->put(route('categories.expense.update', $sub), ['name' => 'Chaat', 'same_as_main' => 1])
+            ->put(route('categories.expense.update', $sub), ['name' => 'Chaat', 'color_link' => 'same'])
             ->assertSessionHas('success');
         $this->assertSame('#22c55e', $sub->fresh()->color);
 
@@ -142,7 +143,7 @@ class SettingsCategoryManagerTest extends TestCase
     {
         $user = $this->member();
         $main = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Food']);
-        $sub = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Snacks', 'parent_id' => $main->id]);
+        $sub = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Chaat', 'parent_id' => $main->id]);
         $expense = Expense::query()->create([
             'user_id' => $user->id, 'category_id' => $sub->id, 'amount' => 40, 'date' => '2026-11-10',
             'description' => 'Chips', 'payment_method' => 'Cash',
@@ -179,7 +180,7 @@ class SettingsCategoryManagerTest extends TestCase
     {
         $user = $this->member();
         $food = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Food']);
-        $snacks = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Snacks']);
+        $snacks = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Chaat']);
 
         $this->actingAs($user)
             ->getJson(route('categories.move.preview', ['type' => 'expense', 'id' => $snacks->id, 'parent_id' => $food->id]))
@@ -210,5 +211,47 @@ class SettingsCategoryManagerTest extends TestCase
         $this->actingAs($user)->get(route('settings.index'))
             ->assertOk()
             ->assertSee('The name has already been taken.', false);
+    }
+
+    public function test_a_new_subcategory_gets_a_shade_of_its_main_colour_by_default(): void
+    {
+        $user = User::factory()->create();
+        $main = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Food', 'color' => '#22c55e']);
+        $tree = app(CategoryTreeService::class);
+
+        $this->actingAs($user)->post(route('categories.expense.store'), ['name' => 'Chaat', 'parent_id' => $main->id])->assertSessionHasNoErrors();
+        $this->actingAs($user)->post(route('categories.expense.store'), ['name' => 'Thali', 'parent_id' => $main->id])->assertSessionHasNoErrors();
+
+        $snacks = ExpenseCategory::where('name', 'Chaat')->firstOrFail();
+        $dinner = ExpenseCategory::where('name', 'Thali')->firstOrFail();
+        $this->assertSame('shade', $snacks->color_link);
+        $this->assertSame($tree->shade('#22c55e', 0), $snacks->color);
+        $this->assertSame($tree->shade('#22c55e', 1), $dinner->color);
+        $this->assertNotSame('#22c55e', $snacks->color);
+        $this->assertNotSame($snacks->color, $dinner->color);
+    }
+
+    public function test_linked_subcategories_follow_the_main_colour_and_a_chosen_colour_detaches_them(): void
+    {
+        $user = User::factory()->create();
+        $main = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Food', 'color' => '#22c55e']);
+        $tree = app(CategoryTreeService::class);
+        $shaded = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Chaat', 'parent_id' => $main->id, 'color' => $tree->shade('#22c55e', 0), 'color_link' => 'shade']);
+        $same = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Thali', 'parent_id' => $main->id, 'color' => '#22c55e', 'color_link' => 'same']);
+        $own = ExpenseCategory::create(['user_id' => $user->id, 'name' => 'Chai', 'parent_id' => $main->id, 'color' => '#ef4444']);
+
+        $this->actingAs($user)->put(route('categories.expense.update', $main), ['name' => 'Food', 'color' => '#3b82f6'])->assertSessionHasNoErrors();
+
+        $this->assertSame($tree->shade('#3b82f6', 0), $shaded->fresh()->color);
+        $this->assertSame('#3b82f6', $same->fresh()->color);
+        $this->assertSame('#ef4444', $own->fresh()->color);
+
+        $this->actingAs($user)->put(route('categories.expense.update', $shaded), ['name' => 'Chaat', 'color' => '#a855f7']);
+        $this->assertSame('#a855f7', $shaded->fresh()->color);
+        $this->assertNull($shaded->fresh()->color_link);
+
+        $this->actingAs($user)->put(route('categories.expense.update', $main), ['name' => 'Food', 'color' => '#f97316']);
+        $this->assertSame('#a855f7', $shaded->fresh()->color);
+        $this->assertSame('#f97316', $same->fresh()->color);
     }
 }
