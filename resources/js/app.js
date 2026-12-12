@@ -1,5 +1,6 @@
 import Chart from 'chart.js/auto';
 import './expense-form.js';
+import './bulk-entry.js';
 
 window.Chart = Chart;
 
@@ -675,7 +676,8 @@ window.closePhotoModal = window.closeImageModal;
         if (!(select instanceof HTMLSelectElement) || !select.name || select.multiple || select.name.startsWith('_other')) return;
         if (!isSavingForm(select.form)) return;
 
-        const showBox = isOtherOption(select.options[select.selectedIndex]);
+        // A disabled select is not sent (bulk add: a field of another row type), so neither is its box
+        const showBox = !select.disabled && isOtherOption(select.options[select.selectedIndex]);
         let box = boxFor(select);
 
         if (showBox && !box) {
@@ -688,6 +690,7 @@ window.closePhotoModal = window.closeImageModal;
     };
 
     document.addEventListener('change', (event) => syncOtherBox(event.target));
+    window.syncOtherBox = syncOtherBox;
 
     // A saved value that is no longer in the list (typed earlier with "Other") is shown, not lost.
     const keepCurrentValue = (select) => {

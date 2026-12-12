@@ -35,7 +35,7 @@ const KEYMAP = [
     ['Ctrl+Enter', 'Save'], ['Ctrl+Shift+Enter', 'Save & add another (Add expense page)'], ['?', 'This list'],
 ];
 
-function showKeys() {
+function showKeys(keymap = KEYMAP) {
     const overlay = document.createElement('div');
     overlay.className = 'fixed inset-0 flex items-center justify-center bg-black/50 p-4';
     overlay.style.zIndex = '10000';
@@ -52,7 +52,7 @@ function showKeys() {
     heading.append(closeButton);
     const table = document.createElement('table');
     table.className = 'xf-keys-table';
-    KEYMAP.forEach((entry) => {
+    keymap.forEach((entry) => {
         const tr = table.insertRow();
         if (entry.length === 1) {
             tr.className = 'h';
@@ -619,7 +619,7 @@ function initExpenseForm(form) {
         }
     });
 
-    el('keys-btn')?.addEventListener('click', showKeys);
+    el('keys-btn')?.addEventListener('click', () => showKeys());
 
     const shortcuts = {
         KeyG: () => setGst(!fields.gstChip.classList.contains('on')),
@@ -728,3 +728,5 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.initExpenseForm = initExpenseForm;
+// The same shortcut sheet for other keyboard screens (bulk add)
+window.showKeySheet = showKeys;

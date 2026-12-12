@@ -174,6 +174,7 @@ input[type="number"] {
 /* ---------- Searchable dropdowns (resources/js/app.js) ---------- */
 .ss-native { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; border: 0 !important; min-height: 0 !important; opacity: 0 !important; pointer-events: none !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; }
 .ss-btn { display: flex !important; align-items: center; gap: 8px; text-align: left; cursor: pointer; }
+.ss-btn.hidden { display: none !important; }
 .ss-btn:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, .18); }
 .ss-btn:disabled { cursor: not-allowed; opacity: .55; }
 .ss-btn .ss-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -291,4 +292,95 @@ input[type="number"] {
     .xf-fuel-g, .xf-pc-g { grid-template-columns: 1fr 1fr; }
     .xf-kc kbd, .xf-row-h kbd, .xf-chip kbd, .xf-l .xf-k, .xf-save .xf-keys, .xf-btn kbd { display: none; }
     .xf-save .xf-btn { flex: 1; justify-content: center; }
+}
+
+/* ---------- Bulk add sheet (resources/views/finance/bulk_entry, resources/js/bulk-entry.js) ---------- */
+.bk-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); font-size: 13px; color: #0f172a; }
+.bk-card kbd, .bk-btn kbd { font: 600 10px/1.2 ui-monospace, Consolas, monospace; background: #fff; border: 1px solid #e2e8f0; border-bottom-width: 2px; border-radius: 5px; padding: 1px 5px; color: #64748b; white-space: nowrap; }
+.bk-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: #f8fafc; border-bottom: 1px solid #eef2f6; border-radius: 18px 18px 0 0; font-size: 12.5px; }
+.bk-seg { display: inline-flex; background: #eef1f5; border-radius: 10px; padding: 3px; gap: 2px; }
+.bk-seg button { border: 0; background: none; border-radius: 8px; padding: 6px 11px; font-weight: 600; font-size: 12.5px; color: #475569; cursor: pointer; }
+.bk-seg button.on { background: #fff; color: #3730a3; box-shadow: 0 1px 2px rgba(15, 23, 42, .12); }
+.bk-newtype { display: inline-flex; align-items: center; gap: 6px; }
+.bk-newtype.hidden { display: none; }
+.bk-hint { font-size: 11.5px; color: #64748b; }
+.bk-btn { border: 1px solid #e2e8f0; background: #fff; border-radius: 10px; padding: 6px 11px; font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: #334155; }
+.bk-btn:hover { background: #f8fafc; }
+.bk-btn.pri { background: #4f46e5; border-color: #4f46e5; color: #fff; padding: 8px 14px; font-size: 13px; }
+.bk-btn.pri:hover { background: #4338ca; }
+.bk-btn.pri kbd { background: rgba(255, 255, 255, .18); border-color: transparent; color: #fff; }
+.bk-paste { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #eef2f6; background: #f0f9ff; font-size: 12px; }
+.bk-paste.hidden { display: none; }
+.bk-wrap { overflow-x: auto; }
+.bk { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 900px; }
+.bk th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; text-align: left; padding: 8px 5px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; font-weight: 700; }
+.bk td { padding: 5px 3px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+.bk tbody.hidden, .bk tr.hidden { display: none; }
+.bk:not([data-view="all"]) .bk-col-type { display: none; }
+.bk[data-view="expense"] .bk-col-tally, .bk[data-view="personal"] .bk-col-tally { display: none; }
+.bk-inp { width: 100%; border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; padding: 6px 8px; font-size: 12.5px; min-height: 34px; outline: none; color: #0f172a; }
+.bk-inp:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, .15); }
+.bk-inp.bk-bad, .ss-btn.bk-bad { border-color: #fb7185; box-shadow: 0 0 0 1px #fda4af; }
+.bk-amt { font-weight: 700; }
+.bk-num { color: #94a3b8; font-size: 12px; text-align: center; width: 34px; padding-top: 12px !important; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+.bk-num.bad { color: #e11d48; font-weight: 800; cursor: help; }
+.bk-col-type { width: 44px; }
+.bk-c-date { width: 136px; }
+.bk-c-cat { width: 200px; }
+.bk-c-amt { width: 104px; }
+.bk-c-pay { width: 118px; }
+td.bk-col-tally { width: 184px; }
+.bk-c-opt { width: 64px; }
+.bk-c-x { width: 32px; }
+.bk-t { width: 36px; height: 34px; border-radius: 8px; border: 1px solid #e2e8f0; font-weight: 800; font-size: 12.5px; outline: none; cursor: pointer; }
+.bk-t:focus, .bk-obtn:focus { box-shadow: 0 0 0 3px rgba(79, 70, 229, .25); }
+.bk-t-expense { background: #eef2ff; color: #3730a3; }
+.bk-t-personal { background: #fdf2f8; color: #be185d; }
+.bk-t-income { background: #ecfdf5; color: #047857; }
+.bk-na { display: block; padding-top: 8px; text-align: center; color: #cbd5e1; }
+.bk-na.hidden { display: none; }
+.bk-obtn { height: 34px; width: 100%; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; font-size: 12px; font-weight: 700; color: #64748b; padding: 0 8px; outline: none; cursor: pointer; white-space: nowrap; }
+.bk-obtn.has { color: #4f46e5; border-color: #c7d2fe; background: #eef2ff; }
+.bk-x { width: 30px; height: 34px; border: 0; background: none; color: #cbd5e1; font-size: 18px; font-weight: 700; cursor: pointer; }
+.bk-x:hover { color: #e11d48; }
+.bk tr.bk-drawer td { background: #fafbfc; padding: 8px 10px 10px 80px; }
+.bk-drw { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 12.5px; color: #334155; }
+.bk-f { display: inline-flex; align-items: center; gap: 6px; }
+.bk-f.hidden { display: none; }
+.bk-w-time { width: 110px; }
+.bk-w-num { width: 96px; }
+.bk-f .bk-w-sel { width: 160px; }
+.bk-empty { padding: 18px 14px !important; color: #64748b; font-size: 12.5px; }
+.bk-tally-note { margin: 10px 14px 0; padding: 9px 12px; border-radius: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 12.5px; }
+.bk-tally-note.hidden { display: none; }
+.bk-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 10px 14px; margin-top: 10px; background: rgba(255, 255, 255, .96); backdrop-filter: blur(6px); border-top: 1px solid #e2e8f0; border-radius: 0 0 18px 18px; z-index: 5; }
+.bk-tot { font-size: 11.5px; color: #64748b; white-space: nowrap; }
+.bk-tot.hidden { display: none; }
+.bk-tot b { display: block; font-size: 15px; color: #0f172a; }
+.bk-tot b.neg { color: #e11d48; }
+.bk-balances { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-left: 14px; border-left: 1px solid #e2e8f0; }
+.bk-balances:empty { display: none; }
+.bk-pill { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+.bk-pill.ok { background: #ecfdf5; color: #047857; }
+.bk-pill.bad { background: #fff1f2; color: #e11d48; }
+.bk-undo { font-size: 12px; color: #475569; background: #f1f5f9; border-radius: 8px; padding: 4px 8px; }
+.bk-undo.hidden { display: none; }
+.bk-undo button { border: 0; background: none; color: #4f46e5; font-weight: 700; cursor: pointer; }
+@media (max-width: 760px) {
+    .bk { min-width: 0; }
+    .bk thead { display: none; }
+    .bk, .bk tbody, .bk td { display: block; }
+    .bk tr.bk-data { display: grid; grid-template-columns: 42px 1fr 1fr 34px; grid-template-areas: "t desc desc x" "amt amt pay pay" "cat cat cat cat" "tally tally tally tally" "date date opt opt"; gap: 6px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 12px; margin: 8px; background: #fff; }
+    .bk tr.bk-data td { border: 0; padding: 0; width: auto; }
+    .bk .bk-num { display: none; }
+    .bk-data .bk-col-type { grid-area: t; }
+    .bk:not([data-view="all"]) tr.bk-data { grid-template-areas: "desc desc desc x" "amt amt pay pay" "cat cat cat cat" "tally tally tally tally" "date date opt opt"; }
+    .bk .bk-c-desc { grid-area: desc; } .bk .bk-c-x { grid-area: x; } .bk .bk-c-amt { grid-area: amt; } .bk .bk-c-pay { grid-area: pay; }
+    .bk .bk-c-cat { grid-area: cat; } .bk .bk-c-date { grid-area: date; } .bk td.bk-col-tally { grid-area: tally; } .bk .bk-c-opt { grid-area: opt; }
+    .bk tbody[data-type="expense"] td.bk-col-tally, .bk tbody[data-type="personal"] td.bk-col-tally { display: none; }
+    .bk tr.bk-drawer { display: block; margin: -6px 8px 8px; }
+    .bk tr.bk-drawer.hidden { display: none; }
+    .bk tr.bk-drawer td { padding: 10px; border-radius: 0 0 12px 12px; }
+    .bk-bar kbd, .bk-foot kbd { display: none; }
+    .bk-foot { position: static; }
 }
