@@ -10,6 +10,7 @@ use App\Models\IncomeExpenseTally;
 use App\Models\MoneyBack;
 use App\Services\AuditService;
 use App\Services\CreditDebtLinkService;
+use App\Services\CreditDebtUnlinkService;
 use App\Services\FinanceService;
 use App\Services\IncomeCloseOutService;
 use App\Services\MoneyBackService;
@@ -518,7 +519,7 @@ class IncomeController extends Controller
         return back()->with('success', 'Income reopened: tally more, then close it again. It will not close by itself again.'.($hadAdjustment ? ' The register adjustment it added was removed.' : ''));
     }
 
-    public function destroy(Request $request, Income $income, FinanceService $financeService): RedirectResponse
+    public function destroy(Request $request, Income $income, FinanceService $financeService, CreditDebtUnlinkService $unlinkService): RedirectResponse
     {
         if ($income->user_id !== auth()->id()) {
             abort(403);
@@ -529,7 +530,13 @@ class IncomeController extends Controller
             return redirect()->route('income.index')->with('error', '🔒 This income record is locked and cannot be deleted.');
         }
 
-        DB::transaction(function () use ($request, $income): void {
+        $choice = $unlinkService->deleteChoiceFor($income, $request, route('income.destroy', $income), $request->only(['reason']));
+        if ($choice) {
+            return back()->with('link_choice', $choice);
+        }
+
+        DB::transaction(function () use ($request, $income, $unlinkService): void {
+            $unlinkService->beforeRecordDeleted($income, $request->input(CreditDebtUnlinkService::FIELD), false);
             AuditService::log('income', $income->id, 'deleted', $income->toArray(), null, $request->input('reason', 'Deleted by user'));
             // Its tallies against expenses go with it, so expenses don't stay "tallied" by a deleted income
             $income->tallies()->delete();

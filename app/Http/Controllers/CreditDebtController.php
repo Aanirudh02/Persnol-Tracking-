@@ -13,6 +13,7 @@ use App\Models\IncomeCategory;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Services\CreditDebtLinkService;
+use App\Services\CreditDebtUnlinkService;
 use App\Services\FinanceLinkService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
@@ -35,7 +36,7 @@ class CreditDebtController extends Controller
         $items = CreditDebt::query()
             ->where('user_id', $request->user()->id)
             ->where('type', $type)
-            ->with(['friend', 'payments', 'linkedExpense', 'linkedPersonalExpense', 'linkedExpenses', 'linkedPersonalExpenses', 'linkedIncomes'])
+            ->with(['friend', 'payments.expense', 'payments.personalExpense', 'payments.income', 'linkedExpense', 'linkedPersonalExpense', 'linkedExpenses', 'linkedPersonalExpenses', 'linkedIncomes'])
             ->orderByDesc('date')
             ->orderByDesc('created_at')
             ->paginate(20)
@@ -276,7 +277,7 @@ class CreditDebtController extends Controller
             ->with('success', trim(ucfirst($creditDebt->type).' updated. '.implode(' ', $syncSummary)));
     }
 
-    public function destroy(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService): RedirectResponse
+    public function destroy(Request $request, CreditDebt $creditDebt, CreditDebtUnlinkService $unlinkService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id) {
             abort(403);
@@ -284,24 +285,7 @@ class CreditDebtController extends Controller
 
         $type = $creditDebt->type;
         $deleteLinkedRecords = $request->boolean('delete_linked_expense');
-
-        DB::transaction(function () use ($creditDebt, $deleteLinkedRecords, $linkService): void {
-            // Every expense / personal expense / income filed from it — not only linked_expense_id
-            $linkedRecords = collect()
-                ->concat($creditDebt->linkedExpenses()->get())
-                ->concat($creditDebt->linkedPersonalExpenses()->get())
-                ->concat($creditDebt->linkedIncomes()->get());
-
-            foreach ($linkedRecords as $record) {
-                $deleteLinkedRecords
-                    ? $record->delete()
-                    : $record->update(['credit_debt_id' => null]);
-            }
-
-            $linkService->removeCreditDebtLink($creditDebt);
-            $creditDebt->payments()->delete();
-            $creditDebt->delete();
-        });
+        $unlinkService->deleteCreditDebt($creditDebt, $deleteLinkedRecords);
 
         $msg = ucfirst($type).' deleted'.($deleteLinkedRecords ? ' along with its linked expenses / income.' : '; linked records were kept.');
 
@@ -371,13 +355,13 @@ class CreditDebtController extends Controller
     /**
      * Register an already-recorded credit due payment as its own expense, linked to the credit.
      */
-    public function registerPaymentAsExpense(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment): RedirectResponse
+    public function registerPaymentAsExpense(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, CreditDebtUnlinkService $unlinkService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id || $payment->credit_debt_id !== $creditDebt->id || $creditDebt->type !== 'credit') {
             abort(403);
         }
 
-        if ($payment->expense_id || $payment->personal_expense_id) {
+        if ($unlinkService->liveFiling($payment)) {
             return back()->with('info', 'This payment is already registered as an expense.');
         }
 
@@ -385,7 +369,11 @@ class CreditDebtController extends Controller
             return back()->with('error', $error);
         }
 
-        $expense = DB::transaction(fn (): Expense => $this->fileCreditPaymentAsExpense($request, $creditDebt, $payment));
+        $expense = DB::transaction(function () use ($request, $creditDebt, $payment, $unlinkService): Expense {
+            $unlinkService->releaseTrashedFiling($payment);
+
+            return $this->fileCreditPaymentAsExpense($request, $creditDebt, $payment);
+        });
 
         return back()->with('success', 'Payment of ₹'.number_format((float) $payment->amount, 2).' registered as Expense #'.$expense->id.' (linked to Credit #'.$creditDebt->id.').');
     }
@@ -431,13 +419,13 @@ class CreditDebtController extends Controller
     /**
      * Add an already-recorded debt payment (money the friend gave back) as its own income, linked to the debt.
      */
-    public function registerPaymentAsIncome(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment): RedirectResponse
+    public function registerPaymentAsIncome(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, CreditDebtUnlinkService $unlinkService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id || $payment->credit_debt_id !== $creditDebt->id || $creditDebt->type !== 'debt') {
             abort(403);
         }
 
-        if ($payment->income_id) {
+        if ($unlinkService->liveFiling($payment)) {
             return back()->with('info', 'This payment is already added as income.');
         }
 
@@ -445,7 +433,11 @@ class CreditDebtController extends Controller
             return back()->with('error', $error);
         }
 
-        $income = DB::transaction(fn (): Income => $this->fileDebtPaymentAsIncome($request, $creditDebt, $payment));
+        $income = DB::transaction(function () use ($request, $creditDebt, $payment, $unlinkService): Income {
+            $unlinkService->releaseTrashedFiling($payment);
+
+            return $this->fileDebtPaymentAsIncome($request, $creditDebt, $payment);
+        });
 
         return back()->with('success', 'Payment of ₹'.number_format((float) $payment->amount, 2).' added as Income #'.$income->id.' (linked to Debt #'.$creditDebt->id.').');
     }
@@ -485,7 +477,7 @@ class CreditDebtController extends Controller
         return $income;
     }
 
-    public function updatePayment(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, FinanceLinkService $linkService): RedirectResponse
+    public function updatePayment(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, FinanceLinkService $linkService, CreditDebtUnlinkService $unlinkService, CreditDebtLinkService $creditLinkService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id || $payment->credit_debt_id !== $creditDebt->id) {
             abort(403);
@@ -503,29 +495,74 @@ class CreditDebtController extends Controller
             return back()->withInput()->withErrors(['amount' => 'Payment total cannot exceed the original amount.']);
         }
 
-        $payment->update($validated);
+        $record = $unlinkService->liveFiling($payment);
+        $fieldsToSync = $creditLinkService->requestedFields($request->input('sync_linked', []));
 
-        if (filled($validated['payment_method'] ?? null)) {
-            $creditDebt->payment_method = $validated['payment_method'];
-        }
+        DB::transaction(function () use ($payment, $validated, $creditDebt, $record, $fieldsToSync): void {
+            $payment->update($validated);
 
-        $this->refreshCreditDebtAmounts($creditDebt);
+            if ($record && $fieldsToSync !== []) {
+                $this->copyPaymentToRecord($payment->fresh(), $record, $fieldsToSync);
+            }
+
+            if (filled($validated['payment_method'] ?? null)) {
+                $creditDebt->payment_method = $validated['payment_method'];
+            }
+
+            $this->refreshCreditDebtAmounts($creditDebt);
+        });
         $linkService->syncCreditDebtToFriend($creditDebt->fresh());
 
-        return back()->with('success', 'Payment updated.');
+        $synced = $record && $fieldsToSync !== [] ? ' '.$unlinkService->kindLabel($record).' #'.$record->id.' updated to match.' : '';
+
+        return back()->with('success', 'Payment updated.'.$synced);
     }
 
-    public function deletePayment(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, FinanceLinkService $linkService): RedirectResponse
+    public function deletePayment(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, CreditDebtUnlinkService $unlinkService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id || $payment->credit_debt_id !== $creditDebt->id) {
             abort(403);
         }
 
-        $payment->delete();
-        $this->refreshCreditDebtAmounts($creditDebt);
-        $linkService->syncCreditDebtToFriend($creditDebt->fresh());
+        $record = $unlinkService->liveFiling($payment);
+        $action = $request->input(CreditDebtUnlinkService::FIELD, CreditDebtUnlinkService::KEEP_RECORD);
+        $unlinkService->deletePayment($payment, $action);
 
-        return back()->with('success', 'Payment deleted.');
+        $message = 'Payment deleted.';
+        if ($record) {
+            $label = $unlinkService->kindLabel($record).' #'.$record->id;
+            $message .= $action === CreditDebtUnlinkService::DELETE_RECORD ? ' '.$label.' deleted too.' : ' '.$label.' kept, no longer linked.';
+        }
+
+        return back()->with('success', $message);
+    }
+
+    /**
+     * Copy the ticked payment fields (amount, date, method) to the expense / income it was filed as.
+     *
+     * @param  array<int, string>  $fields
+     */
+    private function copyPaymentToRecord(CreditDebtPayment $payment, Expense|PersonalExpense|Income $record, array $fields): void
+    {
+        $changes = [];
+        if (in_array('payment_method', $fields, true) && filled($payment->payment_method)) {
+            $changes['payment_method'] = $payment->payment_method;
+        }
+        if (in_array('date', $fields, true)) {
+            $changes['date'] = $payment->paid_on->toDateString();
+            if ($record->daily_record_id !== null) {
+                $changes['daily_record_id'] = DailyRecord::forUserOnDate($record->user_id, $changes['date'])->id;
+            }
+        }
+        if (in_array('amount', $fields, true)) {
+            $changes['amount'] = $record instanceof Expense
+                ? max(0, round((float) $payment->amount - (float) $record->gst_amount, 2))
+                : (float) $payment->amount;
+        }
+
+        if ($changes !== []) {
+            $record->update($changes);
+        }
     }
 
     public function updateStatus(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService): RedirectResponse

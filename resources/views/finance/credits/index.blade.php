@@ -255,24 +255,36 @@
                                 </button>
                             @endif
 
-                            {{-- Delete with prompt if linked to expenses / personal expenses / incomes --}}
+                            {{-- Delete: asks what happens to the expenses / incomes filed from it --}}
                             @php
                                 $linkedForDelete = collect()
-                                    ->concat($item->linkedExpenses->map(fn ($record) => 'Normal Expense: '.$record->description.' (₹'.number_format($record->totalAmount(), 2).')'))
-                                    ->concat($item->linkedPersonalExpenses->map(fn ($record) => 'Personal Expense: '.$record->description.' (₹'.number_format((float) $record->amount, 2).')'))
-                                    ->concat($item->linkedIncomes->map(fn ($record) => 'Income: '.($record->description ?: $record->source).' (₹'.number_format((float) $record->amount, 2).')'));
+                                    ->concat($item->linkedExpenses->map(fn ($record) => ['label' => 'Expense #'.$record->id.' · '.$record->description, 'detail' => '₹'.number_format($record->totalAmount(), 2)]))
+                                    ->concat($item->linkedPersonalExpenses->map(fn ($record) => ['label' => 'Personal expense #'.$record->id.' · '.$record->description, 'detail' => '₹'.number_format((float) $record->amount, 2)]))
+                                    ->concat($item->linkedIncomes->map(fn ($record) => ['label' => 'Income #'.$record->id.' · '.($record->description ?: $record->source), 'detail' => '₹'.number_format((float) $record->amount, 2)]))
+                                    ->values();
+                                $deleteChoice = $linkedForDelete->isNotEmpty()
+                                    ? [
+                                        'title' => 'Delete this '.$item->type.'?',
+                                        'message' => ucfirst($item->type).' #'.$item->id.' and its '.$item->payments->count().' payment(s) will be removed. It is linked to:',
+                                        'lines' => $linkedForDelete->all(),
+                                        'field' => 'delete_linked_expense',
+                                        'choices' => [
+                                            ['value' => '0', 'label' => 'Delete '.$item->type.' only', 'detail' => 'The linked records stay, no longer linked.', 'tone' => 'neutral'],
+                                            ['value' => '1', 'label' => 'Delete '.$item->type.' and linked records', 'detail' => 'Also deletes the '.$linkedForDelete->count().' record(s) above.', 'tone' => 'danger'],
+                                        ],
+                                    ]
+                                    : [
+                                        'title' => 'Delete this '.$item->type.'?',
+                                        'message' => ucfirst($item->type).' #'.$item->id.' and its '.$item->payments->count().' payment(s) will be removed. Nothing else is linked to it.',
+                                        'field' => 'delete_linked_expense',
+                                        'choices' => [['value' => '0', 'label' => 'Delete '.$item->type, 'detail' => '₹'.number_format((float) $item->amount, 2).' · '.($item->friend?->name ?? 'Friend'), 'tone' => 'danger']],
+                                    ];
                             @endphp
-                            @if($linkedForDelete->isNotEmpty())
-                                <button type="button" onclick="openDeleteCreditModal({{ $item->id }}, @js($item->type), @js($linkedForDelete->values()->all()))" class="font-semibold text-rose-600 hover:underline">
-                                    Delete
-                                </button>
-                            @else
-                                <form action="{{ route('credits.destroy', $item) }}" method="POST" onsubmit="return confirm('Delete this {{ $item->type }} record?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="font-semibold text-rose-600 hover:underline">Delete</button>
-                                </form>
-                            @endif
+                            <form action="{{ route('credits.destroy', $item) }}" method="POST" data-link-choice="{{ json_encode($deleteChoice) }}">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="font-semibold text-rose-600 hover:underline">Delete</button>
+                            </form>
                         </div>
 
                         <!-- Close Debt Form (Friend Paid Back -> Adds Income) -->
@@ -507,63 +519,4 @@
         </div>
     </div>
 
-    <!-- Modal for deleting Credit/Debt linked to Normal Expense -->
-    <div id="delete-linked-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs hidden">
-        <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200">
-            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                <span>⚠️</span> Delete <span id="del-modal-type">Credit</span>
-            </h3>
-            <p class="mt-2 text-xs text-slate-600 leading-relaxed">
-                This item is linked to:
-            </p>
-            <ul id="del-modal-linked-list" class="mt-1 space-y-0.5 text-xs font-bold text-slate-900 list-disc pl-5"></ul>
-            <p class="mt-3 text-xs text-slate-700 font-medium">
-                Would you like to delete the linked records as well, or delete the <span id="del-modal-type-2">credit</span> alone?
-            </p>
-            <div class="mt-5 flex flex-col gap-2">
-                <form id="del-form-alone" method="POST">
-                    @csrf
-                    @method('DELETE')
-                    <input type="hidden" name="delete_linked_expense" value="0">
-                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 transition cursor-pointer">
-                        Delete <span id="del-btn-type">Credit</span> Alone (Keep Linked Records)
-                    </button>
-                </form>
-                <form id="del-form-both" method="POST">
-                    @csrf
-                    @method('DELETE')
-                    <input type="hidden" name="delete_linked_expense" value="1">
-                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow-md shadow-rose-600/20 transition cursor-pointer">
-                        Delete Both (<span id="del-btn-type-2">Credit</span> & Linked Records)
-                    </button>
-                </form>
-                <button type="button" onclick="document.getElementById('delete-linked-modal').classList.add('hidden')" class="w-full py-2 text-xs text-slate-400 hover:text-slate-600 font-semibold cursor-pointer">
-                    Cancel
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        function openDeleteCreditModal(id, type, linkedRecords) {
-            const capitalized = type.charAt(0).toUpperCase() + type.slice(1);
-            document.getElementById('del-modal-type').textContent = capitalized;
-            document.getElementById('del-modal-type-2').textContent = type;
-            document.getElementById('del-btn-type').textContent = capitalized;
-            document.getElementById('del-btn-type-2').textContent = capitalized;
-            const list = document.getElementById('del-modal-linked-list');
-            list.innerHTML = '';
-            linkedRecords.forEach((text) => {
-                const li = document.createElement('li');
-                li.textContent = text;
-                list.appendChild(li);
-            });
-            
-            const destroyUrl = "{{ url('/finance/credits') }}/" + id;
-            document.getElementById('del-form-alone').action = destroyUrl;
-            document.getElementById('del-form-both').action = destroyUrl;
-            
-            document.getElementById('delete-linked-modal').classList.remove('hidden');
-        }
-    </script>
 </x-app-layout>

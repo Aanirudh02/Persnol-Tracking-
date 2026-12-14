@@ -544,5 +544,6 @@
         });
     </script>
     <x-field-errors />
+    <x-link-choice-dialog />
 </body>
 </html>

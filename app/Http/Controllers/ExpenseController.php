@@ -16,6 +16,7 @@ use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
+use App\Services\CreditDebtUnlinkService;
 use App\Services\ExpenseFormInput;
 use App\Services\FinanceLinkService;
 use App\Services\FinanceService;
@@ -1008,7 +1009,7 @@ class ExpenseController extends Controller
         }
     }
 
-    public function destroy(Request $request, Expense $expense, FinanceLinkService $linkService, FinanceService $financeService): RedirectResponse
+    public function destroy(Request $request, Expense $expense, FinanceLinkService $linkService, FinanceService $financeService, CreditDebtUnlinkService $unlinkService): RedirectResponse
     {
         if ($expense->user_id !== auth()->id()) {
             abort(403);
@@ -1029,7 +1030,14 @@ class ExpenseController extends Controller
 
         $permanent = $request->boolean('permanent') || $request->input('action') === 'delete_permanent' || $expense->is_archived || $expense->trashed();
 
-        DB::transaction(function () use ($expense, $linkService, $permanent): void {
+        $choice = $unlinkService->deleteChoiceFor($expense, $request, route('expenses.destroy', $expense), $request->only(['permanent', 'action']));
+        if ($choice) {
+            return back()->with('link_choice', $choice);
+        }
+
+        DB::transaction(function () use ($request, $expense, $linkService, $permanent, $unlinkService): void {
+            $unlinkService->beforeRecordDeleted($expense, $request->input(CreditDebtUnlinkService::FIELD), $permanent);
+
             // Gracefully disassociate petrol log if linked
             if ($expense->fuelEntry()->exists()) {
                 $expense->fuelEntry()->update(['expense_id' => null]);

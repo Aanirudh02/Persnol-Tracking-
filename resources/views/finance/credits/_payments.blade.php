@@ -23,6 +23,30 @@
     @if($item->payments->isNotEmpty())
         <ul class="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
             @foreach($item->payments as $payment)
+                @php
+                    $filedAs = $payment->expense ?? $payment->personalExpense ?? $payment->income;
+                    $filedKind = $filedAs ? match (true) {
+                        $filedAs instanceof \App\Models\Expense => 'Expense',
+                        $filedAs instanceof \App\Models\PersonalExpense => 'Personal expense',
+                        default => 'Income',
+                    } : null;
+                    $filedLabel = $filedAs ? $filedKind.' #'.$filedAs->id : null;
+                    $filedAmount = $filedAs ? ($filedAs instanceof \App\Models\Expense ? $filedAs->totalAmount() : (float) $filedAs->amount) : 0;
+                    $paymentDeleteChoice = [
+                        'title' => 'Delete this payment?',
+                        'message' => $filedAs
+                            ? 'It was filed as '.$filedLabel.'. What should happen to it?'
+                            : 'The '.$item->type.' balance goes back up by ₹'.number_format((float) $payment->amount, 2).'.',
+                        'lines' => [['label' => 'Payment · '.$payment->paid_on->format('d M Y'), 'detail' => '₹'.number_format((float) $payment->amount, 2).' · '.($payment->payment_method ?: '—')]],
+                        'field' => 'credit_link_action',
+                        'choices' => $filedAs
+                            ? [
+                                ['value' => 'keep_record', 'label' => 'Delete payment only', 'detail' => $filedLabel.' (₹'.number_format($filedAmount, 2).') stays, no longer linked.', 'tone' => 'neutral'],
+                                ['value' => 'delete_record', 'label' => 'Also delete '.$filedLabel, 'detail' => 'Removes the payment and the '.strtolower($filedKind ?? '').' it was filed as.', 'tone' => 'danger'],
+                            ]
+                            : [['value' => 'keep_record', 'label' => 'Delete payment', 'detail' => 'Nothing else is linked to it.', 'tone' => 'danger']],
+                    ];
+                @endphp
                 <li class="px-3 py-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -37,7 +61,7 @@
                         <div class="flex flex-wrap items-center gap-2">
                             @include('finance.credits._payment_expense_link', ['item' => $item, 'payment' => $payment])
                             <button type="button" onclick="document.getElementById('edit-payment-{{ $payment->id }}').classList.toggle('hidden')" class="rounded-lg border border-slate-200 px-2 py-0.5 font-semibold text-slate-700 hover:bg-slate-50 group-[.is-locked]:hidden">Edit</button>
-                            <form method="POST" action="{{ route('credits.payments.destroy', [$item, $payment]) }}" class="group-[.is-locked]:hidden" onsubmit="return confirm('Delete this payment of ₹{{ number_format((float) $payment->amount, 2) }}?{{ ($payment->expense_id || $payment->income_id || $payment->personal_expense_id) ? ' Its linked record stays.' : '' }}')">
+                            <form method="POST" action="{{ route('credits.payments.destroy', [$item, $payment]) }}" class="group-[.is-locked]:hidden" data-link-choice="{{ json_encode($paymentDeleteChoice) }}">
                                 @csrf
                                 @method('DELETE')
                                 <button class="rounded-lg border border-rose-200 px-2 py-0.5 font-bold text-rose-600 hover:bg-rose-50" aria-label="Delete payment" title="Delete payment">&times;</button>
@@ -58,6 +82,18 @@
                         <button class="rounded-xl bg-slate-900 px-3 py-2 font-bold text-white hover:bg-slate-700">Save</button>
                         <button type="button" onclick="document.getElementById('edit-payment-{{ $payment->id }}').classList.add('hidden')" class="rounded-xl border border-slate-300 bg-white px-3 py-2 font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
                     </form>
+                    @if($filedAs)
+                        <x-linked-sync-prompt
+                            :form-id="'edit-payment-'.$payment->id"
+                            :linked="[['label' => $filedLabel.' · ₹'.number_format($filedAmount, 2).' · '.($filedAs->payment_method ?: '—').' · '.$filedAs->date?->format('d M Y'), 'url' => $filedAs instanceof \App\Models\Income ? route('income.show', $filedAs) : ($filedAs instanceof \App\Models\Expense ? route('expenses.show', $filedAs) : route('personal-expenses.index'))]]"
+                            :target-label="'the linked '.strtolower($filedKind ?? '')"
+                            :fields="[
+                                ['key' => 'amount', 'input' => 'amount', 'label' => 'Amount'],
+                                ['key' => 'date', 'input' => 'paid_on', 'label' => 'Date'],
+                                ['key' => 'payment_method', 'input' => 'payment_method', 'label' => 'Payment method'],
+                            ]"
+                        />
+                    @endif
                 </li>
             @endforeach
         </ul>

@@ -11,6 +11,7 @@ use App\Models\PersonalExpenseGroup;
 use App\Services\AttachmentService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
+use App\Services\CreditDebtUnlinkService;
 use App\Services\ExpenseFormInput;
 use App\Services\MoneyBackService;
 use App\Services\OptionsService;
@@ -549,7 +550,7 @@ class PersonalExpenseController extends Controller
         return back()->with('success', 'Personal expense recorded as a normal expense successfully!');
     }
 
-    public function destroy(Request $request, PersonalExpense $personalExpense): RedirectResponse
+    public function destroy(Request $request, PersonalExpense $personalExpense, CreditDebtUnlinkService $unlinkService): RedirectResponse
     {
         abort_if($personalExpense->user_id !== auth()->id(), 403);
 
@@ -557,11 +558,19 @@ class PersonalExpenseController extends Controller
             return $this->archive($request, $personalExpense);
         }
 
+        $choice = $unlinkService->deleteChoiceFor($personalExpense, $request, route('personal-expenses.destroy', $personalExpense), $request->only(['permanent', 'action']));
+        if ($choice) {
+            return back()->with('link_choice', $choice);
+        }
+
+        $permanent = $request->boolean('permanent') || $request->input('action') === 'delete_permanent';
+        $unlinkService->beforeRecordDeleted($personalExpense, $request->input(CreditDebtUnlinkService::FIELD), $permanent);
+
         if ($personalExpense->linkedExpense) {
             $personalExpense->linkedExpense->delete();
         }
 
-        if ($request->boolean('permanent') || $request->input('action') === 'delete_permanent') {
+        if ($permanent) {
             $personalExpense->forceDelete();
 
             return back()->with('success', 'Personal expense permanently deleted.');

@@ -104,7 +104,7 @@ def start_app() -> None:
         server.kill()
         sys.exit('The app did not start.')
 
-    state.update(tmp=tmp, server=server, base=base)
+    state.update(tmp=tmp, server=server, base=base, env=env)
 
 
 def stop_app() -> None:
