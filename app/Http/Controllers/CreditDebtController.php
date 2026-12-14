@@ -96,18 +96,41 @@ class CreditDebtController extends Controller
 
             $this->refreshCreditDebtAmounts($item);
 
-            // Optional auto-link as normal expense on creation
-            if ($request->boolean('link_as_expense')) {
+            // Initial amount: a debt (money I gave) is an expense; a credit is income when I got the
+            // money, or an expense when the friend paid for something for me.
+            $fileInitialAs = $this->initialFilingFor($request, $item);
+            if ($fileInitialAs === 'income') {
+                $category = IncomeCategory::firstOrCreate(
+                    ['name' => 'Credit Received', 'user_id' => null],
+                    ['icon' => 'wallet', 'color' => '#0ea5e9', 'is_archived' => false]
+                );
+
+                $income = Income::create([
+                    'user_id' => $request->user()->id,
+                    'credit_debt_id' => $item->id,
+                    'daily_record_id' => DailyRecord::forUserOnDate($request->user()->id, $validated['date'])->id,
+                    'category_id' => $category->id,
+                    'amount' => $item->amount,
+                    'source' => 'Credit from: '.$friend->name,
+                    'date' => $validated['date'],
+                    'time' => Carbon::now()->format('H:i'),
+                    'payment_method' => ($validated['payment_method'] ?? null) ?: 'Cash',
+                    'description' => 'Got on credit from '.$friend->name.($item->description ? ' ('.$item->description.')' : ''),
+                    'notes' => trim(($validated['notes'] ?? '')."\nLinked to Credit #".$item->id),
+                ]);
+
+                $item->linked_income_id = $income->id;
+                $item->save();
+            }
+
+            if ($fileInitialAs === 'expense') {
                 $categoryName = $item->type === 'debt' ? 'Loan / Lending' : 'Debt Repayment';
                 $category = ExpenseCategory::firstOrCreate(
                     ['name' => $categoryName, 'user_id' => null],
                     ['icon' => 'hand-coins', 'color' => '#6366f1', 'is_archived' => false, 'is_voluntary' => false]
                 );
 
-                $dailyRecord = DailyRecord::firstOrCreate([
-                    'user_id' => $request->user()->id,
-                    'record_date' => $validated['date'],
-                ]);
+                $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $validated['date']);
 
                 // For a credit this expense IS the spend the friend covered; repaying it later
                 // is only settling the credit and must not create a second expense.
@@ -125,7 +148,7 @@ class CreditDebtController extends Controller
                     'date' => $validated['date'],
                     'time' => Carbon::now()->format('H:i'),
                     'description' => $desc,
-                    'payment_method' => $validated['payment_method'] ?: 'Cash',
+                    'payment_method' => ($validated['payment_method'] ?? null) ?: 'Cash',
                     'paid_by' => 'Me',
                     'paid_by_type' => 'me',
                     'notes' => trim(($validated['notes'] ?? '')."\nLinked to ".ucfirst($item->type).' #'.$item->id),
@@ -297,6 +320,7 @@ class CreditDebtController extends Controller
             'payment_method' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string'],
             'register_as_expense' => ['nullable', 'boolean'],
+            'register_as_income' => ['nullable', 'boolean'],
         ]);
 
         if ((float) $validated['amount'] - $creditDebt->remaining() > 0.01) {
@@ -305,10 +329,15 @@ class CreditDebtController extends Controller
 
         $registerAsExpense = $creditDebt->type === 'credit' && $request->boolean('register_as_expense');
         if ($registerAsExpense && ($error = $this->alreadyExpensedError($creditDebt, (float) $validated['amount']))) {
-            return back()->withInput()->with('error', $error);
+            return back()->withInput()->withErrors(['amount' => $error]);
         }
 
-        DB::transaction(function () use ($request, $creditDebt, $validated, $registerAsExpense): void {
+        $registerAsIncome = $creditDebt->type === 'debt' && $request->boolean('register_as_income');
+        if ($registerAsIncome && ($error = $this->alreadyIncomeError($creditDebt, (float) $validated['amount']))) {
+            return back()->withInput()->withErrors(['amount' => $error]);
+        }
+
+        DB::transaction(function () use ($request, $creditDebt, $validated, $registerAsExpense, $registerAsIncome): void {
             $payment = CreditDebtPayment::create([
                 'credit_debt_id' => $creditDebt->id,
                 'amount' => $validated['amount'],
@@ -321,6 +350,10 @@ class CreditDebtController extends Controller
                 $this->fileCreditPaymentAsExpense($request, $creditDebt, $payment);
             }
 
+            if ($registerAsIncome) {
+                $this->fileDebtPaymentAsIncome($request, $creditDebt, $payment);
+            }
+
             if (filled($validated['payment_method'] ?? null)) {
                 $creditDebt->payment_method = $validated['payment_method'];
             }
@@ -330,7 +363,7 @@ class CreditDebtController extends Controller
 
         $linkService->syncCreditDebtToFriend($creditDebt->fresh());
 
-        $message = 'Payment recorded'.($registerAsExpense ? ' and registered as a linked expense' : '').'. Remaining ₹'.number_format($creditDebt->fresh()->remaining(), 2);
+        $message = 'Payment recorded'.($registerAsExpense ? ' and registered as a linked expense' : '').($registerAsIncome ? ' and added as linked income' : '').'. Remaining ₹'.number_format($creditDebt->fresh()->remaining(), 2);
 
         return back()->with('success', $message);
     }
@@ -393,6 +426,63 @@ class CreditDebtController extends Controller
         $creditDebt->save();
 
         return $expense;
+    }
+
+    /**
+     * Add an already-recorded debt payment (money the friend gave back) as its own income, linked to the debt.
+     */
+    public function registerPaymentAsIncome(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment): RedirectResponse
+    {
+        if ($creditDebt->user_id !== $request->user()->id || $payment->credit_debt_id !== $creditDebt->id || $creditDebt->type !== 'debt') {
+            abort(403);
+        }
+
+        if ($payment->income_id) {
+            return back()->with('info', 'This payment is already added as income.');
+        }
+
+        if ($error = $this->alreadyIncomeError($creditDebt, (float) $payment->amount)) {
+            return back()->with('error', $error);
+        }
+
+        $income = DB::transaction(fn (): Income => $this->fileDebtPaymentAsIncome($request, $creditDebt, $payment));
+
+        return back()->with('success', 'Payment of ₹'.number_format((float) $payment->amount, 2).' added as Income #'.$income->id.' (linked to Debt #'.$creditDebt->id.').');
+    }
+
+    /**
+     * One debt payment received becomes one separate income, linked to the debt and to the payment row.
+     */
+    private function fileDebtPaymentAsIncome(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment): Income
+    {
+        $category = IncomeCategory::firstOrCreate(
+            ['name' => 'Debt Recovery', 'user_id' => null],
+            ['icon' => 'wallet', 'color' => '#10b981', 'is_archived' => false]
+        );
+
+        $paidOn = $payment->paid_on->toDateString();
+        $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $paidOn);
+        $friendName = $creditDebt->friend?->name ?? 'Friend';
+
+        $income = Income::create([
+            'user_id' => $request->user()->id,
+            'credit_debt_id' => $creditDebt->id,
+            'daily_record_id' => $dailyRecord->id,
+            'category_id' => $category->id,
+            'amount' => $payment->amount,
+            'source' => 'Debt Collection: '.$friendName,
+            'date' => $paidOn,
+            'time' => Carbon::now()->format('H:i'),
+            'payment_method' => $payment->payment_method ?: ($creditDebt->payment_method ?: 'Cash'),
+            'description' => 'Received from '.$friendName.($creditDebt->description ? ' ('.$creditDebt->description.')' : ''),
+            'notes' => trim(($payment->notes ?? '')."\nLinked to Debt #".$creditDebt->id.' · payment #'.$payment->id),
+        ]);
+
+        $payment->update(['income_id' => $income->id]);
+        $creditDebt->linked_income_id = $income->id;
+        $creditDebt->save();
+
+        return $income;
     }
 
     public function updatePayment(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, FinanceLinkService $linkService): RedirectResponse
@@ -879,6 +969,40 @@ class CreditDebtController extends Controller
             .' can still be filed. Use "Add payment" to record a repayment without a new expense.';
     }
 
+    /**
+     * How the initial amount of a new credit/debt is filed: 'income', 'expense' or null (not filed).
+     */
+    private function initialFilingFor(Request $request, CreditDebt $item): ?string
+    {
+        if ($request->boolean('link_as_expense')) {
+            return 'expense';
+        }
+
+        if (! $request->boolean('file_initial')) {
+            return null;
+        }
+
+        if ($item->type === 'debt') {
+            return 'expense';
+        }
+
+        return $request->input('credit_filed_as') === 'expense' ? 'expense' : 'income';
+    }
+
+    /**
+     * Error message when adding this amount as income would count the debt twice.
+     */
+    private function alreadyIncomeError(CreditDebt $creditDebt, float $amount): ?string
+    {
+        $recorded = $creditDebt->incomeRecordedAmount();
+        $left = round(max(0, (float) $creditDebt->amount - (float) $creditDebt->settled_discount_amount - $recorded), 2);
+        if ($amount - $left <= 0.01) {
+            return null;
+        }
+
+        return '₹'.number_format($recorded, 2).' of this debt is already recorded as income; only ₹'.number_format($left, 2).' can still be added.';
+    }
+
     private function refreshCreditDebtAmounts(CreditDebt $creditDebt, bool $allowManualOverride = true): void
     {
         $creditDebt->amount_paid = (float) $creditDebt->payments()->sum('amount');
@@ -902,6 +1026,8 @@ class CreditDebtController extends Controller
             'notes' => ['nullable', 'string'],
             'due_date' => ['nullable', 'date'],
             'status' => ['nullable', 'string', 'max:50'],
+            'file_initial' => ['nullable', 'boolean'],
+            'credit_filed_as' => ['nullable', Rule::in(['income', 'expense'])],
         ];
 
         if ($allowInitialPaid) {

@@ -170,6 +170,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/credits/{creditDebt}/payments/{payment}', [CreditDebtController::class, 'updatePayment'])->name('credits.payments.update');
         Route::delete('/credits/{creditDebt}/payments/{payment}', [CreditDebtController::class, 'deletePayment'])->name('credits.payments.destroy');
         Route::post('/credits/{creditDebt}/payments/{payment}/register-expense', [CreditDebtController::class, 'registerPaymentAsExpense'])->name('credits.payments.register-expense');
+        Route::post('/credits/{creditDebt}/payments/{payment}/register-income', [CreditDebtController::class, 'registerPaymentAsIncome'])->name('credits.payments.register-income');
         Route::post('/credits/{creditDebt}/record-as-expense', [CreditDebtController::class, 'recordAsExpense'])->name('credits.record-as-expense');
         Route::post('/credits/{creditDebt}/record-as-personal-expense', [CreditDebtController::class, 'recordAsPersonalExpense'])->name('credits.record-as-personal-expense');
         Route::post('/credits/{creditDebt}/record-as-income', [CreditDebtController::class, 'recordAsIncome'])->name('credits.record-as-income');

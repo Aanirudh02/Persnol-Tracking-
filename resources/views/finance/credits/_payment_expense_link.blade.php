@@ -1,12 +1,23 @@
-@if($payment->expense_id)
-    <a href="{{ route('expenses.show', $payment->expense_id) }}" class="text-[11px] font-semibold text-emerald-700 hover:underline">✅ Expense #{{ $payment->expense_id }}</a>
-@elseif($payment->personal_expense_id)
-    <span class="text-[11px] font-semibold text-purple-700">💜 Personal expense #{{ $payment->personal_expense_id }}</span>
-@elseif($payment->income_id)
-    <a href="{{ route('income.show', $payment->income_id) }}" class="text-[11px] font-semibold text-teal-700 hover:underline">💰 Income #{{ $payment->income_id }}</a>
-@elseif($item->type === 'credit')
-    <form action="{{ route('credits.payments.register-expense', [$item, $payment]) }}" method="POST" class="inline">
+@php
+    $isCredit = $item->type === 'credit';
+    $fileLabel = $isCredit ? '📗 Register as expense' : '💰 Add as income';
+    $chip = 'rounded-lg border px-2 py-0.5 text-[11px] font-semibold';
+@endphp
+
+@if($payment->expense_id || $payment->personal_expense_id || $payment->income_id)
+    <span class="inline-flex items-center gap-1.5">
+        <button type="button" disabled class="{{ $chip }} cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400" title="Already filed">{{ $fileLabel }}</button>
+        @if($payment->expense_id)
+            <a href="{{ route('expenses.show', $payment->expense_id) }}" class="text-[11px] font-semibold text-emerald-700 hover:underline">✅ Expense #{{ $payment->expense_id }}</a>
+        @elseif($payment->personal_expense_id)
+            <span class="text-[11px] font-semibold text-purple-700">💜 Personal expense #{{ $payment->personal_expense_id }}</span>
+        @else
+            <a href="{{ route('income.show', $payment->income_id) }}" class="text-[11px] font-semibold text-teal-700 hover:underline">✅ Income #{{ $payment->income_id }}</a>
+        @endif
+    </span>
+@else
+    <form action="{{ $isCredit ? route('credits.payments.register-expense', [$item, $payment]) : route('credits.payments.register-income', [$item, $payment]) }}" method="POST" class="inline">
         @csrf
-        <button type="submit" class="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer" title="Register this due payment as its own expense, linked to this credit">📗 Register as expense</button>
+        <button type="submit" class="{{ $chip }} {{ $isCredit ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' : 'border-teal-200 text-teal-700 hover:bg-teal-50' }}" title="{{ $isCredit ? 'Register this payment as its own expense, linked to this credit' : 'Add this money received as its own income, linked to this debt' }}">{{ $fileLabel }}</button>
     </form>
 @endif

@@ -176,6 +176,87 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
         $this->assertSame(2, $credit->linkedExpenses()->count());
     }
 
+    public function test_new_credit_files_income_or_expense_and_new_debt_files_expense(): void
+    {
+        $user = User::factory()->create();
+        $friend = $this->friendFor($user);
+        $base = ['friend_id' => $friend->id, 'amount' => 300, 'date' => '2026-10-01', 'payment_method' => 'UPI'];
+
+        $this->actingAs($user)->post(route('credits.store'), [...$base, 'type' => 'credit', 'file_initial' => 1, 'credit_filed_as' => 'income'])->assertSessionHasNoErrors();
+        $gotMoney = CreditDebt::latest('id')->firstOrFail();
+        $this->assertSame(1, $gotMoney->linkedIncomes()->count());
+        $this->assertSame(0, $gotMoney->linkedExpenses()->count());
+        $this->assertEquals(300.0, (float) $gotMoney->linkedIncomes()->value('amount'));
+
+        $this->actingAs($user)->post(route('credits.store'), [...$base, 'type' => 'credit', 'file_initial' => 1, 'credit_filed_as' => 'expense'])->assertSessionHasNoErrors();
+        $paidForMe = CreditDebt::latest('id')->firstOrFail();
+        $this->assertSame(1, $paidForMe->linkedExpenses()->count());
+        $this->assertSame(0, $paidForMe->linkedIncomes()->count());
+
+        $this->actingAs($user)->post(route('credits.store'), [...$base, 'type' => 'debt', 'file_initial' => 1])->assertSessionHasNoErrors();
+        $lent = CreditDebt::latest('id')->firstOrFail();
+        $this->assertSame(1, $lent->linkedExpenses()->count());
+        $this->assertSame(0, $lent->linkedIncomes()->count());
+
+        $this->actingAs($user)->post(route('credits.store'), [...$base, 'type' => 'credit'])->assertSessionHasNoErrors();
+        $notFiled = CreditDebt::latest('id')->firstOrFail();
+        $this->assertSame(0, $notFiled->linkedExpenses()->count() + $notFiled->linkedIncomes()->count());
+
+        // A credit filed as income can still have its repayment registered as an expense
+        $this->actingAs($user)->post(route('credits.payments', $gotMoney), [
+            'amount' => 300, 'paid_on' => '2026-10-20', 'payment_method' => 'Cash', 'register_as_expense' => 1,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(1, $gotMoney->linkedExpenses()->count());
+    }
+
+    public function test_each_debt_payment_received_can_be_added_as_its_own_linked_income(): void
+    {
+        $user = User::factory()->create();
+        $debt = CreditDebt::create([
+            'user_id' => $user->id,
+            'friend_id' => $this->friendFor($user)->id,
+            'type' => 'debt',
+            'amount' => 500,
+            'amount_paid' => 0,
+            'status' => 'yet_to_pay',
+            'date' => '2026-10-01',
+            'source' => 'manual',
+        ]);
+
+        $this->actingAs($user)->post(route('credits.payments', $debt), [
+            'amount' => 200,
+            'paid_on' => '2026-10-05',
+            'payment_method' => 'UPI',
+            'register_as_income' => 1,
+        ])->assertRedirect();
+
+        $this->actingAs($user)->post(route('credits.payments', $debt), [
+            'amount' => 100,
+            'paid_on' => '2026-10-09',
+            'payment_method' => 'Cash',
+        ])->assertRedirect();
+
+        $this->assertSame(1, $debt->linkedIncomes()->count());
+        $unfiled = CreditDebtPayment::whereNull('income_id')->firstOrFail();
+
+        $this->actingAs($user)->get(route('credits.index', ['type' => 'debt']))
+            ->assertOk()
+            ->assertSee(route('credits.payments.register-income', [$debt, $unfiled]))
+            ->assertSee('Income #'.$debt->linkedIncomes()->value('id'));
+
+        $this->actingAs($user)->post(route('credits.payments.register-income', [$debt, $unfiled]))->assertRedirect();
+
+        $incomes = $debt->linkedIncomes()->orderBy('date')->get();
+        $this->assertSame(['UPI', 'Cash'], $incomes->pluck('payment_method')->all());
+        $this->assertSame(['2026-10-05', '2026-10-09'], $incomes->map(fn (Income $i) => $i->date->toDateString())->all());
+        $this->assertEquals(300.0, (float) $debt->fresh()->amount_paid);
+
+        // A payment is filed only once, and a credit route cannot file a debt payment as expense
+        $this->actingAs($user)->post(route('credits.payments.register-income', [$debt, $unfiled->fresh()]));
+        $this->assertSame(2, $debt->linkedIncomes()->count());
+        $this->actingAs($user)->post(route('credits.payments.register-expense', [$debt, $unfiled->fresh()]))->assertForbidden();
+    }
+
     public function test_separate_income_shows_on_its_day_but_is_not_carried_to_the_next_day(): void
     {
         $user = User::factory()->create();

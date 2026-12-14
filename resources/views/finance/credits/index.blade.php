@@ -95,11 +95,26 @@
                 <label class="font-semibold text-slate-700">Notes</label>
                 <textarea name="notes" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5"></textarea>
             </div>
-            <div class="sm:col-span-2 flex items-center gap-2 pt-1">
-                <input type="checkbox" name="link_as_expense" id="link_as_expense" value="1" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
-                <label for="link_as_expense" class="text-xs font-semibold text-slate-700 cursor-pointer">
-                    {{ $type === 'debt' ? 'Also file as Normal Expense (cash lent/given to friend)' : 'Also file as Normal Expense (repayment paid to friend)' }}
+            <div class="sm:col-span-2 space-y-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs">
+                <label class="flex cursor-pointer items-center gap-2 font-semibold text-slate-700">
+                    <input type="checkbox" name="file_initial" value="1" @checked(old('file_initial', '1') === '1') class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                    <span>{{ $type === 'debt' ? 'Also file as expense (money I gave the friend)' : 'Also file this credit' }}</span>
                 </label>
+                @if($type === 'credit')
+                    <div class="flex flex-wrap gap-2 pl-6">
+                        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 has-[:checked]:border-teal-400 has-[:checked]:bg-teal-50 has-[:checked]:text-teal-800">
+                            <input type="radio" name="credit_filed_as" value="income" @checked(old('credit_filed_as', 'income') === 'income') class="border-slate-300 text-teal-600">
+                            <span>💰 Got the money → Income</span>
+                        </label>
+                        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 has-[:checked]:border-emerald-400 has-[:checked]:bg-emerald-50 has-[:checked]:text-emerald-800">
+                            <input type="radio" name="credit_filed_as" value="expense" @checked(old('credit_filed_as') === 'expense') class="border-slate-300 text-emerald-600">
+                            <span>🛒 Friend paid for something → Expense</span>
+                        </label>
+                    </div>
+                @endif
+                <p class="text-[11px] text-slate-500">
+                    {{ $type === 'debt' ? 'Money they give back can be added as income from each payment.' : 'Each repayment can be registered as an expense from its payment row.' }}
+                </p>
             </div>
             <button class="sm:col-span-2 rounded-xl bg-slate-900 py-2.5 font-semibold text-white">Save {{ $type }}</button>
         </form>
@@ -481,91 +496,7 @@
                         @endif
 
                         @if($item->payments->isNotEmpty() || $item->remaining() > 0)
-                            @php
-                                $isSettledOrPaid = $item->is_settled_discounted || $item->status === 'fully_paid';
-                            @endphp
-                            <div class="rounded-2xl border border-slate-100 bg-slate-50 p-3">
-                                <div class="flex items-center justify-between mb-2">
-                                    <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Payments</h3>
-                                    @if($isSettledOrPaid && $item->payments->isNotEmpty())
-                                        <button type="button" onclick="document.getElementById('payments-editor-{{ $item->id }}').classList.toggle('hidden'); document.getElementById('payments-readonly-{{ $item->id }}').classList.toggle('hidden');" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 border border-indigo-200">
-                                            <span>🔒 Locked (Settled)</span> · <span class="underline">Click to Edit Payments</span>
-                                        </button>
-                                    @endif
-                                </div>
-
-                                <!-- Read-Only Payments View for Settled/Paid Records -->
-                                @if($isSettledOrPaid && $item->payments->isNotEmpty())
-                                    <div id="payments-readonly-{{ $item->id }}" class="space-y-1.5">
-                                        @foreach($item->payments as $payment)
-                                            <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
-                                                <div class="flex items-center gap-2">
-                                                    <span class="font-bold text-slate-900">₹{{ number_format($payment->amount, 2) }}</span>
-                                                    <span class="text-slate-400">·</span>
-                                                    <span class="text-slate-600">{{ \Carbon\Carbon::parse($payment->paid_on)->format('d M Y') }}</span>
-                                                    <span class="text-slate-400">·</span>
-                                                    <span class="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">{{ $payment->payment_method ?? 'Payment' }}</span>
-                                                </div>
-                                                <div class="flex items-center gap-2">
-                                                    @if($payment->notes)
-                                                        <span class="text-slate-400 italic text-[11px] truncate max-w-[200px]">{{ $payment->notes }}</span>
-                                                    @endif
-                                                    @include('finance.credits._payment_expense_link', ['item' => $item, 'payment' => $payment])
-                                                </div>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                @endif
-
-                                <!-- Editable Payments View (Default for active, toggleable for settled) -->
-                                <div id="payments-editor-{{ $item->id }}" class="{{ ($isSettledOrPaid && $item->payments->isNotEmpty()) ? 'hidden' : '' }} space-y-2">
-                                    @foreach($item->payments as $payment)
-                                        <form action="{{ route('credits.payments.update', [$item, $payment]) }}" method="POST" class="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[1fr_1fr_1fr_auto_auto]">
-                                            @csrf
-                                            @method('PUT')
-                                            <input type="number" step="0.01" name="amount" value="{{ $payment->amount }}" class="rounded-lg border border-slate-300 px-2 py-2 text-xs font-bold">
-                                            <input type="date" name="paid_on" value="{{ \Carbon\Carbon::parse($payment->paid_on)->toDateString() }}" class="rounded-lg border border-slate-300 px-2 py-2 text-xs">
-                                            <select name="payment_method" class="rounded-lg border border-slate-300 px-2 py-2 text-xs">
-                                                @foreach($paymentMethods as $method)
-                                                    <option value="{{ $method }}" @selected($payment->payment_method === $method)>{{ $method }}</option>
-                                                @endforeach
-                                            </select>
-                                            <button class="rounded-lg bg-slate-900 px-3 py-2 font-semibold text-white">Update</button>
-                                            <button form="delete-payment-{{ $payment->id }}" type="submit" class="hidden"></button>
-                                        </form>
-                                        <div class="-mt-1 flex items-center justify-end gap-3">
-                                            @include('finance.credits._payment_expense_link', ['item' => $item, 'payment' => $payment])
-                                            <form id="delete-payment-{{ $payment->id }}" action="{{ route('credits.payments.destroy', [$item, $payment]) }}" method="POST">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-xs font-semibold text-rose-600 hover:underline">Delete payment</button>
-                                            </form>
-                                        </div>
-                                    @endforeach
-
-                                    <!-- Record Additional Payment -->
-                                    <div class="mt-2 pt-2 border-t border-slate-200">
-                                        <div class="text-[11px] font-bold text-slate-500 mb-1.5 uppercase">Record New Payment</div>
-                                        <form action="{{ route('credits.payments', $item) }}" method="POST" class="grid grid-cols-1 gap-2 sm:grid-cols-4">
-                                            @csrf
-                                            <input type="number" step="0.01" name="amount" required placeholder="Pay amount" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
-                                            <input type="date" name="paid_on" value="{{ date('Y-m-d') }}" required class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs">
-                                            <select name="payment_method" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs">
-                                                @foreach($paymentMethods as $method)
-                                                    <option value="{{ $method }}">{{ $method }}</option>
-                                                @endforeach
-                                            </select>
-                                            <button class="rounded-xl bg-slate-900 px-2 py-2 font-semibold text-white">Record payment</button>
-                                            @if($item->type === 'credit')
-                                                <label class="sm:col-span-4 inline-flex items-center gap-2 text-[11px] font-semibold text-slate-600 cursor-pointer select-none">
-                                                    <input type="checkbox" name="register_as_expense" value="1" @checked($item->unexpensedAmount() > 0) class="rounded border-slate-300">
-                                                    <span>Also register this due payment as a separate expense (linked to this credit)</span>
-                                                </label>
-                                            @endif
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
+                            @include('finance.credits._payments', ['item' => $item, 'paymentMethods' => $paymentMethods])
                         @endif
                     </div>
                 @empty
