@@ -21,6 +21,7 @@ use App\Services\ExpenseFormInput;
 use App\Services\FinanceLinkService;
 use App\Services\FinanceService;
 use App\Services\MoneyBackService;
+use App\Services\OneTimePersonService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -314,7 +315,7 @@ class ExpenseController extends Controller
             ->get();
         // The shared "Snacks" category is created once by migration, not on every visit
 
-        $friends = Friend::query()->where('user_id', auth()->id())->orderBy('name')->get();
+        $friends = Friend::query()->listedFor(auth()->id())->get();
         $paymentMethods = $options->names('payment_method');
         if (! in_array('Split', $paymentMethods, true)) {
             $paymentMethods[] = 'Split';
@@ -326,9 +327,15 @@ class ExpenseController extends Controller
         return view('finance.expenses.create', compact('categories', 'friends', 'paymentMethods', 'parents', 'fuelVehicles', 'defaultFuelVehicle'));
     }
 
-    public function store(Request $request, FinanceLinkService $linkService, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
+    public function store(Request $request, FinanceLinkService $linkService, AttachmentService $attachments, ExpenseFormInput $formInput, OneTimePersonService $oneTimePeople): RedirectResponse
     {
         $formInput->dropOffRows($request);
+
+        return $oneTimePeople->during($request, fn (): RedirectResponse => $this->storeExpense($request, $linkService, $attachments, $formInput, $oneTimePeople));
+    }
+
+    private function storeExpense(Request $request, FinanceLinkService $linkService, AttachmentService $attachments, ExpenseFormInput $formInput, OneTimePersonService $oneTimePeople): RedirectResponse
+    {
         $validated = $this->validateExpense($request);
         // The fuel box only belongs to a Petrol/Fuel category (main or sub)
         $logsFuel = $request->boolean('log_fuel')
@@ -387,7 +394,7 @@ class ExpenseController extends Controller
 
         if ($isGrouped) {
             if ($groupLines->count() < 2) {
-                return back()->withInput()->withErrors(['group_expenses' => 'Add at least two payment lines for a payment breakdown.']);
+                throw ValidationException::withMessages(['group_expenses' => 'Add at least two payment lines for a payment breakdown.']);
             }
 
             $groupTotal = round((float) $groupLines->sum(fn (array $line): float => (float) $line['amount']), 2);
@@ -406,7 +413,7 @@ class ExpenseController extends Controller
             } elseif (abs($groupTotal - $expectedBreakdown) > 0.05) {
                 $targetLabel = $splitData ? 'your payment share' : 'the total expense amount';
 
-                return back()->withInput()->withErrors(['group_expenses' => "Payment breakdown must add up to {$targetLabel} (₹".number_format($expectedBreakdown, 2).').']);
+                throw ValidationException::withMessages(['group_expenses' => "Payment breakdown must add up to {$targetLabel} (₹".number_format($expectedBreakdown, 2).').']);
             }
         }
 
@@ -415,7 +422,7 @@ class ExpenseController extends Controller
             $imagePath = app(CloudinaryService::class)->upload($request->file('receipt_image'), 'receipts');
         } elseif ($uploadedFile = $request->file('receipt_image')) {
             if (! $uploadedFile->isValid()) {
-                return back()->withInput()->with('error', 'Receipt upload failed: '.$uploadedFile->getErrorMessage().' (Server limit: '.ini_get('upload_max_filesize').')');
+                throw ValidationException::withMessages(['receipt_image' => 'Receipt upload failed: '.$uploadedFile->getErrorMessage().' (Server limit: '.ini_get('upload_max_filesize').')']);
             }
         }
 
@@ -425,10 +432,10 @@ class ExpenseController extends Controller
             $parent = Expense::query()->where('user_id', $request->user()->id)->findOrFail($parentId);
             $categoryId = $parent->category_id;
             if ((float) $validated['amount'] + $gstAmount > $parent->remainingAmount()) {
-                return back()->withInput()->withErrors(['amount' => 'This sub-item exceeds the remaining amount of the parent expense.']);
+                throw ValidationException::withMessages(['amount' => 'This sub-item exceeds the remaining amount of the parent expense.']);
             }
             if ($splitData !== null) {
-                return back()->withInput()->withErrors(['split_with_friend_id' => 'Friend split tracking is only supported on top-level expenses.']);
+                throw ValidationException::withMessages(['split_with_friend_id' => 'Friend split tracking is only supported on top-level expenses.']);
             }
         }
 
@@ -559,6 +566,7 @@ class ExpenseController extends Controller
 
         if ($splitData && $expenses->count() === 1) {
             $linkService->syncExpenseFriendLink($expenses->first(), $splitData);
+            $oneTimePeople->recordAlreadyPaid($expenses->first(), (array) $request->input('splits', []));
         }
 
         if ($expenses->isNotEmpty()) {
@@ -796,7 +804,7 @@ class ExpenseController extends Controller
             })
             ->orderBy('name')
             ->get();
-        $friends = Friend::query()->where('user_id', auth()->id())->orderBy('name')->get();
+        $friends = Friend::query()->listedFor(auth()->id(), [$expense->split_with_friend_id, $expense->paid_by_friend_id, ...$expense->friendSplits->pluck('friend_id')->all()])->get();
         $paymentMethods = $options->names('payment_method');
         if (! in_array('Split', $paymentMethods, true)) {
             $paymentMethods[] = 'Split';
@@ -807,7 +815,7 @@ class ExpenseController extends Controller
         return view('finance.expenses.edit', compact('expense', 'categories', 'friends', 'paymentMethods', 'isCombination', 'originalBillTotal', 'creditLinked'));
     }
 
-    public function update(Request $request, Expense $expense, FinanceService $financeService, FinanceLinkService $linkService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
+    public function update(Request $request, Expense $expense, FinanceService $financeService, FinanceLinkService $linkService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput, OneTimePersonService $oneTimePeople): RedirectResponse
     {
         if ($expense->user_id !== auth()->id()) {
             abort(403);
@@ -818,6 +826,12 @@ class ExpenseController extends Controller
         }
 
         $formInput->dropOffRows($request);
+
+        return $oneTimePeople->during($request, fn (): RedirectResponse => $this->updateExpense($request, $expense, $linkService, $creditLinkService, $attachments, $formInput));
+    }
+
+    private function updateExpense(Request $request, Expense $expense, FinanceLinkService $linkService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
+    {
         $validated = $this->validateExpense($request, false);
         if (! empty($validated['category_id']) && filled($request->input('new_subcategory'))) {
             $validated['category_id'] = $formInput->subcategoryFor('expense', (int) $validated['category_id'], (string) $request->input('new_subcategory'), $request->user()->id)->id;
@@ -842,7 +856,7 @@ class ExpenseController extends Controller
             $validated['receipt_image'] = app(CloudinaryService::class)->upload($request->file('receipt_image'), 'receipts');
         } elseif ($uploadedFile = $request->file('receipt_image')) {
             if (! $uploadedFile->isValid()) {
-                return back()->withInput()->with('error', 'Receipt upload failed: '.$uploadedFile->getErrorMessage().' (Server limit: '.ini_get('upload_max_filesize').')');
+                throw ValidationException::withMessages(['receipt_image' => 'Receipt upload failed: '.$uploadedFile->getErrorMessage().' (Server limit: '.ini_get('upload_max_filesize').')']);
             }
         }
 
@@ -1305,6 +1319,7 @@ class ExpenseController extends Controller
             'splits.*.friend_share' => ['nullable', 'numeric', 'min:0'],
             'splits.*.paid_by_friend_amount' => ['nullable', 'numeric', 'min:0'],
             'splits.*.payment_method' => ['nullable', 'string', 'max:50'],
+            'splits.*.settled' => ['nullable', 'boolean'],
         ];
 
         if ($isCreate) {

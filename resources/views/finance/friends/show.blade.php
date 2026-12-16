@@ -11,7 +11,7 @@
             <a href="{{ route('friends.index') }}" class="text-sm font-semibold text-slate-500 hover:text-slate-900">&larr; Friends & Splits</a>
             <div class="mt-1 flex flex-wrap items-end justify-between gap-3">
                 <div class="min-w-0">
-                    <h1 class="text-2xl font-bold text-slate-900 [overflow-wrap:anywhere]">{{ $friend->name }}</h1>
+                    <h1 class="text-2xl font-bold text-slate-900 [overflow-wrap:anywhere]">{{ $friend->name }}@if($friend->is_one_time) <span class="lg-pill ml-1 bg-slate-100 align-middle text-slate-600">One-time</span>@endif</h1>
                     <p class="text-sm text-slate-500">
                         @if($net > 0)
                             Owes me <strong class="text-emerald-700">₹{{ number_format($net, 2) }}</strong>
@@ -35,6 +35,12 @@
                         <x-action-item :href="route('credits.index', ['type' => 'credit', 'friend_id' => $friend->id, 'add' => 1])" :note="'I owe '.$friend->name">Credit</x-action-item>
                         <x-action-item :href="route('credits.index', ['type' => 'debt', 'friend_id' => $friend->id, 'add' => 1])" :note="$friend->name.' owes me'">Debt</x-action-item>
                     </x-row-actions>
+                    @if($friend->is_one_time)
+                        <form method="POST" action="{{ route('friends.save-as-friend', $friend) }}">
+                            @csrf
+                            <button class="ra-btn">Save as friend</button>
+                        </form>
+                    @endif
                     <a href="{{ route('friends.edit', $friend) }}" class="ra-btn">Edit</a>
                 </div>
             </div>

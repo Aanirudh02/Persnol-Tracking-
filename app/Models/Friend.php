@@ -3,17 +3,40 @@
 namespace App\Models;
 
 use App\Services\FriendBalanceService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Friend extends Model
 {
-    protected $fillable = ['user_id', 'name', 'role', 'phone', 'email', 'date_of_birth', 'notes'];
+    protected $fillable = ['user_id', 'name', 'role', 'is_one_time', 'phone', 'email', 'date_of_birth', 'notes'];
 
     protected $casts = [
         'date_of_birth' => 'date',
+        'is_one_time' => 'boolean',
     ];
+
+    /**
+     * The people a dropdown offers: saved ones, plus the ids a record already uses.
+     *
+     * @param  Builder<Friend>  $query
+     * @param  array<int, int|null>  $keepIds
+     */
+    public function scopeListedFor(Builder $query, int $userId, array $keepIds = []): void
+    {
+        $query->where('user_id', $userId)
+            ->where(fn (Builder $query) => $query->where('is_one_time', false)->orWhereIn('id', array_filter($keepIds)))
+            ->orderBy('name');
+    }
+
+    /**
+     * Name with "(one-time)" where a saved friend could have the same name.
+     */
+    public function listName(): string
+    {
+        return $this->name.($this->is_one_time ? ' (one-time)' : '');
+    }
 
     public function isFriend(): bool
     {

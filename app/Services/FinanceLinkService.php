@@ -169,6 +169,17 @@ class FinanceLinkService
 
         $this->projector->deleteBySource('friend_split', $split->id);
         $split->delete();
+        $this->forgetUnusedOneTimePerson($split->friend);
+    }
+
+    /**
+     * A one-time person exists only for their split, so they go when nothing points at them any more.
+     */
+    private function forgetUnusedOneTimePerson(?Friend $friend): void
+    {
+        if ($friend?->is_one_time && ! $friend->hasRecords()) {
+            $friend->delete();
+        }
     }
 
     public function syncCreditDebtToFriend(CreditDebt $item): ?FriendTransaction

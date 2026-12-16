@@ -23,10 +23,16 @@
             <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                 <p class="text-xs font-semibold text-slate-500">Owed to me</p>
                 <p class="text-lg font-bold text-emerald-700">₹{{ number_format($totalOwedToMe, 2) }}</p>
+                @if($oneTimeOwedToMe > 0)
+                    <p class="text-xs text-slate-500">₹{{ number_format($oneTimeOwedToMe, 2) }} of it from <a href="{{ route('friends.index', ['status' => 'one_time']) }}" class="font-semibold underline">one-time people</a></p>
+                @endif
             </div>
             <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                 <p class="text-xs font-semibold text-slate-500">I owe</p>
                 <p class="text-lg font-bold text-rose-700">₹{{ number_format($totalIOwe, 2) }}</p>
+                @if($oneTimeIOwe > 0)
+                    <p class="text-xs text-slate-500">₹{{ number_format($oneTimeIOwe, 2) }} of it to <a href="{{ route('friends.index', ['status' => 'one_time']) }}" class="font-semibold underline">one-time people</a></p>
+                @endif
             </div>
         </div>
 
@@ -68,6 +74,9 @@
                                 <x-action-item :href="route('friends.show', $friend)">Open</x-action-item>
                                 @if($person['open'] > 0)
                                     <x-action-item :href="route('friends.show', ['friend' => $friend, 'settle' => 1])" note="Pay one or more entries">Settle</x-action-item>
+                                @endif
+                                @if($friend->is_one_time)
+                                    <x-action-item :action="route('friends.save-as-friend', $friend)" note="Adds them to your friends list">Save as friend</x-action-item>
                                 @endif
                                 <x-action-item :href="route('friends.edit', $friend)">Edit</x-action-item>
                                 @if($person['entries'] === 0 && $friend->settlements->isEmpty())

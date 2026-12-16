@@ -29,7 +29,7 @@
                     <label class="font-semibold text-slate-700">Friend</label>
                     <select name="friend_id" class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
                         @foreach($friends as $friend)
-                            <option value="{{ $friend->id }}" @selected(old('friend_id', $creditDebt->friend_id) == $friend->id)>{{ $friend->name }} ({{ $friend->role }})</option>
+                            <option value="{{ $friend->id }}" @selected(old('friend_id', $creditDebt->friend_id) == $friend->id)>{{ $friend->listName() }}{{ $friend->isFriend() ? '' : ' (Not a Friend)' }}</option>
                         @endforeach
                     </select>
                 </div>

@@ -23,7 +23,7 @@ class FriendSplitController extends Controller
             'rows' => $page['rows'],
             'statusCounts' => $page['counts'],
             'openTotals' => $page['openTotals'],
-            'friends' => Friend::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
+            'friends' => Friend::query()->listedFor($request->user()->id)->get(),
             'paymentMethods' => $options->names('payment_method'),
         ]);
     }
@@ -46,7 +46,7 @@ class FriendSplitController extends Controller
             abort(403);
         }
 
-        $friends = Friend::query()->where('user_id', $request->user()->id)->orderBy('name')->get();
+        $friends = Friend::query()->listedFor($request->user()->id, [$friendSplit->friend_id])->get();
         $paymentMethods = $options->names('payment_method');
 
         return view('finance.friends.edit-split', compact('friendSplit', 'friends', 'paymentMethods'));

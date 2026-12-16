@@ -37,7 +37,7 @@
             'locked' => $tree->isProtected($category) || strcasecmp(trim($category->name), 'Me') === 0,
             'fuel' => ! $isPersonal && preg_match('/petrol|fuel|diesel/i', $category->name.' '.($category->parent_id ? ($namesById[$category->parent_id] ?? '') : '')) === 1,
         ])->values(),
-        'friends' => collect($friends)->map(fn ($friend) => ['id' => $friend->id, 'name' => $friend->name])->values(),
+        'friends' => collect($friends)->map(fn ($friend) => ['id' => $friend->id, 'name' => $friend->listName()])->values(),
         'today' => now()->toDateString(),
         'yesterday' => now()->subDay()->toDateString(),
         'values' => $values,
@@ -214,7 +214,7 @@
                     <div class="xf-lines" data-xf="payers" data-fe-for="splits" style="gap:8px"></div>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
                         <button type="button" class="xf-btn xf-btn-dash" data-xf="add-payer">+ Add payer <kbd class="xf-alt">Alt+A</kbd></button>
-                        <span class="xf-hint" style="margin:0">payer names come from your saved friends</span>
+                        <span class="xf-hint" style="margin:0">a saved friend, or someone just for this bill</span>
                     </div>
                     <div class="xf-pcard me">
                         <div class="xf-pc-h"><b>You (Me)</b><span class="xf-hint" style="margin:0">paid with the Payment type above</span></div>

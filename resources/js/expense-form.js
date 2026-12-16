@@ -84,6 +84,9 @@ function showKeys(keymap = KEYMAP) {
     overlay.focus();
 }
 
+// Payer who is not a saved friend: created together with the expense (OneTimePersonService)
+const NEW_PERSON = 'new';
+
 function setSelect(select, value) {
     if (!select) return;
     const wanted = value === null || value === undefined ? '' : String(value);
@@ -443,9 +446,12 @@ function initExpenseForm(form) {
                 <label><span>Share (₹) <i>optional</i></span><input class="xf-inp xf-sm" data-p="share" name="splits[${index}][friend_share]" type="text" inputmode="decimal" placeholder="0.00"></label>
                 <label><span>Amount paid (₹)</span><input class="xf-inp xf-sm" data-p="paid" name="splits[${index}][paid_by_friend_amount]" type="text" inputmode="decimal" placeholder="0.00"></label>
                 <label><span>Payer method</span><select class="xf-inp xf-sm" data-p="method" name="splits[${index}][payment_method]" aria-label="Payer method"></select></label>
-            </div>`;
+            </div>
+            <label class="xf-pc-new hidden" data-p="new-wrap"><span>Name of the one-time person <i>balance is tracked, stays out of your friends list</i></span><input class="xf-inp xf-sm" data-p="new-name" name="splits[${index}][one_time_name]" type="text" maxlength="100" disabled></label>
+            <label class="xf-check hidden" data-p="settled-wrap"><input type="checkbox" name="splits[${index}][settled]" value="1" data-p="settled" data-nav disabled><span>Already paid me<small data-p="settled-note"></small></span></label>`;
         const friend = card.querySelector('[data-p="friend"]');
         friend.add(new Option(config.friends.length ? 'Pick payer' : 'No saved friends yet', ''));
+        friend.add(new Option('+ Add one-time person', NEW_PERSON));
         config.friends.forEach((item) => friend.add(new Option(item.name, item.id)));
         setSelect(friend, values.friend_id ? String(values.friend_id) : '');
         const method = card.querySelector('[data-p="method"]');
@@ -453,6 +459,11 @@ function initExpenseForm(form) {
         setSelect(method, values.payment_method || (state.pay !== 'Split' ? state.pay : methods[0]));
         card.querySelector('[data-p="share"]').value = values.friend_share ?? '';
         card.querySelector('[data-p="paid"]').value = values.paid_by_friend_amount ?? '';
+        card.querySelector('[data-p="new-name"]').value = values.one_time_name ?? '';
+        card.querySelector('[data-p="settled"]').checked = !!values.settled;
+        friend.addEventListener('change', () => {
+            if (friend.value === NEW_PERSON) setTimeout(() => card.querySelector('[data-p="new-name"]').focus());
+        });
         card.addEventListener('input', update);
         card.addEventListener('change', update);
         card.querySelector('.xf-pc-x').addEventListener('click', () => {
@@ -528,6 +539,16 @@ function initExpenseForm(form) {
             const remove = card.querySelector('.xf-pc-x');
             remove.disabled = cards.length === 1;
             remove.title = cards.length === 1 ? 'At least one payer. Turn off Record as combination to remove it.' : '';
+
+            const show = (name, on) => {
+                card.querySelector(`[data-p="${name}-wrap"]`).classList.toggle('hidden', !on);
+                card.querySelector(`[data-p="${name === 'new' ? 'new-name' : name}"]`).disabled = !on || !isOn('combo');
+            };
+            show('new', card.querySelector('[data-p="friend"]').value === NEW_PERSON);
+            // Only while adding, and only when this payer owes me something
+            const owesMe = num(card.querySelector('[data-p="share"]').value) - num(card.querySelector('[data-p="paid"]').value);
+            show('settled', config.mode === 'create' && owesMe > 0.004);
+            card.querySelector('[data-p="settled-note"]').textContent = `their ${inr(Math.max(0, owesMe))} is saved as paid, so nothing stays open`;
         });
         const summary = el('combo-sum');
         if (summary) {
@@ -572,6 +593,8 @@ function initExpenseForm(form) {
             const cards = [...fields.payers.children];
             cards.map((card) => card.querySelector('[data-p="friend"]')).filter((select) => !select.value)
                 .forEach((select) => add(select, 'Pick each payer, or turn off Record as combination.'));
+            cards.filter((card) => card.querySelector('[data-p="friend"]').value === NEW_PERSON).map((card) => card.querySelector('[data-p="new-name"]'))
+                .filter((input) => !input.value.trim()).forEach((input) => add(input, 'Enter the name of the person.'));
             const paid = cards.reduce((sum, card) => sum + num(card.querySelector('[data-p="paid"]').value), 0) + num(fields.myPaid.value);
             if (Math.abs(paid - bill()) > 0.05) add(fields.myPaid, `Paid amounts add up to ${inr(paid)}, not the bill ${inr(bill())}.`);
         }

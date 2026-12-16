@@ -54,22 +54,36 @@ class FriendController extends Controller
             ];
         });
 
+        // One-time people count in the totals, but are listed only under their own filter
         $totalOwedToMe = (float) $people->where('net', '>', 0)->sum('net');
         $totalIOwe = abs((float) $people->where('net', '<', 0)->sum('net'));
+        [$oneTime, $saved] = $people->partition(fn (array $person): bool => $person['friend']->is_one_time);
 
         $search = mb_strtolower(trim((string) $request->query('q', '')));
-        $matching = $people->when($search !== '', fn ($people) => $people->filter(
+        $byName = fn ($people) => $people->when($search !== '', fn ($people) => $people->filter(
             fn (array $person): bool => str_contains(mb_strtolower($person['friend']->name), $search)
         ));
-        $statusCounts = ['' => $matching->count(), ...collect(self::PERSON_STATUSES)->map(fn (string $label, string $key): int => $matching->where('status', $key)->count())->all()];
+        $matching = $byName($saved);
+        $matchingOneTime = $byName($oneTime);
+        $statusCounts = [
+            '' => $matching->count(),
+            ...collect(self::PERSON_STATUSES)->map(fn (string $label, string $key): int => $matching->where('status', $key)->count())->all(),
+            'one_time' => $matchingOneTime->count(),
+        ];
         $status = (string) $request->query('status', '');
-        $listed = $matching->when(array_key_exists($status, self::PERSON_STATUSES), fn ($people) => $people->where('status', $status))->values();
+        $listed = match (true) {
+            $status === 'one_time' => $matchingOneTime->sortBy(fn (array $person): int => $person['open'] > 0 ? 0 : 1)->values(),
+            array_key_exists($status, self::PERSON_STATUSES) => $matching->where('status', $status)->values(),
+            default => $matching->values(),
+        };
 
         return view('finance.friends.index', [
             'people' => $listed,
-            'friends' => $friends,
+            'friends' => $friends->where('is_one_time', false)->values(),
             'hasFriends' => $friends->isNotEmpty(),
-            'statuses' => self::PERSON_STATUSES,
+            'statuses' => [...self::PERSON_STATUSES, 'one_time' => 'One-time'],
+            'oneTimeOwedToMe' => (float) $oneTime->where('net', '>', 0)->sum('net'),
+            'oneTimeIOwe' => abs((float) $oneTime->where('net', '<', 0)->sum('net')),
             'statusCounts' => $statusCounts,
             'totalOwedToMe' => $totalOwedToMe,
             'totalIOwe' => $totalIOwe,
@@ -95,7 +109,7 @@ class FriendController extends Controller
             'openRows' => $all->filter(fn (array $row): bool => $row['left'] > 0)->values(),
             'statusCounts' => $ledger->statusCounts($all),
             'settlements' => $friend->settlements->sortByDesc('date')->values(),
-            'friends' => Friend::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
+            'friends' => Friend::query()->listedFor($request->user()->id, [$friend->id])->get(),
             'paymentMethods' => $options->names('payment_method'),
             'personalCategories' => PersonalExpenseCategory::query()->selectableFor($request->user()->id)->get(),
         ]);
@@ -121,6 +135,17 @@ class FriendController extends Controller
         $friend->update($this->validateFriend($request));
 
         return redirect()->route('friends.show', $friend)->with('success', $friend->name.' updated.');
+    }
+
+    /**
+     * A one-time person becomes a saved friend; their splits and balance stay as they are.
+     */
+    public function saveAsFriend(Request $request, Friend $friend): RedirectResponse
+    {
+        $this->authorizeFriend($request, $friend);
+        $friend->update(['is_one_time' => false]);
+
+        return back()->with('success', $friend->name.' is now in your friends list.');
     }
 
     /**

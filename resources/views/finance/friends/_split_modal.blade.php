@@ -18,7 +18,7 @@
                             <label class="mb-1 block font-semibold text-slate-700">Friend</label>
                             <select name="friend_id" required class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5">
                                 @foreach($friends as $splitFriend)
-                                    <option value="{{ $splitFriend->id }}" @selected(($selectedFriendId ?? null) === $splitFriend->id)>{{ $splitFriend->name }}</option>
+                                    <option value="{{ $splitFriend->id }}" @selected(($selectedFriendId ?? null) === $splitFriend->id)>{{ $splitFriend->listName() }}</option>
                                 @endforeach
                             </select>
                         </div>

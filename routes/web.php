@@ -162,6 +162,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/friends/{friend}/edit', [FriendController::class, 'edit'])->name('friends.edit');
         Route::put('/friends/{friend}', [FriendController::class, 'update'])->name('friends.update');
         Route::delete('/friends/{friend}', [FriendController::class, 'destroy'])->name('friends.destroy');
+        Route::post('/friends/{friend}/save-as-friend', [FriendController::class, 'saveAsFriend'])->name('friends.save-as-friend');
         Route::post('/friends/{friend}/settle', [FriendController::class, 'settle'])->name('friends.settle');
         Route::post('/friends/{friend}/settlements/{settlement}/assign', [FriendController::class, 'assignSettlement'])->name('friends.settlements.assign');
         Route::resource('friend-splits', FriendSplitController::class)->except(['show', 'create']);

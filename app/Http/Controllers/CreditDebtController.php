@@ -42,7 +42,7 @@ class CreditDebtController extends Controller
             'rows' => $page['rows'],
             'statusCounts' => $page['counts'],
             'openTotal' => $page['openTotals'][$type === 'debt' ? 'owed_to_me' : 'i_owe'],
-            'friends' => Friend::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
+            'friends' => Friend::query()->listedFor($request->user()->id, [$request->integer('friend_id')])->get(),
             'statuses' => $options->for('credit_status'),
             'paymentMethods' => $options->names('payment_method'),
             'personalCategories' => PersonalExpenseCategory::query()->selectableFor($request->user()->id)->get(),
@@ -161,7 +161,7 @@ class CreditDebtController extends Controller
             abort(403);
         }
 
-        $friends = Friend::query()->where('user_id', $request->user()->id)->orderBy('name')->get();
+        $friends = Friend::query()->listedFor($request->user()->id, [$creditDebt->friend_id])->get();
         $statuses = $options->for('credit_status');
         $paymentMethods = $options->names('payment_method');
         $creditDebt->load(['payments' => fn ($query) => $query->orderByDesc('paid_on')->orderByDesc('created_at')]);
