@@ -193,6 +193,7 @@ Nothing on these pages is a fixed list. Each page is worked out from the entries
 
 **Rules**
 - A linked entry stays linked when its description changes. Otherwise the description decides, then a category mark. An item wins over a category.
+- A category with different bills under it (Recharge → Mobile, TV, Internet) asks timing and usual amount for each subcategory, not once for the whole category. Each one gets its own due date and stop.
 - A category mark covers its subcategories. Two phone numbers in one category should be two items, or their amounts are compared with each other.
 - The change is calculated, never saved, so editing an old amount stays correct. It compares the full bill, not only my share.
 - Archived, deleted and voluntary entries are left out.

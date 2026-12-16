@@ -189,9 +189,10 @@ class FoodController extends Controller
                         : 'food_default_expense_category_id';
                     $categoryId = Setting::getVal($settingKey);
                     if ($categoryId) {
-                        $expCat = ExpenseCategory::query()
-                            ->where('is_archived', false)
-                            ->find($categoryId);
+                        $expCat = ExpenseCategory::query()->find($categoryId)?->mergeTarget();
+                        if ($expCat?->is_archived) {
+                            $expCat = null;
+                        }
                     }
                     if (! $expCat) {
                         $catName = $request->boolean('is_snack') ? 'Snacks' : 'Food';

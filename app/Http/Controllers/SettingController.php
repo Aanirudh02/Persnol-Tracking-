@@ -137,11 +137,11 @@ class SettingController extends Controller
 
         $expenseCategories = ExpenseCategory::where(function ($q) use ($user) {
             $q->whereNull('user_id')->orWhere('user_id', $user->id);
-        })->withCount(['expenses' => fn ($q) => $q->withTrashed(), 'children'])->orderBy('name')->get();
+        })->with('mergedInto.parent')->withCount(['expenses' => fn ($q) => $q->withTrashed(), 'children' => fn ($q) => $q->whereNull('merged_into_id')])->orderBy('name')->get();
         $expenseCategories = ExpenseCategory::inTreeOrder($expenseCategories);
         $personalExpenseCategories = PersonalExpenseCategory::where(function ($q) use ($user) {
             $q->whereNull('user_id')->orWhere('user_id', $user->id);
-        })->withCount(['personalExpenses' => fn ($q) => $q->withTrashed(), 'children'])->orderBy('name')->get();
+        })->with('mergedInto.parent')->withCount(['personalExpenses' => fn ($q) => $q->withTrashed(), 'children' => fn ($q) => $q->whereNull('merged_into_id')])->orderBy('name')->get();
         $personalExpenseCategories = PersonalExpenseCategory::inTreeOrder($personalExpenseCategories);
         $incomeCategories = IncomeCategory::where(function ($q) use ($user) {
             $q->whereNull('user_id')->orWhere('user_id', $user->id);
@@ -161,8 +161,8 @@ class SettingController extends Controller
             'show_expense_by_category' => true,
             'show_friend_overview' => true,
         ], Setting::getVal('finance_dashboard_sections', []));
-        $foodDefaultExpenseCategoryId = Setting::getVal('food_default_expense_category_id');
-        $snackDefaultExpenseCategoryId = Setting::getVal('snack_default_expense_category_id');
+        $foodDefaultExpenseCategoryId = $this->currentCategoryId(Setting::getVal('food_default_expense_category_id'));
+        $snackDefaultExpenseCategoryId = $this->currentCategoryId(Setting::getVal('snack_default_expense_category_id'));
         $friendsResyncedAt = Setting::getVal('friends_resynced_at');
         $showPersonalInDashboard = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
         $allowStatementDeletion = (bool) Setting::getVal('allow_statement_deletion', true);
@@ -321,6 +321,10 @@ class SettingController extends Controller
         $ownsCategory = $model->user_id !== null && (int) $model->user_id === (int) $request->user()->id;
         abort_unless($ownsCategory || $request->user()->isAdmin(), 403);
 
+        if ($type !== 'income' && $model->merged_into_id !== null) {
+            return back()->with('error', "'{$model->name}' is merged into another category. Use Bring back instead.");
+        }
+
         if ($model->is_archived && $type !== 'income' && $model->parent_id !== null && $model->parent?->is_archived) {
             return back()->with('error', "Unarchive '{$model->parent->name}' first: a subcategory cannot be active under an archived category.");
         }
@@ -333,6 +337,14 @@ class SettingController extends Controller
         }
 
         return back()->with('success', ($model->is_archived ? 'Archived' : 'Unarchived').': '.$model->name);
+    }
+
+    /**
+     * A chosen default category, or the one it was merged into.
+     */
+    private function currentCategoryId(mixed $categoryId): mixed
+    {
+        return filled($categoryId) ? (ExpenseCategory::query()->find($categoryId)?->mergeTarget()->id ?? $categoryId) : $categoryId;
     }
 
     public function storeRole(Request $request)

@@ -206,6 +206,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/categories/{type}/{id}/archive', [SettingController::class, 'archiveCategory'])->name('categories.archive');
     Route::get('/categories/{type}/{id}/move-preview', [CategoryController::class, 'movePreview'])->whereIn('type', ['expense', 'personal'])->whereNumber('id')->name('categories.move.preview');
     Route::post('/categories/{type}/{id}/move', [CategoryController::class, 'move'])->whereIn('type', ['expense', 'personal'])->whereNumber('id')->name('categories.move');
+    Route::get('/categories/{type}/{id}/merge-preview', [CategoryController::class, 'mergePreview'])->whereIn('type', ['expense', 'personal'])->whereNumber('id')->name('categories.merge.preview');
+    Route::post('/categories/{type}/{id}/merge', [CategoryController::class, 'merge'])->whereIn('type', ['expense', 'personal'])->whereNumber('id')->name('categories.merge');
+    Route::post('/categories/{type}/{id}/bring-back', [CategoryController::class, 'bringBack'])->whereIn('type', ['expense', 'personal'])->whereNumber('id')->name('categories.bring-back');
     Route::post('/categories/{type}/moves/{auditLog}/undo', [CategoryController::class, 'undoMove'])->whereIn('type', ['expense', 'personal'])->name('categories.move.undo');
 
     Route::post('/options', [OptionController::class, 'store'])->name('options.store');

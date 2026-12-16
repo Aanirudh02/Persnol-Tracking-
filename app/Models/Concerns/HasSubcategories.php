@@ -23,6 +23,26 @@ trait HasSubcategories
         return $this->hasMany(static::class, 'parent_id');
     }
 
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(static::class, 'merged_into_id');
+    }
+
+    /**
+     * The category that holds this one's expenses now: itself, or the last one it was merged into.
+     */
+    public function mergeTarget(): static
+    {
+        $category = $this;
+        $seen = [];
+        while ($category->merged_into_id !== null && ! in_array($category->id, $seen, true) && $category->mergedInto) {
+            $seen[] = $category->id;
+            $category = $category->mergedInto;
+        }
+
+        return $category;
+    }
+
     /**
      * The categories a user can pick: their own and the shared ones, without archived ones.
      */

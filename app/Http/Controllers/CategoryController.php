@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\ExpenseCategory;
 use App\Models\FoodCategory;
 use App\Models\PersonalExpenseCategory;
+use App\Services\CategoryMergeService;
 use App\Services\CategoryTreeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -35,7 +36,7 @@ class CategoryController extends Controller
             'add_another' => ['nullable', 'boolean'],
             'icon' => 'nullable|string|max:20',
             'parent_id' => ['nullable', 'integer'],
-        ]);
+        ], $this->takenNameMessage($request));
 
         $parent = $this->resolveNewParent($request, 'expense', $validated['parent_id'] ?? null);
 
@@ -64,7 +65,7 @@ class CategoryController extends Controller
             'color' => self::COLOR_RULES,
             'color_link' => ['nullable', Rule::in(['shade', 'same'])],
             'icon' => ['nullable', 'string', 'max:20'],
-        ]);
+        ], $this->takenNameMessage($request));
 
         $category->update([
             'name' => $validated['name'],
@@ -83,6 +84,10 @@ class CategoryController extends Controller
 
         if ($category->expenses()->withTrashed()->exists()) {
             return back()->with('error', "Category '{$category->name}' has expenses and cannot be deleted. Archive it instead.");
+        }
+
+        if ($category->newQuery()->where('merged_into_id', $category->id)->exists()) {
+            return back()->with('error', "Other categories are merged into '{$category->name}'. Bring them back first, or archive it instead.");
         }
 
         if ($category->children()->exists()) {
@@ -227,6 +232,10 @@ class CategoryController extends Controller
             return back()->with('error', "Category '{$category->name}' has personal expenses and cannot be deleted.");
         }
 
+        if ($category->newQuery()->where('merged_into_id', $category->id)->exists()) {
+            return back()->with('error', "Other categories are merged into '{$category->name}'. Bring them back first, or archive it instead.");
+        }
+
         if ($category->children()->exists()) {
             return back()->with('error', "Category '{$category->name}' has subcategories. Move them or make them main categories first.");
         }
@@ -298,6 +307,104 @@ class CategoryController extends Controller
         return $error !== null
             ? back()->with('error', $error)
             : back()->with('success', 'Move undone. The categories are back where they were.');
+    }
+
+    /**
+     * What merging a category into another would affect, shown before confirming.
+     */
+    public function mergePreview(Request $request, CategoryTreeService $tree, CategoryMergeService $merger, string $type, int $id): JsonResponse
+    {
+        $category = $this->findManageableCategory($request, $tree, $type, $id);
+        $target = $this->mergeTargetFrom($request, $tree, $type);
+        $error = $target === null ? 'That category is not available.' : $merger->mergeError($category, $target, $request->user()->id);
+
+        return $error !== null
+            ? response()->json(['error' => $error], 422)
+            : response()->json($merger->preview($category, $target, $request->user()->id));
+    }
+
+    /**
+     * Moves every expense of a category to another one and puts the category away.
+     */
+    public function merge(Request $request, CategoryTreeService $tree, CategoryMergeService $merger, string $type, int $id): RedirectResponse
+    {
+        $category = $this->findManageableCategory($request, $tree, $type, $id);
+        $target = $this->mergeTargetFrom($request, $tree, $type);
+        $error = $target === null ? 'That category is not available.' : $merger->mergeError($category, $target, $request->user()->id);
+        if ($error !== null) {
+            return back()->with('error', $error);
+        }
+
+        $name = $this->mergedName($request, $type, $category, $target);
+        $log = $merger->merge($type, $category, $target, $name);
+
+        return back()
+            ->with('success', $log->reason.'. You can bring it back any time from the Merged list.')
+            ->with('category_merge_undo', ['type' => $type, 'id' => $category->id]);
+    }
+
+    /**
+     * Brings a merged category back out with the expenses that came from it.
+     */
+    public function bringBack(Request $request, CategoryTreeService $tree, CategoryMergeService $merger, string $type, int $id): RedirectResponse
+    {
+        $category = $this->findManageableCategory($request, $tree, $type, $id);
+        $error = $merger->bringBack($type, $category);
+
+        return $error !== null
+            ? back()->with('error', $error)
+            : back()->with('success', "'{$category->name}' is back with the expenses that came from it.");
+    }
+
+    /**
+     * The name chosen for the merged category: free to reuse either of the two names, not a third one.
+     */
+    private function mergedName(Request $request, string $type, ExpenseCategory|PersonalExpenseCategory $source, ExpenseCategory|PersonalExpenseCategory $target): string
+    {
+        $validated = $request->validate(['name' => ['nullable', 'string', 'max:80']]);
+        $name = trim($validated['name'] ?? '');
+        if ($name === '' || $name === $target->name) {
+            return $name;
+        }
+
+        $targetIsOwn = $target->user_id !== null || $request->user()->isAdmin();
+        if (! $targetIsOwn) {
+            throw ValidationException::withMessages(['name' => "'{$target->name}' is a shared category, so only an Admin can rename it."]);
+        }
+
+        $taken = $type === 'expense' && $target->newQuery()
+            ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $request->user()->id))
+            ->whereKeyNot([$source->id, $target->id])
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+            ->exists();
+        if ($taken) {
+            throw ValidationException::withMessages(['name' => "Another category is already called '{$name}'."]);
+        }
+
+        return $name;
+    }
+
+    private function mergeTargetFrom(Request $request, CategoryTreeService $tree, string $type): ExpenseCategory|PersonalExpenseCategory|null
+    {
+        $validated = $request->validate(['target_id' => ['required', 'integer']]);
+
+        return $tree->modelClass($type)::query()->find($validated['target_id']);
+    }
+
+    /**
+     * The name of a merged category is still taken; say where to find it, as it is not in the lists.
+     *
+     * @return array<string, string>
+     */
+    private function takenNameMessage(Request $request): array
+    {
+        $merged = ExpenseCategory::query()
+            ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $request->user()->id))
+            ->where('name', (string) $request->string('name'))
+            ->whereNotNull('merged_into_id')
+            ->first();
+
+        return $merged === null ? [] : ['name.unique' => "'{$merged->name}' was merged into '{$merged->mergeTarget()->name}'. Bring it back from the Merged list."];
     }
 
     /**

@@ -21,13 +21,16 @@
         $activeMainIds = $active->whereNull('parent_id')->pluck('id')->all();
         $childrenByParent = $active->whereNotNull('parent_id')->groupBy('parent_id');
         $roots = $active->filter(fn ($category) => $category->parent_id === null || ! in_array($category->parent_id, $activeMainIds, true))->values();
-        $archived = $all->where('is_archived', true)->values();
+        $archived = $all->where('is_archived', true)->whereNull('merged_into_id')->values();
         $names = $all->pluck('name', 'id');
         $managerData[$kind] = [
             'roots' => $roots,
             'childrenByParent' => $childrenByParent,
             'archived' => $archived,
             'names' => $names,
+            'merged' => $all->whereNotNull('merged_into_id')->values(),
+            'mergeChoices' => $active->reject(fn ($category) => $categoryTree->isProtected($category))
+                ->map(fn ($category) => ['id' => $category->id, 'parent' => $category->parent_id, 'name' => $category->name, 'label' => ($category->parent_id ? ($names[$category->parent_id] ?? '').' → ' : '').$category->name])->values(),
             'mainChoices' => $active->filter(fn ($category) => $category->parent_id === null && ! $categoryTree->isProtected($category))
                 ->map(fn ($category) => ['id' => $category->id, 'name' => $category->name, 'color' => $category->color ?? $info['dot'], 'siblings' => (int) ($category->children_count ?? 0)])->values(),
             'subCount' => $active->whereNotNull('parent_id')->count(),
@@ -73,11 +76,27 @@
         </div>
     @endif
 
+    @if(session('category_merge_undo'))
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-900">
+            <span>{{ session('success') }}</span>
+            <form action="{{ route('categories.bring-back', session('category_merge_undo')) }}#categories" method="POST">
+                @csrf
+                <button type="submit" class="rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 font-bold text-white cursor-pointer">Undo this merge</button>
+            </form>
+        </div>
+    @endif
+
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Expense categories</h2>
-                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Drag a category onto another to make it a subcategory, or use ⋯ → Move under…. Categories that already have expenses cannot be deleted; archive them instead.</p>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Expense categories</h2>
+                    <button type="button" data-open-rules class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer" title="Tips for a tidy category list">
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9.2v4.3M10 6.4v.1"/></svg>
+                        Rules
+                    </button>
+                </div>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Drag a category onto another to make it a subcategory or merge the two, or use the ⋯ menu. Categories that already have expenses cannot be deleted; archive them instead.</p>
             </div>
             <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 gap-0.5" role="group" aria-label="Category kind">
                 @foreach($kinds as $kind => $info)
@@ -100,7 +119,7 @@
                         {{ $data['roots']->count() }} main · {{ $data['subCount'] }} sub · click a dot to change its colour · 🔒 cannot be moved
                     </p>
 
-                    <div data-main-strip class="hidden rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50 px-4 py-3 text-center text-xs font-bold text-indigo-700">⬆ Drop here to make it a main category</div>
+                    <div data-main-strip class="hidden fixed bottom-6 left-1/2 z-40 w-[min(420px,90vw)] -translate-x-1/2 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50 px-4 py-4 shadow-xl text-center text-xs font-bold text-indigo-700">⬆ Drop here to make it a main category</div>
 
                     <div class="space-y-1.5" data-tree>
                         @forelse($data['roots'] as $root)
@@ -197,6 +216,27 @@
                             </div>
                         </details>
                     @endif
+
+                    @if($data['merged']->isNotEmpty())
+                        <details class="rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-2">
+                            <summary class="cursor-pointer text-xs font-bold text-slate-500">Merged ({{ $data['merged']->count() }})</summary>
+                            <div class="mt-2 space-y-1">
+                                @foreach($data['merged'] as $mergedCategory)
+                                    <div class="flex items-center gap-2 py-1 text-xs" data-merged="{{ $mergedCategory->id }}">
+                                        <span class="w-3 h-3 rounded-full shrink-0" style="background-color: {{ $mergedCategory->color ?? $info['dot'] }}"></span>
+                                        <span class="min-w-0 text-slate-700 dark:text-slate-200"><b>{{ $mergedCategory->name }}</b> <span class="text-slate-500">is now in {{ $mergedCategory->mergedInto?->label }}</span></span>
+                                        <span class="flex-1"></span>
+                                        @if($canArchiveCategory($mergedCategory))
+                                            <form action="{{ route('categories.bring-back', ['type' => $kind, 'id' => $mergedCategory->id]) }}#categories" method="POST">
+                                                @csrf
+                                                <button type="submit" class="whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Bring back</button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </details>
+                    @endif
                 </div>
             @endforeach
         </div>
@@ -284,6 +324,35 @@
             </form>
         </div>
     </div>
+
+    {{-- Merge dialog (what it affects comes from categories.merge.preview) --}}
+    <div id="merge-cat-modal" style="margin: 0" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4" role="dialog" aria-modal="true" aria-labelledby="merge-cat-title">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h3 id="merge-cat-title" class="font-bold text-base text-slate-900 dark:text-white">Merge <span id="merge-cat-name"></span></h3>
+                <button type="button" data-merge-close aria-label="Close" class="text-slate-400 hover:text-slate-600 text-xl font-bold cursor-pointer">&times;</button>
+            </div>
+            <form id="merge-cat-form" action="" method="POST" class="space-y-4">
+                @csrf
+                <div>
+                    <label for="merge-cat-target" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Merge into</label>
+                    <select name="target_id" id="merge-cat-target" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-xs text-slate-900 dark:text-white"></select>
+                </div>
+                <div id="merge-cat-rename" class="hidden">
+                    <label for="merge-cat-new-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Name after merging</label>
+                    <input type="text" name="name" id="merge-cat-new-name" required maxlength="80" autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-xs text-slate-900 dark:text-white">
+                    <div id="merge-cat-name-picks" class="mt-2 flex flex-wrap gap-2"></div>
+                </div>
+                <div id="merge-cat-preview" class="hidden"></div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" data-merge-close class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" id="merge-cat-confirm" disabled class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm transition cursor-pointer">Merge</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @include('settings._category_rules')
 </div>
 
 <script>
@@ -292,6 +361,7 @@
         'token' => csrf_token(),
         'defaults' => ['expense' => '#6366f1', 'personal' => '#ec4899'],
         'mainChoices' => ['expense' => $managerData['expense']['mainChoices'], 'personal' => $managerData['personal']['mainChoices']],
+        'mergeChoices' => ['expense' => $managerData['expense']['mergeChoices'], 'personal' => $managerData['personal']['mergeChoices']],
         'urls' => [
             'store' => ['expense' => route('categories.expense.store'), 'personal' => route('categories.personal.store')],
             'update' => ['expense' => route('categories.expense.update', '__ID__'), 'personal' => route('categories.personal.update', '__ID__')],
@@ -299,6 +369,8 @@
             'archive' => route('categories.archive', ['type' => '__TYPE__', 'id' => '__ID__']),
             'move' => route('categories.move', ['type' => '__TYPE__', 'id' => '__ID__']),
             'preview' => route('categories.move.preview', ['type' => '__TYPE__', 'id' => '__ID__']),
+            'merge' => route('categories.merge', ['type' => '__TYPE__', 'id' => '__ID__']),
+            'mergePreview' => route('categories.merge.preview', ['type' => '__TYPE__', 'id' => '__ID__']),
         ],
         'reopen' => $reopenDialog,
     ]);
@@ -475,7 +547,7 @@
             return box;
         }
         document.addEventListener('click', closeFloating);
-        document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeFloating(); closeDialog(); closeMoveCategoryModal(); } });
+        document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeFloating(); closeDialog(); closeMoveCategoryModal(); closeMerge(); closeRules(); } });
 
         function menuItem(box, label, options = {}) {
             const button = document.createElement('button');
@@ -500,6 +572,7 @@
             if (!isSub && !cat.locked) { menuItem(box, '➕ Add subcategory', { onClick: () => openDialog({ type: cat.type, parent: cat.id }) }); }
             menuItem(box, '↪ Move under…', { disabled: !cat.canMove, why: cat.locked ? 'protected' : 'not yours', onClick: () => openMoveCategoryModal(cat.type, cat.id, cat.name, cat.parent, cat.children) });
             if (isSub) { menuItem(box, '⬆ Make main category', { disabled: !cat.canMove, why: 'not yours', onClick: () => openMoveCategoryModal(cat.type, cat.id, cat.name, cat.parent, cat.children, '') }); }
+            menuItem(box, '⇄ Merge into…', { disabled: !cat.canMove, why: cat.locked ? 'protected' : 'not yours', onClick: () => openMerge(cat) });
             box.append(Object.assign(document.createElement('hr'), { className: 'my-1 border-slate-100' }));
             menuItem(box, '🗄 Archive', { disabled: !cat.canArchive, why: cat.locked ? 'protected' : 'not yours', onClick: () => { if (cat.activeChildren > 0 && !confirm('Archive "' + cat.name + '"? Its ' + cat.activeChildren + ' subcategor' + (cat.activeChildren === 1 ? 'y' : 'ies') + ' will be archived too, because a subcategory cannot stay active under an archived category. Expenses are not changed.')) { return; } postForm(categoryUrl(cfg.urls.archive, cat.type, cat.id), 'POST'); } });
             const deleteWhy = cat.used > 0 ? cat.used + ' expense' + (cat.used === 1 ? '' : 's') : (cat.children > 0 ? 'has subcategories' : '');
@@ -737,6 +810,75 @@
             if (state.mode === 'edit') { field('parent_id').disabled = true; }
         });
 
+        /* ---- merge dialog ---- */
+        const mergeModal = $('#merge-cat-modal');
+        const mergeTarget = $('#merge-cat-target');
+        const mergeBox = $('#merge-cat-preview');
+        const mergeConfirm = $('#merge-cat-confirm');
+        const mergeName = $('#merge-cat-new-name');
+        let merging = null;
+        let mergeCheck = 0;
+
+        function openMerge(cat, preselect) {
+            merging = cat;
+            $('#merge-cat-name').textContent = cat.name;
+            $('#merge-cat-form').action = categoryUrl(cfg.urls.merge, cat.type, cat.id) + '#categories';
+            mergeTarget.innerHTML = '';
+            mergeTarget.add(new Option('— Choose a category —', ''));
+            cfg.mergeChoices[cat.type]
+                .filter((choice) => choice.id !== cat.id && choice.parent !== cat.id)
+                .forEach((choice) => mergeTarget.add(new Option(choice.label, choice.id)));
+            mergeTarget.value = preselect === undefined ? '' : String(preselect);
+            checkMerge();
+            mergeModal.classList.remove('hidden');
+        }
+        function closeMerge() { mergeModal.classList.add('hidden'); }
+        function paintMergeBox(colour, lines) {
+            mergeBox.className = 'rounded-2xl border px-4 py-3 text-xs leading-relaxed space-y-1 ' + colour;
+            mergeBox.replaceChildren(...lines.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
+        }
+        async function checkMerge() {
+            const check = ++mergeCheck;
+            mergeConfirm.disabled = true;
+            const choice = cfg.mergeChoices[merging.type].find((item) => String(item.id) === mergeTarget.value);
+            $('#merge-cat-rename').classList.toggle('hidden', !choice);
+            mergeBox.className = 'hidden';
+            if (!choice) { return; }
+
+            mergeName.value = choice.name;
+            $('#merge-cat-name-picks').replaceChildren(...[...new Set([choice.name, merging.name])].map((name) => {
+                const pick = Object.assign(document.createElement('button'), { type: 'button', textContent: name, className: 'rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer' });
+                pick.addEventListener('click', () => { mergeName.value = name; });
+                return pick;
+            }));
+            paintMergeBox('border-slate-200 bg-slate-50 text-slate-600', ['Checking…']);
+
+            try {
+                const response = await fetch(categoryUrl(cfg.urls.mergePreview, merging.type, merging.id) + '?target_id=' + encodeURIComponent(choice.id), { headers: { 'Accept': 'application/json' } });
+                const data = await response.json();
+                if (check !== mergeCheck) { return; }
+                if (!response.ok) { paintMergeBox('border-rose-200 bg-rose-50 text-rose-700', [data.error || data.message || 'This merge is not allowed.']); return; }
+                const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(data.expense_total);
+                paintMergeBox('border-amber-200 bg-amber-50 text-amber-900', [
+                    data.expense_count + ' expense' + (data.expense_count === 1 ? '' : 's') + ' (' + money + ') will move from ' + data.category + ' to ' + data.target + '.',
+                    ...(data.subcategories.length ? ['Its subcategories (' + data.subcategories.join(', ') + ') will sit under ' + data.new_parent + '.'] : []),
+                    ...(data.fuel_warning ? ['⚠ The expense form offers the petrol log only for categories called Petrol, Fuel or Diesel. Use Move under… instead to keep it.'] : []),
+                    merging.name + ' leaves the tabs and lists. Amounts do not change, and you can bring it back from the Merged list.',
+                ]);
+                mergeConfirm.disabled = false;
+            } catch (error) {
+                if (check === mergeCheck) { paintMergeBox('border-rose-200 bg-rose-50 text-rose-700', ['Could not check this merge. Please try again.']); }
+            }
+        }
+        mergeTarget.addEventListener('change', checkMerge);
+        mergeModal.addEventListener('click', (event) => { if (event.target === mergeModal || event.target.closest('[data-merge-close]')) { closeMerge(); } });
+
+        /* ---- rules dialog ---- */
+        const rulesModal = $('#category-rules');
+        function closeRules() { rulesModal.classList.add('hidden'); }
+        $('[data-open-rules]').addEventListener('click', () => { rulesModal.classList.remove('hidden'); $('[data-rules-close]', rulesModal).focus(); });
+        rulesModal.addEventListener('click', (event) => { if (event.target === rulesModal || event.target.closest('[data-rules-close]')) { closeRules(); } });
+
         /* ---- clicks inside the tree ---- */
         root.addEventListener('click', (event) => {
             const target = event.target.closest('button');
@@ -755,18 +897,42 @@
             if (target.matches('[data-unarchive]')) { const cat = catOf(target); postForm(categoryUrl(cfg.urls.archive, cat.type, cat.id), 'POST'); }
         });
 
-        /* ---- drag and drop (computer): opens the existing move preview ---- */
+        /* ---- drag and drop (computer): asks subcategory or merge, then opens that preview ---- */
         let drag = null;
         const strip = () => $('[data-kind-panel]:not(.hidden) [data-main-strip]');
-        function whyNot(cat, targetId, targetLocked) {
-            if (cat.locked) { return 'Protected'; }
-            if (targetLocked) { return 'Cannot have subcategories'; }
-            if (cat.id === targetId) { return 'Same category'; }
-            if (cat.parent === targetId) { return 'Already under it'; }
-            return '';
+        let hoverGroup = null;
+        let hoverTimer = null;
+        function stopHover() { clearTimeout(hoverTimer); hoverGroup = null; }
+        // What dropping here could mean: the row under the pointer, its main category, and the allowed actions.
+        function dropSpot(event) {
+            const group = event.target.closest('[data-cat-group]');
+            if (!drag || !group || group.closest('[data-kind-panel]').dataset.kindPanel !== drag.type) { return null; }
+            const mainRow = $('[data-cat]', group);
+            const row = event.target.closest('[data-cat]') || mainRow;
+            const main = JSON.parse(mainRow.dataset.cat);
+            const target = JSON.parse(row.dataset.cat);
+            const blocked = drag.locked || main.locked || main.id === drag.id || target.id === drag.id;
+            return {
+                group, main, target,
+                element: row === mainRow ? group : row,
+                canMove: !blocked && main.parent === null && drag.parent !== main.id,
+                canMerge: !blocked,
+            };
+        }
+        function askDrop(cat, spot, x, y) {
+            closeFloating();
+            const box = floatingBox('w-[300px]');
+            box.dataset.dropAsk = '';
+            box.append(Object.assign(document.createElement('p'), { className: 'px-2.5 pt-1.5 pb-2 text-xs font-bold text-slate-900', textContent: 'What should happen to ' + cat.name + '?' }));
+            if (spot.canMove) { menuItem(box, '↳ Make it a subcategory of ' + spot.main.name, { onClick: () => openMoveCategoryModal(cat.type, cat.id, cat.name, cat.parent, cat.children, spot.main.id) }); }
+            menuItem(box, '⇄ Merge it into ' + spot.target.name, { onClick: () => openMerge(cat, spot.target.id) });
+            menuItem(box, 'Cancel', { onClick: () => {} });
+            placeFloating(box, { getBoundingClientRect: () => ({ bottom: y, left: x }) });
+            $('button', box).focus();
         }
         function clearDrag() {
             drag = null;
+            stopHover();
             $$('.cat-dragging, .cat-drop-ok, .cat-drop-no').forEach((element) => element.classList.remove('cat-dragging', 'cat-drop-ok', 'cat-drop-no'));
             $$('[data-main-strip]').forEach((element) => element.classList.add('hidden'));
         }
@@ -782,13 +948,21 @@
         root.addEventListener('dragend', clearDrag);
         root.addEventListener('dragover', (event) => {
             if (!drag) { return; }
-            const group = event.target.closest('[data-cat-group]');
+            const spot = dropSpot(event);
             const mainStrip = event.target.closest('[data-main-strip]');
-            if (group && group.closest('[data-kind-panel]').dataset.kindPanel === drag.type) {
-                const why = whyNot(drag, Number(group.dataset.dropMain), group.dataset.locked === '1');
-                group.classList.toggle('cat-drop-ok', !why);
-                group.classList.toggle('cat-drop-no', !!why);
-                if (!why) { event.preventDefault(); }
+            $$('.cat-drop-ok, .cat-drop-no').forEach((element) => element !== spot?.element && element.classList.remove('cat-drop-ok', 'cat-drop-no'));
+            if (hoverGroup !== (spot?.group ?? null)) {
+                stopHover();
+                if (spot) {
+                    // Resting on a closed category opens it, so a subcategory can be the target.
+                    hoverGroup = spot.group;
+                    hoverTimer = setTimeout(() => toggleGroup(spot.group, true), 700);
+                }
+            }
+            if (spot) {
+                spot.element.classList.toggle('cat-drop-ok', spot.canMerge);
+                spot.element.classList.toggle('cat-drop-no', !spot.canMerge);
+                if (spot.canMerge) { event.preventDefault(); }
             } else if (mainStrip && drag.parent !== null) {
                 event.preventDefault();
                 mainStrip.classList.add('bg-indigo-100');
@@ -796,22 +970,25 @@
         });
         root.addEventListener('dragleave', (event) => {
             const group = event.target.closest('[data-cat-group]');
-            if (group && !group.contains(event.relatedTarget)) { group.classList.remove('cat-drop-ok', 'cat-drop-no'); }
+            if (group && !group.contains(event.relatedTarget)) {
+                [group, ...$$('.cat-drop-ok, .cat-drop-no', group)].forEach((element) => element.classList.remove('cat-drop-ok', 'cat-drop-no'));
+            }
             const mainStrip = event.target.closest('[data-main-strip]');
             if (mainStrip) { mainStrip.classList.remove('bg-indigo-100'); }
         });
         root.addEventListener('drop', (event) => {
             if (!drag) { return; }
             const moving = drag;
-            const group = event.target.closest('[data-cat-group]');
-            const mainStrip = event.target.closest('[data-main-strip]');
-            let preselect;
-            if (group && !whyNot(moving, Number(group.dataset.dropMain), group.dataset.locked === '1')) { preselect = Number(group.dataset.dropMain); }
-            else if (mainStrip && moving.parent !== null) { preselect = ''; }
-            if (preselect === undefined) { clearDrag(); return; }
-            event.preventDefault();
+            const spot = dropSpot(event);
+            const toMain = event.target.closest('[data-main-strip]') && moving.parent !== null;
             clearDrag();
-            openMoveCategoryModal(moving.type, moving.id, moving.name, moving.parent, moving.children, preselect);
+            if (spot?.canMerge) {
+                event.preventDefault();
+                askDrop(moving, spot, event.clientX, event.clientY);
+            } else if (toMain) {
+                event.preventDefault();
+                openMoveCategoryModal(moving.type, moving.id, moving.name, moving.parent, moving.children, '');
+            }
         });
 
         /* ---- start-up ---- */

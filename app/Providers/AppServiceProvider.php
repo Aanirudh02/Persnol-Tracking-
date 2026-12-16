@@ -46,7 +46,7 @@ class AppServiceProvider extends ServiceProvider
                 $prompts = app(DailyPromptService::class)->getActivePrompts(auth()->id());
                 $options = app(OptionsService::class);
                 $quickAddOptions = [
-                    'expenseCategories' => ExpenseCategory::query()->orderBy('name')->get(),
+                    'expenseCategories' => ExpenseCategory::query()->whereNull('merged_into_id')->orderBy('name')->get(),
                     'incomeCategories' => IncomeCategory::query()->orderBy('name')->get(),
                     'activityCategories' => ActivityCategory::query()->orderBy('name')->get(),
                     'paymentMethods' => $options->names('payment_method'),

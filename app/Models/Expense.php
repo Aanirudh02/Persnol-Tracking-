@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FollowsMergedCategory;
 use App\Models\Concerns\HasAttachments;
 use App\Models\Concerns\HasMoneyBack;
 use App\Models\Concerns\ListedByDescription;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Expense extends Model
 {
-    use HasAttachments, HasMoneyBack, ListedByDescription, SoftDeletes;
+    use FollowsMergedCategory, HasAttachments, HasMoneyBack, ListedByDescription, SoftDeletes;
 
     protected $fillable = [
         'user_id',

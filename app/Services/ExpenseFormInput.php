@@ -128,7 +128,12 @@ class ExpenseFormInput
 
         $existing = $class::query()->where($visible)->where('parent_id', $main->id)->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
         if ($existing) {
-            return $existing;
+            return $existing->mergeTarget();
+        }
+
+        $merged = $class::query()->where($visible)->whereNotNull('merged_into_id')->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+        if ($merged) {
+            return $merged->mergeTarget();
         }
 
         // Normal category names are unique across the list; personal ones among siblings

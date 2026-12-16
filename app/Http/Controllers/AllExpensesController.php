@@ -151,7 +151,7 @@ class AllExpensesController extends Controller
             ];
         })->sortByDesc('total')->values();
 
-        $categories = ExpenseCategory::query()->orderBy('name')->get();
+        $categories = ExpenseCategory::query()->whereNull('merged_into_id')->orderBy('name')->get();
         $paymentMethods = $options->names('payment_method');
 
         return view('finance.all_expenses.index', compact(

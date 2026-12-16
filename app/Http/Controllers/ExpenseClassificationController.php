@@ -74,7 +74,7 @@ class ExpenseClassificationController extends Controller
             $personalExpenses = $q->get();
         }
 
-        $normalCategories = ExpenseCategory::orderBy('name')->get(['id', 'parent_id', 'name']);
+        $normalCategories = ExpenseCategory::whereNull('merged_into_id')->orderBy('name')->get(['id', 'parent_id', 'name']);
         $personalCategories = PersonalExpenseCategory::where('is_archived', false)->orderBy('name')->get(['id', 'parent_id', 'name']);
 
         return view('finance.classification.index', compact(

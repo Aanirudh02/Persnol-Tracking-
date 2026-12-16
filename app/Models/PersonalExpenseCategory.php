@@ -14,6 +14,7 @@ class PersonalExpenseCategory extends Model
     protected $fillable = [
         'user_id',
         'parent_id',
+        'merged_into_id',
         'name',
         'icon',
         'color',

@@ -46,6 +46,10 @@ class CategoryTreeService
             return "'{$category->name}' is a special category and stays a main category.";
         }
 
+        if ($category->merged_into_id !== null) {
+            return "'{$category->name}' is merged into another category. Bring it back first.";
+        }
+
         if ($newParent === null) {
             return $category->parent_id === null ? "'{$category->name}' is already a main category." : null;
         }
@@ -100,7 +104,7 @@ class CategoryTreeService
      */
     public function preview(ExpenseCategory|PersonalExpenseCategory $category, ExpenseCategory|PersonalExpenseCategory|null $newParent, int $userId): array
     {
-        $subcategories = $category->children()->orderBy('name')->pluck('name')->all();
+        $subcategories = $category->children()->whereNull('merged_into_id')->orderBy('name')->pluck('name')->all();
         $categoryIds = [$category->id, ...$category->children()->pluck('id')->all()];
         $expenseQuery = $this->expenseQuery($category, $userId)->whereIn('category_id', $categoryIds);
         $expenseIds = (clone $expenseQuery)->pluck('id')->map(fn ($id) => (int) $id)->all();
