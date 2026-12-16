@@ -9,7 +9,7 @@ Planned 2026-12-15. **Nothing is built yet.** Clickable demo: [`friends-recurrin
 | 1 | Friends & Splits, Credits and Debts as one uniform list that opens inside, with payments per entry and extra paid | `entry_payments` table |
 | 2 | One-time person in a split | `friends.is_one_time` |
 | 3 | GST Enter fix; description search; category tabs; category tree everywhere; one Actions button on every row | None |
-| Next, with step 4 | Laptop size fix: pages are too large at 100% zoom (section 7) | None |
+| Next, with step 4 | Screen size fix: every page looks right at 100% zoom on all laptops and desktops (section 7) | None |
 | 4 | Duplicate; recurring found by the app (normal, family, income); Coming up; monthly payments on credits and debts | `recurring_marks` table, columns on both expense tables, `incomes` and `credit_debts` |
 | 5 | Family money: balance per member and money moves | `family_moves` table, columns on `family_members` |
 | 6 | Permissions by role and by person | `others` column, per-person tables |
@@ -249,22 +249,40 @@ Ready roles: **Admin** (everything, locked), **Family member** (own records; tod
 
 Tests for every page: no tick gives 403, an own-only user cannot open another person's record by its URL, reach stops at the chosen people, and a person's own change wins over the role.
 
-## 7. Laptop size at 100% zoom
+## 7. Right size on every laptop and desktop
 
 Noted 2026-12-16. **Not built yet; do it along with step 4.**
 
-**Problem:** on a laptop at 100% browser zoom, everything is too large and little fits on the screen. It went unnoticed because the app was being used at 75% zoom.
+**Goal:** at 100% browser zoom, every page looks right on any laptop or desktop, from a small laptop to a large monitor. Nobody should need to zoom out. This is not a fix for one laptop only.
+
+**Problem:** at 100% zoom everything is too large and little fits on the screen. It went unnoticed because the app was being used at 75% zoom.
 
 **Cause**
-- `resources/css/app.css` sets the base font to 17px (the browser default is 16px). The sidebar, spacing, buttons and most text are sized from it. The theme also makes the `text-xs` to `text-2xl` sizes larger than Tailwind's defaults.
-- A 1920×1080 laptop with Windows scaling at 125% and Windows text size at 112% leaves the page only about 1371×600 CSS pixels.
+- `resources/css/app.css` sets the base font to 17px on every screen (the browser default is 16px). The sidebar, spacing, buttons and most text are sized from it. The theme also makes the `text-xs` to `text-2xl` sizes larger than Tailwind's defaults.
+- Windows scaling and text size leave the page less room than the screen's resolution suggests. The laptop where this was found is 1920×1080, but the page gets only about 1371×600 CSS pixels.
 
 **Planned fix**
-- Use a base font of about 14px for widths from 1024px to 1599px. Phones, tablets and wider screens keep 17px, so the view at 75% zoom does not change.
-- Change the base font, not CSS `zoom`, which can put dropdowns and menus in the wrong place.
-- Text with a fixed size in px (such as `text-[11px]` and the Add forms) does not shrink with the base font. Check that it still looks right beside the smaller text.
+- The base font follows the width the page really gets, so scaling, text size and browser zoom are all covered. Starting sizes, to be adjusted after looking at the pages:
 
-**Check:** compare every sidebar page before and after at 1371×600, and make sure nothing overflows at 1024, 1280, 1536, 1600 and 1920 wide. Run the browser tests for desktop and phone.
+| Page width (CSS px) | Typical screen | Base font |
+|---|---|---|
+| Below 1024 | Phone, tablet | 17px, as today |
+| 1024 to 1439 | Small laptop, or a laptop with Windows scaling | 14px |
+| 1440 to 1919 | Larger laptop, normal monitor | 15px |
+| 1920 and wider | Large monitor | 16px |
+
+- The content width is limited by `max-w-7xl`, which shrinks with the base font. On wide monitors, let lists and tables use more of the width so there are no large empty sides. Keep forms at a comfortable reading width.
+- Low screens (about 600px high) matter as much as narrow ones: the header, the sidebar and the form save bar must leave enough room for the page.
+- Change the base font, not CSS `zoom`, which can put dropdowns and menus in the wrong place.
+- Text with a fixed size in px (such as `text-[10px]`, `text-[11px]` and the Add forms) does not change with the base font. Check that it still looks right beside the other text, and that no text becomes too small to read.
+
+**Check**
+- Every sidebar page and Add form at 1024×768, 1280×720, 1366×768, 1371×600, 1440×900, 1536×864, 1920×1080 and 2560×1440, with before and after screenshots.
+- Nothing overflows sideways, buttons do not wrap badly, and menus and dropdowns open in the right place.
+- Just below and above each width in the table, the page does not jump or break.
+- Browser zoom from 75% to 125% still works.
+- Phone and tablet pages stay the same.
+- Add these sizes to the browser tests, so later pages are checked too.
 
 ## Please confirm before building
 
