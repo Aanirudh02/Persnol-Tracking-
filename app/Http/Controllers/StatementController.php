@@ -5,18 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\ExpenseStatement;
-use App\Models\MoneyBack;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\CategoryTreeService;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class StatementController extends Controller
@@ -177,14 +174,14 @@ class StatementController extends Controller
                     ->whereNull('parent_id')
                     ->where('is_voluntary', false);
                 $customExpenseIds = $query->pluck('id')->map('intval')->all();
-                $totalAmount = (float) $this->countedNetSum(clone $query, $type);
+                $totalAmount = ExpenseStatement::countedNetSum(clone $query, $type);
             } else {
                 $query = PersonalExpense::query()
                     ->where('user_id', $user->id)
                     ->whereIn('id', array_map('intval', $validated['custom_expense_ids']))
                     ->where('is_voluntary', false);
                 $customExpenseIds = $query->pluck('id')->map('intval')->all();
-                $totalAmount = (float) $this->countedNetSum(clone $query, $type);
+                $totalAmount = ExpenseStatement::countedNetSum(clone $query, $type);
             }
         } else {
             if ($type === 'normal') {
@@ -199,7 +196,7 @@ class StatementController extends Controller
                     $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories($validated['category_ids']));
                 }
                 $customExpenseIds = $q->pluck('id')->map('intval')->toArray();
-                $totalAmount = (float) $this->countedNetSum(clone $q, $type);
+                $totalAmount = ExpenseStatement::countedNetSum(clone $q, $type);
             } else {
                 $q = PersonalExpense::query()
                     ->where('user_id', $user->id)
@@ -211,14 +208,13 @@ class StatementController extends Controller
                     $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories($validated['category_ids']));
                 }
                 $customExpenseIds = $q->pluck('id')->map('intval')->toArray();
-                $totalAmount = (float) $this->countedNetSum(clone $q, $type);
+                $totalAmount = ExpenseStatement::countedNetSum(clone $q, $type);
             }
         }
 
-        $count = ExpenseStatement::where('user_id', $user->id)->where('type', $type)->count() + 1;
         $title = ! empty($validated['title'])
             ? $validated['title']
-            : ucfirst($type).' Expense Statement #'.$count.' ('.now()->format('M Y').')';
+            : ExpenseStatement::nextTitle($user->id, $type);
 
         $statement = ExpenseStatement::create([
             'user_id' => $user->id,
@@ -276,37 +272,6 @@ class StatementController extends Controller
         $savedTotalDiffers = abs($itemsTotal - $savedTotal) >= 0.01 && abs($itemsTotal + $closedTotal - $savedTotal) >= 0.01;
 
         return view('finance.statements.show', compact('statement', 'items', 'categoryBreakdown', 'allowStatementDeletion', 'doneByBreakdown', 'printPages', 'monthTotals', 'itemsTotal', 'closedCount', 'closedTotal', 'savedTotalDiffers', 'excludedItems'));
-    }
-
-    /**
-     * Narrow a statement query to the items its total counts (see ExpenseStatement::notCountedReason).
-     *
-     * @param  Builder<Expense>|Builder<PersonalExpense>  $query
-     * @return Builder<Expense>|Builder<PersonalExpense>
-     */
-    /**
-     * Counted cost less refunds and money paid back (Phase 2.5b): a statement totals net cost.
-     */
-    private function countedNetSum(Builder $query, string $type): float
-    {
-        $counted = $this->countedQuery($query, $type);
-        $cost = (float) (clone $counted)->sum(DB::raw('amount + gst_amount'));
-        $back = (float) MoneyBack::query()
-            ->whereIn($type === 'normal' ? 'expense_id' : 'personal_expense_id', (clone $counted)->reorder()->select($counted->getModel()->getTable().'.id'))
-            ->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK)
-            ->sum('amount');
-
-        return round($cost - $back, 2);
-    }
-
-    private function countedQuery(Builder $query, string $type): Builder
-    {
-        $query->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false));
-        if ($type === 'normal') {
-            $query->where('is_closed', false);
-        }
-
-        return $query;
     }
 
     /**

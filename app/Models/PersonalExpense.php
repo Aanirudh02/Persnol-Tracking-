@@ -6,6 +6,7 @@ use App\Models\Concerns\FollowsMergedCategory;
 use App\Models\Concerns\HasAttachments;
 use App\Models\Concerns\HasMoneyBack;
 use App\Models\Concerns\ListedByDescription;
+use App\Services\PersonalCopyService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -138,17 +139,19 @@ class PersonalExpense extends Model
 
     /**
      * Record (or refresh) this personal expense in main expenses so the Daily Cash Register sees it.
+     * The copy gets its category when it is made and when the personal category changes; otherwise
+     * a category given to the copy itself is left alone.
      */
-    public function syncLinkedNormalExpense(): Expense
+    public function syncLinkedNormalExpense(bool $categoryChanged = false): Expense
     {
         $categoryName = $this->category?->name ?? 'Personal';
-        $normalCategory = ExpenseCategory::firstOrCreate(
-            ['name' => $categoryName, 'user_id' => null],
-            ['icon' => 'user', 'color' => '#3b82f6', 'is_archived' => false]
-        );
+        $copy = $this->linkedExpense;
+        $category = ! $copy || $categoryChanged || $copy->category_id === null
+            ? ['category_id' => app(PersonalCopyService::class)->normalCategoryFor($this->category, $this->user_id)->id]
+            : [];
 
         $values = [
-            'category_id' => $normalCategory->id,
+            ...$category,
             'amount' => $this->amount,
             'gst_amount' => $this->gst_amount,
             'date' => $this->date->toDateString(),

@@ -22,3 +22,9 @@ User decision 2026-12-14. Credit start is income (got money) or expense (friend 
 
 ## Merged categories: archived plus merged_into_id, expenses follow on save
 CategoryMergeService merges normal/personal categories: all expenses (trash and sub-items too) get the target's category_id, the source is archived with merged_into_id, and the audit log ('merge') keeps the moved ids so "Bring back" can return them. Never delete the source or clear merged_into_id by hand. Features that pick a category by name (Snacks, Petrol, Debt Repayment...) need no special code: FollowsMergedCategory redirects category_id when an Expense/PersonalExpense is saved. Query-builder updates skip that, so use $category->mergeTarget() there. Category lists that include archived ones must add whereNull('merged_into_id').
+
+## Expense delete, archive, restore and grouping go through services
+Single and bulk actions on normal and personal expenses share ExpenseDeletionService and ExpenseGroupingService; never repeat that logic in a controller. Delete moves to Archived; deleting from Archived is permanent, for both lists.
+
+## A personal expense's normal copy keeps its own category
+syncLinkedNormalExpense() sets the copy's category only on creation, when the personal category changed, or when the copy has none, matching via PersonalCopyService (reuse an existing main/sub before creating one).

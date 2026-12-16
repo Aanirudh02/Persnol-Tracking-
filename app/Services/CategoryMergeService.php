@@ -83,7 +83,7 @@ class CategoryMergeService
     public function merge(string $type, ExpenseCategory|PersonalExpenseCategory $source, ExpenseCategory|PersonalExpenseCategory $target, ?string $newName = null): AuditLog
     {
         return DB::transaction(function () use ($type, $source, $target, $newName): AuditLog {
-            $this->keepItemsOfOlderStatements($source, $target);
+            $this->keepItemsOfOlderStatements($type, [(int) $source->id, (int) $target->id]);
 
             $itemIds = $this->items($source)->pluck('id')->all();
             $childIds = $source->children()->pluck('id')->all();
@@ -168,23 +168,28 @@ class CategoryMergeService
     }
 
     /**
-     * Statements made before items were saved with them are listed by category. Their items are
-     * fixed now, so a merge does not add to or remove from an old statement.
+     * Statements made before items were saved with them are listed by category. Their items are fixed
+     * before expenses change category, so an old statement never gains or loses a line.
+     *
+     * @param  array<int, int>  $categoryIds  the categories expenses leave or join
      */
-    private function keepItemsOfOlderStatements(ExpenseCategory|PersonalExpenseCategory $source, ExpenseCategory|PersonalExpenseCategory $target): void
+    public function keepItemsOfOlderStatements(string $type, array $categoryIds): void
     {
+        $personal = $type === 'personal';
+        $model = $personal ? PersonalExpense::class : Expense::class;
+
         ExpenseStatement::query()
-            ->where('type', $source instanceof PersonalExpenseCategory ? 'personal' : 'normal')
+            ->where('type', $personal ? 'personal' : 'normal')
             ->get()
             ->filter(fn (ExpenseStatement $statement): bool => ! is_array($statement->custom_expense_ids)
-                && array_intersect(array_map('intval', $statement->category_ids ?? []), [(int) $source->id, (int) $target->id]) !== [])
-            ->each(function (ExpenseStatement $statement) use ($source): void {
-                $ids = $this->modelOfItems($source)::query()
+                && array_intersect(array_map('intval', $statement->category_ids ?? []), $categoryIds) !== [])
+            ->each(function (ExpenseStatement $statement) use ($model, $personal): void {
+                $ids = $model::query()
                     ->where('user_id', $statement->user_id)
                     ->whereIn('category_id', $statement->category_ids)
                     ->where('is_voluntary', false)
                     ->where('created_at', '<=', $statement->created_at)
-                    ->when($source instanceof ExpenseCategory, fn (Builder $query) => $query->whereNull('parent_id'))
+                    ->when(! $personal, fn (Builder $query) => $query->whereNull('parent_id'))
                     ->when($statement->start_date && $statement->end_date, fn (Builder $query) => $query->whereBetween('date', [$statement->start_date->toDateString(), $statement->end_date->toDateString()]))
                     ->pluck('id')
                     ->all();

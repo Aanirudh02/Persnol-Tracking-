@@ -4,6 +4,7 @@ import './income-form.js';
 import './food-form.js';
 import './bulk-entry.js';
 import './row-actions.js';
+import './bulk-actions.js';
 
 window.Chart = Chart;
 
@@ -817,7 +818,7 @@ window.closePhotoModal = window.closeImageModal;
         closeAll.className = 'ss-all';
         if (isTree) foot.append(closeAll);
         if (!touch || isTree) pop.append(foot);
-        document.body.append(pop);
+        (select.closest('dialog') || document.body).append(pop);
 
         let shown = [];
         let active = 0;

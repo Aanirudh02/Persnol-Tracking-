@@ -5,6 +5,7 @@ use App\Http\Controllers\AllExpensesController;
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BulkEntryController;
+use App\Http\Controllers\BulkExpenseController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CreditDebtController;
 use App\Http\Controllers\DailyBalanceController;
@@ -89,11 +90,14 @@ Route::middleware('auth')->group(function () {
         Route::put('/personal-expense-groups/{personalExpenseGroup}', [PersonalExpenseController::class, 'renameGroup'])->name('personal-expense-groups.update');
         Route::delete('/personal-expense-groups/{personalExpenseGroup}', [PersonalExpenseController::class, 'ungroup'])->name('personal-expense-groups.destroy');
         Route::delete('/personal-expense-groups/{personalExpenseGroup}/expenses/{personalExpense}', [PersonalExpenseController::class, 'detachFromGroup'])->name('personal-expense-groups.expenses.detach');
-        Route::post('/personal-expenses/{personalExpense}/archive', [PersonalExpenseController::class, 'archive'])->name('personal-expenses.archive');
-        Route::post('/personal-expenses/{personalExpense}/restore', [PersonalExpenseController::class, 'restore'])->name('personal-expenses.restore');
+        Route::post('/personal-expenses/bulk/preview', [BulkExpenseController::class, 'preview'])->name('personal-expenses.bulk.preview')->defaults('type', 'personal');
+        Route::post('/personal-expenses/bulk', [BulkExpenseController::class, 'apply'])->name('personal-expenses.bulk.apply')->defaults('type', 'personal');
+        Route::post('/personal-expenses/bulk/undo/{log}', [BulkExpenseController::class, 'undo'])->name('personal-expenses.bulk.undo')->defaults('type', 'personal');
+        Route::post('/personal-expenses/{personalExpense}/archive', [PersonalExpenseController::class, 'archive'])->name('personal-expenses.archive')->withTrashed();
+        Route::post('/personal-expenses/{personalExpense}/restore', [PersonalExpenseController::class, 'restore'])->name('personal-expenses.restore')->withTrashed();
         Route::post('/personal-expenses/{personalExpense}/close', [PersonalExpenseController::class, 'close'])->name('personal-expenses.close');
         Route::post('/personal-expenses/{personalExpense}/reopen', [PersonalExpenseController::class, 'reopen'])->name('personal-expenses.reopen');
-        Route::resource('personal-expenses', PersonalExpenseController::class)->names('personal-expenses');
+        Route::resource('personal-expenses', PersonalExpenseController::class)->withTrashed(['destroy'])->names('personal-expenses');
 
         // Statements Module
         Route::patch('statements/{statement}/items', [StatementController::class, 'updateItems'])->name('statements.update-items');
@@ -111,6 +115,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/expenses/calculate-category', [ExpenseController::class, 'calculateByCategory'])->name('expenses.calculate-category');
         Route::resource('expenses', ExpenseController::class)->withTrashed(['show', 'edit', 'update', 'restore', 'destroy'])->names('expenses');
         Route::post('/expenses/group', [ExpenseController::class, 'group'])->name('expenses.group');
+        Route::post('/expenses/bulk/preview', [BulkExpenseController::class, 'preview'])->name('expenses.bulk.preview')->defaults('type', 'normal');
+        Route::post('/expenses/bulk', [BulkExpenseController::class, 'apply'])->name('expenses.bulk.apply')->defaults('type', 'normal');
+        Route::post('/expenses/bulk/undo/{log}', [BulkExpenseController::class, 'undo'])->name('expenses.bulk.undo')->defaults('type', 'normal');
         Route::put('/expense-groups/{expenseGroup}', [ExpenseController::class, 'renameGroup'])->name('expense-groups.update');
         Route::delete('/expense-groups/{expenseGroup}', [ExpenseController::class, 'ungroup'])->name('expense-groups.destroy');
         Route::delete('/expense-groups/{expenseGroup}/expenses/{expense}', [ExpenseController::class, 'detachFromGroup'])->name('expense-groups.expenses.detach');

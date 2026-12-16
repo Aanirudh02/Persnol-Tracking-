@@ -344,7 +344,11 @@ class ExpenseFormsBrowserTest(unittest.TestCase):
         page.wait_for_url('**/finance/personal-expenses')
         expect(page.get_by_text('Browser gift').first).to_be_visible()
 
-        page.locator('.xr-act [data-ra-btn]').first.click()
+        actions = page.locator('.xr-act [data-ra-btn]').first
+        # A row menu closes when the page scrolls, so scroll to the button first and let that settle
+        actions.scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        actions.click()
         page.locator('.ra-menu:visible').get_by_role('menuitem', name='Edit').click()
         page.wait_for_url('**/edit')
         expect(page.locator('[data-xf="amount"]')).to_have_value('321.00')

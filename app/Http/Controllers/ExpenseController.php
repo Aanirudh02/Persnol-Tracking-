@@ -11,6 +11,7 @@ use App\Models\FoodEntry;
 use App\Models\Friend;
 use App\Models\FriendSplit;
 use App\Models\FuelEntry;
+use App\Models\PersonalExpenseCategory;
 use App\Models\Vehicle;
 use App\Services\AttachmentService;
 use App\Services\AuditService;
@@ -18,7 +19,10 @@ use App\Services\CategoryTabsService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
+use App\Services\ExpenseDeletionService;
 use App\Services\ExpenseFormInput;
+use App\Services\ExpenseGroupingService;
+use App\Services\ExpenseListQuery;
 use App\Services\FinanceLinkService;
 use App\Services\FinanceService;
 use App\Services\FriendBalanceService;
@@ -26,7 +30,6 @@ use App\Services\MoneyBackService;
 use App\Services\OneTimePersonService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,11 +42,10 @@ use Illuminate\View\View;
 
 class ExpenseController extends Controller
 {
-    public function index(Request $request, OptionsService $options, CategoryTabsService $categoryTabs, FriendBalanceService $balanceService): View
+    public function index(Request $request, OptionsService $options, CategoryTabsService $categoryTabs, FriendBalanceService $balanceService, ExpenseListQuery $listQuery): View
     {
         $user = $request->user();
-        $query = Expense::query()
-            ->where('user_id', $user->id)
+        $query = $listQuery->normal($user->id, $request)
             ->with([
                 'category.parent',
                 'attachments',
@@ -72,42 +74,18 @@ class ExpenseController extends Controller
             ->whereNull('parent_id')
             ->count();
 
-        if ($status === 'archived') {
-            $query->withTrashed()->where(fn ($q) => $q->where('is_archived', true)->orWhereNotNull('deleted_at'));
-        } else {
-            $query->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false));
-        }
-
-        $period = $request->get('period', 'all');
+        $period = $listQuery->period('normal', $request);
         $fromDate = $request->get('from_date');
         $toDate = $request->get('to_date');
         $customMonth = $request->get('month');
-        if ($customMonth && ($period === 'all' || $period === 'month')) {
-            $period = 'month';
-        }
-        [$startDate, $endDate] = $this->resolveDates($period, $fromDate, $toDate, $customMonth);
-
-        if ($startDate && $endDate) {
-            $query->whereBetween('date', [$startDate, $endDate]);
-        } elseif ($request->filled('from_date')) {
-            $query->where('date', '>=', $request->string('from_date'));
-        } elseif ($request->filled('to_date')) {
-            $query->where('date', '<=', $request->string('to_date'));
-        }
-
-        if ($request->filled('payment_method')) {
-            $query->where('payment_method', $request->string('payment_method'));
-        }
-        if ($request->boolean('voluntary_only')) {
-            $query->where('is_voluntary', true);
-        }
-        $query->describedAs($request->query('search'));
-        $this->applyClosureFilters($query, $request);
+        [$startDate, $endDate] = $listQuery->dates('normal', $request);
 
         // Counted before the category is applied, so every category keeps its tab
         $countsByCategory = (clone $query)->toBase()->selectRaw('category_id, COUNT(*) as entries')->groupBy('category_id')->pluck('entries', 'category_id')->all();
         $query->inCategory($request->query('category_id'));
 
+        // What "Select all N results" would pick
+        $bulkTotal = (float) (clone $query)->sum(DB::raw('amount + gst_amount'));
         $expenses = $query->orderByDesc('date')->orderByDesc('created_at')->paginate(15)->withQueryString();
         $categories = ExpenseCategory::query()
             ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
@@ -140,7 +118,7 @@ class ExpenseController extends Controller
         }
         $baseQuery->where('is_voluntary', $request->boolean('voluntary_only'));
         $baseQuery->describedAs($request->query('search'));
-        $this->applyClosureFilters($baseQuery, $request);
+        $listQuery->closureFilters($baseQuery, $request);
 
         // Closed expenses are left out of the totals unless asked for (or "Closed only" is chosen)
         $includeClosedInTotal = $request->boolean('include_closed') || $request->get('closure') === 'closed';
@@ -263,7 +241,14 @@ class ExpenseController extends Controller
                 ->map(fn (Friend $friend): array => ['friend' => $friend, 'net' => $balanceService->forFriend($friend)['net']]);
         }
 
+        $expenseGroups = ExpenseGroup::query()->where('user_id', $user->id)->orderBy('name')->get();
+
+        $personalCategories = PersonalExpenseCategory::query()->selectableFor($user->id)->get();
+
         return view('finance.expenses.index', compact(
+            'bulkTotal',
+            'personalCategories',
+            'expenseGroups',
             'tabs',
             'friendsInResults',
             'expenses',
@@ -289,24 +274,6 @@ class ExpenseController extends Controller
             'closedInScopeCount',
             'closedInScopeAmount'
         ));
-    }
-
-    /**
-     * Narrow an expense query to the "Unlogged" or "Open / Closed" views.
-     *
-     * @param  Builder<Expense>  $query
-     */
-    private function applyClosureFilters($query, Request $request): void
-    {
-        if ($request->boolean('unlogged_only')) {
-            $query->where('is_unlogged', true);
-        }
-
-        match ($request->get('closure')) {
-            'open' => $query->where('is_closed', false),
-            'closed' => $query->where('is_closed', true),
-            default => null,
-        };
     }
 
     /**
@@ -613,7 +580,7 @@ class ExpenseController extends Controller
         return redirect()->route($request->boolean('add_another') ? 'expenses.create' : 'expenses.index')->with('success', $message);
     }
 
-    public function group(Request $request): RedirectResponse
+    public function group(Request $request, ExpenseGroupingService $grouping): RedirectResponse
     {
         $validated = $request->validate([
             'expense_ids' => 'required|array|min:2',
@@ -631,15 +598,7 @@ class ExpenseController extends Controller
             return back()->withInput()->with('error', 'Select at least two of your own expenses that are not already in a group. Parent, sub-expense, and friend-split expenses can be grouped.');
         }
 
-        $group = DB::transaction(function () use ($request, $validated, $expenses): ExpenseGroup {
-            $group = ExpenseGroup::create([
-                'user_id' => $request->user()->id,
-                'name' => $validated['name'] ?? $expenses->first()->description,
-            ]);
-            $expenses->each->update(['expense_group_id' => $group->id]);
-
-            return $group;
-        });
+        $grouping->create('normal', $request->user()->id, $expenses, $validated['name'] ?? null);
 
         return redirect()->route('expenses.index')->with('success', 'Expenses grouped successfully.');
     }
@@ -986,7 +945,7 @@ class ExpenseController extends Controller
         return redirect()->route('expenses.index')->with('success', trim('Expense updated successfully! '.implode(' ', $syncSummary)));
     }
 
-    public function detachFromGroup(Request $request, ExpenseGroup $expenseGroup, Expense $expense): RedirectResponse
+    public function detachFromGroup(Request $request, ExpenseGroup $expenseGroup, Expense $expense, ExpenseGroupingService $grouping): RedirectResponse
     {
         if ($expenseGroup->user_id !== $request->user()->id
             || $expense->user_id !== $request->user()->id
@@ -996,10 +955,7 @@ class ExpenseController extends Controller
 
         $expense->update(['expense_group_id' => null]);
 
-        if ($expenseGroup->expenses()->count() <= 1) {
-            $expenseGroup->expenses()->update(['expense_group_id' => null]);
-            $expenseGroup->delete();
-
+        if ($grouping->dissolveIfTooSmall($expenseGroup)) {
             return back()->with('success', 'Expense detached from group. Group dissolved as fewer than 2 items remain.');
         }
 
@@ -1012,12 +968,7 @@ class ExpenseController extends Controller
             abort(403);
         }
 
-        if ($expense->trashed()) {
-            $expense->restore();
-            $this->relinkRestoredExpense($expense);
-        }
-
-        $expense->update(['is_archived' => true]);
+        app(ExpenseDeletionService::class)->archive($expense);
 
         return back()->with('success', 'Expense archived to Historical records.');
     }
@@ -1028,28 +979,12 @@ class ExpenseController extends Controller
             abort(403);
         }
 
-        if ($expense->trashed()) {
-            $expense->restore();
-            $this->relinkRestoredExpense($expense);
-        }
-
-        $expense->update(['is_archived' => false]);
+        app(ExpenseDeletionService::class)->restore($expense);
 
         return back()->with('success', 'Expense restored to Active expenses.');
     }
 
-    /**
-     * Deleting an expense removed its friend split, so a restored split expense
-     * dropped out of friend balances. Rebuild it from the split fields kept on the row.
-     */
-    private function relinkRestoredExpense(Expense $expense): void
-    {
-        if ($expense->split_with_friend_id || $expense->paid_by_friend_id) {
-            app(FinanceLinkService::class)->syncExpenseFriendLink($expense);
-        }
-    }
-
-    public function destroy(Request $request, Expense $expense, FinanceLinkService $linkService, FinanceService $financeService, CreditDebtUnlinkService $unlinkService): RedirectResponse
+    public function destroy(Request $request, Expense $expense, ExpenseDeletionService $deletion, CreditDebtUnlinkService $unlinkService): RedirectResponse
     {
         if ($expense->user_id !== auth()->id()) {
             abort(403);
@@ -1059,52 +994,21 @@ class ExpenseController extends Controller
             return $this->archive($request, $expense);
         }
 
-        // Same rule as editing: locked / out-of-window expenses can't be removed either
-        if (! $expense->trashed() && ! $expense->is_archived && ! $financeService->canEdit('expense', $expense)) {
-            return back()->with('error', '🔒 This expense is locked and cannot be deleted.');
+        $block = $deletion->blockReason($expense);
+        if ($block) {
+            return back()->with('error', $block['message']);
         }
 
-        if ($expense->subItems()->exists() || $expense->foodEntries()->exists()) {
-            return back()->with('error', 'Cannot delete expense with linked sub-items or food entries.');
-        }
-
-        $permanent = $request->boolean('permanent') || $request->input('action') === 'delete_permanent' || $expense->is_archived || $expense->trashed();
+        $permanent = $deletion->isPermanent($expense, $request->boolean('permanent') || $request->input('action') === 'delete_permanent');
 
         $choice = $unlinkService->deleteChoiceFor($expense, $request, route('expenses.destroy', $expense), $request->only(['permanent', 'action']));
         if ($choice) {
             return back()->with('link_choice', $choice);
         }
 
-        $paidSplit = $expense->friendSplits()->whereHas('payments')->with('friend')->first();
-        if ($paidSplit) {
-            $name = $paidSplit->friend?->name ?? 'a friend';
-
-            return back()->with('error', 'This expense has split payments from '.$name.'. Delete those payments on the '.$name.' page first.');
-        }
-
-        DB::transaction(function () use ($request, $expense, $linkService, $permanent, $unlinkService): void {
-            $unlinkService->beforeRecordDeleted($expense, $request->input(CreditDebtUnlinkService::FIELD), $permanent);
-
-            // Gracefully disassociate petrol log if linked
-            if ($expense->fuelEntry()->exists()) {
-                $expense->fuelEntry()->update(['expense_id' => null]);
-            }
-
-            $linkService->removeExpenseFriendLink($expense);
-
-            // Income tallies against a deleted expense would keep inflating "tallied" totals
-            $expense->incomeTallies()->delete();
-
-            AuditService::log(
-                module: 'expense',
-                recordId: $expense->id,
-                action: 'deleted',
-                oldValues: $expense->toArray(),
-                reason: 'Deleted by user'
-            );
-
-            $permanent ? $expense->forceDelete() : $expense->delete();
-        });
+        DB::transaction(fn () => $deletion->dissolveSmallGroups(
+            $deletion->delete($expense, $request->input(CreditDebtUnlinkService::FIELD), $permanent)
+        ));
 
         if ($permanent) {
             return back()->with('success', 'Expense permanently deleted.');

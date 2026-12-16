@@ -13,7 +13,10 @@ use App\Services\CategoryTabsService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
+use App\Services\ExpenseDeletionService;
 use App\Services\ExpenseFormInput;
+use App\Services\ExpenseGroupingService;
+use App\Services\ExpenseListQuery;
 use App\Services\MoneyBackService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
@@ -28,7 +31,7 @@ use Illuminate\View\View;
 
 class PersonalExpenseController extends Controller
 {
-    public function index(Request $request, OptionsService $options, CategoryTabsService $categoryTabs): View
+    public function index(Request $request, OptionsService $options, CategoryTabsService $categoryTabs, ExpenseListQuery $listQuery): View
     {
         $user = $request->user();
 
@@ -36,12 +39,12 @@ class PersonalExpenseController extends Controller
         $activeCount = PersonalExpense::where('user_id', $user->id)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->count();
-        $archivedCount = PersonalExpense::where('user_id', $user->id)
-            ->where('is_archived', true)
+        $archivedCount = PersonalExpense::withTrashed()
+            ->where('user_id', $user->id)
+            ->where(fn ($q) => $q->where('is_archived', true)->orWhereNotNull('deleted_at'))
             ->count();
 
-        $query = PersonalExpense::query()
-            ->where('user_id', $user->id)
+        $query = $listQuery->personal($user->id, $request)
             ->with([
                 'category.parent',
                 'attachments',
@@ -52,70 +55,10 @@ class PersonalExpenseController extends Controller
                 'paymentLines',
             ]);
 
-        if ($status === 'archived') {
-            $query->where('is_archived', true);
-        } else {
-            $query->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false));
-        }
-
-        // Date range filtering
-        $period = $request->get('period', 'all');
+        $period = $listQuery->period('personal', $request);
         $fromDate = $request->get('from_date');
         $toDate = $request->get('to_date');
         $customMonth = $request->get('month');
-        if ($customMonth && ($period === 'all' || $period === 'month')) {
-            $period = 'month';
-        }
-
-        if (($fromDate || $toDate) && $period === 'all') {
-            $period = 'custom';
-        }
-
-        [$startDate, $endDate] = $this->resolveDates($period, $fromDate, $toDate, $customMonth);
-        if ($startDate && $endDate) {
-            $query->whereBetween('date', [$startDate, $endDate]);
-        } elseif ($startDate) {
-            $query->where('date', '>=', $startDate);
-        } elseif ($endDate) {
-            $query->where('date', '<=', $endDate);
-        }
-
-        $query->describedAs($request->query('search'));
-
-        if ($request->filled('payment_method')) {
-            $query->where('payment_method', $request->string('payment_method'));
-        }
-
-        if ($request->filled('done_by')) {
-            $doneBy = (string) $request->string('done_by')->trim();
-            if (strcasecmp($doneBy, 'me') === 0) {
-                $query->where(function ($q) use ($doneBy) {
-                    $q->where('done_by', 'like', "%{$doneBy}%")
-                        ->orWhereNull('done_by')
-                        ->orWhere('done_by', '');
-                });
-            } else {
-                $query->where('done_by', 'like', "%{$doneBy}%");
-            }
-        }
-
-        if ($request->filled('done_to')) {
-            $doneTo = (string) $request->string('done_to')->trim();
-            if (strcasecmp($doneTo, 'me') === 0 || strcasecmp($doneTo, 'self') === 0) {
-                $query->where(function ($q) use ($doneTo) {
-                    $q->where('done_to', 'like', "%{$doneTo}%")
-                        ->orWhere('done_to', 'like', '%Self%')
-                        ->orWhereNull('done_to')
-                        ->orWhere('done_to', '');
-                });
-            } else {
-                $query->where('done_to', 'like', "%{$doneTo}%");
-            }
-        }
-
-        if ($request->boolean('voluntary_only')) {
-            $query->where('is_voluntary', true);
-        }
 
         // Counted before the category is applied, so every category keeps its tab
         $countsByCategory = (clone $query)->toBase()->selectRaw('category_id, COUNT(*) as entries')->groupBy('category_id')->pluck('entries', 'category_id')->all();
@@ -127,6 +70,8 @@ class PersonalExpenseController extends Controller
         );
         $query->inCategory($request->query('category_id'));
 
+        // What "Select all N results" would pick
+        $bulkTotal = (float) (clone $query)->sum(DB::raw('amount + gst_amount'));
         $expenses = (clone $query)->orderByDesc('date')->orderByDesc('created_at')->paginate(20)->withQueryString();
 
         // Metrics calculations (based on active expenses in filter)
@@ -151,7 +96,11 @@ class PersonalExpenseController extends Controller
             ->orderBy('name')
             ->get();
 
+        $expenseGroups = PersonalExpenseGroup::query()->where('user_id', $user->id)->orderBy('name')->get();
+
         return view('finance.personal_expenses.index', compact(
+            'bulkTotal',
+            'expenseGroups',
             'tabs',
             'expenses',
             'categories',
@@ -348,6 +297,8 @@ class PersonalExpenseController extends Controller
             'classification' => $validated['classification'] ?? $personalExpense->classification ?? 'necessary',
             'is_voluntary' => $request->boolean('is_voluntary'),
         ]);
+        $categoryChanged = $personalExpense->wasChanged('category_id');
+        $personalExpense->unsetRelation('category');
 
         $attachments->syncFromRequest($request, $personalExpense);
         // Forms that do not show the row (no add_group_expense sent) leave the lines as they are
@@ -356,7 +307,7 @@ class PersonalExpenseController extends Controller
         }
 
         if ($request->boolean('record_as_normal_expense')) {
-            $personalExpense->syncLinkedNormalExpense();
+            $personalExpense->syncLinkedNormalExpense($categoryChanged);
         } else {
             if ($personalExpense->linkedExpense) {
                 $personalExpense->linkedExpense->delete();
@@ -375,7 +326,7 @@ class PersonalExpenseController extends Controller
         return redirect()->route('personal-expenses.index')->with('success', trim('Personal expense updated. '.implode(' ', $syncSummary)));
     }
 
-    public function group(Request $request): RedirectResponse
+    public function group(Request $request, ExpenseGroupingService $grouping): RedirectResponse
     {
         $validated = $request->validate([
             'expense_ids' => 'required|array|min:2',
@@ -393,15 +344,7 @@ class PersonalExpenseController extends Controller
             return back()->withInput()->with('error', 'Select at least two of your own personal expenses that are not already in a group.');
         }
 
-        DB::transaction(function () use ($request, $validated, $expenses): PersonalExpenseGroup {
-            $group = PersonalExpenseGroup::create([
-                'user_id' => $request->user()->id,
-                'name' => $validated['name'] ?? ($expenses->first()->description ?: 'Personal Expense Group'),
-            ]);
-            $expenses->each->update(['personal_expense_group_id' => $group->id]);
-
-            return $group;
-        });
+        $grouping->create('personal', $request->user()->id, $expenses, $validated['name'] ?? null);
 
         return redirect()->route('personal-expenses.index')->with('success', 'Personal expenses grouped successfully.');
     }
@@ -489,7 +432,7 @@ class PersonalExpenseController extends Controller
         return back()->with('success', 'Personal expense group name updated.');
     }
 
-    public function detachFromGroup(Request $request, PersonalExpenseGroup $personalExpenseGroup, PersonalExpense $personalExpense): RedirectResponse
+    public function detachFromGroup(Request $request, PersonalExpenseGroup $personalExpenseGroup, PersonalExpense $personalExpense, ExpenseGroupingService $grouping): RedirectResponse
     {
         if ($personalExpenseGroup->user_id !== $request->user()->id
             || $personalExpense->user_id !== $request->user()->id
@@ -499,10 +442,7 @@ class PersonalExpenseController extends Controller
 
         $personalExpense->update(['personal_expense_group_id' => null]);
 
-        if ($personalExpenseGroup->personalExpenses()->count() <= 1) {
-            $personalExpenseGroup->personalExpenses()->update(['personal_expense_group_id' => null]);
-            $personalExpenseGroup->delete();
-
+        if ($grouping->dissolveIfTooSmall($personalExpenseGroup)) {
             return back()->with('success', 'Expense detached from group. Group dissolved as fewer than 2 items remain.');
         }
 
@@ -513,7 +453,7 @@ class PersonalExpenseController extends Controller
     {
         abort_if($personalExpense->user_id !== $request->user()->id, 403);
 
-        $personalExpense->update(['is_archived' => true]);
+        app(ExpenseDeletionService::class)->archive($personalExpense);
 
         return back()->with('success', 'Personal expense moved to Archived/Historical.');
     }
@@ -522,7 +462,7 @@ class PersonalExpenseController extends Controller
     {
         abort_if($personalExpense->user_id !== $request->user()->id, 403);
 
-        $personalExpense->update(['is_archived' => false]);
+        app(ExpenseDeletionService::class)->restore($personalExpense);
 
         return back()->with('success', 'Personal expense restored to Active.');
     }
@@ -557,7 +497,7 @@ class PersonalExpenseController extends Controller
         return back()->with('success', 'Personal expense recorded as a normal expense successfully!');
     }
 
-    public function destroy(Request $request, PersonalExpense $personalExpense, CreditDebtUnlinkService $unlinkService): RedirectResponse
+    public function destroy(Request $request, PersonalExpense $personalExpense, ExpenseDeletionService $deletion, CreditDebtUnlinkService $unlinkService): RedirectResponse
     {
         abort_if($personalExpense->user_id !== auth()->id(), 403);
 
@@ -565,27 +505,27 @@ class PersonalExpenseController extends Controller
             return $this->archive($request, $personalExpense);
         }
 
+        $block = $deletion->blockReason($personalExpense);
+        if ($block) {
+            return back()->with('error', $block['message']);
+        }
+
+        $permanent = $deletion->isPermanent($personalExpense, $request->boolean('permanent') || $request->input('action') === 'delete_permanent');
+
         $choice = $unlinkService->deleteChoiceFor($personalExpense, $request, route('personal-expenses.destroy', $personalExpense), $request->only(['permanent', 'action']));
         if ($choice) {
             return back()->with('link_choice', $choice);
         }
 
-        $permanent = $request->boolean('permanent') || $request->input('action') === 'delete_permanent';
-        $unlinkService->beforeRecordDeleted($personalExpense, $request->input(CreditDebtUnlinkService::FIELD), $permanent);
-
-        if ($personalExpense->linkedExpense) {
-            $personalExpense->linkedExpense->delete();
-        }
+        DB::transaction(fn () => $deletion->dissolveSmallGroups(
+            $deletion->delete($personalExpense, $request->input(CreditDebtUnlinkService::FIELD), $permanent)
+        ));
 
         if ($permanent) {
-            $personalExpense->forceDelete();
-
             return back()->with('success', 'Personal expense permanently deleted.');
         }
 
-        $personalExpense->delete();
-
-        return redirect()->route('personal-expenses.index')->with('success', 'Personal expense deleted.');
+        return redirect()->route('personal-expenses.index')->with('success', 'Personal expense moved to Historical records.');
     }
 
     /**
@@ -724,31 +664,5 @@ class PersonalExpenseController extends Controller
             'change_received' => $change > 0 ? $change : null,
             'change_method' => $change > 0 && filled($method) && $method !== $paidWith ? $method : null,
         ];
-    }
-
-    private function resolveDates(string $periodType, ?string $start, ?string $end, ?string $customMonth = null): array
-    {
-        $today = Carbon::today();
-
-        if ($customMonth) {
-            $m = Carbon::parse($customMonth.'-01');
-
-            return [$m->copy()->startOfMonth()->toDateString(), $m->copy()->endOfMonth()->toDateString()];
-        }
-
-        return match ($periodType) {
-            'day' => [$today->toDateString(), $today->toDateString()],
-            'week' => [$today->copy()->startOfWeek()->toDateString(), $today->copy()->endOfWeek()->toDateString()],
-            'month' => [$today->copy()->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()],
-            'year' => [$today->copy()->startOfYear()->toDateString(), $today->copy()->endOfYear()->toDateString()],
-            'custom' => [
-                $start ?: null,
-                $end ?: null,
-            ],
-            default => [
-                $start ?: null,
-                $end ?: null,
-            ],
-        };
     }
 }

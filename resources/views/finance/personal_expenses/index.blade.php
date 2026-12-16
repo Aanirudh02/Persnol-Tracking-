@@ -149,24 +149,9 @@
         <x-category-tabs :tabs="$tabs" route="personal-expenses.index" />
 
         <!-- Personal Expenses Table / Grouping Container -->
-        <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-            @if(($status ?? 'active') === 'active')
-                <form id="group-personal-expenses-form" action="{{ route('personal-expenses.group') }}" method="POST" class="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 p-4 text-xs">
-                    @csrf
-                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-semibold cursor-pointer transition shadow-xs">
-                        Group selected expenses
-                    </button>
-                    <span class="text-slate-400">Tick two or more rows to group them.</span>
-                </form>
-            @else
-                <div class="flex items-center justify-between border-b border-amber-100 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-4 text-xs">
-                    <div class="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold">
-                        <span>📁</span>
-                        <span>Archived / Historical Personal Records ({{ $archivedCount }})</span>
-                    </div>
-                    <span class="text-slate-400 text-[11px]">Click "Restore" to move back to active, or "Delete" to permanently remove.</span>
-                </div>
-            @endif
+        <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-clip">
+            <x-bulk-bar type="personal" :status="$status ?? 'active'" :result-count="$expenses->total()" :result-total="$bulkTotal"
+                :categories="$categories" :family-members="$familyMembers" :groups="$expenseGroups" />
 
             @if($expenses->isEmpty())
                 <div class="text-center py-16 text-slate-400 text-xs">
@@ -178,7 +163,7 @@
                     <table class="xr w-full text-left text-xs">
                         <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-200 dark:border-slate-800">
                             <tr>
-                                <th class="py-3.5 px-4">Group</th>
+                                <th class="py-3.5 px-4"><input type="checkbox" class="bulk-check" data-bulk-all aria-label="Select every row on this page"></th>
                                 <th class="py-3.5 px-4">Date</th>
                                 <th class="py-3.5 px-4">Description</th>
                                 <th class="py-3.5 px-4">Category</th>
@@ -193,11 +178,15 @@
                             @php $shownGroupIds = []; @endphp
                             @foreach($expenses as $exp)
                                 @php
-                                    $isGroup = $exp->personalExpenseGroup !== null;
+                                    // The Archived tab lists every row by itself, so each can be restored.
+                                    // A group on the Active tab shows only its active expenses.
+                                    $isArchivedTab = ($status ?? 'active') === 'archived';
+                                    $groupMembers = ! $isArchivedTab && $exp->personalExpenseGroup ? $exp->personalExpenseGroup->personalExpenses->reject(fn ($item) => $item->is_archived)->values() : collect();
+                                    $isGroup = $groupMembers->count() > 1;
                                     if ($isGroup && in_array($exp->personalExpenseGroup->id, $shownGroupIds, true)) {
                                         continue;
                                     }
-                                    $groupExpenses = $isGroup ? $exp->personalExpenseGroup->personalExpenses : collect([$exp]);
+                                    $groupExpenses = $isGroup ? $groupMembers : collect([$exp]);
                                     if ($isGroup) {
                                         $shownGroupIds[] = $exp->personalExpenseGroup->id;
                                     }
@@ -209,12 +198,13 @@
                                 <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
                                     <td class="xr-check py-3 px-4">
                                         @if($isGroup)
-                                            <button type="button" class="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-pink-200 bg-pink-50 text-sm font-bold leading-none text-pink-700 transition hover:bg-pink-100 cursor-pointer" aria-label="Show individual expenses" aria-expanded="false" onclick="togglePersonalExpenseGroup('{{ $exp->personalExpenseGroup->id }}', this)">›</button>
-                                            <span class="text-xs font-bold text-pink-700">{{ $groupExpenses->count() }} entries</span>
-                                        @elseif(($status ?? 'active') === 'active')
-                                            <input type="checkbox" name="expense_ids[]" value="{{ $exp->id }}" form="group-personal-expenses-form" class="rounded border-slate-300 text-pink-600 focus:ring-pink-500">
+                                            <div class="flex items-center gap-2 whitespace-nowrap">
+                                                <input type="checkbox" class="bulk-check" data-bulk-group="{{ $exp->personalExpenseGroup->id }}" aria-label="Select every expense in {{ $exp->personalExpenseGroup->name }}">
+                                                <button type="button" class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-pink-200 bg-pink-50 text-sm font-bold leading-none text-pink-700 transition hover:bg-pink-100 cursor-pointer" aria-label="Show individual expenses" aria-expanded="false" onclick="togglePersonalExpenseGroup('{{ $exp->personalExpenseGroup->id }}', this)">›</button>
+                                                <span class="hidden text-xs font-bold text-pink-700 sm:inline">{{ $groupExpenses->count() }} entries</span>
+                                            </div>
                                         @else
-                                            <span class="text-slate-400 text-[10px]">#{{ $exp->id }}</span>
+                                            <input type="checkbox" class="bulk-check" data-bulk-row value="{{ $exp->id }}" data-amount="{{ $exp->totalAmount() }}" aria-label="Select {{ $exp->description ?: ($exp->category?->name ?? 'Personal Expense') }}">
                                         @endif
                                     </td>
                                     <td class="xr-date py-3 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
@@ -226,6 +216,9 @@
                                     <td class="xr-desc py-3 px-4">
                                         <span class="font-semibold text-slate-900 dark:text-white block">
                                             {{ $isGroup ? $exp->personalExpenseGroup->name : ($exp->description ?: ($exp->category?->name ?? 'Personal Expense')) }}
+                                            @if($isArchivedTab && $exp->trashed())
+                                                <span class="ml-1 inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">Deleted</span>
+                                            @endif
                                             @if(! $isGroup)
                                                 <x-image-gallery-button class="ml-1" :urls="$exp->imageUrls()" :title="'Receipt: '.($exp->description ?: 'Personal Expense')" :subtitle="'₹'.number_format($exp->totalAmount(), 2).' · '.$exp->date?->format('d M Y')" />
                                             @endif
@@ -343,6 +336,7 @@
                                                     <table class="xr w-full text-left text-xs">
                                                         <thead class="bg-slate-50 dark:bg-slate-800 text-slate-400 font-semibold border-b border-slate-100 dark:border-slate-700">
                                                             <tr>
+                                                                <th class="py-2.5 px-3"><span class="sr-only">Select</span></th>
                                                                 <th class="py-2.5 px-3">Date</th>
                                                                 <th class="py-2.5 px-3">Description</th>
                                                                 <th class="py-2.5 px-3">Category</th>
@@ -355,6 +349,9 @@
                                                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                                             @foreach($groupExpenses as $child)
                                                                 <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                                                                    <td class="xr-check py-2 px-3">
+                                                                        <input type="checkbox" class="bulk-check" data-bulk-row data-group="{{ $exp->personalExpenseGroup->id }}" value="{{ $child->id }}" data-amount="{{ $child->totalAmount() }}" aria-label="Select {{ $child->description ?: 'this expense' }}">
+                                                                    </td>
                                                                     <td class="xr-date py-2 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                                                                         {{ $child->date->format('d M Y') }}
                                                                         @if($child->time)<span class="block text-[10px] text-slate-400">{{ $child->time }}</span>@endif
@@ -449,7 +446,7 @@
                 </div>
 
                 <p id="personal-action-modal-help" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Choose whether to move this personal expense to <strong>Archive/Historical</strong> (keeps history without affecting regular records) or <strong>Delete Permanently</strong>.
+                    Both move it to <strong>Archive/Historical</strong>, where it can be restored.
                 </p>
 
                 <!-- 3 Action Buttons -->
@@ -471,7 +468,7 @@
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition cursor-pointer flex items-center justify-center gap-1.5">
-                            <span>🗑️</span> <span>Delete Permanently</span>
+                            <span>🗑️</span> <span id="personal-action-delete-label">Delete</span>
                         </button>
                     </form>
                 </div>
@@ -553,6 +550,7 @@
             const modalTitle = document.getElementById('personal-action-modal-title');
             
             deleteForm.action = `/finance/personal-expenses/${id}`;
+            document.getElementById('personal-action-delete-label').textContent = isArchived ? 'Delete permanently' : 'Delete';
 
             if (isArchived) {
                 modalTitle.textContent = 'Permanently Delete Personal Expense?';
@@ -565,7 +563,7 @@
                 archiveForm.action = `/finance/personal-expenses/${id}/archive`;
                 archiveBtn.innerHTML = '<span>📁</span> <span>Archive</span>';
                 archiveBtn.className = 'w-full px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition cursor-pointer flex items-center justify-center gap-1.5';
-                helpText.innerHTML = 'Choose whether to move this personal expense to <strong>Archive/Historical</strong> (keeps history without affecting regular dashboard/statements) or <strong>Delete Permanently</strong>.';
+                helpText.innerHTML = '<strong>Archive</strong> keeps it out of the totals. <strong>Delete</strong> also removes its copy in Expenses, if it has one. Both can be restored from Archived/Historical.';
             }
             
             const modal = document.getElementById('personal-expense-action-modal');
