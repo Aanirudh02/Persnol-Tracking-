@@ -9,6 +9,7 @@ Planned 2026-12-15. **Nothing is built yet.** Clickable demo: [`friends-recurrin
 | 1 | Friends & Splits, Credits and Debts as one uniform list that opens inside, with payments per entry and extra paid | `entry_payments` table |
 | 2 | One-time person in a split | `friends.is_one_time` |
 | 3 | GST Enter fix; description search; category tabs; category tree everywhere; one Actions button on every row | None |
+| Next, with step 4 | Laptop size fix: pages are too large at 100% zoom (section 7) | None |
 | 4 | Duplicate; recurring found by the app (normal, family, income); Coming up; monthly payments on credits and debts | `recurring_marks` table, columns on both expense tables, `incomes` and `credit_debts` |
 | 5 | Family money: balance per member and money moves | `family_moves` table, columns on `family_members` |
 | 6 | Permissions by role and by person | `others` column, per-person tables |
@@ -247,6 +248,23 @@ Ready roles: **Admin** (everything, locked), **Family member** (own records; tod
 2. **6b:** other people's records, one page at a time, through one shared query helper. Those pages get a person filter that starts on "Mine", so totals never mix people by accident.
 
 Tests for every page: no tick gives 403, an own-only user cannot open another person's record by its URL, reach stops at the chosen people, and a person's own change wins over the role.
+
+## 7. Laptop size at 100% zoom
+
+Noted 2026-12-16. **Not built yet; do it along with step 4.**
+
+**Problem:** on a laptop at 100% browser zoom, everything is too large and little fits on the screen. It went unnoticed because the app was being used at 75% zoom.
+
+**Cause**
+- `resources/css/app.css` sets the base font to 17px (the browser default is 16px). The sidebar, spacing, buttons and most text are sized from it. The theme also makes the `text-xs` to `text-2xl` sizes larger than Tailwind's defaults.
+- A 1920×1080 laptop with Windows scaling at 125% and Windows text size at 112% leaves the page only about 1371×600 CSS pixels.
+
+**Planned fix**
+- Use a base font of about 14px for widths from 1024px to 1599px. Phones, tablets and wider screens keep 17px, so the view at 75% zoom does not change.
+- Change the base font, not CSS `zoom`, which can put dropdowns and menus in the wrong place.
+- Text with a fixed size in px (such as `text-[11px]` and the Add forms) does not shrink with the base font. Check that it still looks right beside the smaller text.
+
+**Check:** compare every sidebar page before and after at 1371×600, and make sure nothing overflows at 1024, 1280, 1536, 1600 and 1920 wide. Run the browser tests for desktop and phone.
 
 ## Please confirm before building
 
