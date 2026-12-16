@@ -20,8 +20,9 @@ class GPayAuditorTest extends TestCase
 
     private function createTestUser(): User
     {
-        $role = Role::query()->firstOrCreate(['name' => 'Admin']);
-        $user = User::factory()->create(['role_id' => $role->id]);
+        $role = Role::query()->firstOrCreate(['name' => 'Admin'], ['display_name' => 'Admin']);
+        $user = User::factory()->create();
+        $user->roles()->attach($role);
 
         PaymentWallet::query()->create([
             'user_id' => $user->id,

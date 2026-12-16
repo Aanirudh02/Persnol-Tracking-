@@ -11,6 +11,7 @@ use App\Models\LookupOption;
 use App\Models\PaymentWallet;
 use App\Models\Role;
 use App\Models\Setting;
+use App\Models\Settlement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -183,11 +184,15 @@ class FinanceFriendsOverhaulTest extends TestCase
         $this->assertSame(70.0, $debt->remaining());
         $this->assertSame(-70.0, $friend->fresh()->getBalance()['net']);
 
-        $this->actingAs($user)->post(route('friends.settle', $friend), [
+        // Settlements saved for the person before payments were kept per entry still count
+        Settlement::create([
+            'user_id' => $user->id,
+            'friend_id' => $friend->id,
             'amount' => 20,
             'direction' => 'i_paid_friend',
+            'date' => '2026-09-08',
             'payment_method' => 'Cash',
-        ])->assertRedirect(route('friends.index'));
+        ]);
 
         $this->assertSame(-50.0, $friend->fresh()->getBalance()['net']);
 

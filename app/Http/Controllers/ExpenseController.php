@@ -1035,6 +1035,13 @@ class ExpenseController extends Controller
             return back()->with('link_choice', $choice);
         }
 
+        $paidSplit = $expense->friendSplits()->whereHas('payments')->with('friend')->first();
+        if ($paidSplit) {
+            $name = $paidSplit->friend?->name ?? 'a friend';
+
+            return back()->with('error', 'This expense has split payments from '.$name.'. Delete those payments on the '.$name.' page first.');
+        }
+
         DB::transaction(function () use ($request, $expense, $linkService, $permanent, $unlinkService): void {
             $unlinkService->beforeRecordDeleted($expense, $request->input(CreditDebtUnlinkService::FIELD), $permanent);
 

@@ -1,7 +1,7 @@
 @php
     $isCredit = $item->type === 'credit';
     $fileLabel = $isCredit ? '📗 Register as expense' : '💰 Add as income';
-    $chip = 'rounded-lg border px-2 py-0.5 text-[11px] font-semibold';
+    $chip = 'rounded-lg border px-2.5 py-1.5 text-xs font-semibold';
     $inTrash = ! $payment->expense && ! $payment->personalExpense && ! $payment->income
         && ($payment->expense_id || $payment->personal_expense_id || $payment->income_id);
 @endphp

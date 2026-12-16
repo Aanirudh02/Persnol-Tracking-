@@ -326,59 +326,47 @@
                 ['family-members.index', [], 'Family Members', 'bg-fuchsia-100 text-fuchsia-700', 'M3 12l9-9 9 9M5 10v10h14V10'],
             ],
         ];
-        $moreDrawerItems = [
-            ['food.index', [], 'Food'],
-            ['food.index', ['is_snack' => 1], 'Snacks'],
-            ['sleep.index', [], 'Sleep'],
-            ['activities.index', [], 'Activities'],
-            ['scooter.index', [], 'Trips'],
-            ['scooter.plan', [], 'Plan Trip'],
-            ['vehicles.index', [], 'Vehicles'],
-            ['petrol.index', [], 'Petrol'],
-            ['odometer.index', [], 'Odometer'],
-            ['mistakes.index', [], 'Mistakes & Lessons'],
-            ['notes.index', [], 'Notes'],
-            ['analytics.index', [], 'Analytics'],
-            ['reports.index', [], 'Reports'],
-            ['settings.index', [], 'Settings'],
+        $moreDrawerSections = [
+            'Daily Life' => [
+                ['food.index', [], 'Food', 'bg-orange-100 text-orange-700', 'M8 3v7a2 2 0 01-4 0V3m2 9v9M16 3c-2 1-3 4-3 7s1 4 3 4v7V3z'],
+                ['food.index', ['is_snack' => 1], 'Snacks', 'bg-amber-100 text-amber-700', 'M5 8h11v6a4 4 0 01-4 4H9a4 4 0 01-4-4V8zm11 1h2a2 2 0 010 4h-2M4 21h13M9 3v2m3-2v2'],
+                ['sleep.index', [], 'Sleep', 'bg-indigo-100 text-indigo-700', 'M20.35 15.35A9 9 0 018.65 3.65a9 9 0 1011.7 11.7z'],
+                ['activities.index', [], 'Activities', 'bg-emerald-100 text-emerald-700', 'M3 12h4l3 8 4-16 3 8h4'],
+                ['mistakes.index', [], 'Mistakes & Lessons', 'bg-rose-100 text-rose-700', 'M12 9v3m0 4h.01M10.3 4l-8 14a2 2 0 001.7 3h16a2 2 0 001.7-3l-8-14a2 2 0 00-3.4 0z'],
+                ['notes.index', [], 'Notes', 'bg-sky-100 text-sky-700', 'M9 12h6m-6 4h6M7 4h7l5 5v11a1 1 0 01-1 1H7a1 1 0 01-1-1V5a1 1 0 011-1z'],
+            ],
+            'Travel' => [
+                ['scooter.index', [], 'Trips', 'bg-blue-100 text-blue-700', 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zm0-8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z'],
+                ['scooter.plan', [], 'Plan Trip', 'bg-cyan-100 text-cyan-700', 'M9 4L3 7v13l6-3 6 3 6-3V4l-6 3-6-3zm0 0v13m6-10v13'],
+                ['vehicles.index', [], 'Vehicles', 'bg-slate-900 text-white', 'M5 17a2 2 0 104 0 2 2 0 00-4 0zm10 0a2 2 0 104 0 2 2 0 00-4 0zM9 17h6M5 17H3v-5l2-5h11l4 5h1v5h-2'],
+                ['petrol.index', [], 'Petrol', 'bg-red-100 text-red-700', 'M5 21V5a2 2 0 012-2h6a2 2 0 012 2v16M3 21h14M7 8h6m2 3h2a2 2 0 012 2v4a1.5 1.5 0 003 0V9l-3-3'],
+                ['odometer.index', [], 'Odometer', 'bg-teal-100 text-teal-700', 'M4 18a9 9 0 1116 0M12 14l4-5'],
+            ],
+            'Insights' => [
+                ['analytics.index', [], 'Analytics', 'bg-violet-100 text-violet-700', 'M11 3a9 9 0 109 10h-9V3zm4 0a7 7 0 016 6h-6V3z'],
+                ['reports.index', [], 'Reports', 'bg-lime-100 text-lime-700', 'M5 20V10m7 10V4m7 16v-7'],
+                ['settings.index', [], 'Settings', 'bg-slate-200 text-slate-700', 'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3M15 4v4M9 10v4m6 2v4'],
+            ],
         ];
     @endphp
 
     <div id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex flex-col justify-end" onclick="if(event.target === this) this.classList.add('hidden')">
-        <div class="bg-white rounded-t-3xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 max-h-[80vh] overflow-y-auto border-t border-slate-200 shadow-2xl">
-            <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <div class="bg-white rounded-t-3xl px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 space-y-3 max-h-[88dvh] overflow-y-auto overscroll-contain border-t border-slate-200 shadow-2xl">
+            <div class="sticky top-0 z-10 -mx-4 sm:-mx-6 flex items-center justify-between border-b border-slate-100 bg-white px-4 sm:px-6 pt-2 pb-1">
                 <h3 id="mobile-more-title" class="font-bold text-base text-slate-900">All Modules</h3>
-                <button type="button" onclick="document.getElementById('mobile-more-menu').classList.add('hidden')" aria-label="Close modules" class="text-slate-400 text-xl font-bold">&times;</button>
+                <button type="button" onclick="document.getElementById('mobile-more-menu').classList.add('hidden')" aria-label="Close modules" class="-mr-2 flex h-10 w-10 items-center justify-center rounded-xl text-xl font-bold text-slate-400 hover:bg-slate-100">&times;</button>
             </div>
-            <div class="grid grid-cols-3 gap-3 text-center">
-                @foreach($moreDrawerItems as [$route, $params, $label])
-                    <a href="{{ route($route, $params) }}" class="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-sm font-medium text-slate-700 transition">{{ $label }}</a>
-                @endforeach
-            </div>
+            <x-drawer-sections :sections="$moreDrawerSections" />
         </div>
     </div>
 
     <div id="mobile-finance-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-finance-title" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex flex-col justify-end" onclick="if(event.target === this) this.classList.add('hidden')">
-        <div class="bg-white rounded-t-3xl p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 space-y-5 max-h-[85vh] overflow-y-auto border-t border-slate-200 shadow-2xl">
-            <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <div class="bg-white rounded-t-3xl px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 space-y-3 max-h-[88dvh] overflow-y-auto overscroll-contain border-t border-slate-200 shadow-2xl">
+            <div class="sticky top-0 z-10 -mx-4 sm:-mx-6 flex items-center justify-between border-b border-slate-100 bg-white px-4 sm:px-6 pt-2 pb-1">
                 <h3 id="mobile-finance-title" class="font-bold text-base text-slate-900">Finance</h3>
-                <button type="button" onclick="document.getElementById('mobile-finance-menu').classList.add('hidden')" aria-label="Close finance modules" class="text-slate-400 text-xl font-bold">&times;</button>
+                <button type="button" onclick="document.getElementById('mobile-finance-menu').classList.add('hidden')" aria-label="Close finance modules" class="-mr-2 flex h-10 w-10 items-center justify-center rounded-xl text-xl font-bold text-slate-400 hover:bg-slate-100">&times;</button>
             </div>
-            @foreach($financeDrawerSections as $sectionTitle => $sectionItems)
-                <section>
-                    <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ $sectionTitle }}</p>
-                    <div class="grid grid-cols-3 gap-2.5">
-                        @foreach($sectionItems as [$route, $params, $label, $chipClasses, $iconPath])
-                            <a href="{{ route($route, $params) }}" class="flex flex-col items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-2 py-3 text-center text-xs font-semibold leading-tight text-slate-700 transition hover:bg-slate-100 active:scale-95">
-                                <span class="flex h-9 w-9 items-center justify-center rounded-xl {{ $chipClasses }}">
-                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $iconPath }}"/></svg>
-                                </span>
-                                {{ $label }}
-                            </a>
-                        @endforeach
-                    </div>
-                </section>
-            @endforeach
+            <x-drawer-sections :sections="$financeDrawerSections" />
         </div>
     </div>
 

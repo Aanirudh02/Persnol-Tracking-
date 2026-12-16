@@ -3,10 +3,8 @@
 namespace App\Services;
 
 use App\Models\Expense;
-use App\Models\Friend;
 use App\Models\Income;
 use App\Models\Setting;
-use App\Models\Settlement;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -47,36 +45,6 @@ class FinanceService
         }
 
         return Carbon::parse($record->created_at)->addDays($windowDays)->isFuture();
-    }
-
-    public function settleWithFriend(
-        Friend $friend,
-        float $amount,
-        string $direction,
-        string $paymentMethod,
-        ?string $notes = null
-    ): Settlement {
-        return DB::transaction(function () use ($friend, $amount, $direction, $paymentMethod, $notes) {
-            $settlement = Settlement::create([
-                'user_id' => auth()->id(),
-                'friend_id' => $friend->id,
-                'amount' => $amount,
-                'direction' => $direction,
-                'date' => Carbon::today()->toDateString(),
-                'payment_method' => $paymentMethod,
-                'notes' => $notes,
-            ]);
-
-            AuditService::log(
-                module: 'settlement',
-                recordId: $settlement->id,
-                action: 'created',
-                newValues: ['amount' => $amount, 'direction' => $direction, 'friend' => $friend->name],
-                reason: 'Friend balance settlement'
-            );
-
-            return $settlement;
-        });
     }
 
     /**

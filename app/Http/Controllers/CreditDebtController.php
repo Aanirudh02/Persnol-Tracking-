@@ -13,8 +13,10 @@ use App\Models\IncomeCategory;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Services\CreditDebtLinkService;
+use App\Services\CreditDebtPaymentService;
 use App\Services\CreditDebtUnlinkService;
 use App\Services\FinanceLinkService;
+use App\Services\LedgerService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -26,40 +28,25 @@ use Illuminate\View\View;
 
 class CreditDebtController extends Controller
 {
-    public function index(Request $request, OptionsService $options): View
+    public function index(Request $request, LedgerService $ledger, OptionsService $options): View
     {
         $type = $request->get('type', 'credit');
         if (! in_array($type, ['credit', 'debt'], true)) {
             $type = 'credit';
         }
 
-        $items = CreditDebt::query()
-            ->where('user_id', $request->user()->id)
-            ->where('type', $type)
-            ->with(['friend', 'payments.expense', 'payments.personalExpense', 'payments.income', 'linkedExpense', 'linkedPersonalExpense', 'linkedExpenses', 'linkedPersonalExpenses', 'linkedIncomes'])
-            ->orderByDesc('date')
-            ->orderByDesc('created_at')
-            ->paginate(20)
-            ->withQueryString();
+        $page = $ledger->page($request, $type);
 
-        $friends = Friend::query()->where('user_id', $request->user()->id)->orderBy('name')->get();
-        $personalCategories = PersonalExpenseCategory::query()
-            ->where(fn ($q) => $q->where('user_id', $request->user()->id)->orWhereNull('user_id'))
-            ->where('is_archived', false)
-            ->orderBy('name')
-            ->get();
-
-        $openTotal = (float) CreditDebt::query()
-            ->where('user_id', $request->user()->id)
-            ->where('type', $type)
-            ->whereNotIn('status', ['fully_paid'])
-            ->get()
-            ->sum(fn ($item) => $item->remaining());
-
-        $statuses = $options->for('credit_status');
-        $paymentMethods = $options->names('payment_method');
-
-        return view('finance.credits.index', compact('items', 'friends', 'type', 'openTotal', 'statuses', 'paymentMethods', 'personalCategories'));
+        return view('finance.credits.index', [
+            'type' => $type,
+            'rows' => $page['rows'],
+            'statusCounts' => $page['counts'],
+            'openTotal' => $page['openTotals'][$type === 'debt' ? 'owed_to_me' : 'i_owe'],
+            'friends' => Friend::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
+            'statuses' => $options->for('credit_status'),
+            'paymentMethods' => $options->names('payment_method'),
+            'personalCategories' => PersonalExpenseCategory::query()->selectableFor($request->user()->id)->get(),
+        ]);
     }
 
     public function store(Request $request, FinanceLinkService $linkService): RedirectResponse
@@ -196,7 +183,7 @@ class CreditDebtController extends Controller
             abort(403);
         }
 
-        $validated = $this->validateCreditDebt($request, true);
+        $validated = $this->validateCreditDebt($request, true, (float) $creditDebt->amount_paid);
         $friend = Friend::query()->where('user_id', $request->user()->id)->findOrFail($validated['friend_id']);
         $newPaymentMethod = filled($validated['payment_method'] ?? null) ? $validated['payment_method'] : $creditDebt->payment_method;
 
@@ -292,7 +279,7 @@ class CreditDebtController extends Controller
         return redirect()->route('credits.index', ['type' => $type])->with('success', $msg);
     }
 
-    public function addPayment(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService): RedirectResponse
+    public function addPayment(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService, CreditDebtPaymentService $paymentService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id) {
             abort(403);
@@ -305,57 +292,62 @@ class CreditDebtController extends Controller
             'notes' => ['nullable', 'string'],
             'register_as_expense' => ['nullable', 'boolean'],
             'register_as_income' => ['nullable', 'boolean'],
+            'is_return' => ['nullable', 'boolean'],
         ]);
 
-        if ((float) $validated['amount'] - $creditDebt->remaining() > 0.01) {
-            return back()->withInput()->withErrors(['amount' => 'Payment amount cannot exceed the remaining balance.']);
+        if ($request->boolean('is_return')) {
+            return $this->returnExtra($creditDebt, $validated, $linkService, $paymentService);
         }
 
-        $registerAsExpense = $creditDebt->type === 'credit' && $request->boolean('register_as_expense');
-        if ($registerAsExpense && ($error = $this->alreadyExpensedError($creditDebt, (float) $validated['amount']))) {
+        if ($creditDebt->is_settled_discounted) {
+            return back()->withInput()->withErrors(['amount' => 'This '.$creditDebt->type.' is already settled.']);
+        }
+
+        $file = $request->boolean($creditDebt->type === 'credit' ? 'register_as_expense' : 'register_as_income');
+        $owedPart = round(min((float) $validated['amount'], $creditDebt->remaining()), 2);
+        if ($file && ($error = $paymentService->filingError($creditDebt, $owedPart))) {
             return back()->withInput()->withErrors(['amount' => $error]);
         }
 
-        $registerAsIncome = $creditDebt->type === 'debt' && $request->boolean('register_as_income');
-        if ($registerAsIncome && ($error = $this->alreadyIncomeError($creditDebt, (float) $validated['amount']))) {
-            return back()->withInput()->withErrors(['amount' => $error]);
+        DB::transaction(fn () => $paymentService->add($creditDebt, $validated, $file));
+
+        $creditDebt = $creditDebt->fresh();
+        $linkService->syncCreditDebtToFriend($creditDebt);
+
+        $filedAs = $file && $owedPart > 0 ? ($creditDebt->type === 'credit' ? ' and registered as a linked expense' : ' and added as linked income') : '';
+        $extra = $creditDebt->extraPaid();
+
+        return back()->with('success', 'Payment recorded'.$filedAs.'. '.($extra > 0
+            ? 'Extra paid ₹'.number_format($extra, 2)
+            : 'Remaining ₹'.number_format($creditDebt->remaining(), 2)));
+    }
+
+    /**
+     * Extra money that came back: saved as a negative payment, so the entry becomes settled.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function returnExtra(CreditDebt $creditDebt, array $validated, FinanceLinkService $linkService, CreditDebtPaymentService $paymentService): RedirectResponse
+    {
+        $extra = $creditDebt->extraPaid();
+        if ((float) $validated['amount'] - $extra > 0.001) {
+            return back()->withInput()->withErrors(['amount' => 'Only ₹'.number_format($extra, 2).' was paid extra.']);
         }
 
-        DB::transaction(function () use ($request, $creditDebt, $validated, $registerAsExpense, $registerAsIncome): void {
-            $payment = CreditDebtPayment::create([
-                'credit_debt_id' => $creditDebt->id,
-                'amount' => $validated['amount'],
-                'paid_on' => $validated['paid_on'],
-                'payment_method' => $validated['payment_method'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-            ]);
-
-            if ($registerAsExpense) {
-                $this->fileCreditPaymentAsExpense($request, $creditDebt, $payment);
-            }
-
-            if ($registerAsIncome) {
-                $this->fileDebtPaymentAsIncome($request, $creditDebt, $payment);
-            }
-
-            if (filled($validated['payment_method'] ?? null)) {
-                $creditDebt->payment_method = $validated['payment_method'];
-            }
-
-            $this->refreshCreditDebtAmounts($creditDebt);
-        });
-
+        DB::transaction(fn () => $paymentService->add($creditDebt, [
+            ...$validated,
+            'amount' => -(float) $validated['amount'],
+            'notes' => ($validated['notes'] ?? null) ?: 'Extra paid, returned',
+        ]));
         $linkService->syncCreditDebtToFriend($creditDebt->fresh());
 
-        $message = 'Payment recorded'.($registerAsExpense ? ' and registered as a linked expense' : '').($registerAsIncome ? ' and added as linked income' : '').'. Remaining ₹'.number_format($creditDebt->fresh()->remaining(), 2);
-
-        return back()->with('success', $message);
+        return back()->with('success', '₹'.number_format((float) $validated['amount'], 2).' returned. Extra paid is now ₹'.number_format($creditDebt->fresh()->extraPaid(), 2).'.');
     }
 
     /**
      * Register an already-recorded credit due payment as its own expense, linked to the credit.
      */
-    public function registerPaymentAsExpense(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, CreditDebtUnlinkService $unlinkService): RedirectResponse
+    public function registerPaymentAsExpense(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, CreditDebtUnlinkService $unlinkService, CreditDebtPaymentService $paymentService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id || $payment->credit_debt_id !== $creditDebt->id || $creditDebt->type !== 'credit') {
             abort(403);
@@ -365,61 +357,31 @@ class CreditDebtController extends Controller
             return back()->with('info', 'This payment is already registered as an expense.');
         }
 
-        if ($error = $this->alreadyExpensedError($creditDebt, (float) $payment->amount)) {
+        $amount = $paymentService->owedPartOf($creditDebt, $payment);
+        if ($error = $this->cannotFileError($creditDebt, $amount, $paymentService)) {
             return back()->with('error', $error);
         }
 
-        $expense = DB::transaction(function () use ($request, $creditDebt, $payment, $unlinkService): Expense {
+        $expense = DB::transaction(function () use ($creditDebt, $payment, $amount, $unlinkService, $paymentService): Expense {
             $unlinkService->releaseTrashedFiling($payment);
 
-            return $this->fileCreditPaymentAsExpense($request, $creditDebt, $payment);
+            return $paymentService->file($creditDebt, $payment, $amount);
         });
 
-        return back()->with('success', 'Payment of ₹'.number_format((float) $payment->amount, 2).' registered as Expense #'.$expense->id.' (linked to Credit #'.$creditDebt->id.').');
+        return back()->with('success', 'Payment of ₹'.number_format($amount, 2).' registered as Expense #'.$expense->id.' (linked to Credit #'.$creditDebt->id.').');
     }
 
-    /**
-     * One credit due payment becomes one separate expense, linked to the credit and to the payment row.
-     */
-    private function fileCreditPaymentAsExpense(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment): Expense
+    private function cannotFileError(CreditDebt $creditDebt, float $amount, CreditDebtPaymentService $paymentService): ?string
     {
-        $category = ExpenseCategory::firstOrCreate(
-            ['name' => 'Debt Repayment', 'user_id' => null],
-            ['icon' => 'hand-coins', 'color' => '#6366f1', 'is_archived' => false, 'is_voluntary' => false]
-        );
-
-        $paidOn = $payment->paid_on->toDateString();
-        $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $paidOn);
-
-        $friendName = $creditDebt->friend?->name ?? 'Friend';
-        $expense = Expense::create([
-            'user_id' => $request->user()->id,
-            'credit_debt_id' => $creditDebt->id,
-            'daily_record_id' => $dailyRecord->id,
-            'category_id' => $category->id,
-            'amount' => $payment->amount,
-            'gst_amount' => 0,
-            'date' => $paidOn,
-            'time' => Carbon::now()->format('H:i'),
-            'description' => 'Credit due payment to '.$friendName.($creditDebt->description ? ' ('.$creditDebt->description.')' : ''),
-            'payment_method' => $payment->payment_method ?: ($creditDebt->payment_method ?: 'Cash'),
-            'paid_by' => 'Me',
-            'paid_by_type' => 'me',
-            'notes' => trim(($payment->notes ?? '')."\nLinked to Credit #".$creditDebt->id.' · payment #'.$payment->id),
-            'is_voluntary' => false,
-        ]);
-
-        $payment->update(['expense_id' => $expense->id]);
-        $creditDebt->linked_expense_id = $expense->id;
-        $creditDebt->save();
-
-        return $expense;
+        return $amount <= 0
+            ? 'This payment is extra money, not part of what was owed, so it cannot be filed.'
+            : $paymentService->filingError($creditDebt, $amount);
     }
 
     /**
      * Add an already-recorded debt payment (money the friend gave back) as its own income, linked to the debt.
      */
-    public function registerPaymentAsIncome(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, CreditDebtUnlinkService $unlinkService): RedirectResponse
+    public function registerPaymentAsIncome(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, CreditDebtUnlinkService $unlinkService, CreditDebtPaymentService $paymentService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id || $payment->credit_debt_id !== $creditDebt->id || $creditDebt->type !== 'debt') {
             abort(403);
@@ -429,52 +391,18 @@ class CreditDebtController extends Controller
             return back()->with('info', 'This payment is already added as income.');
         }
 
-        if ($error = $this->alreadyIncomeError($creditDebt, (float) $payment->amount)) {
+        $amount = $paymentService->owedPartOf($creditDebt, $payment);
+        if ($error = $this->cannotFileError($creditDebt, $amount, $paymentService)) {
             return back()->with('error', $error);
         }
 
-        $income = DB::transaction(function () use ($request, $creditDebt, $payment, $unlinkService): Income {
+        $income = DB::transaction(function () use ($creditDebt, $payment, $amount, $unlinkService, $paymentService): Income {
             $unlinkService->releaseTrashedFiling($payment);
 
-            return $this->fileDebtPaymentAsIncome($request, $creditDebt, $payment);
+            return $paymentService->file($creditDebt, $payment, $amount);
         });
 
-        return back()->with('success', 'Payment of ₹'.number_format((float) $payment->amount, 2).' added as Income #'.$income->id.' (linked to Debt #'.$creditDebt->id.').');
-    }
-
-    /**
-     * One debt payment received becomes one separate income, linked to the debt and to the payment row.
-     */
-    private function fileDebtPaymentAsIncome(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment): Income
-    {
-        $category = IncomeCategory::firstOrCreate(
-            ['name' => 'Debt Recovery', 'user_id' => null],
-            ['icon' => 'wallet', 'color' => '#10b981', 'is_archived' => false]
-        );
-
-        $paidOn = $payment->paid_on->toDateString();
-        $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $paidOn);
-        $friendName = $creditDebt->friend?->name ?? 'Friend';
-
-        $income = Income::create([
-            'user_id' => $request->user()->id,
-            'credit_debt_id' => $creditDebt->id,
-            'daily_record_id' => $dailyRecord->id,
-            'category_id' => $category->id,
-            'amount' => $payment->amount,
-            'source' => 'Debt Collection: '.$friendName,
-            'date' => $paidOn,
-            'time' => Carbon::now()->format('H:i'),
-            'payment_method' => $payment->payment_method ?: ($creditDebt->payment_method ?: 'Cash'),
-            'description' => 'Received from '.$friendName.($creditDebt->description ? ' ('.$creditDebt->description.')' : ''),
-            'notes' => trim(($payment->notes ?? '')."\nLinked to Debt #".$creditDebt->id.' · payment #'.$payment->id),
-        ]);
-
-        $payment->update(['income_id' => $income->id]);
-        $creditDebt->linked_income_id = $income->id;
-        $creditDebt->save();
-
-        return $income;
+        return back()->with('success', 'Payment of ₹'.number_format($amount, 2).' added as Income #'.$income->id.' (linked to Debt #'.$creditDebt->id.').');
     }
 
     public function updatePayment(Request $request, CreditDebt $creditDebt, CreditDebtPayment $payment, FinanceLinkService $linkService, CreditDebtUnlinkService $unlinkService, CreditDebtLinkService $creditLinkService): RedirectResponse
@@ -490,9 +418,9 @@ class CreditDebtController extends Controller
             'notes' => ['nullable', 'string'],
         ]);
 
-        $otherPayments = (float) $creditDebt->payments()->whereKeyNot($payment->id)->sum('amount');
-        if (($otherPayments + (float) $validated['amount']) - (float) $creditDebt->amount > 0.01) {
-            return back()->withInput()->withErrors(['amount' => 'Payment total cannot exceed the original amount.']);
+        // A returned amount is shown without its minus sign and stays a return
+        if ((float) $payment->amount < 0) {
+            $validated['amount'] = -(float) $validated['amount'];
         }
 
         $record = $unlinkService->liveFiling($payment);
@@ -593,7 +521,7 @@ class CreditDebtController extends Controller
         return back()->with('success', 'Status updated to '.$creditDebt->statusLabel());
     }
 
-    public function recordAsExpense(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService): RedirectResponse
+    public function recordAsExpense(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService, CreditDebtPaymentService $paymentService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id) {
             abort(403);
@@ -606,7 +534,7 @@ class CreditDebtController extends Controller
             'notes' => ['nullable', 'string'],
         ]);
 
-        if ($error = $this->alreadyExpensedError($creditDebt, (float) $validated['amount'])) {
+        if ($error = $paymentService->alreadyExpensedError($creditDebt, (float) $validated['amount'])) {
             return back()->withInput()->with('error', $error);
         }
 
@@ -667,7 +595,7 @@ class CreditDebtController extends Controller
         return back()->with('success', ucfirst($creditDebt->type).' of ₹'.number_format($validated['amount'], 2).' filed as Normal Expense.');
     }
 
-    public function recordAsPersonalExpense(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService): RedirectResponse
+    public function recordAsPersonalExpense(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService, CreditDebtPaymentService $paymentService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id || $creditDebt->type !== 'credit') {
             abort(403);
@@ -682,7 +610,7 @@ class CreditDebtController extends Controller
             'notes' => ['nullable', 'string'],
         ]);
 
-        if ($error = $this->alreadyExpensedError($creditDebt, (float) $validated['amount'])) {
+        if ($error = $paymentService->alreadyExpensedError($creditDebt, (float) $validated['amount'])) {
             return back()->withInput()->with('error', $error);
         }
 
@@ -992,21 +920,6 @@ class CreditDebtController extends Controller
     }
 
     /**
-     * Error message when filing this amount as an expense would count the credit/debt twice.
-     */
-    private function alreadyExpensedError(CreditDebt $creditDebt, float $amount): ?string
-    {
-        $left = $creditDebt->unexpensedAmount();
-        if ($amount - $left <= 0.01) {
-            return null;
-        }
-
-        return '₹'.number_format($creditDebt->expensedAmount(), 2).' of this '.$creditDebt->type
-            .' is already recorded as an expense; only ₹'.number_format($left, 2)
-            .' can still be filed. Use "Add payment" to record a repayment without a new expense.';
-    }
-
-    /**
      * How the initial amount of a new credit/debt is filed: 'income', 'expense' or null (not filed).
      */
     private function initialFilingFor(Request $request, CreditDebt $item): ?string
@@ -1026,20 +939,6 @@ class CreditDebtController extends Controller
         return $request->input('credit_filed_as') === 'expense' ? 'expense' : 'income';
     }
 
-    /**
-     * Error message when adding this amount as income would count the debt twice.
-     */
-    private function alreadyIncomeError(CreditDebt $creditDebt, float $amount): ?string
-    {
-        $recorded = $creditDebt->incomeRecordedAmount();
-        $left = round(max(0, (float) $creditDebt->amount - (float) $creditDebt->settled_discount_amount - $recorded), 2);
-        if ($amount - $left <= 0.01) {
-            return null;
-        }
-
-        return '₹'.number_format($recorded, 2).' of this debt is already recorded as income; only ₹'.number_format($left, 2).' can still be added.';
-    }
-
     private function refreshCreditDebtAmounts(CreditDebt $creditDebt, bool $allowManualOverride = true): void
     {
         $creditDebt->amount_paid = (float) $creditDebt->payments()->sum('amount');
@@ -1050,7 +949,7 @@ class CreditDebtController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validateCreditDebt(Request $request, bool $allowInitialPaid): array
+    private function validateCreditDebt(Request $request, bool $allowInitialPaid, float $alreadyPaid = 0): array
     {
         $rules = [
             'type' => ['required', Rule::in(['credit', 'debt'])],
@@ -1072,11 +971,12 @@ class CreditDebtController extends Controller
         }
 
         $validator = Validator::make($request->all(), $rules);
-        $validator->after(function ($validator) use ($request, $allowInitialPaid): void {
+        $validator->after(function ($validator) use ($request, $allowInitialPaid, $alreadyPaid): void {
             if ($allowInitialPaid) {
                 $amount = (float) $request->input('amount', 0);
                 $paid = (float) $request->input('amount_paid', 0);
-                if ($paid - $amount > 0.01) {
+                // An entry that is already paid extra keeps its payments when it is edited
+                if ($paid - $amount > 0.01 && abs($paid - $alreadyPaid) > 0.01) {
                     $validator->errors()->add('amount_paid', 'Paid amount (₹'.number_format($paid, 2).') cannot exceed the total amount (₹'.number_format($amount, 2).').');
                 }
             }

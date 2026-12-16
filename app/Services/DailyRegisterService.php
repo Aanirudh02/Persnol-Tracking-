@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DailyBalance;
+use App\Models\EntryPayment;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Models\MoneyBack;
@@ -278,6 +279,38 @@ class DailyRegisterService
                     'keep_separate' => false,
                     'kind' => $moneyBack->kind,
                 ];
+            }
+        }
+
+        // Split payments the user added to the register: neither income nor expense, on their own day
+        $monthSplitPayments = EntryPayment::query()
+            ->where('user_id', $user->id)
+            ->where('in_register', true)
+            ->whereDate('paid_on', '>=', $startOfMonth->toDateString())
+            ->whereDate('paid_on', '<=', $maxHistoryDate->toDateString())
+            ->with('friendSplit.friend')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        foreach ($monthSplitPayments as $payment) {
+            $d = $payment->paid_on->toDateString();
+            $method = $payment->payment_method ?: 'Cash';
+            $amount = abs((float) $payment->amount);
+            $line = [
+                'id' => $payment->id,
+                'amount' => $amount,
+                'category' => 'Split payment',
+                'time' => null,
+                'notes' => $payment->notes,
+                'kind' => 'split_payment',
+            ];
+
+            if ($payment->isMoneyIn()) {
+                $moneyBackInByDateAndMethod[$d][$method] = ($moneyBackInByDateAndMethod[$d][$method] ?? 0.0) + $amount;
+                $incomeDetailsByDateAndMethod[$d][$method][] = $line + ['source' => $payment->registerLabel(), 'keep_separate' => false];
+            } else {
+                $moneyBackOutByDateAndMethod[$d][$method] = ($moneyBackOutByDateAndMethod[$d][$method] ?? 0.0) + $amount;
+                $expenseDetailsByDateAndMethod[$d][$method][] = $line + ['description' => $payment->registerLabel(), 'is_closed' => false];
             }
         }
 

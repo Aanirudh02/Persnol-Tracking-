@@ -1,0 +1,88 @@
+"""Phone check (360 px): every finance page fits the screen and its menus work, on the throwaway SQLite app.
+
+Run: npm run build, then python -I tests/Browser/phone_pages_test.py
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import expense_forms_test as harness  # noqa: E402
+
+from playwright.sync_api import expect  # noqa: E402
+
+PAGES = [
+    '/finance/friends', '/finance/friends/1', '/finance/friends/1/edit', '/finance/friend-splits',
+    '/finance/credits?type=credit', '/finance/credits?type=debt&add=1',
+    '/finance/personal-expenses', '/finance/income',
+]
+
+# Anything wider than the screen that is not inside its own sideways-scrolling box
+OVERFLOW = """() => {
+    const width = document.documentElement.clientWidth;
+    const found = document.documentElement.scrollWidth > width + 1 ? ['page ' + document.documentElement.scrollWidth] : [];
+    document.querySelectorAll('main *, .ra-menu *').forEach((element) => {
+        const box = element.getBoundingClientRect();
+        if (!box.width || box.right <= width + 1) return;
+        for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+            if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(parent).overflowX)) return;
+        }
+        found.push(element.tagName + '.' + String(element.className).slice(0, 60) + ' ' + Math.round(box.right));
+    });
+    return found.slice(0, 5);
+}"""
+
+
+class PhonePagesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        harness.artisan(harness.state['env'], 'tinker', '--execute', 'require "tests/Browser/phone_pages_seed.php";')
+        cls.playwright = harness.sync_playwright().start()
+        cls.browser = harness.launch_browser(cls.playwright)
+        cls.context = cls.browser.new_context(
+            viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True, base_url=harness.state['base'])
+        cls.page = cls.context.new_page()
+        cls.errors = []
+        cls.page.on('pageerror', lambda error: cls.errors.append(str(error)))
+        cls.page.goto('/login')
+        cls.page.fill('input[name="login"]', harness.EMAIL)
+        cls.page.fill('input[name="password"]', harness.PASSWORD)
+        cls.page.locator('form').filter(has=cls.page.locator('input[name="password"]')).locator('button[type="submit"]').click()
+        cls.page.wait_for_url('**/dashboard')
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.context.close()
+        cls.browser.close()
+        cls.playwright.stop()
+
+    def test_pages_fit_the_screen(self) -> None:
+        for path in PAGES:
+            with self.subTest(path):
+                response = self.page.goto(path)
+                self.assertEqual(200, response.status)
+                self.assertEqual([], self.page.evaluate(OVERFLOW))
+        self.assertEqual([], self.errors)
+
+    def test_a_line_opens_in_place_and_its_menu_is_a_sheet(self) -> None:
+        self.page.goto('/finance/credits?type=credit')
+        line = self.page.locator('[data-ledger-toggle]').first
+        line.click()
+        expect(line).to_have_attribute('aria-expanded', 'true')
+        self.assertEqual([], self.page.evaluate(OVERFLOW))
+        self.page.get_by_role('button', name='File as').first.click()
+        menu = self.page.locator('.ra-menu:visible')
+        expect(menu).to_have_count(1)
+        box = menu.bounding_box()
+        self.assertEqual(360, round(box['width']))
+        self.page.keyboard.press('Escape')
+        expect(menu).to_have_count(0)
+
+
+if __name__ == '__main__':
+    harness.start_app()
+    try:
+        unittest.main(verbosity=2)
+    finally:
+        harness.stop_app()

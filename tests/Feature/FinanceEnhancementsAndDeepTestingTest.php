@@ -274,10 +274,10 @@ class FinanceEnhancementsAndDeepTestingTest extends TestCase
         $this->assertEquals('2026-09-28', $personalExpense->date->toDateString());
         $this->assertEquals(150.0, (float) $personalExpense->amount);
 
-        // View index - verify it shows "Recorded as Personal Expense"
+        // View index - verify it shows "Recorded as personal expense"
         $indexResponse = $this->actingAs($user)->get(route('credits.index', ['type' => 'credit']));
         $indexResponse->assertOk();
-        $indexResponse->assertSee('Recorded as Personal Expense');
+        $indexResponse->assertSee('Recorded as personal expense');
 
         // Delete the personal expense to simulate user deleting the expense
         $personalExpense->delete();
@@ -285,7 +285,7 @@ class FinanceEnhancementsAndDeepTestingTest extends TestCase
         // View index again - verify warning badge is shown
         $indexResponseAfterDelete = $this->actingAs($user)->get(route('credits.index', ['type' => 'credit']));
         $indexResponseAfterDelete->assertOk();
-        $indexResponseAfterDelete->assertSee('was deleted!');
+        $indexResponseAfterDelete->assertSee('was deleted.');
     }
 
     public function test_savings_module_full_lifecycle(): void

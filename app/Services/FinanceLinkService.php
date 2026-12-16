@@ -9,6 +9,7 @@ use App\Models\FriendSplit;
 use App\Models\FriendTransaction;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class FinanceLinkService
 {
@@ -48,8 +49,7 @@ class FinanceLinkService
                 ->where('id', '!=', $split->id)
                 ->get();
             foreach ($staleSplits as $stale) {
-                $this->projector->deleteBySource('friend_split', $stale->id);
-                $stale->delete();
+                $this->removeSplit($stale);
             }
 
             $transaction = $this->projector->syncFriendSplit($split);
@@ -125,8 +125,7 @@ class FinanceLinkService
             ->whereNotIn('friend_id', $activeFriendIds)
             ->get();
         foreach ($staleSplits as $stale) {
-            $this->projector->deleteBySource('friend_split', $stale->id);
-            $stale->delete();
+            $this->removeSplit($stale);
         }
 
         if ($firstTransaction) {
@@ -142,8 +141,7 @@ class FinanceLinkService
         DB::transaction(function () use ($expense): void {
             $splits = FriendSplit::query()->where('expense_id', $expense->id)->get();
             foreach ($splits as $split) {
-                $this->projector->deleteBySource('friend_split', $split->id);
-                $split->delete();
+                $this->removeSplit($split);
             }
 
             if ($expense->friend_transaction_id) {
@@ -153,6 +151,24 @@ class FinanceLinkService
             $expense->friend_transaction_id = null;
             $expense->saveQuietly();
         });
+    }
+
+    /**
+     * A split that already has payments is not removed along with an expense change: its payments
+     * (and their cash register lines) would disappear without a question.
+     */
+    private function removeSplit(FriendSplit $split): void
+    {
+        $paid = (float) $split->payments()->sum('amount');
+        if ($split->payments()->exists()) {
+            $name = $split->friend?->name ?? 'This friend';
+            throw ValidationException::withMessages([
+                'splits' => $name.' already has ₹'.number_format($paid, 2).' of payments on this split. Delete those payments on the '.$name.' page first.',
+            ]);
+        }
+
+        $this->projector->deleteBySource('friend_split', $split->id);
+        $split->delete();
     }
 
     public function syncCreditDebtToFriend(CreditDebt $item): ?FriendTransaction

@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Friend;
+use App\Models\PersonalExpenseCategory;
+use App\Models\Settlement;
 use App\Services\FinanceLinkService;
-use App\Services\FinanceService;
 use App\Services\FriendBalanceService;
+use App\Services\FriendSettlementService;
+use App\Services\LedgerService;
 use App\Services\OptionsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,49 +18,136 @@ use Illuminate\View\View;
 
 class FriendController extends Controller
 {
-    public function index(Request $request, FriendBalanceService $balanceService, OptionsService $options): View
+    /** How a person's total can read in the list. */
+    private const PERSON_STATUSES = [
+        'owes_me' => 'Owes me',
+        'i_owe' => 'I owe',
+        'equal' => 'Equal, still open',
+        'settled' => 'Settled',
+    ];
+
+    public function index(Request $request, FriendBalanceService $balanceService, LedgerService $ledger, OptionsService $options): View
     {
-        $user = $request->user();
         $friends = Friend::query()
-            ->where('user_id', $user->id)
-            ->with([
-                'friendSplits' => fn ($query) => $query->orderByDesc('date')->orderByDesc('created_at'),
-                'creditDebts.payments',
-                'settlements' => fn ($query) => $query->orderByDesc('date')->orderByDesc('created_at'),
-            ])
+            ->where('user_id', $request->user()->id)
+            ->with(['friendSplits.payments', 'creditDebts', 'settlements'])
             ->orderBy('name')
             ->get();
 
-        $friendData = [];
-        $totalOwedToMe = 0;
-        $totalIOwe = 0;
+        $people = $friends->map(function (Friend $friend) use ($balanceService, $ledger): array {
+            $net = $balanceService->forFriend($friend)['net'];
+            $openCount = $friend->friendSplits->toBase()->merge($friend->creditDebts->toBase())
+                ->filter(fn ($entry): bool => in_array($ledger->row($entry)['status'], ['open', 'part', 'extra'], true))
+                ->count();
 
-        foreach ($friends as $friend) {
-            $balance = $balanceService->forFriend($friend);
-            $friendData[] = [
+            return [
                 'friend' => $friend,
-                'balance' => $balance,
-                'split_records' => $friend->friendSplits->take(5),
-                'open_items' => $friend->creditDebts
-                    ->filter(fn ($item) => $item->remaining() > 0)
-                    ->sortByDesc('date')
-                    ->values(),
-                'recent_settlements' => $friend->settlements->take(5),
+                'net' => $net,
+                'entries' => $friend->friendSplits->count() + $friend->creditDebts->count(),
+                'open' => $openCount,
+                'status' => match (true) {
+                    $net > 0 => 'owes_me',
+                    $net < 0 => 'i_owe',
+                    $openCount > 0 => 'equal',
+                    default => 'settled',
+                },
             ];
+        });
 
-            if ($balance['net'] > 0) {
-                $totalOwedToMe += $balance['net'];
-            } elseif ($balance['net'] < 0) {
-                $totalIOwe += abs($balance['net']);
-            }
-        }
+        $totalOwedToMe = (float) $people->where('net', '>', 0)->sum('net');
+        $totalIOwe = abs((float) $people->where('net', '<', 0)->sum('net'));
 
-        $paymentMethods = $options->names('payment_method');
+        $search = mb_strtolower(trim((string) $request->query('q', '')));
+        $matching = $people->when($search !== '', fn ($people) => $people->filter(
+            fn (array $person): bool => str_contains(mb_strtolower($person['friend']->name), $search)
+        ));
+        $statusCounts = ['' => $matching->count(), ...collect(self::PERSON_STATUSES)->map(fn (string $label, string $key): int => $matching->where('status', $key)->count())->all()];
+        $status = (string) $request->query('status', '');
+        $listed = $matching->when(array_key_exists($status, self::PERSON_STATUSES), fn ($people) => $people->where('status', $status))->values();
 
-        return view('finance.friends.index', compact('friendData', 'totalOwedToMe', 'totalIOwe', 'paymentMethods'));
+        return view('finance.friends.index', [
+            'people' => $listed,
+            'friends' => $friends,
+            'hasFriends' => $friends->isNotEmpty(),
+            'statuses' => self::PERSON_STATUSES,
+            'statusCounts' => $statusCounts,
+            'totalOwedToMe' => $totalOwedToMe,
+            'totalIOwe' => $totalIOwe,
+            'paymentMethods' => $options->names('payment_method'),
+        ]);
+    }
+
+    /**
+     * One person: every split, credit and debt, each opened in place with its payments.
+     */
+    public function show(Request $request, Friend $friend, FriendBalanceService $balanceService, LedgerService $ledger, OptionsService $options): View
+    {
+        $this->authorizeFriend($request, $friend);
+
+        $friend->load('settlements');
+        $all = $ledger->forFriend($friend);
+        $status = (string) $request->query('status', '');
+
+        return view('finance.friends.show', [
+            'friend' => $friend,
+            'net' => $balanceService->forFriend($friend)['net'],
+            'rows' => $ledger->filter($all, $status, (string) $request->query('q', '')),
+            'openRows' => $all->filter(fn (array $row): bool => $row['left'] > 0)->values(),
+            'statusCounts' => $ledger->statusCounts($all),
+            'settlements' => $friend->settlements->sortByDesc('date')->values(),
+            'friends' => Friend::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
+            'paymentMethods' => $options->names('payment_method'),
+            'personalCategories' => PersonalExpenseCategory::query()->selectableFor($request->user()->id)->get(),
+        ]);
     }
 
     public function storeFriend(Request $request): RedirectResponse
+    {
+        $friend = Friend::create([...$this->validateFriend($request), 'user_id' => $request->user()->id]);
+
+        return redirect()->route('friends.index')->with('success', ($friend->isFriend() ? 'Friend' : 'User').' added successfully!');
+    }
+
+    public function edit(Request $request, Friend $friend): View
+    {
+        $this->authorizeFriend($request, $friend);
+
+        return view('finance.friends.edit', compact('friend'));
+    }
+
+    public function update(Request $request, Friend $friend): RedirectResponse
+    {
+        $this->authorizeFriend($request, $friend);
+        $friend->update($this->validateFriend($request));
+
+        return redirect()->route('friends.show', $friend)->with('success', $friend->name.' updated.');
+    }
+
+    /**
+     * A person with any record is never deleted: their splits and payments would go with them.
+     */
+    public function destroy(Request $request, Friend $friend): RedirectResponse
+    {
+        $this->authorizeFriend($request, $friend);
+
+        if ($friend->hasRecords()) {
+            return back()->with('error', $friend->name.' has records, so it cannot be deleted. Delete their splits, credits, debts and settlements first.');
+        }
+
+        $friend->delete();
+
+        return redirect()->route('friends.index')->with('success', $friend->name.' deleted.');
+    }
+
+    private function authorizeFriend(Request $request, Friend $friend): void
+    {
+        abort_if($friend->user_id !== $request->user()->id, 403);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateFriend(Request $request): array
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100',
@@ -68,19 +158,14 @@ class FriendController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        Friend::create([
-            'user_id' => $request->user()->id,
+        return [
             'name' => $validated['name'],
             'phone' => $validated['phone'] ?? null,
             'email' => $validated['email'] ?? null,
             'role' => $validated['user_type'],
             'date_of_birth' => $validated['date_of_birth'] ?? null,
             'notes' => $validated['notes'] ?? null,
-        ]);
-
-        $label = $validated['user_type'] === 'Friend' ? 'Friend' : 'User';
-
-        return redirect()->route('friends.index')->with('success', $label.' added successfully!');
+        ];
     }
 
     public function storeTransaction(Request $request, FinanceLinkService $linkService): RedirectResponse
@@ -143,38 +228,48 @@ class FriendController extends Controller
         return redirect()->route('friends.index')->with('success', 'Friend transaction recorded successfully!');
     }
 
-    public function settle(Request $request, Friend $friend, FinanceService $financeService, FriendBalanceService $balanceService): RedirectResponse
+    /**
+     * Pay several open entries of one person at once, each with its own amount.
+     */
+    public function settle(Request $request, Friend $friend, FriendSettlementService $settlementService): RedirectResponse
     {
-        if ($friend->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeFriend($request, $friend);
 
         $validated = $request->validate([
-            'amount' => 'required|numeric|min:0.01',
-            'direction' => ['required', Rule::in(['i_paid_friend', 'friend_paid_me'])],
-            'payment_method' => 'required|string|max:50',
-            'notes' => 'nullable|string',
+            'amounts' => ['required', 'array'],
+            'amounts.*' => ['nullable', 'numeric', 'min:0'],
+            'paid_on' => ['required', 'date'],
+            'payment_method' => ['required', 'string', 'max:50'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'file_payments' => ['nullable', 'boolean'],
+            'in_register' => ['nullable', 'boolean'],
         ]);
 
-        $balance = $balanceService->forFriend($friend);
-        $openAmount = $validated['direction'] === 'i_paid_friend'
-            ? $balance['i_owe_friend']
-            : $balance['friend_owes_me'];
-
-        if ((float) $validated['amount'] - $openAmount > 0.01) {
-            return back()->withInput()->withErrors([
-                'amount' => 'Settlement amount cannot exceed the current open balance.',
-            ]);
+        $amounts = array_filter(array_map(floatval(...), $validated['amounts']), fn (float $amount): bool => $amount > 0);
+        if ($amounts === []) {
+            return back()->withInput()->withErrors(['amounts' => 'Enter an amount for at least one entry.']);
         }
 
-        $financeService->settleWithFriend(
-            friend: $friend,
-            amount: (float) $validated['amount'],
-            direction: $validated['direction'],
-            paymentMethod: $validated['payment_method'],
-            notes: $validated['notes'] ?? null
-        );
+        $count = $settlementService->payEntries($friend, $amounts, [
+            'paid_on' => $validated['paid_on'],
+            'payment_method' => $validated['payment_method'],
+            'notes' => $validated['notes'] ?? null,
+        ], $request->boolean('file_payments'), $request->boolean('in_register'));
 
-        return redirect()->route('friends.index')->with('success', "Settlement recorded for {$friend->name}!");
+        return redirect()->route('friends.show', $friend)->with('success', $count.' '.str('payment')->plural($count).' recorded for '.$friend->name.'.');
+    }
+
+    /**
+     * Turn an earlier settlement (saved per person) into a payment of one entry. The balance stays the same.
+     */
+    public function assignSettlement(Request $request, Friend $friend, Settlement $settlement, FriendSettlementService $settlementService): RedirectResponse
+    {
+        $this->authorizeFriend($request, $friend);
+        abort_if($settlement->friend_id !== $friend->id, 403);
+
+        $validated = $request->validate(['entry' => ['required', 'string', 'max:40']]);
+        $settlementService->assignToEntry($friend, $settlement, $validated['entry']);
+
+        return redirect()->route('friends.show', $friend)->with('success', 'Settlement is now a payment of that entry.');
     }
 }

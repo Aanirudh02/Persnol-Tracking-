@@ -3,6 +3,7 @@ import './expense-form.js';
 import './income-form.js';
 import './food-form.js';
 import './bulk-entry.js';
+import './row-actions.js';
 
 window.Chart = Chart;
 

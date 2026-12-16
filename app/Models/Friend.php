@@ -46,6 +46,19 @@ class Friend extends Model
     }
 
     /**
+     * True when anything points at this person, so deleting them would lose or orphan it.
+     */
+    public function hasRecords(): bool
+    {
+        return $this->friendSplits()->exists()
+            || $this->creditDebts()->exists()
+            || $this->settlements()->exists()
+            || Expense::withTrashed()
+                ->where(fn ($query) => $query->where('paid_by_friend_id', $this->id)->orWhere('split_with_friend_id', $this->id))
+                ->exists();
+    }
+
+    /**
      * Calculate financial balance with this friend.
      */
     public function getBalance(): array

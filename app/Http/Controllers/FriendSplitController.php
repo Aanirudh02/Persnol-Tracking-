@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Friend;
 use App\Models\FriendSplit;
 use App\Services\FinanceLinkService;
+use App\Services\LedgerService;
 use App\Services\OptionsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,19 @@ use Illuminate\View\View;
 
 class FriendSplitController extends Controller
 {
+    public function index(Request $request, LedgerService $ledger, OptionsService $options): View
+    {
+        $page = $ledger->page($request, 'split');
+
+        return view('finance.friends.splits', [
+            'rows' => $page['rows'],
+            'statusCounts' => $page['counts'],
+            'openTotals' => $page['openTotals'],
+            'friends' => Friend::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
+            'paymentMethods' => $options->names('payment_method'),
+        ]);
+    }
+
     public function store(Request $request, FinanceLinkService $linkService): RedirectResponse
     {
         $validated = $this->validateSplit($request);
@@ -23,7 +37,7 @@ class FriendSplitController extends Controller
 
         $linkService->createStandaloneSplit($friend, $validated);
 
-        return redirect()->route('friends.index')->with('success', 'Split record created.');
+        return back()->with('success', 'Split record created.');
     }
 
     public function edit(Request $request, FriendSplit $friendSplit, OptionsService $options): View
@@ -47,7 +61,7 @@ class FriendSplitController extends Controller
         $validated = $this->validateSplit($request, $friendSplit);
         $linkService->updateStandaloneSplit($friendSplit, $validated);
 
-        return redirect()->route('friends.index')->with('success', 'Split record updated.');
+        return redirect()->route('friends.show', $friendSplit->fresh()->friend_id)->with('success', 'Split record updated.');
     }
 
     public function destroy(Request $request, FriendSplit $friendSplit, FinanceLinkService $linkService): RedirectResponse
@@ -58,12 +72,12 @@ class FriendSplitController extends Controller
 
         // Deleting it here left the expense split-tagged with no split behind it
         if ($friendSplit->expense_id) {
-            return redirect()->route('friends.index')->with('error', 'This split belongs to an expense — remove the friend split from the expense itself.');
+            return back()->with('error', 'This split belongs to an expense. Remove the friend from the expense itself.');
         }
 
         $linkService->deleteStandaloneSplit($friendSplit);
 
-        return redirect()->route('friends.index')->with('success', 'Split record deleted.');
+        return back()->with('success', 'Split record deleted.');
     }
 
     /**

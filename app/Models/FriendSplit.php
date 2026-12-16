@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FriendSplit extends Model
 {
@@ -45,6 +46,51 @@ class FriendSplit extends Model
     public function expense(): BelongsTo
     {
         return $this->belongsTo(Expense::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(EntryPayment::class);
+    }
+
+    /**
+     * 1 when the friend owes me for this split, -1 when I owe the friend, 0 when each paid their own share.
+     */
+    public function owedSign(): int
+    {
+        return $this->netAmount() <=> 0.0;
+    }
+
+    /**
+     * What was paid towards this split, in the direction it is owed.
+     */
+    public function paidAmount(): float
+    {
+        $friendPaid = (float) $this->payments->sum(fn (EntryPayment $payment): float => $payment->direction === EntryPayment::FRIEND_PAID
+            ? (float) $payment->amount
+            : -(float) $payment->amount);
+
+        return round($this->owedSign() < 0 ? -$friendPaid : $friendPaid, 2);
+    }
+
+    /**
+     * Still open for this split after its payments: above 0 the friend owes me, below 0 I owe the friend.
+     */
+    public function openNetAmount(): float
+    {
+        return $this->owedSign() < 0
+            ? round($this->netAmount() + $this->paidAmount(), 2)
+            : round($this->netAmount() - $this->paidAmount(), 2);
+    }
+
+    public function remaining(): float
+    {
+        return round(max(0, abs($this->netAmount()) - $this->paidAmount()), 2);
+    }
+
+    public function extraPaid(): float
+    {
+        return round(max(0, $this->paidAmount() - abs($this->netAmount())), 2);
     }
 
     public function netAmount(): float

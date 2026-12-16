@@ -10,6 +10,7 @@ use App\Http\Controllers\CreditDebtController;
 use App\Http\Controllers\DailyBalanceController;
 use App\Http\Controllers\DailyRecordController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EntryPaymentController;
 use App\Http\Controllers\ExpenseClassificationController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FamilyMemberController;
@@ -157,8 +158,16 @@ Route::middleware('auth')->group(function () {
         Route::get('/friends', [FriendController::class, 'index'])->name('friends.index');
         Route::post('/friends/store', [FriendController::class, 'storeFriend'])->name('friends.store');
         Route::post('/friends/transactions', [FriendController::class, 'storeTransaction'])->name('friends.transactions.store');
+        Route::get('/friends/{friend}', [FriendController::class, 'show'])->whereNumber('friend')->name('friends.show');
+        Route::get('/friends/{friend}/edit', [FriendController::class, 'edit'])->name('friends.edit');
+        Route::put('/friends/{friend}', [FriendController::class, 'update'])->name('friends.update');
+        Route::delete('/friends/{friend}', [FriendController::class, 'destroy'])->name('friends.destroy');
         Route::post('/friends/{friend}/settle', [FriendController::class, 'settle'])->name('friends.settle');
-        Route::resource('friend-splits', FriendSplitController::class)->except(['index', 'show', 'create']);
+        Route::post('/friends/{friend}/settlements/{settlement}/assign', [FriendController::class, 'assignSettlement'])->name('friends.settlements.assign');
+        Route::resource('friend-splits', FriendSplitController::class)->except(['show', 'create']);
+        Route::post('/friend-splits/{friendSplit}/payments', [EntryPaymentController::class, 'store'])->name('friend-splits.payments.store');
+        Route::put('/friend-splits/{friendSplit}/payments/{payment}', [EntryPaymentController::class, 'update'])->name('friend-splits.payments.update');
+        Route::delete('/friend-splits/{friendSplit}/payments/{payment}', [EntryPaymentController::class, 'destroy'])->name('friend-splits.payments.destroy');
 
         // Credits & Debts
         Route::get('/credits', [CreditDebtController::class, 'index'])->name('credits.index');

@@ -181,6 +181,18 @@ class CreditDebt extends Model
     }
 
     /**
+     * Paid above the amount owed. It counts the other way in the friend's balance until it is returned.
+     */
+    public function extraPaid(): float
+    {
+        if ($this->is_settled_discounted) {
+            return 0.0;
+        }
+
+        return round(max(0, (float) $this->amount_paid + (float) $this->settled_discount_amount - (float) $this->amount), 2);
+    }
+
+    /**
      * Recompute amount_paid from the payment rows and update the status.
      */
     public function refreshPaidAmount(bool $allowManualOverride = true): void
@@ -226,6 +238,10 @@ class CreditDebt extends Model
             }
 
             return 'Settled (₹'.number_format((float) $this->settled_discount_amount, 2).' forgiven)';
+        }
+
+        if ($this->extraPaid() > 0) {
+            return 'Extra paid';
         }
 
         return match ($this->status) {

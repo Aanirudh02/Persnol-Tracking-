@@ -2,6 +2,7 @@
 
 namespace App\Models\Concerns;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
@@ -20,6 +21,17 @@ trait HasSubcategories
     public function children(): HasMany
     {
         return $this->hasMany(static::class, 'parent_id');
+    }
+
+    /**
+     * The categories a user can pick: their own and the shared ones, without archived ones.
+     */
+    public function scopeSelectableFor(Builder $query, int $userId): Builder
+    {
+        return $query
+            ->where(fn (Builder $query) => $query->whereNull($this->qualifyColumn('user_id'))->orWhere($this->qualifyColumn('user_id'), $userId))
+            ->where(fn (Builder $query) => $query->whereNull($this->qualifyColumn('is_archived'))->orWhere($this->qualifyColumn('is_archived'), false))
+            ->orderBy($this->qualifyColumn('name'));
     }
 
     public function isSubcategory(): bool

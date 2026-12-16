@@ -13,16 +13,17 @@ class FriendBalanceService
      */
     public function forFriend(Friend $friend): array
     {
-        $friend->loadMissing(['friendSplits', 'creditDebts.payments', 'settlements']);
+        $friend->loadMissing(['friendSplits.payments', 'creditDebts', 'settlements']);
 
         $splitNet = (float) $friend->friendSplits
-            ->sum(fn (FriendSplit $split): float => $split->netAmount());
+            ->sum(fn (FriendSplit $split): float => $split->openNetAmount());
 
         $creditDebtNet = (float) $friend->creditDebts
             ->sum(function ($item): float {
-                $remaining = (float) $item->remaining();
+                // Extra paid counts the other way, until it is returned
+                $open = (float) $item->remaining() - $item->extraPaid();
 
-                return $item->type === 'debt' ? $remaining : -$remaining;
+                return $item->type === 'debt' ? $open : -$open;
             });
 
         $settlementNet = (float) $friend->settlements

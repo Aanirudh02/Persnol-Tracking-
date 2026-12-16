@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\EntryPayment;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Models\MoneyBack;
@@ -109,7 +110,8 @@ class WalletService
     /**
      * Money back for one method since a date, as the cash register counts it (Phase 2.5b):
      * refund and paid back in, given back out, and change that came back by another method
-     * (in on the change method, the extra given out on the paid method).
+     * (in on the change method, the extra given out on the paid method), plus the split payments
+     * the user added to the register.
      *
      * @return array{0: float, 1: float}
      */
@@ -140,6 +142,16 @@ class WalletService
                 if (array_key_first($expense->paymentBreakdownAmounts()) === $method) {
                     $out += $expense->changeReceived();
                 }
+            });
+
+        EntryPayment::query()
+            ->where('user_id', $userId)
+            ->where('in_register', true)
+            ->where('payment_method', $method)
+            ->where('paid_on', '>=', $asOf)
+            ->get()
+            ->each(function (EntryPayment $payment) use (&$in, &$out): void {
+                $payment->isMoneyIn() ? $in += abs((float) $payment->amount) : $out += abs((float) $payment->amount);
             });
 
         return [round($in, 2), round($out, 2)];

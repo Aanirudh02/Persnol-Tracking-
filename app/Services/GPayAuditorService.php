@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\EntryPayment;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Models\MoneyBack;
@@ -240,7 +241,21 @@ class GPayAuditorService
                 'date' => $expense->date->toDateString(),
                 'amount' => $expense->changeReceived(),
             ]);
-        $websiteMoneyBacks = $moneyBackRows->concat($changeRows)->values();
+        $splitPaymentRows = EntryPayment::query()
+            ->where('user_id', $user->id)
+            ->whereDate('paid_on', '>=', $minDate->toDateString())
+            ->whereDate('paid_on', '<=', $maxDate->toDateString())
+            ->with('friendSplit.friend')
+            ->get()
+            ->filter(fn (EntryPayment $payment): bool => $isUpi($payment->payment_method))
+            ->map(fn (EntryPayment $payment): array => [
+                'key' => 'sp'.$payment->id,
+                'is_credit' => $payment->isMoneyIn(),
+                'title' => $payment->registerLabel(),
+                'date' => $payment->paid_on->toDateString(),
+                'amount' => abs((float) $payment->amount),
+            ]);
+        $websiteMoneyBacks = $moneyBackRows->concat($changeRows)->concat($splitPaymentRows)->values();
         $usedMoneyBackKeys = [];
         $findMoneyBack = function (bool $isCredit, float $amt, string $gDate) use ($websiteMoneyBacks, &$usedMoneyBackKeys): ?array {
             $found = $websiteMoneyBacks->first(fn (array $row): bool => $row['is_credit'] === $isCredit

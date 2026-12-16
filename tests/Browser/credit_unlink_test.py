@@ -48,6 +48,10 @@ class CreditUnlinkBrowserTest(unittest.TestCase):
 
     def credits_page(self) -> None:
         self.page.goto('/finance/credits?type=credit')
+        # Lines open in place, and stay open after a save
+        toggle = self.page.locator('[data-ledger-toggle]').first
+        if toggle.count() and toggle.get_attribute('aria-expanded') != 'true':
+            toggle.click()
 
     def add_payment(self, amount: str, register: bool) -> None:
         form = self.page.locator('form[action$="/payments"]').first
@@ -63,11 +67,13 @@ class CreditUnlinkBrowserTest(unittest.TestCase):
     def test_every_way_of_breaking_a_credit_link_asks_first(self) -> None:
         page = self.page
         self.credits_page()
+        page.get_by_role('button', name='+ Add credit').click()
         add = page.locator('form[action$="/finance/credits"]')
         add.locator('input[name="amount"]').fill('1000')
         add.locator('input[name="file_initial"]').uncheck()
         add.get_by_role('button', name='Save credit').click()
         page.wait_for_load_state()
+        self.credits_page()
 
         # 1. Delete a filed payment: Cancel keeps it
         self.add_payment('400', True)
