@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo · Friends, recurring, roles - LifeTracker</title>
+<link rel="icon" href="public/favicon.svg">
+<style>
+:root{--ink:#0f172a;--ink2:#334155;--muted:#64748b;--line:#e2e8f0;--soft:#f1f5f9;--ring:rgba(15,23,42,.14)}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:#f7f7f8}
+button,input,select{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+aside{position:fixed;inset:0 auto 0 0;width:240px;background:#fff;border-right:1px solid var(--line);padding:16px;overflow:auto}
+.logo{font-weight:800;font-size:16px;padding:4px 12px 14px}.logo small{display:block;font-weight:500;font-size:12px;color:var(--muted)}
+.grp{font-size:12px;font-weight:700;color:var(--muted);padding:14px 12px 4px}
+.nl{display:block;width:100%;border:0;background:none;text-align:left;padding:9px 12px;border-radius:10px;color:#475569;font-weight:500;cursor:pointer}
+.nl:hover{background:var(--soft)}.nl.on{background:var(--ink);color:#fff;font-weight:600}
+main{margin-left:240px;padding:24px 28px 80px;max-width:1320px}
+.ph{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+h1{margin:0;font-size:24px;letter-spacing:-.02em}h2{font-size:16px;margin:0}.ph p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--ink);border-radius:10px;background:var(--ink);color:#fff;font-weight:600;font-size:13px;padding:8px 14px;cursor:pointer}
+.btn.g{background:#fff;color:var(--ink2);border-color:#cbd5e1}.btn.red{background:#be123c;border-color:#be123c}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;color:#475569;cursor:pointer}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.bar>.inp{width:auto;flex:1 1 220px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:16px;overflow:hidden}
+.pad{padding:16px 18px}
+.sum{display:flex;flex-wrap:wrap;gap:8px 32px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.sum span{color:var(--muted);font-size:13px}.sum b{display:block;font-size:20px;color:var(--ink)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;color:var(--muted);background:#f8fafc;padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid #f1f5f9;font-size:13.5px;vertical-align:middle}tr:last-child td{border-bottom:0}tbody tr:hover td{background:#fafbfc}
+.r{text-align:right}.nw{white-space:nowrap}.num{font-variant-numeric:tabular-nums;white-space:nowrap}.b{font-weight:700}
+.sub{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.in,.sum b.in{color:#047857}.out,.sum b.out{color:#be123c}
+.link{border:0;background:none;padding:2px 0;color:#1d4ed8;font-weight:600;cursor:pointer;font-size:13px}.link:hover{text-decoration:underline}.link.red{color:#be123c}.link.name{color:var(--ink);font-size:14px;font-weight:700;text-align:left}
+td .row{display:flex;gap:12px;justify-content:flex-end;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--soft);color:#334155;white-space:nowrap}
+.ok{background:#ecfdf5;color:#047857}.warn{background:#fffbeb;color:#92400e}.bad{background:#fff1f2;color:#be123c}.blue{background:#eff6ff;color:#1d4ed8}
+.sum .pill{color:#334155}
+.note{font-size:13px;color:var(--muted)}.empty{padding:36px;text-align:center;color:var(--muted)}
+.inp{width:100%;border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:9px 12px;min-height:44px;outline:none;text-align:left}
+.inp:focus{border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
+.form{max-width:860px;overflow:visible}.sec{padding:22px 26px;border-top:1px solid #eef2f6}.sec:first-child{border-top:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px}.full{grid-column:1/-1}#last:empty{display:none}
+.f>label,.lb{display:block;font-size:13px;font-weight:700;color:#334155;margin-bottom:8px}
+.save{display:flex;gap:10px;justify-content:flex-end;padding:16px 26px;border-top:1px solid #eef2f6;background:#fafbfc;border-radius:0 0 14px 14px}
+.last{border:1px solid var(--line);background:#f8fafc;border-radius:10px;padding:12px 14px;font-size:13px}
+.split{display:grid;grid-template-columns:minmax(120px,1.4fr) 1fr 1fr 60px;gap:10px;align-items:center;margin-top:8px}.split .inp{min-height:38px;padding:6px 10px}
+.err{color:#be123c;font-size:13px}#er:not(:empty){padding:0 26px 14px}
+.tp{position:relative}.pop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:100%;min-width:270px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(15,23,42,.18);overflow:hidden}
+.pop>input{width:100%;border:0;border-bottom:1px solid #eef2f6;padding:11px 14px;outline:none}
+.tl{max-height:290px;overflow:auto;padding:4px}.tr{display:flex;align-items:center}
+.tr button{border:0;background:none;cursor:pointer;border-radius:8px;padding:7px 8px;text-align:left}.tr .pick{flex:1}.tr button:hover,.tr .pick.sel{background:var(--soft)}
+.tr .ar{width:30px;text-align:center;color:var(--muted)}.tr.m .pick{font-weight:700}.tr.s{margin-left:14px;padding-left:16px;border-left:1px solid #cbd5e1}
+.tf{border-top:1px solid #eef2f6;padding:6px 8px}.tf button{width:100%;border:0;background:none;padding:7px;font-weight:600;font-size:13px;cursor:pointer;border-radius:8px}.tf button:hover{background:var(--soft)}
+dialog{border:0;border-radius:16px;padding:0;width:min(480px,calc(100vw - 24px));box-shadow:0 20px 60px rgba(15,23,42,.3)}dialog::backdrop{background:rgba(15,23,42,.5)}
+dialog .sec{padding:18px 22px}dialog .save{padding:14px 22px}
+.flash{position:fixed;right:20px;bottom:20px;z-index:60;background:var(--ink);color:#fff;padding:11px 16px;border-radius:10px;max-width:calc(100vw - 40px)}
+.lv{width:82px;border:1px solid var(--line);border-radius:8px;padding:6px 4px;font-weight:600;font-size:13px;cursor:pointer;background:#fff}
+.lv.F{background:#ecfdf5;color:#047857;border-color:#a7f3d0}.lv.P{background:#fffbeb;color:#92400e;border-color:#fde68a}.lv.O{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.lv.x{color:#64748b}
+.lv:disabled{opacity:.75;cursor:not-allowed}
+.chart{position:relative}.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:12px;border-radius:8px;padding:6px 9px;transform:translate(-50%,-125%);white-space:nowrap}
+mark{background:#fef08a;color:inherit}
+.demo{font-size:12px;color:#92400e;background:#fffbeb;border-radius:10px;padding:8px 12px;margin:16px 0 0}
+@media(max-width:860px){
+ aside{position:sticky;top:0;z-index:40;width:auto;display:flex;gap:4px;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line)}.logo,.grp,.demo{display:none}.nl{width:auto;white-space:nowrap}
+ main{margin:0;padding:16px 12px 70px}.grid{grid-template-columns:minmax(0,1fr)}.sec{padding:20px 18px}.save{padding:14px 18px}
+ .split{grid-template-columns:1fr 1fr}.split.note{display:none}
+ table.card thead{display:none}table.card,table.card tbody,table.card tr,table.card td{display:block}table.card tr{padding:12px 14px;border-bottom:1px solid var(--line)}
+ table.card td{border:0;padding:3px 0;text-align:left;display:flex;justify-content:space-between;gap:14px}table.card td[data-l]::before{content:attr(data-l);color:var(--muted);font-size:12px;font-weight:400;flex:none}
+ table.card td>span{text-align:right}table.card td .row{justify-content:flex-start;flex-wrap:wrap;padding-top:6px}
+ .mx th,.mx td{padding:7px 3px;font-size:12px}.mx th:first-child,.mx td:first-child{padding-left:10px}.lv{width:62px;font-size:12px;padding:6px 1px}
+}
+</style>
+</head>
+<body>
+<aside id="nav"></aside>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+<script>
+'use strict';
+const TODAY='2026-12-15';
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=n=>Math.round(n*100)/100;
+const rs=n=>'₹'+Math.abs(r2(n)).toLocaleString('en-IN',{maximumFractionDigits:2});
+const dt=d=>new Date(d+'T00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+const days=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+let seq=1000; const nid=()=>++seq;
+
+/* ---------- sample data ---------- */
+const CATS={n:[['Bills',['Electricity','Internet','Mobile recharge']],['Family',['Medicines','School fees']],['Food',['Groceries','Snacks']],['Shopping',[]],['Transport',['Cab','Petrol']]],
+ p:[['Family',['Gifts','Medicines']],['Home',['Furniture','Repairs']],['Me',[]],['Subscriptions',['Cloud storage','Music']]]};
+const people=[{id:1,name:'Ravi',phone:'90000 00001'},{id:2,name:'Priya',phone:''},{id:3,name:'Kumar',phone:'90000 00003'},{id:4,name:'Anand',phone:''},{id:5,name:'Suresh',phone:'',one:true}];
+// sign 1 = they owe me, -1 = I owe them
+let entries=[
+ {id:1,pid:1,kind:'split',date:'2026-12-12',what:'Dinner at Saravana',bill:900,sign:1,amt:450,exp:1},
+ {id:2,pid:1,kind:'debt',date:'2026-12-03',what:'Advance for tickets',bill:1500,sign:1,amt:1500},
+ {id:9,pid:1,kind:'debt',date:'2026-11-28',what:'Lent for bike service',bill:700,sign:1,amt:700},
+ {id:10,pid:1,kind:'credit',date:'2026-12-06',what:'He paid my canteen bill',bill:250,sign:-1,amt:250},
+ {id:3,pid:1,kind:'split',date:'2026-11-20',what:'Cab to airport',bill:400,sign:1,amt:200},
+ {id:4,pid:3,kind:'credit',date:'2026-12-01',what:'Borrowed for rent',bill:1200,sign:-1,amt:1200},
+ {id:5,pid:2,kind:'split',date:'2026-12-09',what:'Movie tickets',bill:800,sign:1,amt:400},
+ {id:6,pid:2,kind:'debt',date:'2026-12-05',what:'Book order',bill:600,sign:1,amt:600},
+ {id:7,pid:4,kind:'split',date:'2026-10-18',what:'Trip fuel',bill:1000,sign:1,amt:500},
+ {id:8,pid:5,kind:'split',date:'2026-12-10',what:'Shared cab, railway station',bill:600,sign:1,amt:300,exp:2}];
+// each payment belongs to one split, credit or debt
+let pays=[{id:1,eid:3,date:'2026-11-25',amt:200,pay:'UPI'},{id:2,eid:7,date:'2026-10-30',amt:500,pay:'Cash'},{id:3,eid:2,date:'2026-12-08',amt:500,pay:'UPI'},{id:4,eid:4,date:'2026-12-07',amt:400,pay:'UPI'}];
+let E=[
+ {id:1,book:'n',date:'2026-12-12',desc:'Dinner at Saravana',cat:'Food',amt:900,pay:'UPI',splits:[{pid:1,share:450,paid:0}]},
+ {id:2,book:'n',date:'2026-12-10',desc:'Shared cab, railway station',cat:'Transport > Cab',amt:600,pay:'Cash',splits:[{pid:5,share:300,paid:0}]},
+ {id:3,book:'n',date:'2026-12-14',desc:'Vegetables and milk',cat:'Food > Groceries',amt:460,pay:'UPI'},
+ {id:4,book:'n',date:'2026-12-02',desc:'Petrol fill',cat:'Transport > Petrol',amt:510,pay:'Cash'},
+ {id:5,book:'n',date:'2026-12-06',desc:'Broadband bill, December',cat:'Bills > Internet',amt:589,pay:'UPI',why:'Moved to the yearly plan'},
+ {id:6,book:'n',date:'2026-11-06',desc:'Broadband bill, November',cat:'Bills > Internet',amt:649,pay:'UPI'},
+ {id:7,book:'n',date:'2026-10-06',desc:'Broadband bill, October',cat:'Bills > Internet',amt:649,pay:'UPI'},
+ ...[['2026-08-22',279,''],['2026-09-19',279,''],['2026-10-17',299,'Moved to the 5G plan'],['2026-11-14',299,'']].map(([date,amt,why],i)=>({id:20+i,book:'n',date,desc:'Mobile recharge',cat:'Bills > Mobile recharge',amt,pay:'UPI',why})),
+ {id:30,book:'p',date:'2026-12-08',desc:'Medicines for Mom',cat:'Family > Medicines',amt:820,pay:'UPI',by:'Me',to:'Mom',rec:3},
+ {id:31,book:'p',date:'2026-11-08',desc:'Medicines for Mom',cat:'Family > Medicines',amt:760,pay:'UPI',by:'Me',to:'Mom',rec:3},
+ {id:32,book:'p',date:'2026-10-09',desc:'Medicines for Mom',cat:'Family > Medicines',amt:700,pay:'Cash',by:'Me',to:'Mom',rec:3},
+ {id:33,book:'p',date:'2026-12-01',desc:'Cloud storage plan',cat:'Subscriptions > Cloud storage',amt:130,pay:'Card',by:'Me',to:'Me'},
+ {id:34,book:'p',date:'2026-11-01',desc:'Cloud storage plan',cat:'Subscriptions > Cloud storage',amt:130,pay:'Card',by:'Me',to:'Me'},
+ {id:35,book:'p',date:'2026-12-11',desc:'Shirt for Dad',cat:'Family > Gifts',amt:1150,pay:'UPI',by:'Me',to:'Dad'},
+ {id:36,book:'p',date:'2026-12-04',desc:'Shoes for me',cat:'Me',amt:900,pay:'Cash',by:'Mom',to:'Me'},
+ {id:37,book:'p',date:'2026-12-05',desc:'Tap and sink repair',cat:'Home > Repairs',amt:1400,pay:'Cash',by:'Dad',to:'Family (all)'},
+ {id:38,book:'p',date:'2026-11-22',desc:'Saree for Mom',cat:'Family > Gifts',amt:1600,pay:'UPI',by:'Dad',to:'Mom'}];
+const FAM=['Me','Mom','Dad','Family (all)'];
+let marks=[{id:1,book:'n',by:'cat',cat:'Bills > Mobile recharge',name:'Mobile recharge'},{id:2,book:'n',by:'cat',cat:'Bills > Internet',name:'Internet'},{id:3,book:'p',by:'item',cat:'Family > Medicines',name:'Medicines for Mom'},{id:4,book:'p',by:'cat',cat:'Subscriptions > Cloud storage',name:'Cloud storage'}];
+
+/* ---------- balances ---------- */
+const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id;
+const paysOf=eid=>pays.filter(p=>p.eid===eid).sort((a,b)=>byDate(b,a));
+const paidOf=eid=>r2(pays.reduce((t,p)=>t+(p.eid===eid?p.amt:0),0));
+const setPaid=(e,v,date)=>{if(paidOf(e.id)===r2(v))return;pays=pays.filter(p=>p.eid!==e.id);if(v>0)pays.push({id:nid(),eid:e.id,date,amt:v,pay:'Cash'})};
+function full(e){const paid=paidOf(e.id),left=r2(e.amt-paid);return{...e,paid,left,status:left<=0?'Settled':paid>0?'Part paid':'Open'}}
+function ledger(pid){const list=entries.filter(e=>e.pid===pid).map(full).sort((a,b)=>byDate(b,a));return{list,net:r2(list.reduce((t,e)=>t+e.sign*e.left,0))}}
+const P=id=>people.find(p=>p.id===id);
+const netPill=(n,open)=>!n&&open?'<span class="pill warn">Equal, still open</span>':n>0?'<span class="pill ok">Owes me</span>':n<0?'<span class="pill bad">I owe</span>':'<span class="pill">Settled</span>';
+const stPill=s=>`<span class="pill ${s==='Open'?'bad':s==='Part paid'?'warn':'ok'}">${s}</span>`;
+const KIND={split:'Split',credit:'Credit',debt:'Debt'};
+const netTxt=n=>`<span class="num b ${n>0?'in':n<0?'out':''}">${rs(n)}</span>`;
+
+/* ---------- recurring ---------- */
+const inCat=(cat,f)=>cat===f||cat.startsWith(f+' > ');
+const markOf=e=>marks.find(m=>m.by==='item'&&m.id===e.rec)||marks.find(m=>m.by==='cat'&&m.book===e.book&&inCat(e.cat,m.cat));
+const hist=m=>E.filter(e=>e.book===m.book&&markOf(e)?.id===m.id).sort(byDate);
+function change(now,was){const d=r2(now-was);if(!d)return'<span class="note">No change</span>';return`<span class="num b ${d>0?'out':'in'}">${d>0?'▲ +':'▼ −'}${rs(d)} (${Math.abs(d/was*100).toFixed(1)}%)</span>`}
+
+/* ---------- shell ---------- */
+const NAV=[['People',[['friends','Friends & Splits'],['credits','Credits (I owe)'],['debts','Debts (owe me)']]],['Expenses',[['exp/n','Expenses'],['exp/p','Personal Expenses'],['family','Family balance'],['rec','Recurring']]],['Admin',[['roles','Roles & permissions']]]];
+function go(r){if(location.hash==='#'+r)draw();else location.hash=r}
+onhashchange=()=>{draw();scrollTo(0,0)};
+function flash(t){$('.flash')?.remove();const d=document.createElement('div');d.className='flash';d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3200)}
+function draw(){
+ const route=location.hash.slice(1)||'friends',[a,b,c]=route.split('/');
+ const on=k=>route===k||(k==='friends'&&(a==='person'||a==='friends'||a==='entry'))||(k==='family'&&a==='family')||(k==='rec'&&a==='rec')||(k==='exp/'+b&&a==='form');
+ $('#nav').innerHTML='<div class="logo">LifeTracker<small>Demo, sample data only</small></div>'+NAV.map(([g,l])=>`<div class="grp">${g}</div>`+l.map(([k,t])=>`<button class="nl ${on(k)?'on':''}" ${on(k)?'aria-current="page"':''} data-go="${k}">${t}</button>`).join('')).join('')+'<div class="demo">Nothing is saved. Reload the page to start again.</div>';
+ ({friends:()=>friends(b),credits:()=>creditList('credit'),debts:()=>creditList('debt'),person:()=>person(+b),entry:()=>entryPage(+b),family:()=>b?famOne(decodeURIComponent(b)):family(),exp:()=>expenses(b),form:()=>form(b,c),rec:()=>b?recOne(+b):recurring(),roles}[a]||friends)();
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t)go(t.dataset.go);const d=e.target.closest('[data-do]');if(d){const[f,...x]=d.dataset.do.split(':');ACT[f](...x)}
+ $$('.tp').forEach(p=>{if(e.target.isConnected&&!p.contains(e.target))$('.pop',p)?.remove()})});
+function dialog(html){const d=$('#dlg');d.returnValue='';d.innerHTML=`<form method="dialog" novalidate>${html}</form>`;d.showModal();return d}
+function ask(title,text,choices){const d=dialog(`<div class="sec"><h2>${esc(title)}</h2><p class="note">${esc(text)}</p></div><div class="save" style="flex-wrap:wrap"><button class="btn g" value="">Cancel</button>${choices.map((c,i)=>`<button class="btn ${c.red?'red':''}" value="${i}">${esc(c.t)}</button>`).join('')}</div>`);
+ d.onclose=()=>{const v=d.returnValue;if(v!==''&&choices[v]){choices[v].f();draw()}}}
+
+/* ---------- friends ---------- */
+let ff='all',fq='';
+const ftabs=on=>`<div class="chips" style="margin-bottom:12px">${[['friends','People'],['friends/splits','Splits'],['credits','Credits'],['debts','Debts']].map(([k,t])=>`<button class="chip ${k===on?'on':''}" data-go="${k}">${t}</button>`).join('')}</div>`;
+function friends(tab){
+ if(tab==='splits')return splitList();
+ const all=people.map(p=>({p,...ledger(p.id)})),fr=all.filter(x=>!x.p.one),one=all.filter(x=>x.p.one);
+ const owed=all.reduce((t,x)=>t+Math.max(0,x.net),0),owe=all.reduce((t,x)=>t+Math.max(0,-x.net),0);
+ const F={all:['All',fr],owes:['Owes me',fr.filter(x=>x.net>0)],iowe:['I owe',fr.filter(x=>x.net<0)],done:['Settled',fr.filter(x=>!x.list.some(e=>e.left>0))],one:['One-time',one]};
+ const rows=F[ff][1].filter(x=>x.p.name.toLowerCase().includes(fq.toLowerCase()));
+ $('#app').innerHTML=`<div class="ph"><div><h1>Friends & Splits</h1><p>Click a name to see every transaction with that person.</p></div><div class="acts"><button class="btn g" data-do="person">Add person</button><button class="btn" data-do="entry:split">Add split</button></div></div>${ftabs('friends')}
+ <div class="bar"><div class="chips">${Object.entries(F).map(([k,[t,l]])=>`<button class="chip ${k===ff?'on':''}" aria-pressed="${k===ff}" data-do="ff:${k}">${t} ${l.length}</button>`).join('')}</div><input class="inp" id="fq" placeholder="Search name" aria-label="Search name" value="${esc(fq)}"></div>
+ <div class="panel"><div class="sum"><span>Owed to me<b class="in">${rs(owed)}</b></span><span>I owe<b class="out">${rs(owe)}</b></span><span>Balance<b>${owed<owe?'−':''}${rs(owed-owe)}</b></span>${one.length?`<span>Of this, one-time people<b>${rs(one.reduce((t,x)=>t+x.net,0))}</b></span>`:''}</div>
+ ${rows.length?`<table class="card"><thead><tr><th>Name</th><th>Status</th><th>Entries</th><th class="r">Total amount</th><th class="r">Actions</th></tr></thead><tbody>${rows.map(({p,net,list})=>`<tr><td><button class="link name" data-go="person/${p.id}">${esc(p.name)}</button></td><td data-l="Status">${netPill(net,list.some(e=>e.left>0))}</td><td data-l="Entries"><span>${list.length} <span class="note">(${list.filter(e=>e.left>0).length} open)</span></span></td><td class="r" data-l="Total">${netTxt(net)}</td><td><div class="row">${list.some(e=>e.left>0)?`<button class="link" data-do="settle:${p.id}">Settle</button>`:''}${p.one?`<button class="link" data-do="keep:${p.id}">Save as friend</button>`:''}<button class="link" data-go="person/${p.id}">Open</button><button class="link" data-do="person:${p.id}">Edit</button><button class="link red" data-do="delp:${p.id}">Delete</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nobody here. Choose another status or clear the search.</div>'}</div>`;
+ const q=$('#fq');q.oninput=()=>{fq=q.value;friends();const n=$('#fq');n.focus();n.setSelectionRange(fq.length,fq.length)};
+}
+const rowsOf=k=>people.flatMap(p=>ledger(p.id).list).filter(e=>e.kind===k).sort((a,b)=>byDate(b,a));
+function entryTable(rows,who){return rows.length?`<table class="card"><thead><tr><th>Date</th>${who?'<th>Name</th>':''}<th>Description</th>${who?'':'<th>Type</th>'}<th class="r">Amount</th><th class="r">Left</th><th>Status</th><th class="r">Actions</th></tr></thead><tbody>${rows.map(e=>`<tr><td class="nw" data-l="Date">${dt(e.date)}</td>${who?`<td data-l="Name"><button class="link name" data-go="person/${e.pid}">${esc(P(e.pid).name)}</button></td>`:''}<td data-l="For"><span><button class="link name" style="font-weight:600" data-go="entry/${e.id}">${esc(e.what)}</button>${e.kind==='split'?`<span class="sub">Bill ${rs(e.bill)}, ${e.sign>0?'I paid':'they paid'}</span>`:''}</span></td>${who?'':`<td data-l="Type"><span class="pill">${KIND[e.kind]}</span></td>`}<td class="r" data-l="Amount"><span class="num b ${e.sign>0?'in':'out'}">${rs(e.amt)}</span></td><td class="r num" data-l="Left">${rs(e.left)}</td><td data-l="Status">${stPill(e.status)}</td><td><div class="row">${e.left>0?`<button class="link" data-do="pay:${e.id}">${e.sign>0?'Receive':'Pay'}</button>`:''}${e.exp?`<button class="link" data-go="form/n/${e.exp}">Edit expense</button>`:`<button class="link" data-do="entry:${e.kind}:${e.id}">Edit</button>`}<button class="link red" data-do="dele:${e.id}">Delete</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No entries here.</div>'}
+function splitList(){$('#app').innerHTML=`<div class="ph"><div><h1>Splits</h1><p>Every split with every person.</p></div><button class="btn" data-do="entry:split">Add split</button></div>${ftabs('friends/splits')}<div class="panel">${entryTable(rowsOf('split'),1)}</div>`}
+const cs={credit:'all',debt:'all'};
+function creditList(k){const l=rowsOf(k),c=k==='credit',rows=l.filter(e=>cs[k]==='all'||e.status===cs[k]);
+ $('#app').innerHTML=`<div class="ph"><div><h1>${c?'Credits':'Debts'}</h1><p>${c?'Money I owe others.':'Money others owe me.'}</p></div><button class="btn" data-do="entry:${k}">Add ${k}</button></div>${ftabs(k+'s')}<div class="bar"><div class="chips">${['all','Open','Part paid','Settled'].map(s=>`<button class="chip ${cs[k]===s?'on':''}" data-do="cs:${k}:${s}">${s==='all'?'All':s} ${s==='all'?l.length:l.filter(e=>e.status===s).length}</button>`).join('')}</div></div><div class="panel"><div class="sum"><span>Still open<b class="${c?'out':'in'}">${rs(l.reduce((t,e)=>t+e.left,0))}</b></span><span>Original<b>${rs(l.reduce((t,e)=>t+e.amt,0))}</b></span></div>${entryTable(rows,1)}</div>`}
+let pf='all';
+function person(id){const p=P(id);if(!p)return go('friends');const{list,net}=ledger(id),opn=list.filter(e=>e.left>0);
+ const rows=list.filter(e=>pf==='all'||(pf==='open'?e.left>0:e.left<=0));
+ $('#app').innerHTML=`<button class="link" data-go="friends">← Friends & Splits</button><div class="ph"><div><h1>${esc(p.name)} ${p.one?'<span class="pill blue">One-time</span>':''}</h1><p>${net>0?`Owes me ${rs(net)}`:net<0?`I owe ${rs(net)}`:opn.length?'Both sides are equal, but still open':'All settled'}${p.phone?' · '+esc(p.phone):''}</p></div><div class="acts">${p.one?`<button class="btn g" data-do="keep:${id}">Save as friend</button>`:''}<button class="btn g" data-do="entry:credit::${id}">Add credit</button><button class="btn g" data-do="entry:debt::${id}">Add debt</button><button class="btn g" data-do="entry:split::${id}">Add split</button>${opn.length?`<button class="btn" data-do="settle:${id}">Settle</button>`:''}</div></div>
+ <div class="bar"><div class="chips">${[['all','All'],['open','Open'],['done','Settled']].map(([k,t])=>`<button class="chip ${pf===k?'on':''}" data-do="pf:${k}">${t}</button>`).join('')}</div></div>
+ <div class="panel"><div class="sum"><span>Owes me<b class="in">${rs(opn.reduce((t,e)=>t+(e.sign>0?e.left:0),0))}</b></span><span>I owe<b class="out">${rs(opn.reduce((t,e)=>t+(e.sign<0?e.left:0),0))}</b></span><span>Balance<b>${net<0?'−':''}${rs(net)}</b></span></div>${entryTable(rows)}</div><p class="note">Click a split, credit or debt to open it and enter a payment for it. Settle lets you pay several together.</p>`}
+function entryPage(id){const x=entries.find(e=>e.id===id);if(!x)return go('friends');const e=full(x),p=P(e.pid),l=paysOf(id);
+ $('#app').innerHTML=`<button class="link" data-go="person/${p.id}">← ${esc(p.name)}</button><div class="ph"><div><h1>${esc(e.what)}</h1><p>${KIND[e.kind]} · ${e.sign>0?esc(p.name)+' owes me':'I owe '+esc(p.name)} · ${dt(e.date)}</p></div><div class="acts">${e.exp?`<button class="btn g" data-go="form/n/${e.exp}">Edit expense</button>`:`<button class="btn g" data-do="entry:${e.kind}:${id}">Edit</button>`}<button class="btn g" data-do="dele:${id}">Delete</button>${e.left>0?`<button class="btn" data-do="pay:${id}">${e.sign>0?'Receive payment':'Pay'}</button>`:''}</div></div>
+ <div class="panel"><div class="sum"><span>Amount<b>${rs(e.amt)}</b></span><span>Paid<b>${rs(e.paid)}</b></span><span>Left<b class="${e.left>0?(e.sign>0?'in':'out'):''}">${rs(e.left)}</b></span><span>Status<div style="margin-top:4px">${stPill(e.status)}</div></span></div>
+ ${l.length?`<table class="card"><thead><tr><th>Paid on</th><th>Method</th><th>Daily Cash Register</th><th class="r">Amount</th><th class="r">Actions</th></tr></thead><tbody>${l.map(q=>`<tr><td class="nw" data-l="Paid on">${dt(q.date)}</td><td data-l="Method">${q.pay}</td><td data-l="Register">${q.reg?'<span class="pill blue">Added</span>':'<span class="note">Not added</span>'}</td><td class="r num b" data-l="Amount">${rs(q.amt)}</td><td><div class="row"><button class="link" data-do="epay:${q.id}">Edit</button><button class="link red" data-do="dpay:${q.id}">Delete</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No payments yet.</div>'}</div>`}
+
+/* ---------- category tree ---------- */
+const closedMains={n:new Set(),p:new Set()};
+function tree(host,book,value,onPick,any){
+ host.className='tp';host.innerHTML=`<button type="button" class="inp" aria-haspopup="listbox" aria-label="Category">${esc(value?value.replace(' > ',' → '):any?'All categories':'Choose a category')} ▾</button>`;
+ $('button',host).onclick=()=>{const old=$('.pop',host);if(old){old.remove();return}
+  const pop=document.createElement('div');pop.className='pop';pop.innerHTML='<input placeholder="Type to search" aria-label="Search category"><div class="tl" role="listbox"></div><div class="tf"></div>';host.append(pop);
+  const q=$('input',pop),C=closedMains[book];
+  const paint=()=>{const s=q.value.trim().toLowerCase();let h=any&&!s?'<div class="tr"><button type="button" class="pick" data-v="" role="option">All categories</button></div>':'';
+   CATS[book].forEach(([m,subs])=>{const mh=m.toLowerCase().includes(s),hit=subs.filter(x=>mh||x.toLowerCase().includes(s));if(s&&!mh&&!hit.length)return;const open=s||!C.has(m);
+    h+=`<div class="tr m">${subs.length?`<button type="button" class="ar" data-m="${m}" aria-label="${open?'Close':'Open'} ${m}" aria-expanded="${!!open}">${open?'▾':'▸'}</button>`:'<span style="width:30px"></span>'}<button type="button" class="pick ${value===m?'sel':''}" role="option" data-v="${m}">${m}</button></div>`;
+    if(open)hit.forEach(x=>h+=`<div class="tr s"><button type="button" class="pick ${value===m+' > '+x?'sel':''}" role="option" data-v="${m} > ${x}">${x}</button></div>`)});
+   $('.tl',pop).innerHTML=h||'<div class="empty">Nothing matches.</div>';
+   const allClosed=CATS[book].every(([m,x])=>!x.length||C.has(m));$('.tf',pop).innerHTML=`<button type="button">${allClosed?'Open all ▾':'Close all ▸'}</button>`;
+   $('.tf button',pop).onclick=e=>{e.stopPropagation();CATS[book].forEach(([m,x])=>{if(x.length)allClosed?C.delete(m):C.add(m)});q.value='';paint()};
+   $$('.ar',pop).forEach(b=>b.onclick=e=>{e.stopPropagation();const m=b.dataset.m;C.has(m)?C.delete(m):C.add(m);q.value='';paint()});
+   $$('.pick',pop).forEach(b=>b.onclick=e=>{e.stopPropagation();pop.remove();tree(host,book,b.dataset.v,onPick,any);$('button',host).focus();onPick(b.dataset.v)})};
+  q.oninput=paint;pop.onkeydown=e=>{if(e.key==='Escape'){pop.remove();$('button',host).focus()}if(e.key==='Enter'&&e.target===q){e.preventDefault();if(q.value.trim())($('.tr.s .pick',pop)||$('.pick',pop))?.click()}};paint();q.focus()};
+}
+
+/* ---------- expenses ---------- */
+const xf={n:{q:'',cat:''},p:{q:'',cat:''}};
+const mine=e=>r2(e.amt-(e.splits||[]).reduce((t,s)=>t+s.share,0));
+function hl(t,q){const i=q?t.toLowerCase().indexOf(q.toLowerCase()):-1;return i<0?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length))}
+function expenses(b){b=b==='p'?'p':'n';const s=xf[b];
+ $('#app').innerHTML=`<div class="ph"><div><h1>${b==='n'?'Expenses':'Personal Expenses'}</h1><p>Search by description, duplicate a row, or mark it as recurring.</p></div><div class="acts"><button class="btn g" data-go="rec">Recurring</button><button class="btn" data-go="form/${b}/new">Add expense</button></div></div>
+ <div class="bar"><input class="inp" id="q" placeholder="Search description, for example ${b==='n'?'recharge or cab':'medicines'}" aria-label="Search description" value="${esc(s.q)}"><div id="ct" style="flex:0 1 270px"></div><button class="btn g" id="rst">Reset</button></div><div id="res"></div>`;
+ const paint=()=>{const q=s.q.trim(),l=E.filter(e=>e.book===b&&(!s.cat||inCat(e.cat,s.cat))&&e.desc.toLowerCase().includes(q.toLowerCase())).sort((x,y)=>byDate(y,x));
+  const who={};l.forEach(e=>b==='p'?[e.by,e.to].forEach(x=>who[x]=1):(e.splits||[]).forEach(x=>who[x.pid]=1));
+  const strip=Object.keys(who).map(k=>{if(b==='p'){const f=famOf(k,l);return`<button class="chip" data-go="family/${encodeURIComponent(k)}">${esc(k)}: given ${rs(f.g)}, taken ${rs(f.k)}</button>`}const n=ledger(+k).net;return`<button class="chip" data-go="person/${k}">${esc(P(+k).name)}: ${n>0?'owes me '+rs(n):n<0?'I owe '+rs(n):'settled'}</button>`}).join('');
+  $('#res').innerHTML=`<div class="panel"><div class="sum"><span>${l.length} found, my share<b>${rs(l.reduce((t,e)=>t+mine(e),0))}</b></span>${strip?`<div><span>${b==='p'?'Family members in these results':'Balance per person'}</span><div class="chips" style="margin-top:4px">${strip}</div></div>`:''}</div>
+  ${l.length?`<table class="card"><thead><tr><th>Date</th><th>Description</th><th>Category</th>${b==='p'?'<th>Given by → Taken by</th>':''}<th class="r">Amount</th><th class="r">Actions</th></tr></thead><tbody>${l.map(e=>{const m=markOf(e);return`<tr><td class="nw" data-l="Date">${dt(e.date)}</td><td data-l="For"><span class="b">${hl(e.desc,q)}${m?`<span class="sub"><button class="link" style="font-size:12px" data-go="rec/${m.id}">↻ Recurring</button></span>`:''}</span></td><td data-l="Category">${esc(e.cat.replace(' > ',' → '))}</td>${b==='p'?`<td data-l="Given → Taken">${esc(e.by)} → ${esc(e.to)}</td>`:''}<td class="r" data-l="Amount"><span class="num b">${rs(e.amt)}${e.splits?.length?`<span class="sub">my share ${rs(mine(e))}</span>`:''}</span></td><td><div class="row"><button class="link" data-go="form/${b}/dup-${e.id}">Duplicate</button>${m?'':`<button class="link" data-do="mark:${e.id}">Make recurring</button>`}<button class="link" data-go="form/${b}/${e.id}">Edit</button><button class="link red" data-do="delx:${e.id}">Delete</button></div></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No description matches. Try fewer letters or press Reset.</div>'}</div>`};
+ $('#q').oninput=e=>{s.q=e.target.value;paint()};tree($('#ct'),b,s.cat,v=>{s.cat=v;paint()},true);$('#rst').onclick=()=>{s.q=s.cat='';expenses(b)};paint();
+}
+
+/* ---------- family balance: given by / taken by ---------- */
+let fp='all',fk='all';
+const famRows=()=>E.filter(e=>e.book==='p'&&(fp==='all'||e.date.slice(0,7)===TODAY.slice(0,7))).sort((a,b)=>byDate(b,a));
+const famOf=(n,l)=>{const g=l.filter(e=>e.by===n&&e.to!==n).reduce((t,e)=>t+e.amt,0),k=l.filter(e=>e.to===n&&e.by!==n).reduce((t,e)=>t+e.amt,0);return{g,k,own:l.filter(e=>e.by===n&&e.to===n).reduce((t,e)=>t+e.amt,0),net:r2(g-k)}};
+const famTxt=n=>n>0?`<span class="num b in">gave ${rs(n)} more</span>`:n<0?`<span class="num b out">took ${rs(n)} more</span>`:'<span class="note">Equal</span>';
+const famBar=x=>`<div class="bar"><div class="chips">${[['all','All time'],['month','This month']].map(([k,t])=>`<button class="chip ${fp===k?'on':''}" data-do="fp:${k}">${t}</button>`).join('')}</div>${x||''}</div>`;
+function family(){const l=famRows();
+ $('#app').innerHTML=`<div class="ph"><div><h1>Family balance</h1><p>Worked out from Personal Expenses: who gave (paid) and who took (it was spent for them).</p></div><button class="btn" data-go="form/p/new">Add personal expense</button></div>${famBar()}
+ <div class="panel"><table class="card"><thead><tr><th>Family member</th><th class="r">Given by them</th><th class="r">Taken by them</th><th class="r">Balance</th><th class="r">Own spending</th><th class="r">Actions</th></tr></thead><tbody>${FAM.map(n=>{const f=famOf(n,l);return`<tr><td><button class="link name" data-go="family/${encodeURIComponent(n)}">${n}</button></td><td class="r num" data-l="Given">${rs(f.g)}</td><td class="r num" data-l="Taken">${rs(f.k)}</td><td class="r" data-l="Balance">${famTxt(f.net)}</td><td class="r num" data-l="Own spending">${rs(f.own)}</td><td><div class="row"><button class="link" data-go="family/${encodeURIComponent(n)}">Open</button></div></td></tr>`}).join('')}</tbody></table></div><p class="note">Own spending (for example Me → Me) does not change the balance. Money spent for the whole family stays under Family (all).</p>`}
+function famOne(n){if(!FAM.includes(n))return go('family');const all=famRows().filter(e=>(e.by===n)!==(e.to===n)),f=famOf(n,all),l=all.filter(e=>fk==='all'||(fk==='g'?e.by===n:e.to===n));
+ $('#app').innerHTML=`<button class="link" data-go="family">← Family balance</button><div class="ph"><div><h1>${n}</h1><p>Everything given by or taken by ${n}.</p></div></div>${famBar(`<div class="chips">${[['all','Both'],['g','Given'],['t','Taken']].map(([k,t])=>`<button class="chip ${fk===k?'on':''}" data-do="fk:${k}">${t}</button>`).join('')}</div>`)}
+ <div class="panel"><div class="sum"><span>Given<b>${rs(f.g)}</b></span><span>Taken<b>${rs(f.k)}</b></span><span>Balance<div style="font-size:16px;padding-top:3px">${famTxt(f.net)}</div></span></div>${l.length?`<table class="card"><thead><tr><th>Date</th><th>Description</th><th>Given by</th><th>Taken by</th><th class="r">Given</th><th class="r">Taken</th><th class="r">Actions</th></tr></thead><tbody>${l.map(e=>`<tr><td class="nw" data-l="Date">${dt(e.date)}</td><td data-l="For">${esc(e.desc)}</td><td data-l="Given by">${esc(e.by)}</td><td data-l="Taken by">${esc(e.to)}</td><td class="r num in b" data-l="Given">${e.by===n?rs(e.amt):'–'}</td><td class="r num out b" data-l="Taken">${e.to===n?rs(e.amt):'–'}</td><td><div class="row"><button class="link" data-go="form/p/${e.id}">Edit</button><button class="link red" data-do="delx:${e.id}">Delete</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nothing here for this choice.</div>'}</div>`}
+
+/* ---------- add / edit / duplicate form ---------- */
+const opts=(l,v)=>l.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
+function form(b,arg=''){const dup=arg.startsWith('dup-'),src=E.find(e=>e.id===+(dup?arg.slice(4):arg)),edit=!!src&&!dup;
+ const v=src?{...src,splits:dup?[]:(src.splits||[]).map(s=>{const x=entries.find(x=>x.exp===src.id&&x.pid===s.pid);return{...s,paid:x?paidOf(x.id):0}})}:{book:b,date:TODAY,desc:'',cat:'',amt:'',pay:'UPI',by:'Me',to:'Me',splits:[]};
+ if(dup){v.date=TODAY;v.why=''}
+ if(!src&&arg.startsWith('m-')){const m=marks.find(x=>x.id===+arg.slice(2));if(m){v.cat=m.cat;v.desc=m.name;if(m.by==='item')v.rec=m.id}}
+ const recBy=markOf(v)?.by||'';
+ $('#app').innerHTML=`<div class="ph"><div><h1>${edit?'Edit':dup?'Duplicate':'Add'} ${b==='p'?'personal expense':'expense'}</h1><p>${dup?'Copied with today’s date, without the receipt and splits. Change the description or amount, then save.':'Enter the details and save.'}</p></div></div>
+ <form class="panel form" id="fm" novalidate><div class="sec grid"><div class="f"><label for="a">Amount (₹)</label><input class="inp" id="a" inputmode="decimal" style="font-size:17px;font-weight:700" value="${v.amt}"></div><div class="f"><label for="d">Date</label><input class="inp" type="date" id="d" value="${v.date}"></div><div class="full" id="last"></div><div class="f full"><label for="ds">Description</label><input class="inp" id="ds" value="${esc(v.desc)}"></div></div>
+ <div class="sec grid"><div><span class="lb">Category</span><div id="ct"></div></div><div class="f"><label for="pm">Payment</label><select class="inp" id="pm">${opts(['UPI','Cash','Card'],v.pay)}</select></div>${b==='p'?`<div class="f"><label for="by">Given by (who paid)</label><select class="inp" id="by">${opts(FAM.slice(0,3),v.by)}</select></div><div class="f"><label for="to">Taken by (spent for)</label><select class="inp" id="to">${opts(FAM,v.to)}</select></div>`:''}<div class="f"><label for="rc">Recurring</label><select class="inp" id="rc"><option value="">No</option><option value="item" ${recBy==='item'?'selected':''}>Yes, only this item</option><option value="cat" ${recBy==='cat'?'selected':''}>Yes, everything in this category</option></select></div></div>
+ ${b==='n'?'<div class="sec" id="sp"></div>':''}<div class="err" id="er" role="alert"></div><div class="save"><button type="button" class="btn g" data-go="exp/${b}">Cancel</button><button class="btn" id="sv">${edit?'Save changes':'Save expense'}</button></div></form>`;
+ let why=v.why||'';
+ const myTxt=()=>{const m=r2((+$('#a').value||0)-v.splits.reduce((t,x)=>t+(+x.share||0),0));return(m<0?'−':'')+rs(m)};
+ const last=()=>{const m=$('#rc').value?markOf(v):null,prev=m&&hist(m).filter(e=>e.id!==(edit?v.id:0)&&e.date<=v.date).pop(),box=$('#last');
+  if(!prev){box.innerHTML='';return}const a=+$('#a').value,diff=a&&r2(a-prev.amt);
+  box.innerHTML=`<div class="last"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>Last time: <b>${rs(prev.amt)}</b> on ${dt(prev.date)}</span><button type="button" class="link" id="use">Use ${rs(prev.amt)}</button></div>${a?`<div style="margin-top:4px">${change(a,prev.amt)}</div>`:''}${diff?`<label style="margin-top:10px" for="why" class="lb">Why did it change? <span class="note" style="font-weight:400">optional</span></label><input class="inp" id="why" value="${esc(why)}" placeholder="Plan price went up">`:''}</div>`;
+  $('#use').onclick=()=>{$('#a').value=prev.amt;last();splits()};if($('#why'))$('#why').oninput=e=>why=e.target.value};
+ const eq=()=>{const sh=r2((+$('#a').value||0)/(v.splits.length+1));v.splits.forEach(s=>s.share=sh);splits()};
+ const splits=()=>{if(b!=='n')return;
+  $('#sp').innerHTML=`<h2>Split</h2><p class="note" style="margin:2px 0 8px">Splitting with someone only once? Add a one-time person. They stay out of your friends list.</p>${v.splits.length?'<div class="split note"><span>Name</span><span>Their share (₹)</span><span>Already paid me (₹)</span><span></span></div>':''}${v.splits.map((s,i)=>`<div class="split">${s.neu?`<input class="inp" data-i="${i}" data-k="name" placeholder="One-time name" aria-label="One-time name" value="${esc(s.name)}">`:P(s.pid).one?`<span class="b">${esc(P(s.pid).name)} <span class="pill blue">One-time</span></span>`:`<select class="inp" data-i="${i}" data-k="pid" aria-label="Friend">${people.filter(p=>!p.one).map(p=>`<option value="${p.id}" ${p.id===s.pid?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`}<input class="inp" inputmode="decimal" data-i="${i}" data-k="share" aria-label="Their share" value="${s.share}"><input class="inp" inputmode="decimal" data-i="${i}" data-k="paid" aria-label="Already paid me" value="${s.paid}"><button type="button" class="link red" data-x="${i}">Remove</button></div>`).join('')}
+  <div class="acts" style="margin-top:12px"><button type="button" class="btn g" id="af">Add friend</button><button type="button" class="btn g" id="ao">Add one-time person</button>${v.splits.length?'<button type="button" class="btn g" id="eq">Equal split</button>':''}</div>${v.splits.length?`<p style="margin:12px 0 0">My share: <b id="my">${myTxt()}</b></p>`:''}`;
+  $$('[data-k]',$('#sp')).forEach(n=>n.oninput=()=>{v.splits[n.dataset.i][n.dataset.k]=n.dataset.k==='name'?n.value:+n.value||0;$('#my').textContent=myTxt()});
+  $$('[data-x]',$('#sp')).forEach(n=>n.onclick=()=>{v.splits.splice(n.dataset.x,1);splits()});
+  $('#af').onclick=()=>{const p=people.find(p=>!p.one&&!v.splits.some(s=>s.pid===p.id));if(!p)return flash('All friends are already in this split.');v.splits.push({pid:p.id,share:0,paid:0});eq()};
+  $('#ao').onclick=()=>{v.splits.push({neu:1,name:'',share:0,paid:0});eq();$$('[data-k=name]').pop().focus()};if($('#eq'))$('#eq').onclick=eq};
+ tree($('#ct'),b,v.cat,c=>{v.cat=c;$('#rc').value=markOf(v)?.by||'';last()});
+ $('#a').oninput=()=>{last();if($('#my'))$('#my').textContent=myTxt()};$('#d').onchange=()=>{v.date=$('#d').value;last()};$('#rc').onchange=last;last();splits();
+ $('#fm').onsubmit=e=>{e.preventDefault();const a=+$('#a').value,ds=$('#ds').value.trim(),sh=v.splits.reduce((t,s)=>t+s.share,0),ids=v.splits.filter(s=>s.pid).map(s=>+s.pid);
+  const bad=!(a>0)?'Enter an amount.':!$('#d').value?'Enter a date.':!ds?'Enter a description.':!v.cat?'Pick a category.':v.splits.some(s=>s.neu&&!s.name.trim())?'Enter the one-time person’s name.':new Set(ids).size<ids.length?'The same friend is in the split twice.':v.splits.some(s=>!(s.share>0))?'Every person in the split needs a share.':r2(sh)>a?'The shares are more than the amount.':v.splits.some(s=>s.paid<0||s.paid>s.share)?'Already paid cannot be more than the share.':'';
+  if(bad){$('#er').textContent=bad;return}
+  v.splits=v.splits.map(s=>{let pid=+s.pid;if(s.neu){pid=nid();people.push({id:pid,name:s.name.trim(),phone:'',one:true})}return{pid,share:s.share,paid:s.paid}});
+  Object.assign(v,{amt:a,desc:ds,date:$('#d').value,pay:$('#pm').value,why:$('#why')?why.trim():''});if($('#to')){v.to=$('#to').value;v.by=$('#by').value}if(!edit)v.id=nid();
+  const rc=$('#rc').value,cur=markOf(v);
+  if(!rc)delete v.rec;else if(cur?.by!==rc){const m={id:nid(),book:b,by:rc,cat:v.cat,name:rc==='item'?ds:v.cat.split(' > ').pop()};marks.push(m);if(rc==='item')v.rec=m.id;else delete v.rec}
+  if(edit)E=E.map(x=>x.id===v.id?v:x);else E.push(v);
+  if(b==='n'){const old=entries.filter(x=>x.exp===v.id),keep=v.splits.map(s=>{const x=old.find(o=>o.pid===s.pid)||{id:nid()};Object.assign(x,{pid:s.pid,kind:'split',date:v.date,what:ds,bill:a,sign:1,amt:s.share,exp:v.id});setPaid(x,s.paid,v.date);return x});entries=entries.filter(x=>x.exp!==v.id).concat(keep);pays=pays.filter(q=>!old.some(o=>o.id===q.eid&&!keep.includes(o)))}
+  go('exp/'+b);flash(!rc&&cur?.by==='cat'?'Saved. Its category is still recurring; stop it on the Recurring page.':'Expense saved.')};
+ if(dup){$('#ds').focus();$('#ds').select()}
+}
+
+/* ---------- recurring ---------- */
+let rb='all';
+function spark(l){if(l.length<2)return'<span class="note">1 entry</span>';const a=l.map(e=>e.amt),lo=Math.min(...a),hi=Math.max(...a),X=i=>6+i*88/(a.length-1),Y=x=>hi===lo?14:22-(x-lo)/(hi-lo)*16;return`<svg width="100" height="28" role="img" aria-label="${a.map(rs).join(', ')}"><title>${l.map(e=>dt(e.date)+' '+rs(e.amt)).join('\n')}</title><polyline points="${a.map((x,i)=>X(i)+','+Y(x)).join(' ')}" fill="none" stroke="#334155" stroke-width="2"/><circle cx="${X(a.length-1)}" cy="${Y(a.at(-1))}" r="4" fill="#0f172a"/></svg>`}
+function next(l){if(l.length<2)return null;const g=Math.round(days(l[0].date,l.at(-1).date)/(l.length-1)),d=new Date(l.at(-1).date+'T12:00Z');d.setUTCDate(d.getUTCDate()+g);return{g,d:d.toISOString().slice(0,10)}}
+function recurring(){const all=marks.filter(m=>rb==='all'||m.book===rb).map(m=>{const l=hist(m);return{m,l,a:l.at(-1),b:l.at(-2)}}),two=all.filter(x=>x.b),now=two.reduce((t,x)=>t+x.a.amt,0),was=two.reduce((t,x)=>t+x.b.amt,0);
+ $('#app').innerHTML=`<div class="ph"><div><h1>Recurring</h1><p>Only the items and categories you marked. Click a name for its history.</p></div></div><div class="bar"><div class="chips">${[['all','All'],['n','Normal'],['p','Personal']].map(([k,t])=>`<button class="chip ${rb===k?'on':''}" data-do="rb:${k}">${t}</button>`).join('')}</div></div>
+ <div class="panel"><div class="sum"><span>Latest amounts, added<b>${rs(now)}</b></span><span>The time before<b>${rs(was)}</b></span><span>Trend<b style="font-size:16px;padding-top:4px">${was?change(now,was):'–'}</b></span><span>Went up<b>${two.filter(x=>x.a.amt>x.b.amt).length}</b></span><span>Went down<b>${two.filter(x=>x.a.amt<x.b.amt).length}</b></span></div>
+ ${all.length?`<table class="card"><thead><tr><th>Name</th><th>Last time</th><th class="r">Amount</th><th>Change</th><th>Trend</th><th>Next expected</th><th class="r">Actions</th></tr></thead><tbody>${all.map(({m,l,a,b})=>{const n=next(l);return`<tr><td><div><button class="link name" data-go="rec/${m.id}">${esc(m.name)}</button><span class="sub">${m.book==='n'?'Normal':'Personal'}, ${m.by==='cat'?'whole category':'one item'}</span></div></td><td class="nw" data-l="Last time">${a?dt(a.date):'–'}</td><td class="r num b" data-l="Amount">${a?rs(a.amt):'–'}</td><td data-l="Change">${b?change(a.amt,b.amt):'–'}</td><td data-l="Trend">${spark(l)}</td><td class="nw" data-l="Next">${n?`<span>${dt(n.d)}${n.d<=TODAY?' <span class="pill warn">Due</span>':''}</span>`:'–'}</td><td><div class="row">${a?`<button class="link" data-go="form/${m.book}/dup-${a.id}">Add again</button>`:`<button class="link" data-go="form/${m.book}/m-${m.id}">Add</button>`}<button class="link red" data-do="stop:${m.id}">Stop</button></div></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Nothing marked here. On an expense row, choose Make recurring.</div>'}</div>`}
+function recOne(id){const m=marks.find(x=>x.id===id);if(!m)return go('rec');const l=hist(m),n=next(l),a=l.map(e=>e.amt);
+ const phone=innerWidth<861,W=phone?360:900,H=220,top=Math.max(...a,1)*1.15,X=i=>l.length<2?W/2:64+i*(W-110)/(l.length-1),Y=v=>H-34-v/top*(H-56);
+ $('#app').innerHTML=`<button class="link" data-go="rec">← Recurring</button><div class="ph"><div><h1>${esc(m.name)}</h1><p>${m.book==='n'?'Normal':'Personal'} · ${esc(m.cat.replace(' > ',' → '))}${n?` · about every ${n.g} days`:''}</p></div><div class="acts"><button class="btn" data-go="form/${m.book}/${l.length?'dup-'+l.at(-1).id:'m-'+id}">Add again</button></div></div>
+ ${l.length?`<div class="panel"><div class="sum"><span>Latest<b>${rs(a.at(-1))}</b></span><span>Average<b>${rs(a.reduce((t,x)=>t+x,0)/a.length)}</b></span><span>Since ${dt(l[0].date)}<b style="font-size:16px;padding-top:4px">${change(a.at(-1),a[0])}</b></span></div><div class="pad"><h2>Amount each time (₹)</h2><div class="chart" id="ch"><svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" role="img" aria-label="Amount each time, also listed in the table below">${[0,.5,1].map(k=>{const v=Math.round(top/1.15*k);return`<line x1="50" x2="${W-16}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e8f0"/><text x="44" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="#64748b">${v}</text>`}).join('')}<polyline points="${l.map((e,i)=>X(i)+','+Y(e.amt)).join(' ')}" fill="none" stroke="#334155" stroke-width="2"/>${l.map((e,i)=>`<circle cx="${X(i)}" cy="${Y(e.amt)}" r="5" fill="#0f172a" stroke="#fff" stroke-width="2"/>${phone&&i%2!==(l.length-1)%2?'':`<text x="${X(i)}" y="${H-10}" text-anchor="middle" font-size="12" fill="#64748b">${dt(e.date).slice(0,6)}</text>`}<circle cx="${X(i)}" cy="${Y(e.amt)}" r="20" fill="transparent" tabindex="0" data-p="${i}" aria-label="${dt(e.date)} ${rs(e.amt)}"/>`).join('')}</svg></div></div></div>
+ <div class="panel"><table class="card"><thead><tr><th>Date</th><th>Description</th><th class="r">Amount</th><th>Change from last</th><th>Why</th><th class="r">Actions</th></tr></thead><tbody>${l.map((e,i)=>`<tr><td class="nw" data-l="Date">${dt(e.date)}</td><td data-l="For">${esc(e.desc)}</td><td class="r num b" data-l="Amount">${rs(e.amt)}</td><td data-l="Change">${i?change(e.amt,l[i-1].amt):'<span class="note">First</span>'}</td><td data-l="Why">${esc(e.why||'–')}</td><td><div class="row"><button class="link" data-do="why:${e.id}">${e.why?'Edit reason':'Add reason'}</button><button class="link" data-go="form/${e.book}/${e.id}">Edit</button></div></td></tr>`).reverse().join('')}</tbody></table></div>`:'<div class="panel empty">No expenses in this yet.</div>'}`;
+ $$('[data-p]').forEach(c=>{const off=()=>$('.tip')?.remove(),on=()=>{off();const i=+c.dataset.p,t=document.createElement('div');t.className='tip';t.textContent=dt(l[i].date)+'  '+rs(l[i].amt);t.style.left=Math.min(88,Math.max(12,X(i)/W*100))+'%';t.style.top=Y(l[i].amt)/H*100+'%';$('#ch').append(t)};c.onmouseenter=c.onfocus=on;c.onmouseleave=c.onblur=off});
+}
+
+/* ---------- roles ---------- */
+const MOD=['Dashboard','Expenses','Personal expenses','Income','Friends & splits','Credits & debts','Recurring','Statements','Daily register','Savings','Food & snacks','Sleep & activities','Vehicles & petrol','Mistakes & notes','Analytics & reports','Categories & lists','Settings','Users & roles'];
+const AC=['View','Create','Edit','Delete'],LV={x:'None',O:'Own',P:'Picked',F:'Full'},RK='xOPF';
+const mk=f=>Object.fromEntries(MOD.map(m=>[m,[...f(m)]])),adm=m=>m==='Users & roles'||m==='Settings';
+const roles_=[{id:1,name:'Main Admin',lock:1,m:mk(()=>'FFFF')},{id:2,name:'Manager',m:mk(m=>adm(m)?'xxxx':'PPPO')},{id:3,name:'Member',m:mk(m=>m==='Users & roles'?'xxxx':m==='Settings'?'OxOx':'OOOO')},{id:4,name:'Viewer',m:mk(m=>adm(m)?'xxxx':'Pxxx')}];
+const users=[{id:1,name:'You',role:1,pick:[]},{id:2,name:'Meena',role:2,pick:[1]},{id:3,name:'Arun',role:3,pick:[]},{id:4,name:'Lakshmi',role:4,pick:[1,3]}];let curR=2,seeU=2;
+const still=f=>{const y=scrollY;f();roles();scrollTo(0,y)};
+function roles(){const R=roles_.find(r=>r.id===curR),U=users.find(u=>u.id===seeU),UR=roles_.find(r=>r.id===U.role);const nm=l=>l==='x'?'–':l==='O'?'Own':l==='F'?'Everyone’s':U.pick.length?'Own, '+U.pick.map(i=>i===1?'yours':users.find(u=>u.id===i).name+'’s').join(', '):'Own (nobody picked)';
+ $('#app').innerHTML=`<div class="ph"><div><h1>Roles & permissions</h1><p>For each page, choose whose records a role can view, create, edit and delete.</p></div><button class="btn" data-do="role">Add role</button></div>
+ <div class="bar"><div class="chips">${roles_.map(r=>`<button class="chip ${r.id===R.id?'on':''}" data-do="curR:${r.id}">${esc(r.name)}</button>`).join('')}</div></div>
+ <div class="panel"><div class="pad" style="display:flex;gap:4px 20px;flex-wrap:wrap;font-size:13px"><span><b>None</b> not allowed</span><span><b>Own</b> only their records</span><span><b>Picked</b> their own and the people you pick</span><span><b>Full</b> everyone’s records</span></div>${R.lock?'<div class="pad note" style="padding-top:0">Main Admin always has full access and cannot be changed.</div>':''}
+ <table class="mx"><thead><tr><th>Page</th>${AC.map(a=>`<th>${a}</th>`).join('')}</tr></thead><tbody>${MOD.map((m,i)=>`<tr><td class="b">${esc(m)}</td>${AC.map((a,j)=>{const v=R.m[m][j];return`<td><select class="lv ${v}" aria-label="${esc(m)} ${a}" data-m="${i}" data-a="${j}" ${R.lock?'disabled':''}>${[...RK].map(k=>`<option value="${k}" ${k===v?'selected':''}>${LV[k]}</option>`).join('')}</select></td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+ <div class="panel"><div class="pad"><h2>People and their role</h2></div><table class="card"><thead><tr><th>Person</th><th>Role</th><th>Picked people</th></tr></thead><tbody>${users.map(u=>{const p=Object.values(roles_.find(x=>x.id===u.role).m).flat().includes('P');return`<tr><td class="b">${esc(u.name)}</td><td data-l="Role"><select class="inp" style="min-height:38px;width:auto" data-u="${u.id}" aria-label="Role for ${esc(u.name)}" ${u.id===1?'disabled':''}>${roles_.map(x=>`<option value="${x.id}" ${x.id===u.role?'selected':''}>${esc(x.name)}</option>`).join('')}</select></td><td data-l="Picked">${p?`<span class="chips">${users.filter(x=>x.id!==u.id).map(x=>`<button class="chip ${u.pick.includes(x.id)?'on':''}" aria-pressed="${u.pick.includes(x.id)}" data-do="pick:${u.id}:${x.id}">${esc(x.name)}</button>`).join('')}</span>`:'<span class="note">Not needed for this role</span>'}</td></tr>`}).join('')}</tbody></table></div>
+ <div class="panel"><div class="pad bar" style="margin:0"><h2>Check what someone can do</h2><select class="inp" style="flex:0 1 220px" id="see" aria-label="Person to check">${users.map(u=>`<option value="${u.id}" ${u.id===seeU?'selected':''}>${esc(u.name)} (${esc(roles_.find(r=>r.id===u.role).name)})</option>`).join('')}</select></div><table class="card"><thead><tr><th>Page</th>${AC.map(a=>`<th>${a}</th>`).join('')}</tr></thead><tbody>${MOD.filter(m=>UR.m[m][0]!=='x').map(m=>`<tr><td class="b">${esc(m)}</td>${UR.m[m].map((v,j)=>`<td data-l="${AC[j]}">${esc(nm(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ $$('.lv').forEach(s=>s.onchange=()=>{const row=R.m[MOD[s.dataset.m]],j=+s.dataset.a,rk=x=>RK.indexOf(x);let msg='';
+  still(()=>{row[j]=s.value;if(j){if(rk(row[j])>rk(row[0])){row[0]=row[j];msg='View was raised too, because they must see what they change.'}}else[1,2,3].forEach(k=>{if(rk(row[k])>rk(row[0])){row[k]=row[0];msg='The other actions were lowered to match View.'}})});
+  $(`.lv[data-m="${s.dataset.m}"][data-a="${j}"]`).focus({preventScroll:true});if(msg)flash(msg)});
+ $$('[data-u]').forEach(s=>s.onchange=()=>still(()=>users.find(u=>u.id===+s.dataset.u).role=+s.value));$('#see').onchange=e=>still(()=>seeU=+e.target.value);
+}
+
+/* ---------- actions ---------- */
+function fields(title,list,save){const d=dialog(`<div class="sec"><h2>${esc(title)}</h2></div><div class="sec grid">${list.map(f=>`<div class="f ${f.full?'full':''}"><label for="z${f.k}">${esc(f.t)}</label>${f.opts?`<select class="inp" id="z${f.k}">${f.opts.map(([v,t])=>`<option value="${v}" ${String(v)===String(f.v)?'selected':''}>${esc(t)}</option>`).join('')}</select>`:`<input class="inp" id="z${f.k}" type="${f.type||'text'}" ${f.num?'inputmode="decimal"':''} value="${esc(f.v??'')}">`}</div>`).join('')}<div class="err full" role="alert" hidden></div></div><div class="save"><button type="button" class="btn g" id="zc">Cancel</button><button class="btn" id="zs">Save</button></div>`);
+ d.onclose=null;$('#zc').onclick=()=>d.close();$('form',d).onsubmit=e=>{e.preventDefault();const o={};list.forEach(f=>{const v=$('#z'+f.k).value.trim();o[f.k]=f.num?(v===''?NaN:+v):v});const er=save(o);if(er){const x=$('.err',d);x.hidden=false;x.textContent=er;return}d.close();draw()}}
+const PAY=[['UPI','UPI'],['Cash','Cash'],['Card','Card']];
+const ACT={
+ ff(k){ff=k;draw()},fp(k){fp=k;draw()},fk(k){fk=k;draw()},pf(k){pf=k;draw()},rb(k){rb=k;draw()},cs(k,s){cs[k]=s;draw()},curR(i){curR=+i;roles()},
+ person(id){const p=P(+id);fields(p?'Edit person':'Add person',[{k:'name',t:'Name',v:p?.name,full:1},{k:'phone',t:'Phone (optional)',v:p?.phone},{k:'one',t:'Kind',v:p?.one?1:0,opts:[[0,'Friend'],[1,'One-time person']]}],o=>{if(!o.name)return'Enter a name.';o.one=o.one==='1';if(p)Object.assign(p,o);else people.push({id:nid(),...o});flash('Person saved.')})},
+ keep(id){P(+id).one=false;ff='all';flash(P(+id).name+' is now in your friends list.');draw()},
+ delp(id){id=+id;const n=entries.filter(e=>e.pid===id).length;if(n)return ask(`${P(id).name} cannot be deleted yet`,`${n===1?"There is 1 record":"There are "+n+" records"} with this person. Delete ${n===1?"it":"them"} first, so no expense loses its split.`,[{t:'Open their records',f:()=>go('person/'+id)}]);ask(`Delete ${P(id).name}?`,'There are no records with this person.',[{t:'Delete person',red:1,f:()=>people.splice(people.findIndex(p=>p.id===id),1)}])},
+ entry(kind,id,pid){const e=entries.find(x=>x.id===+id),was=e?paidOf(e.id):0,cur=+(e?.pid||pid||0),s=kind==='split';
+  fields((e?'Edit ':'Add ')+KIND[kind].toLowerCase(),[{k:'pid',t:'Person',v:cur,opts:people.filter(p=>!p.one||p.id===cur).map(p=>[p.id,p.name])},{k:'date',t:'Date',type:'date',v:e?.date||TODAY},{k:'what',t:'Description',v:e?.what,full:1},...(s?[{k:'bill',t:'Total bill (₹)',num:1,v:e?.bill},{k:'their',t:'Friend’s share (₹)',num:1,v:e?(e.sign>0?e.amt:r2(e.bill-e.amt)):''},{k:'by',t:'Who paid the bill',v:e?.sign||1,opts:[[1,'I paid'],[-1,'Friend paid']]}]:[{k:'amt',t:'Amount (₹)',num:1,v:e?.amt},{k:'paid',t:'Already paid (₹)',num:1,v:was}])],o=>{if(!o.what)return'Enter a description.';if(!o.date)return'Enter a date.';const n={pid:+o.pid,date:o.date,what:o.what,kind};
+   if(s){if(!(o.bill>0))return'Enter the total bill.';if(!(o.their>=0)||o.their>o.bill)return'The share must be between 0 and the bill.';n.sign=+o.by;n.bill=o.bill;n.amt=n.sign>0?o.their:r2(o.bill-o.their);if(n.amt<was)return`${rs(was)} is already paid, so my part cannot be less.`}else{if(!(o.amt>0))return'Enter an amount.';if(!(o.paid>=0)||o.paid>o.amt)return'Already paid must be between 0 and the amount.';n.sign=kind==='debt'?1:-1;n.bill=n.amt=o.amt}
+   const t=e||{id:nid()};Object.assign(t,n);if(!e)entries.push(t);if(!s)setPaid(t,o.paid,o.date);flash(KIND[kind]+' saved.')})},
+ pay(id,qid){const e=entries.find(x=>x.id===+id),q=pays.find(x=>x.id===+qid),left=r2(full(e).left+(q?.amt||0));fields(`${q?'Edit payment':e.sign>0?'Receive':'Pay'}: ${e.what}`,[{k:'a',t:`Amount (₹), up to ${rs(left)}`,num:1,v:q?.amt??left},{k:'d',t:'Date',type:'date',v:q?.date||TODAY},{k:'pay',t:'Method',v:q?.pay,opts:PAY},{k:'reg',t:'Daily Cash Register',v:q?.reg?1:0,opts:[[0,'Do not change it (as now)'],[1,'Add this money to it']]}],o=>{if(!(o.a>0)||o.a>left)return`Enter an amount up to ${rs(left)}.`;if(!o.d)return'Enter a date.';const n={amt:o.a,date:o.d,pay:o.pay,reg:o.reg==='1'};if(q)Object.assign(q,n);else pays.push({id:nid(),eid:e.id,...n});flash('Payment saved.')})},
+ epay(id){ACT.pay(pays.find(q=>q.id===+id).eid,id)},
+ dpay(id){const q=pays.find(x=>x.id===+id);ask('Delete this payment?',`${rs(q.amt)} on ${dt(q.date)}. The amount becomes open again.`,[{t:'Delete payment',red:1,f:()=>pays=pays.filter(x=>x!==q)}])},
+ settle(id){const p=P(+id),l=ledger(p.id).list.filter(e=>e.left>0).reverse(),q=null;
+  const d=dialog(`<div class="sec"><h2>Settle with ${esc(p.name)}</h2><p class="note" style="margin:4px 0 12px">Enter the amount paid for each one. Leave the others empty.</p>${l.map(e=>`<div style="display:flex;gap:10px;align-items:center;margin-top:10px"><div style="flex:1;min-width:0"><b>${esc(e.what)}</b><span class="sub">${KIND[e.kind]} · <span class="${e.sign>0?'in':'out'}">${e.sign>0?'owes me':'I owe'} ${rs(e.left)}</span></span></div><button type="button" class="link" data-all="${e.id}">All</button><input class="inp" style="width:100px" inputmode="decimal" data-e="${e.id}" aria-label="Amount for ${esc(e.what)}" placeholder="0"></div>`).join('')}<div style="display:flex;justify-content:space-between;gap:10px;margin-top:14px"><b id="zt" role="status"></b><button type="button" class="link" id="zf">Fill all</button></div></div>
+  <div class="sec grid"><div class="f"><label for="zd">Date</label><input class="inp" type="date" id="zd" value="${TODAY}"></div><div class="f"><label for="zp">Method</label><select class="inp" id="zp">${opts(['UPI','Cash','Card'])}</select></div><div class="f full"><label for="zr">Daily Cash Register</label><select class="inp" id="zr"><option value="0">Do not change it (as now)</option><option value="1">Add this money to it</option></select></div><div class="err full" role="alert" hidden></div></div><div class="save"><button type="button" class="btn g" id="zc">Cancel</button><button class="btn" id="zs">Save</button></div>`);
+  d.onclose=null;const box=e=>$(`[data-e="${e.id}"]`,d),sum=()=>{const n=r2(l.reduce((t,e)=>t+e.sign*(+box(e).value||0),0));$('#zt').textContent=!l.some(e=>box(e).value)?'':n>0?`${p.name} pays me ${rs(n)}`:n<0?`I pay ${p.name} ${rs(n)}`:'They cancel out, nobody pays'};
+  l.forEach(e=>{box(e).oninput=sum;$(`[data-all="${e.id}"]`,d).onclick=()=>{box(e).value=e.left;sum()}});$('#zf').onclick=()=>{l.forEach(e=>box(e).value=e.left);sum()};$('#zc').onclick=()=>d.close();
+  $('form',d).onsubmit=ev=>{ev.preventDefault();const x=l.map(e=>({e,raw:box(e).value.trim()})).filter(x=>x.raw!==''),bad=x.find(x=>!(+x.raw>0)||+x.raw>x.e.left),er=$('.err',d),msg=!x.length?'Enter an amount for at least one.':bad?`Enter an amount up to ${rs(bad.e.left)} for ${bad.e.what}.`:!$('#zd').value?'Enter a date.':'';
+   if(msg){er.hidden=false;er.textContent=msg;return}x.forEach(x=>pays.push({id:nid(),eid:x.e.id,date:$('#zd').value,amt:+x.raw,pay:$('#zp').value,reg:$('#zr').value==='1'}));d.close();draw();flash('Payments saved.')}},
+ dele(id){const e=entries.find(x=>x.id===+id),rm=()=>{entries=entries.filter(x=>x!==e);pays=pays.filter(q=>q.eid!==e.id)},np=paysOf(e.id).length,pt=np?` Its ${np===1?'payment is':np+' payments are'} deleted too.`:'';if(e.exp)return ask('Delete this split?',`It belongs to the expense “${e.what}”. Without the split, ${rs(e.amt)} more counts as my share.${pt}`,[{t:'Remove split, keep expense',red:1,f:()=>{const x=E.find(x=>x.id===e.exp);if(x)x.splits=x.splits.filter(s=>s.pid!==e.pid);rm()}}]);ask(`Delete this ${KIND[e.kind].toLowerCase()}?`,`${e.what}, ${rs(e.amt)}.${pt}`,[{t:'Delete',red:1,f:rm}])},
+ delx(id){const e=E.find(x=>x.id===+id),n=e.splits?.length;ask('Delete this expense?',`${e.desc}, ${rs(e.amt)}${n?'. Its split is removed from the balances too.':''}`,[{t:'Delete expense',red:1,f:()=>{E=E.filter(x=>x!==e);const gone=entries.filter(x=>x.exp===e.id).map(x=>x.id);entries=entries.filter(x=>x.exp!==e.id);pays=pays.filter(q=>!gone.includes(q.eid))}}])},
+ mark(id){const e=E.find(x=>x.id===+id),c=e.cat.split(' > ').pop();ask('Make this recurring',`Next time, the form shows the last amount and the change. Track only “${e.desc}”, or everything in ${c}?`,[{t:'Only this item',f:()=>{const m={id:nid(),book:e.book,by:'item',cat:e.cat,name:e.desc};marks.push(m);E.filter(x=>x.book===e.book&&x.desc.toLowerCase()===e.desc.toLowerCase()).forEach(x=>x.rec=m.id)}},{t:`All of ${c}`,f:()=>marks.push({id:nid(),book:e.book,by:'cat',cat:e.cat,name:c})}])},
+ stop(id){const m=marks.find(x=>x.id===+id);ask(`Stop tracking ${m.name}?`,'The expenses stay. Only the recurring mark is removed.',[{t:'Stop tracking',red:1,f:()=>{marks=marks.filter(x=>x!==m);E.forEach(e=>{if(e.rec===m.id)delete e.rec})}}])},
+ why(id){const e=E.find(x=>x.id===+id);fields('Why did the amount change?',[{k:'w',t:'Reason',v:e.why,full:1}],o=>{e.why=o.w})},
+ role(){fields('Add role',[{k:'n',t:'Role name',full:1},{k:'c',t:'Copy permissions from',v:3,opts:roles_.filter(r=>!r.lock).map(r=>[r.id,r.name]),full:1}],o=>{if(!o.n)return'Enter a name.';if(roles_.some(r=>r.name.toLowerCase()===o.n.toLowerCase()))return'That role already exists.';const r={id:nid(),name:o.n,m:JSON.parse(JSON.stringify(roles_.find(r=>r.id===+o.c).m))};roles_.push(r);curR=r.id})},
+ pick(u,x){still(()=>{const p=users.find(a=>a.id===+u).pick,i=p.indexOf(+x);i<0?p.push(+x):p.splice(i,1)})}
+};
+draw();
+</script>
+</body>
+</html>
