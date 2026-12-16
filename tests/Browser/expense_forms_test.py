@@ -212,6 +212,45 @@ class ExpenseFormsBrowserTest(unittest.TestCase):
             page.keyboard.press('Backspace')
             self.assert_list_below_field()
 
+    def test_enter_goes_from_gst_to_description_to_category_and_back(self) -> None:
+        for path in ('/finance/expenses/create', '/finance/personal-expenses/create'):
+            with self.subTest(path):
+                page = self.page
+                page.goto(path)
+                page.locator('[data-xf="amount"]').fill('100')
+                page.keyboard.press('Alt+x')
+                page.keyboard.type('18')
+                page.keyboard.press('Enter')
+                expect(page.locator('[data-xf="description"]')).to_be_focused()
+                page.keyboard.press('Shift+Enter')
+                expect(page.locator('[data-xf="gst"]')).to_be_focused()
+                page.keyboard.press('Enter')
+                page.keyboard.press('Enter')
+                expect(self.category_button(page)).to_be_focused()
+
+    def test_category_list_is_a_tree_that_can_be_closed(self) -> None:
+        page = self.open_add_expense()
+        self.category_button(page).click()
+        pens = page.locator('.ss-opt', has_text='Pens')
+        expect(pens).to_have_count(1)
+        page.get_by_role('button', name='Close Stationery').click()
+        expect(pens).to_have_count(0)
+        expect(page.locator('.ss-pop')).to_have_count(1)
+
+        # Closed ones are remembered, and typing still finds what is inside
+        page.reload()
+        self.category_button(page).click()
+        expect(pens).to_have_count(0)
+        page.keyboard.type('pens')
+        expect(pens).to_have_count(1)
+        page.locator('.ss-search').fill('')
+        page.get_by_role('button', name='Open Stationery').click()
+        expect(pens).to_have_count(1)
+        page.get_by_role('button', name='Close all').click()
+        expect(page.locator('.ss-opt.ss-sub')).to_have_count(0)
+        page.get_by_role('button', name='Open all').click()
+        expect(pens).to_have_count(1)
+
     def test_alt_x_turns_gst_on_and_off_and_alt_g_is_not_used(self) -> None:
         page = self.open_add_expense()
         chip = page.locator('[data-xf="gst-chip"]')
@@ -305,7 +344,8 @@ class ExpenseFormsBrowserTest(unittest.TestCase):
         page.wait_for_url('**/finance/personal-expenses')
         expect(page.get_by_text('Browser gift').first).to_be_visible()
 
-        page.locator('a[href*="/finance/personal-expenses/"][href$="/edit"]').first.click()
+        page.locator('.xr-act [data-ra-btn]').first.click()
+        page.locator('.ra-menu:visible').get_by_role('menuitem', name='Edit').click()
         page.wait_for_url('**/edit')
         expect(page.locator('[data-xf="amount"]')).to_have_value('321.00')
         expect(page.locator('[data-xf="description"]')).to_have_value('Browser gift')

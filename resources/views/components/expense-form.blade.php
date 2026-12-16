@@ -83,19 +83,20 @@
                 <div class="xf-money"><input name="amount" data-xf="amount" class="{{ $input }}" type="text" inputmode="decimal" placeholder="0.00" @if($mode === 'create') autofocus @endif></div>
             </div>
             <button type="button" class="xf-chip" data-xf="gst-chip" data-nav title="Include GST (Alt+X)"><span class="xf-box">✓</span>Include GST <kbd class="xf-alt">Alt+X</kbd></button>
+            {{-- Shown under the row, but before Description for Enter and Tab: Alt+X → GST → Description --}}
+            <div data-xf="gst-row" class="xf-gst hidden flex-wrap items-end gap-3">
+                <div class="xf-f">
+                    <div class="xf-l">GST amount</div>
+                    <input name="gst_amount" data-xf="gst" class="{{ $input }}" style="max-width:150px" type="text" inputmode="decimal" placeholder="0.00" disabled>
+                </div>
+                <span class="xf-hint" style="margin:0 0 10px" data-xf="gst-total"></span>
+            </div>
             <div class="xf-f xf-f-wide">
                 <div class="xf-l">Description @if($isPersonal)<span class="xf-opt">optional</span>@endif</div>
                 <input name="description" data-xf="description" class="{{ $input }}" type="text" maxlength="255" placeholder="{{ $isPersonal ? 'e.g. Hotel with family, Spotify' : 'e.g. Surya Bakery, Lunch, Petrol…' }}">
             </div>
         </div>
         <input type="hidden" name="has_gst" value="0" data-xf="has-gst">
-        <div data-xf="gst-row" class="hidden mt-2.5 flex-wrap items-end gap-3">
-            <div class="xf-f">
-                <div class="xf-l">GST amount</div>
-                <input name="gst_amount" data-xf="gst" class="{{ $input }}" style="max-width:150px" type="text" inputmode="decimal" placeholder="0.00" disabled>
-            </div>
-            <span class="xf-hint" style="margin:0 0 10px" data-xf="gst-total"></span>
-        </div>
     </div>
 
     {{-- Category, subcategory, payment type --}}

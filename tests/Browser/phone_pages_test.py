@@ -15,7 +15,8 @@ from playwright.sync_api import expect  # noqa: E402
 PAGES = [
     '/finance/friends', '/finance/friends/1', '/finance/friends/1/edit', '/finance/friend-splits',
     '/finance/credits?type=credit', '/finance/credits?type=debt&add=1',
-    '/finance/personal-expenses', '/finance/income',
+    '/finance/expenses', '/finance/expenses?search=tea', '/finance/expenses/create',
+    '/finance/personal-expenses', '/finance/personal-expenses/create', '/finance/income',
 ]
 
 # Anything wider than the screen that is not inside its own sideways-scrolling box
@@ -78,6 +79,17 @@ class PhonePagesTest(unittest.TestCase):
         self.assertEqual(360, round(box['width']))
         self.page.keyboard.press('Escape')
         expect(menu).to_have_count(0)
+
+
+    def test_expense_rows_have_one_actions_menu(self) -> None:
+        for path in ('/finance/expenses', '/finance/personal-expenses'):
+            with self.subTest(path):
+                self.page.goto(path)
+                self.page.locator('.xr-act [data-ra-btn]').first.click()
+                items = self.page.locator('.ra-menu:visible [role="menuitem"]')
+                expect(items.filter(has_text='Edit')).to_have_count(1)
+                expect(items.last).to_have_text('Delete')
+                self.page.keyboard.press('Escape')
 
 
 if __name__ == '__main__':

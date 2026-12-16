@@ -5,7 +5,7 @@
     'fuelFlag' => false,
 ])
 {{-- Options for a normal or personal category list: each main category followed by its subcategories.
-     Add data-category-picker to the <select> to show Category + optional Subcategory lists. --}}
+     The searchable list (resources/js/app.js) shows them as a tree that can be closed per category. --}}
 @php
     $categories = collect($categories);
     $ordered = $categories->isEmpty() ? $categories : $categories->first()::inTreeOrder($categories);

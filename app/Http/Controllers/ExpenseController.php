@@ -14,12 +14,14 @@ use App\Models\FuelEntry;
 use App\Models\Vehicle;
 use App\Services\AttachmentService;
 use App\Services\AuditService;
+use App\Services\CategoryTabsService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
 use App\Services\ExpenseFormInput;
 use App\Services\FinanceLinkService;
 use App\Services\FinanceService;
+use App\Services\FriendBalanceService;
 use App\Services\MoneyBackService;
 use App\Services\OneTimePersonService;
 use App\Services\OptionsService;
@@ -37,7 +39,7 @@ use Illuminate\View\View;
 
 class ExpenseController extends Controller
 {
-    public function index(Request $request, FinanceService $financeService, OptionsService $options): View
+    public function index(Request $request, OptionsService $options, CategoryTabsService $categoryTabs, FriendBalanceService $balanceService): View
     {
         $user = $request->user();
         $query = Expense::query()
@@ -93,16 +95,18 @@ class ExpenseController extends Controller
             $query->where('date', '<=', $request->string('to_date'));
         }
 
-        if ($request->filled('category_id')) {
-            $query->whereIn('category_id', ExpenseCategory::idsWithSubcategories($request->integer('category_id')));
-        }
         if ($request->filled('payment_method')) {
             $query->where('payment_method', $request->string('payment_method'));
         }
         if ($request->boolean('voluntary_only')) {
             $query->where('is_voluntary', true);
         }
+        $query->describedAs($request->query('search'));
         $this->applyClosureFilters($query, $request);
+
+        // Counted before the category is applied, so every category keeps its tab
+        $countsByCategory = (clone $query)->toBase()->selectRaw('category_id, COUNT(*) as entries')->groupBy('category_id')->pluck('entries', 'category_id')->all();
+        $query->inCategory($request->query('category_id'));
 
         $expenses = $query->orderByDesc('date')->orderByDesc('created_at')->paginate(15)->withQueryString();
         $categories = ExpenseCategory::query()
@@ -131,17 +135,25 @@ class ExpenseController extends Controller
             $baseQuery->where('date', '<=', $request->string('to_date'));
         }
 
-        if ($request->filled('category_id')) {
-            $baseQuery->whereIn('category_id', ExpenseCategory::idsWithSubcategories($request->integer('category_id')));
-        }
         if ($request->filled('payment_method')) {
             $baseQuery->where('payment_method', $request->string('payment_method'));
         }
         $baseQuery->where('is_voluntary', $request->boolean('voluntary_only'));
+        $baseQuery->describedAs($request->query('search'));
         $this->applyClosureFilters($baseQuery, $request);
 
         // Closed expenses are left out of the totals unless asked for (or "Closed only" is chosen)
         $includeClosedInTotal = $request->boolean('include_closed') || $request->get('closure') === 'closed';
+        $amountsByCategory = (clone $baseQuery)
+            ->when(! $includeClosedInTotal, fn ($query) => $query->where('is_closed', false))
+            ->with(['friendSplits', 'friendSplit', 'paidByFriend', 'moneyBacks'])
+            ->get()
+            ->groupBy('category_id')
+            ->map(fn ($items): float => (float) $items->sum(fn (Expense $item): float => $item->myShareAmount()))
+            ->all();
+        $tabs = $categoryTabs->build(ExpenseCategory::class, $countsByCategory, $amountsByCategory, $request->query('category_id'));
+        $baseQuery->inCategory($request->query('category_id'));
+
         $closedInScope = (clone $baseQuery)->where('is_closed', true)->with(['friendSplits', 'friendSplit', 'paidByFriend', 'moneyBacks'])->get();
         $closedInScopeCount = $closedInScope->count();
         $closedInScopeAmount = round((float) $closedInScope->sum(fn (Expense $item) => $item->myShareAmount()), 2);
@@ -239,7 +251,21 @@ class ExpenseController extends Controller
         // Out-of-pocket = each row's own share (older full-bill split rows minus what friends paid)
         $ownedTotalAmount = round((float) (clone $baseQuery)->with(['friendSplits', 'friendSplit', 'paidByFriend', 'moneyBacks'])->get()->sum(fn (Expense $item) => $item->myShareAmount()), 2);
 
+        // While searching: what each friend in the results owes (or is owed) right now, over all their entries
+        $friendsInResults = collect();
+        if (filled($request->query('search'))) {
+            $friendsInResults = Friend::query()
+                ->where('user_id', $user->id)
+                ->whereIn('id', FriendSplit::query()->whereIn('expense_id', $matchingExpenseIds)->select('friend_id'))
+                ->with(['friendSplits.payments', 'creditDebts', 'settlements'])
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Friend $friend): array => ['friend' => $friend, 'net' => $balanceService->forFriend($friend)['net']]);
+        }
+
         return view('finance.expenses.index', compact(
+            'tabs',
+            'friendsInResults',
             'expenses',
             'categories',
             'totalAmount',

@@ -9,6 +9,7 @@ use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\PersonalExpenseGroup;
 use App\Services\AttachmentService;
+use App\Services\CategoryTabsService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
@@ -27,7 +28,7 @@ use Illuminate\View\View;
 
 class PersonalExpenseController extends Controller
 {
-    public function index(Request $request, OptionsService $options): View
+    public function index(Request $request, OptionsService $options, CategoryTabsService $categoryTabs): View
     {
         $user = $request->user();
 
@@ -79,9 +80,7 @@ class PersonalExpenseController extends Controller
             $query->where('date', '<=', $endDate);
         }
 
-        if ($request->filled('category_id')) {
-            $query->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories($request->integer('category_id')));
-        }
+        $query->describedAs($request->query('search'));
 
         if ($request->filled('payment_method')) {
             $query->where('payment_method', $request->string('payment_method'));
@@ -118,6 +117,16 @@ class PersonalExpenseController extends Controller
             $query->where('is_voluntary', true);
         }
 
+        // Counted before the category is applied, so every category keeps its tab
+        $countsByCategory = (clone $query)->toBase()->selectRaw('category_id, COUNT(*) as entries')->groupBy('category_id')->pluck('entries', 'category_id')->all();
+        $tabs = $categoryTabs->build(
+            PersonalExpenseCategory::class,
+            $countsByCategory,
+            $this->netByCategory((clone $query)->where('is_voluntary', $request->boolean('voluntary_only'))),
+            $request->query('category_id')
+        );
+        $query->inCategory($request->query('category_id'));
+
         $expenses = (clone $query)->orderByDesc('date')->orderByDesc('created_at')->paginate(20)->withQueryString();
 
         // Metrics calculations (based on active expenses in filter)
@@ -133,10 +142,7 @@ class PersonalExpenseController extends Controller
         $voluntaryAmount = $this->netSum((clone $metricQuery)->where('is_voluntary', true));
 
         // Dynamic categories & Payment methods
-        $categories = PersonalExpenseCategory::query()
-            ->where('is_archived', false)
-            ->orderBy('name')
-            ->get();
+        $categories = PersonalExpenseCategory::query()->selectableFor($user->id)->get();
         // Default categories are seeded once (migration / new user), not on every visit
 
         $paymentMethods = $options->names('payment_method');
@@ -146,6 +152,7 @@ class PersonalExpenseController extends Controller
             ->get();
 
         return view('finance.personal_expenses.index', compact(
+            'tabs',
             'expenses',
             'categories',
             'paymentMethods',
@@ -595,6 +602,26 @@ class PersonalExpenseController extends Controller
             ->sum('amount');
 
         return round($cost - $back, 2);
+    }
+
+    /**
+     * netSum() for each category ('' = no category).
+     *
+     * @param  Builder<PersonalExpense>  $query
+     * @return array<int|string, float>
+     */
+    private function netByCategory(Builder $query): array
+    {
+        $costs = (clone $query)->toBase()->selectRaw('category_id, SUM(amount + gst_amount) as total')->groupBy('category_id')->pluck('total', 'category_id')->all();
+        $backs = MoneyBack::query()
+            ->whereIn('personal_expense_id', (clone $query)->reorder()->select('personal_expenses.id'))
+            ->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK)
+            ->with('personalExpense:id,category_id')
+            ->get()
+            ->groupBy(fn (MoneyBack $back) => $back->personalExpense?->category_id)
+            ->map(fn ($items): float => (float) $items->sum('amount'));
+
+        return collect($costs)->map(fn ($total, $id): float => round((float) $total - (float) $backs->get($id, 0), 2))->all();
     }
 
     /**

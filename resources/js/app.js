@@ -717,104 +717,26 @@ window.closePhotoModal = window.closeImageModal;
 })();
 
 
-// Category → optional Subcategory picker (Phase 2.5a).
-// A <select data-category-picker> keeps its name and stays the value that is sent; it is hidden and
-// two visible lists drive it: Category, then Subcategory (optional, only the chosen category's).
-// Options carry data-parent-id (empty for a main category). Code that sets select.value still works.
-(function () {
-    const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
-    const textOf = (option) => (option.dataset.name || option.textContent).replace(/^[\s—–-]+/, '').trim();
-
-    const enhance = (original) => {
-        if (original.dataset.categoryPickerReady) return;
-        original.dataset.categoryPickerReady = '1';
-
-        const options = Array.from(original.options);
-        const placeholders = options.filter((option) => option.value === '');
-        const values = new Set(options.map((option) => option.value));
-        // A subcategory whose main category is not listed (archived) is offered as a main entry.
-        const parentOf = (option) => (option.dataset.parentId && values.has(option.dataset.parentId) ? option.dataset.parentId : '');
-        const mains = options.filter((option) => option.value !== '' && !parentOf(option));
-        const childrenOf = (mainId) => options.filter((option) => parentOf(option) === String(mainId));
-
-        const wrapper = document.createElement('div');
-        wrapper.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2';
-        const mainSelect = document.createElement('select');
-        const subSelect = document.createElement('select');
-        [mainSelect, subSelect].forEach((select) => { select.className = original.className; });
-        mainSelect.setAttribute('aria-label', 'Category');
-        subSelect.setAttribute('aria-label', 'Subcategory (optional)');
-
-        placeholders.forEach((option) => mainSelect.add(new Option(option.textContent, '', false, false)));
-        if (placeholders.some((option) => option.disabled)) mainSelect.options[0].disabled = true;
-        mains.forEach((option) => {
-            const copy = new Option(textOf(option), option.value);
-            if (childrenOf(option.value).length) copy.textContent += ' ▸';
-            mainSelect.add(copy);
-        });
-
-        if (original.required) {
-            mainSelect.required = true;
-            original.required = false;
-        }
-
-        const fillSubs = (mainId, selectedId) => {
-            const children = mainId ? childrenOf(mainId) : [];
-            subSelect.innerHTML = '';
-            subSelect.add(new Option('— No subcategory —', ''));
-            children.forEach((option) => subSelect.add(new Option(textOf(option), option.value, false, option.value === selectedId)));
-            subSelect.classList.toggle('hidden', children.length === 0);
-            wrapper.classList.toggle('sm:grid-cols-2', children.length > 0);
-        };
-
-        // Show the original's current value in the two visible lists.
-        const syncFromOriginal = () => {
-            const current = nativeValue.get.call(original);
-            const option = options.find((item) => item.value === current);
-            const parentId = option ? parentOf(option) : '';
-            const mainId = parentId || current;
-            nativeValue.set.call(mainSelect, mainId || '');
-            fillSubs(mainId, parentId ? current : '');
-        };
-
-        const pushToOriginal = () => {
-            nativeValue.set.call(original, subSelect.value || mainSelect.value);
-            original.dispatchEvent(new Event('change', { bubbles: true }));
-        };
-
-        mainSelect.addEventListener('change', () => { fillSubs(mainSelect.value, ''); pushToOriginal(); });
-        subSelect.addEventListener('change', pushToOriginal);
-
-        // Other scripts (edit pop-ups) set select.value directly: keep the visible lists in step.
-        Object.defineProperty(original, 'value', {
-            configurable: true,
-            get: () => nativeValue.get.call(original),
-            set: (value) => { nativeValue.set.call(original, value); syncFromOriginal(); },
-        });
-        original.addEventListener('change', (event) => { if (event.isTrusted) syncFromOriginal(); });
-        original.form?.addEventListener('reset', () => setTimeout(syncFromOriginal));
-
-        wrapper.append(mainSelect, subSelect);
-        original.classList.add('hidden');
-        original.insertAdjacentElement('beforebegin', wrapper);
-        syncFromOriginal();
-    };
-
-    window.enhanceCategoryPickers = (root = document) => root.querySelectorAll('select[data-category-picker]').forEach(enhance);
-    document.addEventListener('DOMContentLoaded', () => window.enhanceCategoryPickers());
-})();
-
-
 // Searchable dropdowns (UI redesign part 2): every <select> in a form becomes a searchable list.
 // The real <select> stays underneath (visually hidden, still sent with the form, still the value
 // other scripts read and set). Enter, ↓, Space or typing opens the list; typing filters; ↑↓ + Enter
 // picks and moves to the next field; Esc closes. Opt out with data-native.
+// Category lists (options with data-parent-id) are a tree: the arrow (or ← →) closes and opens one main
+// category, "Close all" is at the bottom, and closed ones are remembered in this browser.
 (function () {
-    const SKIP = 'select[multiple], select[data-native], select[data-category-picker]';
+    const SKIP = 'select[multiple], select[data-native]';
     const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
     const nativeIndex = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
     const touch = window.matchMedia?.('(pointer: coarse)').matches;
     let current = null;
+
+    const CLOSED_KEY = 'category-tree-closed';
+    const readClosed = () => {
+        try { return new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) || '[]')); } catch { return new Set(); }
+    };
+    const saveClosed = (closed) => {
+        try { localStorage.setItem(CLOSED_KEY, JSON.stringify([...closed])); } catch { /* private window */ }
+    };
 
     const isShown = (element) => element.getClientRects().length > 0;
     const textOf = (option) => (option.dataset.name || option.textContent).replace(/^[\s—–-]+/, '').trim();
@@ -850,7 +772,7 @@ window.closePhotoModal = window.closeImageModal;
 
     const itemsOf = (select) => [...select.options]
         .filter((option) => !option.hidden)
-        .map((option) => {
+        .map((option, index, all) => {
             const parentId = option.dataset.parentId;
             const parent = parentId ? [...select.options].find((item) => item.value === parentId) : null;
             return {
@@ -858,6 +780,9 @@ window.closePhotoModal = window.closeImageModal;
                 label: textOf(option),
                 group: option.parentElement?.tagName === 'OPTGROUP' ? option.parentElement.label : '',
                 parent: parent ? textOf(parent) : '',
+                parentKey: parent ? `${parent.value}:${textOf(parent)}` : '',
+                key: `${option.value}:${textOf(option)}`,
+                hasChildren: option.value !== '' && all.some((item) => item.dataset.parentId === option.value),
                 disabled: option.disabled,
             };
         });
@@ -881,14 +806,39 @@ window.closePhotoModal = window.closeImageModal;
         const showSearch = !touch || items.length > 8;
         if (!showSearch) search.classList.add('ss-hidden');
         pop.append(search, list);
-        if (!touch) pop.append(foot);
+        const isTree = items.some((item) => item.hasChildren);
+        if (isTree) {
+            foot.textContent = touch ? '' : '← → close / open · Enter pick';
+            foot.classList.add('ss-foot-tree');
+        }
+        const closeAll = document.createElement('button');
+        closeAll.type = 'button';
+        closeAll.tabIndex = -1;
+        closeAll.className = 'ss-all';
+        if (isTree) foot.append(closeAll);
+        if (!touch || isTree) pop.append(foot);
         document.body.append(pop);
 
         let shown = [];
         let active = 0;
+        let closed = readClosed();
+        // The main category of the chosen subcategory starts open, so the choice is visible
+        const chosen = items.find((item) => item.option.selected);
+        if (chosen?.parentKey) closed.delete(chosen.parentKey);
+        const setClosed = (item, isClosed) => {
+            if (!item?.hasChildren || closed.has(item.key) === isClosed) return;
+            closed[isClosed ? 'add' : 'delete'](item.key);
+            saveClosed(closed);
+            active = Math.max(0, items.filter((other) => !other.parentKey || !closed.has(other.parentKey)).indexOf(item));
+            draw();
+        };
         const draw = () => {
             const query = search.value.trim().toLowerCase();
-            shown = items.filter((item) => !query || `${item.label} ${item.parent} ${item.group}`.toLowerCase().includes(query));
+            shown = items.filter((item) => (query
+                ? `${item.label} ${item.parent} ${item.group}`.toLowerCase().includes(query)
+                : !item.parentKey || !closed.has(item.parentKey)));
+            closeAll.textContent = items.every((item) => !item.hasChildren || closed.has(item.key)) ? 'Open all' : 'Close all';
+            closeAll.classList.toggle('hidden', query !== '');
             if (active >= shown.length) active = shown.length - 1;
             if (active < 0) active = 0;
             list.replaceChildren();
@@ -912,6 +862,15 @@ window.closePhotoModal = window.closeImageModal;
                 const label = document.createElement('span');
                 label.textContent = item.label;
                 row.append(label);
+                if (item.hasChildren && !query) {
+                    const arrow = document.createElement('button');
+                    arrow.type = 'button';
+                    arrow.tabIndex = -1;
+                    arrow.className = 'ss-arrow';
+                    arrow.setAttribute('aria-label', `${closed.has(item.key) ? 'Open' : 'Close'} ${item.label}`);
+                    arrow.textContent = closed.has(item.key) ? '▸' : '▾';
+                    row.append(arrow);
+                }
                 if (item.parent && query) {
                     const parent = document.createElement('span');
                     parent.className = 'ss-par';
@@ -973,7 +932,7 @@ window.closePhotoModal = window.closeImageModal;
         };
 
         search.value = typed;
-        active = Math.max(0, items.findIndex((item) => item.option.selected));
+        active = Math.max(0, items.filter((item) => !item.parentKey || !closed.has(item.parentKey)).findIndex((item) => item.option.selected));
         if (typed) active = 0;
         draw();
         place();
@@ -994,6 +953,11 @@ window.closePhotoModal = window.closeImageModal;
             else if (event.key === 'ArrowUp') { event.preventDefault(); move(-1); }
             else if (event.key === 'Home') { event.preventDefault(); active = 0; draw(); }
             else if (event.key === 'End') { event.preventDefault(); active = shown.length - 1; draw(); }
+            else if (isTree && !search.value && event.key === 'ArrowLeft') {
+                event.preventDefault();
+                const item = shown[active];
+                setClosed(item?.parentKey ? items.find((other) => other.key === item.parentKey) : item, true);
+            } else if (isTree && !search.value && event.key === 'ArrowRight') { event.preventDefault(); setClosed(shown[active], false); }
             else if (event.key === 'Enter') { event.preventDefault(); pick(shown[active], true); }
             else if (event.key === 'Escape') { event.preventDefault(); close(true); }
             else if (event.key === 'Tab') { close(true); }
@@ -1001,10 +965,22 @@ window.closePhotoModal = window.closeImageModal;
         search.addEventListener('keydown', onKey);
         list.addEventListener('keydown', onKey);
         search.addEventListener('input', () => { active = 0; draw(); place(); });
+        closeAll.addEventListener('mousedown', (event) => {
+            event.preventDefault();
+            const mains = items.filter((item) => item.hasChildren);
+            const openAgain = mains.every((item) => closed.has(item.key));
+            mains.forEach((item) => closed[openAgain ? 'delete' : 'add'](item.key));
+            saveClosed(closed);
+            active = 0;
+            draw();
+        });
         list.addEventListener('mousedown', (event) => {
             const row = event.target.closest('.ss-opt');
             event.preventDefault();
-            if (row) pick(shown[Number(row.dataset.index)], false);
+            if (row && event.target.closest('.ss-arrow')) {
+                const item = shown[Number(row.dataset.index)];
+                setClosed(item, !closed.has(item.key));
+            } else if (row) pick(shown[Number(row.dataset.index)], false);
         });
     };
 
@@ -1094,7 +1070,8 @@ window.closePhotoModal = window.closeImageModal;
     };
 
     document.addEventListener('mousedown', (event) => {
-        if (current && !current.pop.contains(event.target) && event.target !== current.button && !current.button.contains(event.target)) close();
+        // The path, not contains(): an arrow click redraws the list, so its target is already gone
+        if (current && !event.composedPath().includes(current.pop) && event.target !== current.button && !current.button.contains(event.target)) close();
     });
     window.addEventListener('resize', () => close());
     document.addEventListener('scroll', (event) => {

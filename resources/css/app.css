@@ -204,6 +204,14 @@ input[type="number"] {
 .ss-par { color: #94a3b8; font-size: 11.5px; }
 .ss-group { padding: 8px 10px 3px; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #94a3b8; }
 .ss-empty { padding: 12px; color: #64748b; font-size: 12.5px; }
+.ss-arrow { order: 3; flex: none; width: 30px; height: 26px; margin: -4px -6px -4px auto; border: 0; border-radius: 7px; background: none; color: #64748b; font-size: 12px; cursor: pointer; }
+.ss-arrow:hover { background: #e2e8f0; }
+.ss-opt.ss-sel .ss-arrow { margin-left: 0; }
+.ss-foot-tree { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ss-all { margin-left: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; padding: 5px 10px; color: #334155; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ss-all:hover { background: #f1f5f9; }
+.ss-all.hidden { display: none; }
+@media (pointer: coarse) { .ss-arrow { width: 42px; height: 34px; } .ss-all { padding: 9px 14px; } }
 .ss-foot { border-top: 1px solid #eef2f6; padding: 6px 10px; font-size: 11px; color: #94a3b8; }
 
 /* ---------- Compact expense form (resources/views/components/expense-form.blade.php) ---------- */
@@ -222,6 +230,9 @@ input[type="number"] {
 .xf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px; align-items: start; }
 .xf-top { display: grid; grid-template-columns: 200px auto minmax(0, 1fr); gap: 18px 20px; align-items: end; }
 .xf-cp { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+/* GST sits under the row, though it comes before Description for the keyboard */
+.xf-gst { order: 9; grid-column: 1 / -1; }
+.xf-gst.hidden { display: none; }
 .xf-top2 { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px 20px; align-items: end; }
 .xf-dtm { display: grid; grid-template-columns: 180px 140px minmax(0, 1fr); gap: 18px 20px; align-items: end; }
 .xf-dtm .xf-row { margin-top: 0; }
@@ -553,4 +564,38 @@ input[type="checkbox"].fe-bad, input[type="radio"].fe-bad { outline: 2px solid #
 .scroll-tabs::-webkit-scrollbar { display: none; }
 @media (min-width: 640px) {
     .scroll-tabs { flex-wrap: wrap; margin-inline: 0; padding: 0; overflow: visible; }
+}
+
+/* ---------- Category tabs above the expense lists ---------- */
+.ct-tab {
+    display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 38px; padding: 6px 13px; border: 1px solid #e2e8f0;
+    border-radius: 11px; background: #fff; color: #1e293b; font-size: 13px; font-weight: 650; white-space: nowrap;
+}
+.ct-tab:hover { background: #f8fafc; border-color: #cbd5e1; }
+.ct-tab i { width: 9px; height: 9px; flex: none; border-radius: 3px; }
+.ct-tab small { color: #64748b; font-size: 12px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.ct-tab.is-on { border-color: #0f172a; background: #0f172a; color: #fff; }
+.ct-tab.is-on small { color: #cbd5e1; }
+.ct-subs .ct-tab { min-height: 34px; padding: 4px 11px; background: #f8fafc; }
+.ct-subs .ct-tab.is-on { border-color: #475569; background: #475569; }
+
+/* ---------- Expense tables: one stacked block per row on a phone ---------- */
+@media (max-width: 639px) {
+    .xr, .xr > tbody { display: block; }
+    .xr > thead { display: none; }
+    .xr > tbody > tr:not(.hidden) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 13px 14px; }
+    .xr > tbody > tr > td { padding: 0; }
+    .xr .xr-check { order: 1; align-self: flex-start; padding-top: 2px; }
+    .xr .xr-check input { width: 20px; height: 20px; }
+    .xr .xr-desc { order: 2; flex: 1 1 45%; min-width: 0; align-self: flex-start; font-size: 15px; overflow-wrap: anywhere; }
+    .xr .xr-amount { order: 3; align-self: flex-start; font-size: 15px; text-align: right; white-space: normal; max-width: 42%; }
+    .xr > tbody > tr:not(.hidden)::after { content: ""; order: 4; flex-basis: 100%; height: 0; margin-top: -6px; }
+    .xr .xr-cat { order: 5; }
+    .xr .xr-date { order: 6; font-size: 13px; }
+    .xr .xr-date span { display: none; }
+    .xr .xr-method, .xr .xr-who, .xr .xr-state { order: 7; font-size: 13px; }
+    .xr .xr-act { order: 8; margin-left: auto; }
+    .xr > tbody > tr[id]:not(.hidden) { display: block; padding: 0; }
+    .xr > tbody > tr[id]::after { content: none !important; }
+    .xr > tbody > tr[id] > td { display: block; }
 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasAttachments;
 use App\Models\Concerns\HasMoneyBack;
+use App\Models\Concerns\ListedByDescription;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Expense extends Model
 {
-    use HasAttachments, HasMoneyBack, SoftDeletes;
+    use HasAttachments, HasMoneyBack, ListedByDescription, SoftDeletes;
 
     protected $fillable = [
         'user_id',

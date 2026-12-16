@@ -56,7 +56,7 @@
 
         <!-- Active vs Archived Navigation Tabs -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-2">
-            <div class="flex items-center gap-2">
+            <div class="scroll-tabs [&>*]:shrink-0">
                 <a href="{{ route('personal-expenses.index', array_merge(request()->except(['page', 'status']), ['status' => 'active'])) }}"
                    class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 {{ ($status ?? 'active') === 'active' ? 'bg-pink-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700' }}">
                     <span>🛍️ Active Personal Expenses</span>
@@ -83,9 +83,10 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-6 gap-3">
                     <div>
                         <label class="block text-slate-400 mb-1">Category</label>
-                        <select name="category_id" data-category-picker class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+                        <select name="category_id" aria-label="Category" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
                             <option value="">All Categories</option>
                             <x-category-options :categories="$categories" :selected="request('category_id')" />
+                            <option value="none" @selected(request('category_id') === 'none')>No category</option>
                         </select>
                     </div>
 
@@ -133,7 +134,8 @@
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <input type="search" name="search" value="{{ request('search') }}" maxlength="255" placeholder="Search a description" aria-label="Search a description" class="min-w-0 basis-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 sm:mr-auto sm:basis-72">
                     <a href="{{ route('personal-expenses.index', ['status' => $status ?? 'active']) }}" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition">
                         🔄 Reset
                     </a>
@@ -144,6 +146,8 @@
             </form>
         </div>
 
+        <x-category-tabs :tabs="$tabs" route="personal-expenses.index" />
+
         <!-- Personal Expenses Table / Grouping Container -->
         <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             @if(($status ?? 'active') === 'active')
@@ -152,7 +156,7 @@
                     <button type="submit" class="px-3.5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-semibold cursor-pointer transition shadow-xs">
                         Group selected expenses
                     </button>
-                    <span class="text-slate-400">Select any two or more personal expenses that are not already in a group.</span>
+                    <span class="text-slate-400">Tick two or more rows to group them.</span>
                 </form>
             @else
                 <div class="flex items-center justify-between border-b border-amber-100 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-4 text-xs">
@@ -170,8 +174,8 @@
                     No personal expenses recorded for this filter.
                 </div>
             @else
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs">
+                <div class="sm:overflow-x-auto">
+                    <table class="xr w-full text-left text-xs">
                         <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-200 dark:border-slate-800">
                             <tr>
                                 <th class="py-3.5 px-4">Group</th>
@@ -203,7 +207,7 @@
                                     $displayMethods = $groupExpenses->pluck('payment_method')->unique()->implode(' + ');
                                 @endphp
                                 <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
-                                    <td class="py-3 px-4">
+                                    <td class="xr-check py-3 px-4">
                                         @if($isGroup)
                                             <button type="button" class="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full border border-pink-200 bg-pink-50 text-sm font-bold leading-none text-pink-700 transition hover:bg-pink-100 cursor-pointer" aria-label="Show individual expenses" aria-expanded="false" onclick="togglePersonalExpenseGroup('{{ $exp->personalExpenseGroup->id }}', this)">›</button>
                                             <span class="text-xs font-bold text-pink-700">{{ $groupExpenses->count() }} entries</span>
@@ -213,13 +217,13 @@
                                             <span class="text-slate-400 text-[10px]">#{{ $exp->id }}</span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                                    <td class="xr-date py-3 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                                         {{ $displayDate->format('d M Y') }}
                                         @if($displayExpense->time)
                                             <span class="block text-[10px] text-slate-400">{{ $displayExpense->time }}</span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4">
+                                    <td class="xr-desc py-3 px-4">
                                         <span class="font-semibold text-slate-900 dark:text-white block">
                                             {{ $isGroup ? $exp->personalExpenseGroup->name : ($exp->description ?: ($exp->category?->name ?? 'Personal Expense')) }}
                                             @if(! $isGroup)
@@ -235,22 +239,22 @@
                                             <span class="text-[11px] text-slate-400 italic block mt-0.5">{{ $exp->notes }}</span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 whitespace-nowrap">
+                                    <td class="xr-cat py-3 px-4 whitespace-nowrap">
                                         <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-900">
                                             {{ $displayExpense->category?->label ?? 'Personal' }}
                                         </span>
                                     </td>
-                                    <td class="py-3 px-4 font-bold text-pink-600 text-sm whitespace-nowrap">
+                                    <td class="xr-amount py-3 px-4 font-bold text-pink-600 text-sm whitespace-nowrap">
                                         ₹{{ number_format($displayAmount, 2) }}
                                         @if(!$isGroup && (float) $exp->gst_amount > 0)
                                             <span class="block text-[10px] font-medium text-slate-500">Includes GST ₹{{ number_format($exp->gst_amount, 2) }}</span>
                                         @endif
                                         <x-money-back-note :records="$groupExpenses" />
                                     </td>
-                                    <td class="py-3 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap font-medium">
+                                    <td class="xr-method py-3 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap font-medium">
                                         {{ $displayMethods ?: 'Cash' }}
                                     </td>
-                                    <td class="py-3 px-4 whitespace-nowrap">
+                                    <td class="xr-who py-3 px-4 whitespace-nowrap">
                                         @if($isGroup)
                                             <span class="text-slate-500 text-xs">Grouped</span>
                                         @else
@@ -263,7 +267,7 @@
                                             </span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 whitespace-nowrap">
+                                    <td class="xr-state py-3 px-4 whitespace-nowrap">
                                         @if(!$isGroup)
                                             @if($exp->expense_id)
                                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
@@ -274,54 +278,41 @@
                                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                                                         Separate
                                                     </span>
-                                                    @if(($status ?? 'active') === 'active')
-                                                        <form action="{{ route('personal-expenses.convert-to-normal', $exp) }}" method="POST" class="inline">
-                                                            @csrf
-                                                            <button type="submit" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-900 hover:bg-slate-800 text-white transition shadow-xs cursor-pointer" title="Record this to Main Expenses & opening balance">
-                                                                + Add to Main
-                                                            </button>
-                                                        </form>
-                                                    @endif
                                                 </div>
                                             @endif
                                         @else
                                             <span class="text-slate-400 text-xs">Group</span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                                    <td class="xr-act py-3 px-4 text-right whitespace-nowrap">
                                         @if($isGroup)
-                                            <button type="button" onclick="openAddExpensesToPersonalGroupModal('{{ $exp->personalExpenseGroup->id }}', @js($exp->personalExpenseGroup->name))" class="mr-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-pink-200 dark:border-pink-800 text-pink-600 hover:bg-pink-50 dark:hover:bg-slate-800 font-bold cursor-pointer" title="Add expenses to this group">+</button>
-                                            <button type="button" onclick="openPersonalGroupNameModal('{{ $exp->personalExpenseGroup->id }}', @js($exp->personalExpenseGroup->name))" class="mr-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:border-pink-300 hover:text-pink-700 cursor-pointer" title="Edit group name">✎</button>
-                                            @if(($status ?? 'active') === 'active')
-                                                <form action="{{ route('personal-expense-groups.destroy', $exp->personalExpenseGroup) }}" method="POST" class="inline" onsubmit="return confirm('Ungroup these expenses into individual rows?');">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="text-xs text-amber-600 dark:text-amber-400 hover:underline font-semibold mr-1.5 cursor-pointer" title="Dissolve group into individual entries">Ungroup</button>
-                                                </form>
-                                            @endif
-                                            <button type="button" class="font-bold text-pink-700 dark:text-pink-400 hover:underline cursor-pointer" aria-expanded="false" onclick="togglePersonalExpenseGroup('{{ $exp->personalExpenseGroup->id }}', this)">Details</button>
+                                            <x-row-actions :title="$exp->personalExpenseGroup->name">
+                                                <x-action-item onclick="togglePersonalExpenseGroup('{{ $exp->personalExpenseGroup->id }}', this)" note="Show or hide the entries">Details</x-action-item>
+                                                <x-action-item onclick="openAddExpensesToPersonalGroupModal('{{ $exp->personalExpenseGroup->id }}', {{ Js::from($exp->personalExpenseGroup->name) }})">Add to group</x-action-item>
+                                                <x-action-item onclick="openPersonalGroupNameModal('{{ $exp->personalExpenseGroup->id }}', {{ Js::from($exp->personalExpenseGroup->name) }})">Rename</x-action-item>
+                                                @if(($status ?? 'active') === 'active')
+                                                    <x-action-item :action="route('personal-expense-groups.destroy', $exp->personalExpenseGroup)" method="DELETE" danger :ask="[
+                                                        'title' => 'Ungroup these expenses?', 'message' => 'They become separate rows again. No expense is deleted.', 'field' => 'confirmed',
+                                                        'choices' => [['value' => '1', 'label' => 'Ungroup', 'detail' => $groupExpenses->count().' entries', 'tone' => 'neutral']],
+                                                    ]">Ungroup</x-action-item>
+                                                @endif
+                                            </x-row-actions>
                                         @elseif(($status ?? 'active') === 'archived')
-                                            <form action="{{ route('personal-expenses.restore', $exp) }}" method="POST" class="inline">
-                                                @csrf
-                                                <button type="submit" class="text-emerald-600 dark:text-emerald-400 hover:underline font-bold mr-2 cursor-pointer">
-                                                    ↩ Restore
-                                                </button>
-                                            </form>
-                                            <button type="button" onclick="openPersonalDeleteModal({{ $exp->id }}, @js($exp->description ?: 'Personal Expense'), {{ $exp->totalAmount() }}, @js($displayDate->format('d M Y')), true)" class="text-rose-600 hover:underline font-bold cursor-pointer">
-                                                Delete
-                                            </button>
+                                            <x-row-actions :title="$exp->description ?: 'Personal Expense'">
+                                                <x-action-item :action="route('personal-expenses.restore', $exp)">Restore</x-action-item>
+                                                <x-action-item danger onclick="openPersonalDeleteModal({{ $exp->id }}, {{ Js::from($exp->description ?: 'Personal Expense') }}, {{ $exp->totalAmount() }}, {{ Js::from($displayDate->format('d M Y')) }}, true)">Delete</x-action-item>
+                                            </x-row-actions>
                                         @else
-                                            <form action="{{ route($exp->is_closed ? 'personal-expenses.reopen' : 'personal-expenses.close', $exp) }}" method="POST" class="inline">
-                                                @csrf
-                                                <button type="submit" class="text-xs font-semibold mr-2 cursor-pointer {{ $exp->is_closed ? 'text-amber-600 hover:underline' : 'text-slate-700 dark:text-slate-300 hover:underline' }}">{{ $exp->is_closed ? 'Reopen' : 'Settle' }}</button>
-                                            </form>
-                                            <a href="{{ route('personal-expenses.show', $exp) }}" class="text-xs font-semibold text-teal-700 hover:underline mr-2" title="Change, refund, paid back">↩ Money back</a>
-                                            <a href="{{ route('personal-expenses.edit', $exp) }}" class="text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition mr-2 cursor-pointer">
-                                                Edit
-                                            </a>
-                                            <button type="button" onclick="openPersonalDeleteModal({{ $exp->id }}, @js($exp->description ?: 'Personal Expense'), {{ $exp->totalAmount() }}, @js($displayDate->format('d M Y')), false)" class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer">
-                                                Delete
-                                            </button>
+                                            <x-row-actions :title="$exp->description ?: 'Personal Expense'">
+                                                <x-action-item :action="route($exp->is_closed ? 'personal-expenses.reopen' : 'personal-expenses.close', $exp)">{{ $exp->is_closed ? 'Reopen' : 'Settle' }}</x-action-item>
+                                                <x-action-item :href="route('personal-expenses.edit', $exp)">Edit</x-action-item>
+                                                <x-action-item :href="route('personal-expenses.show', $exp)" note="Change, refund, paid back">Money back</x-action-item>
+                                                @unless($exp->expense_id)
+                                                    <x-action-item :action="route('personal-expenses.convert-to-normal', $exp)" note="One linked entry in Expenses">Also record as normal expense</x-action-item>
+                                                @endunless
+                                                <x-action-item :action="route('personal-expenses.archive', $exp)" note="Keeps it, out of the totals">Archive</x-action-item>
+                                                <x-action-item danger onclick="openPersonalDeleteModal({{ $exp->id }}, {{ Js::from($exp->description ?: 'Personal Expense') }}, {{ $exp->totalAmount() }}, {{ Js::from($displayDate->format('d M Y')) }}, false)">Delete</x-action-item>
+                                            </x-row-actions>
                                         @endif
                                     </td>
                                 </tr>
@@ -345,11 +336,11 @@
                                                         <button type="button" onclick="openAddExpensesToPersonalGroupModal('{{ $exp->personalExpenseGroup->id }}', @js($exp->personalExpenseGroup->name))" class="px-2.5 py-1 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-semibold text-[11px] shadow-xs cursor-pointer flex items-center gap-1">
                                                             <span>+</span> Add Expenses
                                                         </button>
-                                                        <span class="text-[11px] text-slate-400">Edit or detach any item directly</span>
+                                                        
                                                     </div>
                                                 </div>
-                                                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs">
-                                                    <table class="w-full text-left text-xs">
+                                                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs sm:overflow-x-auto">
+                                                    <table class="xr w-full text-left text-xs">
                                                         <thead class="bg-slate-50 dark:bg-slate-800 text-slate-400 font-semibold border-b border-slate-100 dark:border-slate-700">
                                                             <tr>
                                                                 <th class="py-2.5 px-3">Date</th>
@@ -364,45 +355,39 @@
                                                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                                             @foreach($groupExpenses as $child)
                                                                 <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
-                                                                    <td class="py-2 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                                                                    <td class="xr-date py-2 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                                                                         {{ $child->date->format('d M Y') }}
                                                                         @if($child->time)<span class="block text-[10px] text-slate-400">{{ $child->time }}</span>@endif
                                                                     </td>
-                                                                    <td class="py-2 px-3 font-medium text-slate-900 dark:text-white">
+                                                                    <td class="xr-desc py-2 px-3 font-medium text-slate-900 dark:text-white">
                                                                         {{ $child->description ?: ($child->category?->name ?? 'Personal Expense') }}
                                                                         @if($child->notes)<span class="block text-[10px] text-slate-400">{{ $child->notes }}</span>@endif
                                                                     </td>
-                                                                    <td class="py-2 px-3 whitespace-nowrap">
+                                                                    <td class="xr-cat py-2 px-3 whitespace-nowrap">
                                                                         <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-900">
                                                                             {{ $child->category?->label ?? 'Personal' }}
                                                                         </span>
                                                                     </td>
-                                                                    <td class="py-2 px-3 font-bold text-pink-600 dark:text-pink-400 whitespace-nowrap">
+                                                                    <td class="xr-amount py-2 px-3 font-bold text-pink-600 dark:text-pink-400 whitespace-nowrap">
                                                                         ₹{{ number_format($child->totalAmount(), 2) }}
                                                                     </td>
-                                                                    <td class="py-2 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                                                                    <td class="xr-method py-2 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
                                                                         {{ $child->payment_method ?: 'Cash' }}
                                                                     </td>
-                                                                    <td class="py-2 px-3 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">
+                                                                    <td class="xr-who py-2 px-3 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">
                                                                         <span>{{ $child->done_by ?: 'Me' }}</span>
                                                                         @if($child->done_to)
                                                                             <span class="text-slate-400 font-normal">→</span>
                                                                             <span class="text-pink-600 dark:text-pink-400">{{ $child->done_to }}</span>
                                                                         @endif
                                                                     </td>
-                                                                    <td class="py-2 px-3 text-right whitespace-nowrap space-x-2">
-                                                                        <a href="{{ route('personal-expenses.show', $child) }}" class="text-xs font-semibold text-teal-700 hover:underline mr-1" title="Change, refund, paid back">↩</a>
-                                                                        <a href="{{ route('personal-expenses.edit', $child) }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-500 cursor-pointer">
-                                                                            Edit
-                                                                        </a>
-                                                                        <form action="{{ route('personal-expense-groups.expenses.detach', [$exp->personalExpenseGroup, $child]) }}" method="POST" class="inline" onsubmit="return confirm('Detach this expense from group?');">
-                                                                            @csrf
-                                                                            @method('DELETE')
-                                                                            <button type="submit" class="text-amber-600 hover:text-amber-500 font-semibold text-xs cursor-pointer">Detach</button>
-                                                                        </form>
-                                                                        <button type="button" onclick="openPersonalDeleteModal({{ $child->id }}, @js($child->description ?: 'Personal Expense'), {{ $child->totalAmount() }}, @js($child->date->format('d M Y')), {{ $child->is_archived ? 'true' : 'false' }})" class="text-rose-600 hover:text-rose-500 font-semibold text-xs cursor-pointer">
-                                                                            Delete
-                                                                        </button>
+                                                                    <td class="xr-act py-2 px-3 text-right whitespace-nowrap space-x-2">
+                                                                        <x-row-actions :title="$child->description ?: 'Personal Expense'">
+                                                                            <x-action-item :href="route('personal-expenses.edit', $child)">Edit</x-action-item>
+                                                                            <x-action-item :href="route('personal-expenses.show', $child)" note="Change, refund, paid back">Money back</x-action-item>
+                                                                            <x-action-item :action="route('personal-expense-groups.expenses.detach', [$exp->personalExpenseGroup, $child])" method="DELETE" note="Becomes its own row">Take out of group</x-action-item>
+                                                                            <x-action-item danger onclick="openPersonalDeleteModal({{ $child->id }}, {{ Js::from($child->description ?: 'Personal Expense') }}, {{ $child->totalAmount() }}, {{ Js::from($child->date->format('d M Y')) }}, {{ $child->is_archived ? 'true' : 'false' }})">Delete</x-action-item>
+                                                                        </x-row-actions>
                                                                     </td>
                                                                 </tr>
                                                             @endforeach
