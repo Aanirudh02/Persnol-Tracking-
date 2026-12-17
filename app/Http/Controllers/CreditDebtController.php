@@ -67,6 +67,7 @@ class CreditDebtController extends Controller
                 'description' => $validated['description'] ?? null,
                 'notes' => $validated['notes'] ?? null,
                 'due_date' => $validated['due_date'] ?? null,
+                ...$this->monthlyFields($validated, null, $validated['date']),
                 'source' => 'manual',
                 'status' => $validated['status'] ?? 'yet_to_pay',
             ]);
@@ -207,6 +208,7 @@ class CreditDebtController extends Controller
                 'description' => $validated['description'] ?? null,
                 'notes' => $validated['notes'] ?? null,
                 'due_date' => $validated['due_date'] ?? null,
+                ...$this->monthlyFields($validated, $creditDebt, today()->toDateString()),
                 'status' => $validated['status'] ?? $creditDebt->status,
             ]);
 
@@ -949,6 +951,28 @@ class CreditDebtController extends Controller
     /**
      * @return array<string, mixed>
      */
+    /**
+     * The monthly payment. Forms without these fields leave it as it is. When it is set on an older entry,
+     * the first payment is due after today, not months ago.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function monthlyFields(array $validated, ?CreditDebt $item, string $startsAfter): array
+    {
+        if (! array_key_exists('monthly_amount', $validated)) {
+            return [];
+        }
+
+        $isMonthly = filled($validated['monthly_amount']);
+
+        return [
+            'monthly_amount' => $isMonthly ? $validated['monthly_amount'] : null,
+            'monthly_day' => $isMonthly ? $validated['monthly_day'] : null,
+            'monthly_from' => $isMonthly ? ($item?->monthly_from?->toDateString() ?? $startsAfter) : null,
+        ];
+    }
+
     private function validateCreditDebt(Request $request, bool $allowInitialPaid, float $alreadyPaid = 0): array
     {
         $rules = [
@@ -961,6 +985,8 @@ class CreditDebtController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string'],
             'due_date' => ['nullable', 'date'],
+            'monthly_amount' => ['nullable', 'required_with:monthly_day', 'numeric', 'min:0.01'],
+            'monthly_day' => ['nullable', 'required_with:monthly_amount', 'integer', 'between:1,31'],
             'status' => ['nullable', 'string', 'max:50'],
             'file_initial' => ['nullable', 'boolean'],
             'credit_filed_as' => ['nullable', Rule::in(['income', 'expense'])],
@@ -970,7 +996,12 @@ class CreditDebtController extends Controller
             $rules['amount_paid'] = ['nullable', 'numeric', 'min:0'];
         }
 
-        $validator = Validator::make($request->all(), $rules);
+        $validator = Validator::make($request->all(), $rules, [
+            'monthly_amount.required_with' => 'Enter the amount paid each month.',
+            'monthly_amount.min' => 'Enter an amount above 0.',
+            'monthly_day.required_with' => 'Enter the day of the month.',
+            'monthly_day.between' => 'Enter a day from 1 to 31.',
+        ]);
         $validator->after(function ($validator) use ($request, $allowInitialPaid, $alreadyPaid): void {
             if ($allowInitialPaid) {
                 $amount = (float) $request->input('amount', 0);

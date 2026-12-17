@@ -95,6 +95,7 @@
                 <div class="xf-l">Description @if($isPersonal)<span class="xf-opt">optional</span>@endif</div>
                 <input name="description" data-xf="description" class="{{ $input }}" type="text" maxlength="255" placeholder="{{ $isPersonal ? 'e.g. Hotel with family, Spotify' : 'e.g. Surya Bakery, Lunch, Petrol…' }}">
             </div>
+            <x-recurring.hint :book="$kind" :except="$record?->id" :note="old('amount_change_note', $record?->amount_change_note)" />
         </div>
         <input type="hidden" name="has_gst" value="0" data-xf="has-gst">
     </div>

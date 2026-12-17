@@ -86,24 +86,36 @@
                                             <span class="mt-1 block w-fit rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Closes itself in {{ $closeState['days_left'] }} {{ Str::plural('day', $closeState['days_left']) }}</span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
-                                        @if($closeState && $closeState['state'] === 'closed')
-                                            <form action="{{ route('income.reopen', $inc) }}" method="POST" class="inline" @if($inc->close_adjustment_amount !== null) onsubmit="return confirm('Reopen this income? The register adjustment of ₹{{ number_format((float) $inc->close_adjustment_amount, 2) }} it added on {{ $inc->close_adjustment_date?->format('d M Y') }} will be removed.');" @endif>
-                                                @csrf
-                                                <button type="submit" class="text-amber-600 hover:underline font-semibold cursor-pointer">Reopen</button>
-                                            </form>
-                                        @elseif($closeState && $closeState['state'] === 'open')
-                                            <a href="{{ route('income.show', $inc) }}#close-out" class="text-slate-700 dark:text-slate-300 hover:underline font-semibold cursor-pointer">Close…</a>
-                                        @endif
-                                        @if($inc->tally_mode !== 'separate' || $tallied > 0)
-                                            <a href="{{ route('income.show', $inc) }}" class="text-emerald-600 hover:text-emerald-700 font-bold cursor-pointer">Tally</a>
-                                        @endif
-                                        <a href="{{ route('income.edit', $inc) }}" class="text-indigo-600 hover:text-indigo-500 font-semibold cursor-pointer">Edit</a>
-                                        <form action="{{ route('income.destroy', $inc) }}" method="POST" class="inline" onsubmit="return confirm('Delete this income record?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-rose-600 hover:text-rose-500 font-semibold cursor-pointer">Delete</button>
-                                        </form>
+                                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                                        @php
+                                            $isClosed = $closeState && $closeState['state'] === 'closed';
+                                            $incomeName = $inc->description ?: $inc->source;
+                                            $reopenAsk = $inc->close_adjustment_amount === null ? null : [
+                                                'title' => 'Reopen this income?', 'message' => 'The register adjustment it added will be removed.', 'field' => 'confirmed',
+                                                'lines' => [['label' => '₹'.number_format((float) $inc->close_adjustment_amount, 2), 'detail' => 'added on '.$inc->close_adjustment_date?->format('d M Y')]],
+                                                'choices' => [['value' => '1', 'label' => 'Reopen', 'detail' => $incomeName, 'tone' => 'neutral']],
+                                            ];
+                                            $deleteAsk = [
+                                                'title' => 'Delete this income record?', 'message' => $incomeName.' · ₹'.number_format($inc->amount, 2).' · '.$inc->date->format('d M Y'), 'field' => 'confirmed',
+                                                'choices' => [['value' => '1', 'label' => 'Delete', 'detail' => 'It is removed from your income.', 'tone' => 'danger']],
+                                            ];
+                                        @endphp
+                                        <x-row-actions :title="$incomeName">
+                                            @if($isClosed)
+                                                <x-action-item :action="route('income.reopen', $inc)" :ask="$reopenAsk">Reopen</x-action-item>
+                                            @elseif($closeState && $closeState['state'] === 'open')
+                                                <x-action-item :href="route('income.show', $inc).'#close-out'">Close…</x-action-item>
+                                            @endif
+                                            @if($inc->tally_mode !== 'separate' || $tallied > 0)
+                                                <x-action-item :href="route('income.show', $inc)">Tally</x-action-item>
+                                            @endif
+                                            <x-action-item :href="route('income.create', ['from' => $inc->id])" note="Opens the form filled in">Duplicate</x-action-item>
+                                            <x-action-item :href="route('income.edit', $inc)">Edit</x-action-item>
+                                            @isset($recurringLinks[$inc->id])
+                                                <x-action-item :href="$recurringLinks[$inc->id]['url']" :note="$recurringLinks[$inc->id]['note']">{{ $recurringLinks[$inc->id]['label'] }}</x-action-item>
+                                            @endisset
+                                            <x-action-item :action="route('income.destroy', $inc)" method="DELETE" danger :ask="$deleteAsk">Delete</x-action-item>
+                                        </x-row-actions>
                                     </td>
                                 </tr>
                             @endforeach

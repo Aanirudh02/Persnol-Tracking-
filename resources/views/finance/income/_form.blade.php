@@ -7,6 +7,8 @@
     /** @var \App\Models\Income|null $income */
     $income ??= null;
     $isEdit = $income !== null;
+    // An unsaved copy: Duplicate and Add again
+    $income ??= $prefill ?? null;
     $methods = collect($paymentMethods)->reject(fn ($item) => strcasecmp($item, 'split') === 0)->values();
     $currentMethod = old('payment_method', $income?->payment_method);
     if (filled($currentMethod) && ! $methods->contains($currentMethod)) {
@@ -63,8 +65,9 @@
             </div>
             <div class="xf-f">
                 <div class="xf-l">Description <span class="xf-opt">optional</span></div>
-                <input name="description" data-if="description" class="xf-inp" type="text" maxlength="255" placeholder="e.g. Pocket money from Dad, Salary" value="{{ old('description', $income?->description) }}">
+                <input name="description" data-if="description" class="xf-inp" type="text" maxlength="255" placeholder="e.g. Pocket money from Dad, Salary" @if(request()->filled('from')) data-select @endif value="{{ old('description', $income?->description) }}">
             </div>
+            <x-recurring.hint book="income" :except="$isEdit ? $income->id : null" :with-reason="false" />
         </div>
     </div>
 

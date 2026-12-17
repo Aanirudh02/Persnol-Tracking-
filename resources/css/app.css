@@ -34,6 +34,32 @@ html {
     overflow-y: auto;
 }
 
+/* The sidebar, spacing, buttons and most text are sized from the base font. It follows the width the page
+   really gets, so Windows scaling, text size and browser zoom are all covered. Phones, tablets and print
+   keep 17px. Change it here, never with CSS zoom (dropdowns and menus would open in the wrong place). */
+@media screen and (min-width: 1024px) {
+    html { font-size: 14px; }
+    :root {
+        /* Small text stays readable, and forms and pop-ups keep their reading width */
+        --text-xs: 0.86rem;
+        --text-sm: 0.965rem;
+        --container-sm: 384px; --container-md: 448px; --container-lg: 512px; --container-xl: 576px;
+        --container-2xl: 672px; --container-3xl: 816px;
+    }
+}
+@media screen and (min-width: 1440px) {
+    html { font-size: 15px; }
+    :root { --text-xs: 0.8125rem; --text-sm: 0.9375rem; }
+}
+@media screen and (min-width: 1920px) {
+    html { font-size: 16px; }
+}
+
+/* Lists and tables use more of a wide monitor; forms set their own narrower width */
+.app-content { width: 100%; max-width: 80rem; margin-inline: auto; }
+@media screen and (min-width: 1440px) { .app-content { max-width: 96rem; } }
+@media screen and (min-width: 1920px) { .app-content { max-width: 112rem; } }
+
 html,
 body {
     min-height: 100%;
@@ -672,3 +698,81 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 @media (min-width: 640px) {
     .ra-item.bulk-phone-only, label.bulk-phone-only { display: none; }
 }
+
+/* ---------- Recurring pages (resources/views/finance/recurring) ---------- */
+.rec-dark { border-color: #0f172a; background: #0f172a; color: #fff; }
+.rec-dark:hover { background: #334155; }
+.rc-card { border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); overflow: hidden; }
+.rc-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 14px 18px 12px; border-bottom: 1px solid #f1f5f9; }
+.rc-card-head h2 { font-size: 15px; font-weight: 750; color: #0f172a; }
+.rc-card-head p { font-size: 13px; color: #64748b; }
+.rc-stat { min-width: 0; padding: 12px 16px; border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.rc-stat p { font-size: 12.5px; font-weight: 600; color: #64748b; }
+.rc-stat b { font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rc-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 18px; }
+.rc-ask > div:first-child { flex: 1 1 260px; min-width: 0; }
+.rc-ask b { display: block; font-size: 14.5px; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
+.rc-ask > div:first-child span { display: block; font-size: 13px; color: #64748b; overflow-wrap: anywhere; }
+.rc-ask-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rc-timing { width: 150px; min-height: 36px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font-size: 13px; font-weight: 600; }
+.rc { width: 100%; border-collapse: collapse; font-size: 14px; color: #334155; table-layout: fixed; }
+.rc th { padding: 9px 10px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 12px; font-weight: 700; text-align: left; vertical-align: bottom; }
+.rc td { padding: 10px; vertical-align: middle; }
+.rc th:first-child, .rc td:first-child { padding-left: 18px; }
+.rc th:last-child, .rc td:last-child { padding-right: 18px; }
+.rc tbody tr + tr { border-top: 1px solid #f1f5f9; }
+.rc .rc-num { text-align: right; font-variant-numeric: tabular-nums; }
+.rc td small { display: block; font-size: 12.5px; color: #64748b; font-weight: 500; overflow-wrap: anywhere; }
+.rc td b { color: #0f172a; }
+.rc td b.text-emerald-700 { color: var(--color-emerald-700); }
+.rc-name { overflow-wrap: anywhere; }
+.rc-name a, .rc-name > span:not(.lg-pill) { font-weight: 700; color: #0f172a; }
+.rc-name a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.rc-due { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+.rc-w-timing { width: 170px; } .rc-w-s { width: 112px; } .rc-w-m { width: 118px; } .rc-w-l { width: 168px; } .rc-w-next { width: 210px; } .rc-w-date { width: 124px; } .rc-w-act { width: 122px; }
+.rc .rc-act { text-align: right; }
+/* Narrow: each row is a small card, with the column names beside the values */
+@media (max-width: 1179px) {
+    .rc, .rc tbody { display: block; }
+    .rc thead { display: none; }
+    .rc tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 14px 18px; }
+    .rc tbody td, .rc td:first-child, .rc td:last-child { padding: 0; }
+    .rc .rc-name { grid-column: 1 / -1; order: -1; padding-right: 108px; font-size: 15px; }
+    .rc .rc-num { text-align: left; }
+    .rc td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 600; color: #64748b; }
+    .rc .rc-act { grid-row: 1; grid-column: 2; justify-self: end; }
+    .rc .rc-name { grid-row: 1; }
+    .rc .rc-timing { width: 100%; max-width: 220px; }
+}
+@media (min-width: 640px) and (max-width: 1179px) {
+    .rc tbody tr { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+    .rc .rc-act { grid-column: -2 / -1; }
+}
+@media (max-width: 639px) {
+    .rc-card-head, .rc-ask { padding-left: 14px; padding-right: 14px; }
+    .rc tbody tr { padding: 14px; }
+    .rc-ask .bulk-btn { min-height: 40px; }
+    .rc-timing { min-height: 40px; }
+}
+/* Two choices side by side in a form */
+.rc-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rc-seg label { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13.5px; font-weight: 650; cursor: pointer; }
+.rc-seg label:has(input:checked) { border-color: var(--ui-acc); background: var(--ui-acc-soft); }
+.rc-seg input { accent-color: var(--ui-acc); width: 16px; height: 16px; flex: none; }
+.rc-sub { display: grid; grid-template-columns: minmax(0, 1fr) 150px 100px 140px; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid #f1f5f9; }
+.rc-sub:first-child { border-top: 0; }
+.rc-sub-name { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+.rc-sub-name input { flex: none; }
+.rc-sub-name b { display: block; font-size: 13.5px; overflow-wrap: anywhere; }
+.rc-sub-name small { display: block; font-size: 12px; color: #64748b; }
+.rc-sub:has(input:disabled) { opacity: .6; }
+@media (max-width: 640px) {
+    .rc-seg { grid-template-columns: 1fr; }
+    .rc-sub { grid-template-columns: 1fr 1fr; }
+    .rc-sub-name, .rc-sub > .ss-btn { grid-column: 1 / -1; }
+}
+/* The last amount of a recurring item, under Amount and Description of the Add forms */
+.rec-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; grid-column: 1 / -1; order: 8; padding: 8px 12px; border-radius: 10px; background: #f1f5f9; color: #334155; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rec-hint[hidden], .rec-hint [hidden] { display: none; }
+.rec-hint button { color: #0f172a; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.rec-hint .xf-inp { flex: 1 1 220px; width: auto; background: #fff; font-weight: 500; }

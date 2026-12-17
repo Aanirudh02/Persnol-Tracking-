@@ -13,12 +13,14 @@ use App\Services\CategoryTabsService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
+use App\Services\EntryCopyService;
 use App\Services\ExpenseDeletionService;
 use App\Services\ExpenseFormInput;
 use App\Services\ExpenseGroupingService;
 use App\Services\ExpenseListQuery;
 use App\Services\MoneyBackService;
 use App\Services\OptionsService;
+use App\Services\RecurringEntries;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -98,7 +100,10 @@ class PersonalExpenseController extends Controller
 
         $expenseGroups = PersonalExpenseGroup::query()->where('user_id', $user->id)->orderBy('name')->get();
 
+        $recurringLinks = app(RecurringEntries::class)->menuLinks($user->id, 'personal', $expenses->getCollection()->concat($expenses->getCollection()->pluck('personalExpenseGroup.expenses')->filter()->flatten()));
+
         return view('finance.personal_expenses.index', compact(
+            'recurringLinks',
             'bulkTotal',
             'expenseGroups',
             'tabs',
@@ -122,9 +127,13 @@ class PersonalExpenseController extends Controller
     /**
      * Add personal expense page (same layout as Add expense).
      */
-    public function create(Request $request, OptionsService $options): View
+    public function create(Request $request, OptionsService $options, EntryCopyService $copies): View
     {
-        return view('finance.personal_expenses.create', $this->formOptions($request, $options));
+        return view('finance.personal_expenses.create', [
+            ...$this->formOptions($request, $options),
+            // Duplicate (?from=) and Add again (?recurring=) open the form filled in
+            'copiedValues' => $copies->expenseValues($request, 'personal'),
+        ]);
     }
 
     /**
@@ -195,6 +204,7 @@ class PersonalExpenseController extends Controller
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
             'new_subcategory' => 'nullable|string|max:80',
+            'amount_change_note' => 'nullable|string|max:255',
         ], [
             'category_id.required' => 'Pick a category.',
             'change_received.required' => 'Enter the change you got back, or turn Change received off.',
@@ -225,6 +235,7 @@ class PersonalExpenseController extends Controller
             'classification' => $validated['classification'] ?? 'necessary',
             'is_voluntary' => $request->boolean('is_voluntary'),
             'is_archived' => false,
+            'amount_change_note' => $validated['amount_change_note'] ?? null,
         ]);
 
         $attachments->syncFromRequest($request, $personalExpense);
@@ -267,6 +278,7 @@ class PersonalExpenseController extends Controller
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
             'new_subcategory' => 'nullable|string|max:80',
+            'amount_change_note' => 'nullable|string|max:255',
         ], [
             'category_id.required' => 'Pick a category.',
             'change_received.required' => 'Enter the change you got back, or turn Change received off.',
@@ -296,6 +308,7 @@ class PersonalExpenseController extends Controller
             'receipt_image' => $validated['receipt_image'] ?? $personalExpense->receipt_image,
             'classification' => $validated['classification'] ?? $personalExpense->classification ?? 'necessary',
             'is_voluntary' => $request->boolean('is_voluntary'),
+            'amount_change_note' => array_key_exists('amount_change_note', $validated) ? $validated['amount_change_note'] : $personalExpense->amount_change_note,
         ]);
         $categoryChanged = $personalExpense->wasChanged('category_id');
         $personalExpense->unsetRelation('category');

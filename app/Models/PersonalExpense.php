@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\FollowsMergedCategory;
 use App\Models\Concerns\HasAttachments;
 use App\Models\Concerns\HasMoneyBack;
+use App\Models\Concerns\JoinsRecurring;
 use App\Models\Concerns\ListedByDescription;
 use App\Services\PersonalCopyService;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PersonalExpense extends Model
 {
-    use FollowsMergedCategory, HasAttachments, HasMoneyBack, ListedByDescription, SoftDeletes;
+    use FollowsMergedCategory, HasAttachments, HasMoneyBack, JoinsRecurring, ListedByDescription, SoftDeletes;
 
     protected $fillable = [
         'user_id',
@@ -42,6 +43,8 @@ class PersonalExpense extends Model
         'is_closed',
         'closed_at',
         'closed_reason',
+        'recurring_mark_id',
+        'amount_change_note',
     ];
 
     protected $casts = [

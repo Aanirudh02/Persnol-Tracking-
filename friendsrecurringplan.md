@@ -1,6 +1,6 @@
 # Plan: Friends & Splits, one-time people, recurring expenses, roles
 
-Planned 2026-12-15. **Nothing is built yet.** Clickable demo: [`friends-recurring-demo.html`](friends-recurring-demo.html) (open it in a browser; sample data only, nothing is saved). The demo shows what each page does. The real pages use the website's own design, colours and components.
+Planned 2026-12-15. **Steps 1 to 4 and the screen size fix (section 7) are built.** Next is step 5, which needs each family member's starting amount. Clickable demo: [`friends-recurring-demo.html`](friends-recurring-demo.html) (open it in a browser; sample data only, nothing is saved). The demo shows what each page does. The real pages use the website's own design, colours and components.
 
 ## Order
 
@@ -9,7 +9,7 @@ Planned 2026-12-15. **Nothing is built yet.** Clickable demo: [`friends-recurrin
 | 1 | Friends & Splits, Credits and Debts as one uniform list that opens inside, with payments per entry and extra paid | `entry_payments` table |
 | 2 | One-time person in a split | `friends.is_one_time` |
 | 3 | GST Enter fix; description search; category tabs; category tree everywhere; one Actions button on every row | None |
-| Next, with step 4 | Screen size fix: every page looks right at 100% zoom on all laptops and desktops (section 7) | None |
+| With step 4 | Screen size fix: every page looks right at 100% zoom on all laptops and desktops (section 7) | None |
 | 4 | Duplicate; recurring found by the app (normal, family, income); Coming up; monthly payments on credits and debts | `recurring_marks` table, columns on both expense tables, `incomes` and `credit_debts` |
 | 5 | Family money: balance per member and money moves | `family_moves` table, columns on `family_members` |
 | 6 | Permissions by role and by person | `others` column, per-person tables |
@@ -252,7 +252,7 @@ Tests for every page: no tick gives 403, an own-only user cannot open another pe
 
 ## 7. Right size on every laptop and desktop
 
-Noted 2026-12-16. **Not built yet; do it along with step 4.**
+Noted 2026-12-16. **Built with step 4 on 2026-12-17**, with the sizes in the table below.
 
 **Goal:** at 100% browser zoom, every page looks right on any laptop or desktop, from a small laptop to a large monitor. Nobody should need to zoom out. This is not a fix for one laptop only.
 

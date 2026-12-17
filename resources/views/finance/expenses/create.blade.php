@@ -1,7 +1,7 @@
 <x-app-layout title="Add Expense">
     @php
         // No category is picked for you: open the list with Enter and pick one
-        $values = app(\App\Services\ExpenseFormInput::class)->oldValues() ?? [
+        $values = app(\App\Services\ExpenseFormInput::class)->oldValues() ?? $copiedValues ?? [
             'log_fuel' => true,
         ];
     @endphp

@@ -25,15 +25,22 @@
 
     @php
         $creditType = request('type', 'credit');
+        $recurringBook = request()->routeIs('recurring.*') ? (optional(request()->route('mark'))->book ?? request()->route('book') ?? 'normal') : null;
         $desktopNavGroups = [
             'Money' => [
                 'icon' => 'credit-card',
-                'active' => request()->routeIs('income.*', 'expenses.*', 'expense-groups.*', 'personal-expenses.*', 'personal-expense-groups.*', 'all-expenses.*', 'bulk-entry.*', 'classification.*'),
+                'active' => request()->routeIs('income.*', 'expenses.*', 'expense-groups.*', 'personal-expenses.*', 'personal-expense-groups.*', 'all-expenses.*', 'bulk-entry.*', 'classification.*', 'recurring.*', 'coming-up.*'),
                 'sections' => [
                     'Income & expenses' => [
                         ['income.index', [], 'Income', request()->routeIs('income.*'), 'trending-up'],
                         ['expenses.index', [], 'Expenses', request()->routeIs('expenses.*', 'expense-groups.*'), 'trending-down'],
                         ['personal-expenses.index', [], 'Personal Expenses', request()->routeIs('personal-expenses.*', 'personal-expense-groups.*'), 'user'],
+                    ],
+                    'Repeating' => [
+                        ['coming-up.index', [], 'Coming up', request()->routeIs('coming-up.*'), 'calendar'],
+                        ['recurring.index', [], 'Recurring', $recurringBook === 'normal', 'repeat'],
+                        ['recurring.index', ['book' => 'personal'], 'Family recurring', $recurringBook === 'personal', 'repeat'],
+                        ['recurring.index', ['book' => 'income'], 'Recurring income', $recurringBook === 'income', 'repeat'],
                     ],
                     'Tools' => [
                         ['bulk-entry.create', [], 'Bulk add', request()->routeIs('bulk-entry.*'), 'plus'],
@@ -213,7 +220,7 @@
             </div>
         </header>
 
-        <main class="flex-1 pb-24 md:pb-12 px-3 sm:px-6 lg:px-8 pt-6 max-w-7xl mx-auto w-full">
+        <main class="app-content flex-1 pb-24 md:pb-12 px-3 sm:px-6 lg:px-8 pt-6">
             @if(!empty($globalPrompts ?? []))
                 <div class="space-y-3 mb-6 print:hidden">
                     @foreach($globalPrompts as $prompt)
@@ -287,7 +294,7 @@
             <button type="button" onclick="window.openQuickAdd()" class="w-13 h-13 rounded-full bg-slate-900 text-white shadow-xl flex items-center justify-center text-2xl font-bold active:scale-95 transition-transform cursor-pointer" title="Quick Add">+</button>
         </div>
         @php
-            $financeActive = request()->routeIs('finance.*', 'expenses.*', 'expense-groups.*', 'personal-expenses.*', 'all-expenses.*', 'bulk-entry.*', 'income.*', 'statements.*', 'classification.*', 'savings.*', 'daily-balances.*', 'friends.*', 'credits.*', 'family-members.*');
+            $financeActive = request()->routeIs('finance.*', 'expenses.*', 'expense-groups.*', 'personal-expenses.*', 'all-expenses.*', 'bulk-entry.*', 'income.*', 'recurring.*', 'coming-up.*', 'statements.*', 'classification.*', 'savings.*', 'daily-balances.*', 'friends.*', 'credits.*', 'family-members.*');
         @endphp
         <button type="button" onclick="window.toggleMobileDrawer('mobile-finance-menu')" aria-haspopup="dialog" aria-controls="mobile-finance-menu" class="flex flex-col items-center justify-center flex-1 py-1 text-sm cursor-pointer {{ $financeActive ? 'text-slate-900 font-bold' : 'text-slate-500' }}">
             <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -300,6 +307,7 @@
     </nav>
 
     @php
+        $repeatIcon = 'M4 4v5h5M20 20v-5h-5M5.5 9a7.5 7.5 0 0112.9-2.4L20 9M4 15l1.6 2.4A7.5 7.5 0 0018.5 15';
         $financeDrawerSections = [
             'Income & Expenses' => [
                 ['income.index', [], 'Income', 'bg-emerald-100 text-emerald-700', 'M12 5v14m0-14l-6 6m6-6l6 6'],
@@ -308,6 +316,12 @@
                 ['bulk-entry.create', [], 'Bulk Add', 'bg-slate-900 text-white', 'M12 4v16m8-8H4'],
                 ['all-expenses.index', [], 'All Expenses', 'bg-sky-100 text-sky-700', 'M4 6h16M4 12h16M4 18h10'],
                 ['classification.index', [], 'Classifications', 'bg-violet-100 text-violet-700', 'M7 7h.01M7 3h5l8 8-9 9-8-8V7a4 4 0 014-4z'],
+            ],
+            'Repeating' => [
+                ['coming-up.index', [], 'Coming up', 'bg-amber-100 text-amber-700', 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'],
+                ['recurring.index', [], 'Recurring', 'bg-rose-100 text-rose-700', $repeatIcon],
+                ['recurring.index', ['book' => 'personal'], 'Family recurring', 'bg-pink-100 text-pink-700', $repeatIcon],
+                ['recurring.index', ['book' => 'income'], 'Recurring income', 'bg-emerald-100 text-emerald-700', $repeatIcon],
             ],
             'Ledger' => [
                 ['finance.index', [], 'Finance Hub', 'bg-slate-900 text-white', 'M3 3v18h18M7 15l4-4 3 3 5-6'],

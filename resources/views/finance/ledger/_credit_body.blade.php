@@ -11,6 +11,7 @@
             ? ((float) $item->amount_paid <= 0 ? 'Settled without paying, ₹' : 'Settled with a discount, ₹').number_format((float) $item->settled_discount_amount, 2).' forgiven'
             : null,
     ])->filter();
+    $monthly = $item->isPaidMonthly() ? $item->monthlyProgress() : null;
     $linkedForDelete = collect()
         ->concat($item->linkedExpenses->map(fn ($record) => ['label' => 'Expense #'.$record->id.' · '.$record->description, 'detail' => '₹'.number_format($record->totalAmount(), 2)]))
         ->concat($item->linkedPersonalExpenses->map(fn ($record) => ['label' => 'Personal expense #'.$record->id.' · '.$record->description, 'detail' => '₹'.number_format((float) $record->amount, 2)]))
@@ -41,6 +42,13 @@
     <x-saved-note :text="$item->notes" />
     @if($facts->isNotEmpty())
         <p class="text-sm text-slate-600">{{ $facts->implode(' · ') }}</p>
+    @endif
+
+    @if($monthly)
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-700">
+            <span class="lg-pill bg-slate-200 text-slate-800">{{ $monthly['paid'] }} of {{ $monthly['total'] }} paid</span>
+            <span>₹{{ number_format((float) $item->monthly_amount, 2) }} each month · next</span> <x-recurring.due :date="$item->nextMonthlyDate()" />
+        </p>
     @endif
 
     {{-- What this entry is recorded as --}}

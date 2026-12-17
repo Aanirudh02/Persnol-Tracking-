@@ -19,6 +19,7 @@ use App\Services\CategoryTabsService;
 use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
+use App\Services\EntryCopyService;
 use App\Services\ExpenseDeletionService;
 use App\Services\ExpenseFormInput;
 use App\Services\ExpenseGroupingService;
@@ -29,6 +30,7 @@ use App\Services\FriendBalanceService;
 use App\Services\MoneyBackService;
 use App\Services\OneTimePersonService;
 use App\Services\OptionsService;
+use App\Services\RecurringEntries;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -42,7 +44,7 @@ use Illuminate\View\View;
 
 class ExpenseController extends Controller
 {
-    public function index(Request $request, OptionsService $options, CategoryTabsService $categoryTabs, FriendBalanceService $balanceService, ExpenseListQuery $listQuery): View
+    public function index(Request $request, OptionsService $options, CategoryTabsService $categoryTabs, FriendBalanceService $balanceService, ExpenseListQuery $listQuery, RecurringEntries $recurringEntries): View
     {
         $user = $request->user();
         $query = $listQuery->normal($user->id, $request)
@@ -245,7 +247,10 @@ class ExpenseController extends Controller
 
         $personalCategories = PersonalExpenseCategory::query()->selectableFor($user->id)->get();
 
+        $recurringLinks = $recurringEntries->menuLinks($user->id, 'normal', $expenses->getCollection()->concat($expenses->getCollection()->pluck('expenseGroup.expenses')->filter()->flatten()));
+
         return view('finance.expenses.index', compact(
+            'recurringLinks',
             'bulkTotal',
             'personalCategories',
             'expenseGroups',
@@ -297,7 +302,7 @@ class ExpenseController extends Controller
         return back()->with('success', 'Expense reopened.');
     }
 
-    public function create(OptionsService $options): View
+    public function create(Request $request, OptionsService $options, EntryCopyService $copies): View
     {
         $categories = ExpenseCategory::query()
             ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', auth()->id()))
@@ -317,7 +322,10 @@ class ExpenseController extends Controller
         $fuelVehicles = Vehicle::query()->where('user_id', auth()->id())->active()->orderByDesc('is_default')->orderBy('name')->get();
         $defaultFuelVehicle = Vehicle::defaultFor(auth()->id());
 
-        return view('finance.expenses.create', compact('categories', 'friends', 'paymentMethods', 'parents', 'fuelVehicles', 'defaultFuelVehicle'));
+        // Duplicate (?from=) and Add again (?recurring=) open the form filled in
+        $copiedValues = $copies->expenseValues($request, 'normal');
+
+        return view('finance.expenses.create', compact('categories', 'friends', 'paymentMethods', 'parents', 'fuelVehicles', 'defaultFuelVehicle', 'copiedValues'));
     }
 
     public function store(Request $request, FinanceLinkService $linkService, AttachmentService $attachments, ExpenseFormInput $formInput, OneTimePersonService $oneTimePeople): RedirectResponse
@@ -485,6 +493,7 @@ class ExpenseController extends Controller
                     'is_voluntary' => $isVoluntary,
                     'is_unlogged' => $request->boolean('is_unlogged'),
                     'classification' => $validated['classification'] ?? 'necessary',
+                    'amount_change_note' => $validated['amount_change_note'] ?? null,
                 ]);
 
                 AuditService::log('expense', $expense->id, 'created', null, $expense->toArray(), 'Expense created with friend split');
@@ -549,6 +558,7 @@ class ExpenseController extends Controller
                     'is_voluntary' => $isVoluntary,
                     'is_unlogged' => $request->boolean('is_unlogged'),
                     'classification' => $validated['classification'] ?? 'necessary',
+                    'amount_change_note' => $validated['amount_change_note'] ?? null,
                 ]);
 
                 AuditService::log('expense', $expense->id, 'created', null, $expense->toArray(), 'Expense created');
@@ -1234,6 +1244,7 @@ class ExpenseController extends Controller
             'receipt_image' => ['nullable', 'image', 'max:5120'],
             ...AttachmentService::rules(),
             'notes' => ['nullable', 'string'],
+            'amount_change_note' => ['nullable', 'string', 'max:255'],
             'classification' => ['nullable', 'string', 'in:necessary,unwanted,emergency'],
             'is_voluntary' => ['nullable', 'boolean'],
             'record_as_combination' => ['nullable', 'boolean'],

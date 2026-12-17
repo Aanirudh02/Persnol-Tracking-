@@ -2,7 +2,7 @@
     <div class="space-y-6">
 
         <!-- 1. HEADER & DATE NAVIGATION -->
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <div class="flex items-center gap-2">
                     <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
@@ -10,7 +10,7 @@
                         <span class="text-xl">🧾</span>
                     </h1>
                     @if($selectedDayData && $selectedDayData['is_today'])
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-white shadow-xs">
+                        <span class="px-2.5 py-0.5 whitespace-nowrap rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-white shadow-xs">
                             Today Active
                         </span>
                     @endif

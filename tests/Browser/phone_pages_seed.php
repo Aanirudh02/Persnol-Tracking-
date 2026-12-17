@@ -15,8 +15,10 @@ use App\Models\FriendSplit;
 use App\Models\Income;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
+use App\Models\RecurringMark;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Services\RecurringTracker;
 use Illuminate\Support\Facades\DB;
 
 if (DB::connection()->getDriverName() !== 'sqlite') {
@@ -102,5 +104,20 @@ $personal('Tap and sink repair', $home->id, 1400, $today->copy()->subDays(11), '
 foreach (range(0, 3) as $month) {
     Income::create(['user_id' => $user->id, 'amount' => $month === 0 ? 3500 : 3000, 'source' => 'Family', 'description' => 'Monthly money from home', 'date' => $today->copy()->startOfMonth()->subMonthsNoOverflow($month)->addDays(2), 'time' => '10:00', 'payment_method' => 'UPI']);
 }
+
+// Tracked, stopped and waiting items for the recurring pages and Coming up
+$track = function (string $book, string $name, string $timing, array $extra = []) use ($user): RecurringMark {
+    $mark = new RecurringMark(['user_id' => $user->id, 'book' => $book]);
+
+    return app(RecurringTracker::class)->save($mark, ['name' => $name, 'match' => RecurringMark::ITEM, 'timing' => $timing, ...$extra]);
+};
+$track('normal', 'Broadband bill', '1 month', ['category_id' => $internet->id]);
+$track('normal', 'Tea', '1 day', ['category_id' => $tea->id]);
+$track('normal', 'Two wheeler insurance renewal', '1 year', ['usual_amount' => 1850, 'next_date' => $today->copy()->addDays(9)->toDateString()]);
+$old = $track('normal', 'Gym membership', '1 month');
+app(RecurringTracker::class)->stop($old, $today->copy()->subDays(20)->toDateString(), 'Joined the college gym');
+$track('personal', 'Medicines for Mother', '1 month', ['category_id' => $medicines->id]);
+$track('income', 'Monthly money from home', '1 month');
+CreditDebt::query()->where('description', 'Lunch during review')->update(['monthly_amount' => 50, 'monthly_day' => 20, 'monthly_from' => $today->copy()->subDays(60)]);
 
 echo 'seeded';

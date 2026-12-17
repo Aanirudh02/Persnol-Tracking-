@@ -298,7 +298,11 @@
                                         @else
                                             <x-row-actions :title="$exp->description ?: 'Personal Expense'">
                                                 <x-action-item :action="route($exp->is_closed ? 'personal-expenses.reopen' : 'personal-expenses.close', $exp)">{{ $exp->is_closed ? 'Reopen' : 'Settle' }}</x-action-item>
+                                                <x-action-item :href="route('personal-expenses.create', ['from' => $exp->id])" note="Opens the form filled in">Duplicate</x-action-item>
                                                 <x-action-item :href="route('personal-expenses.edit', $exp)">Edit</x-action-item>
+                                                @isset($recurringLinks[$exp->id])
+                                                    <x-action-item :href="$recurringLinks[$exp->id]['url']" :note="$recurringLinks[$exp->id]['note']">{{ $recurringLinks[$exp->id]['label'] }}</x-action-item>
+                                                @endisset
                                                 <x-action-item :href="route('personal-expenses.show', $exp)" note="Change, refund, paid back">Money back</x-action-item>
                                                 @unless($exp->expense_id)
                                                     <x-action-item :action="route('personal-expenses.convert-to-normal', $exp)" note="One linked entry in Expenses">Also record as normal expense</x-action-item>
@@ -380,7 +384,11 @@
                                                                     </td>
                                                                     <td class="xr-act py-2 px-3 text-right whitespace-nowrap space-x-2">
                                                                         <x-row-actions :title="$child->description ?: 'Personal Expense'">
+                                                                            <x-action-item :href="route('personal-expenses.create', ['from' => $child->id])" note="Opens the form filled in">Duplicate</x-action-item>
                                                                             <x-action-item :href="route('personal-expenses.edit', $child)">Edit</x-action-item>
+                                                                            @isset($recurringLinks[$child->id])
+                                                                                <x-action-item :href="$recurringLinks[$child->id]['url']" :note="$recurringLinks[$child->id]['note']">{{ $recurringLinks[$child->id]['label'] }}</x-action-item>
+                                                                            @endisset
                                                                             <x-action-item :href="route('personal-expenses.show', $child)" note="Change, refund, paid back">Money back</x-action-item>
                                                                             <x-action-item :action="route('personal-expense-groups.expenses.detach', [$exp->personalExpenseGroup, $child])" method="DELETE" note="Becomes its own row">Take out of group</x-action-item>
                                                                             <x-action-item danger onclick="openPersonalDeleteModal({{ $child->id }}, {{ Js::from($child->description ?: 'Personal Expense') }}, {{ $child->totalAmount() }}, {{ Js::from($child->date->format('d M Y')) }}, {{ $child->is_archived ? 'true' : 'false' }})">Delete</x-action-item>

@@ -10,6 +10,8 @@
     const place = ({ button, menu }) => {
         menu.style.cssText = '';
         if (phone.matches) return;
+        // Measured from the left edge: near the right edge it would be squeezed and grow after it is placed
+        menu.style.left = '8px';
         const box = button.getBoundingClientRect();
         const width = menu.offsetWidth;
         const height = menu.offsetHeight;

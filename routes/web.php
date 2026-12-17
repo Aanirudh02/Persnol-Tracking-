@@ -32,6 +32,7 @@ use App\Http\Controllers\OldEntryFixController;
 use App\Http\Controllers\OptionController;
 use App\Http\Controllers\PersonalExpenseController;
 use App\Http\Controllers\PetrolController;
+use App\Http\Controllers\RecurringController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SavingsController;
 use App\Http\Controllers\ScooterController;
@@ -41,6 +42,7 @@ use App\Http\Controllers\SleepController;
 use App\Http\Controllers\StatementController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\WalletController;
+use App\Models\RecurringMark;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok']))->name('health');
@@ -155,6 +157,29 @@ Route::middleware('auth')->group(function () {
         Route::delete('/income/{income}/tally/{tally}', [IncomeController::class, 'untallyExpense'])->name('income.untally');
         Route::post('/income/{income}/close', [IncomeController::class, 'close'])->name('income.close');
         Route::post('/income/{income}/reopen', [IncomeController::class, 'reopen'])->name('income.reopen');
+
+        // Recurring (normal, family, income) and Coming up
+        Route::get('/coming-up', [RecurringController::class, 'comingUp'])->name('coming-up.index');
+        Route::prefix('recurring/items/{mark}')->group(function () {
+            Route::get('/', [RecurringController::class, 'show'])->name('recurring.show');
+            Route::get('/edit', [RecurringController::class, 'edit'])->name('recurring.edit');
+            Route::put('/', [RecurringController::class, 'update'])->name('recurring.update');
+            Route::delete('/', [RecurringController::class, 'destroy'])->name('recurring.destroy');
+            Route::post('/timing', [RecurringController::class, 'timing'])->name('recurring.timing');
+            Route::post('/stop', [RecurringController::class, 'stop'])->name('recurring.stop');
+            Route::post('/running', [RecurringController::class, 'running'])->name('recurring.running');
+            Route::post('/start-again', [RecurringController::class, 'startAgain'])->name('recurring.start-again');
+            Route::post('/same', [RecurringController::class, 'same'])->name('recurring.same');
+            Route::delete('/entries/{entry}', [RecurringController::class, 'takeOut'])->name('recurring.entries.take-out');
+            Route::put('/entries/{entry}/reason', [RecurringController::class, 'reason'])->name('recurring.entries.reason');
+        });
+        Route::prefix('recurring/{book}')->whereIn('book', RecurringMark::BOOKS)->group(function () {
+            Route::post('/', [RecurringController::class, 'store'])->name('recurring.store');
+            Route::get('/add', [RecurringController::class, 'create'])->name('recurring.create');
+            Route::post('/refuse', [RecurringController::class, 'refuse'])->name('recurring.refuse');
+            Route::get('/hint', [RecurringController::class, 'hint'])->name('recurring.hint');
+        });
+        Route::get('/recurring/{book?}', [RecurringController::class, 'index'])->name('recurring.index')->whereIn('book', RecurringMark::BOOKS);
 
         // GPay statement auditor
         Route::get('/reconcile/gpay-auditor', [GPayAuditorController::class, 'index'])->name('finance.gpay-auditor.index');

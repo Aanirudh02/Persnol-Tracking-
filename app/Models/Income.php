@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\JoinsRecurring;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Income extends Model
 {
-    use SoftDeletes;
+    use JoinsRecurring, SoftDeletes;
 
     protected $fillable = [
         'user_id',
@@ -33,6 +34,7 @@ class Income extends Model
         'reopened_at',
         'close_adjustment_date',
         'close_adjustment_amount',
+        'recurring_mark_id',
     ];
 
     public const OUTCOME_KEPT = 'kept';

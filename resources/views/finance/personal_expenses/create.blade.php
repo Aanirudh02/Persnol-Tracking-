@@ -10,7 +10,7 @@
             :categories="$categories"
             :payment-methods="$paymentMethods"
             :family-members="$familyMembers"
-            :values="app(\App\Services\ExpenseFormInput::class)->oldValues() ?? ['done_by' => 'Me']"
+            :values="app(\App\Services\ExpenseFormInput::class)->oldValues() ?? $copiedValues ?? ['done_by' => 'Me']"
             :cancel-url="route('personal-expenses.index')"
         />
     </div>

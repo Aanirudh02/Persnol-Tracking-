@@ -64,6 +64,7 @@
                 <label class="font-semibold text-slate-700">Due date</label>
                 <input type="date" name="due_date" class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">
             </div>
+            @include('finance.credits._monthly_fields', ['item' => null])
             <div>
                 <label class="font-semibold text-slate-700">Status</label>
                 <select name="status" class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5">

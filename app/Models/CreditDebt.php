@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,6 +35,9 @@ class CreditDebt extends Model
         'linked_expense_id',
         'linked_personal_expense_id',
         'linked_income_id',
+        'monthly_amount',
+        'monthly_day',
+        'monthly_from',
     ];
 
     protected $casts = [
@@ -44,6 +48,9 @@ class CreditDebt extends Model
         'date' => 'date',
         'due_date' => 'date',
         'fully_paid_at' => 'datetime',
+        'monthly_amount' => 'decimal:2',
+        'monthly_day' => 'integer',
+        'monthly_from' => 'date',
     ];
 
     protected static function booted(): void
@@ -190,6 +197,65 @@ class CreditDebt extends Model
         }
 
         return round(max(0, (float) $this->amount_paid + (float) $this->settled_discount_amount - (float) $this->amount), 2);
+    }
+
+    /**
+     * Whether a part is paid every month and something is still left.
+     */
+    public function isPaidMonthly(): bool
+    {
+        return (float) $this->monthly_amount > 0 && $this->monthly_day !== null && ! $this->isClosed();
+    }
+
+    /**
+     * "3 of 6 paid": how many monthly payments it takes, and how many are covered by what is paid so far.
+     *
+     * @return array{paid: int, total: int}
+     */
+    public function monthlyProgress(): array
+    {
+        $monthly = (float) $this->monthly_amount;
+        $owed = (float) $this->amount - (float) $this->settled_discount_amount;
+        $total = $monthly > 0 ? (int) ceil(round($owed / $monthly, 4)) : 0;
+
+        return ['paid' => $monthly > 0 ? min($total, (int) floor(round((float) $this->amount_paid / $monthly, 4))) : 0, 'total' => $total];
+    }
+
+    /**
+     * The day the next monthly payment is due. A payment covers the due day nearest to it, so paying a few
+     * days early or late does not move the others.
+     */
+    public function nextMonthlyDate(): ?CarbonInterface
+    {
+        if (! $this->isPaidMonthly()) {
+            return null;
+        }
+
+        $from = ($this->monthly_from ?? $this->date)->copy()->startOfDay();
+        $paidOn = $this->payments->where('amount', '>', 0)->pluck('paid_on')->filter(fn ($date): bool => $date->gte($from))->max();
+
+        if ($paidOn === null) {
+            $due = $this->monthlyDueIn($from);
+
+            return $due->gt($from) ? $due : $this->monthlyDueIn($from, 1);
+        }
+
+        $covered = collect([-1, 0, 1])
+            ->map(fn (int $months): CarbonInterface => $this->monthlyDueIn($paidOn, $months))
+            ->sortBy(fn (CarbonInterface $due): float => abs($paidOn->diffInDays($due)))
+            ->first();
+
+        return $this->monthlyDueIn($covered, 1);
+    }
+
+    /**
+     * The due day in the month of a date, or some months from it (the last day in shorter months).
+     */
+    private function monthlyDueIn(CarbonInterface $date, int $months = 0): CarbonInterface
+    {
+        $month = $date->copy()->startOfMonth()->addMonthsNoOverflow($months);
+
+        return $month->setDay(min((int) $this->monthly_day, $month->daysInMonth));
     }
 
     /**

@@ -17,6 +17,8 @@ PAGES = [
     '/finance/credits?type=credit', '/finance/credits?type=debt&add=1',
     '/finance/expenses', '/finance/expenses?search=tea', '/finance/expenses/create',
     '/finance/personal-expenses', '/finance/personal-expenses/create', '/finance/income',
+    '/finance/recurring', '/finance/recurring/personal', '/finance/recurring/income', '/finance/coming-up',
+    '/finance/recurring/normal/add', '/finance/recurring/items/1', '/finance/recurring/items/2', '/finance/recurring/items/1/edit',
 ]
 
 # Anything wider than the screen that is not inside its own sideways-scrolling box

@@ -11,11 +11,13 @@ use App\Models\MoneyBack;
 use App\Services\AuditService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
+use App\Services\EntryCopyService;
 use App\Services\FinanceService;
 use App\Services\IncomeCloseOutService;
 use App\Services\MoneyBackService;
 use App\Services\MonthFilter;
 use App\Services\OptionsService;
+use App\Services\RecurringEntries;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +29,7 @@ use Illuminate\View\View;
 
 class IncomeController extends Controller
 {
-    public function index(Request $request, IncomeCloseOutService $closeOut)
+    public function index(Request $request, IncomeCloseOutService $closeOut, RecurringEntries $recurringEntries)
     {
         $user = $request->user();
         $query = Income::where('user_id', $user->id)->with(['category', 'moneyBacks']);
@@ -75,16 +77,21 @@ class IncomeController extends Controller
             ->where('kind', MoneyBack::KIND_GIVEN_BACK)
             ->sum('amount'), 2);
 
-        return view('finance.income.index', compact('incomes', 'categories', 'totalAmount', 'month', 'status', 'statusCounts', 'closeStates', 'periodDays'));
+        $recurringLinks = $recurringEntries->menuLinks($user->id, 'income', $incomes->getCollection());
+
+        return view('finance.income.index', compact('recurringLinks', 'incomes', 'categories', 'totalAmount', 'month', 'status', 'statusCounts', 'closeStates', 'periodDays'));
     }
 
-    public function create(OptionsService $options)
+    public function create(Request $request, OptionsService $options, EntryCopyService $copies)
     {
         $categories = IncomeCategory::all();
         $paymentMethods = $options->names('payment_method');
         $incomeSources = $options->names('income_source');
 
-        return view('finance.income.create', compact('categories', 'paymentMethods', 'incomeSources'));
+        // Duplicate (?from=) and Add again (?recurring=) open the form filled in
+        $prefill = $copies->income($request);
+
+        return view('finance.income.create', compact('categories', 'paymentMethods', 'incomeSources', 'prefill'));
     }
 
     public function store(Request $request)

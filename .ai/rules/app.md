@@ -28,3 +28,6 @@ Single and bulk actions on normal and personal expenses share ExpenseDeletionSer
 
 ## A personal expense's normal copy keeps its own category
 syncLinkedNormalExpense() sets the copy's category only on creation, when the personal category changed, or when the copy has none, matching via PersonalCopyService (reuse an existing main/sub before creating one).
+
+## Recurring: entries decide, only the user's decisions are saved
+Models with JoinsRecurring (Expense, PersonalExpense, Income) link themselves to a recurring_marks row on save: by description first, then by a category mark; a linked entry stays linked when renamed. Dates, changes, totals and Coming up are worked out from the entries when a page opens (RecurringFinder, RecurringTracker, ComingUpService), never stored. Nothing is suggested twice after "Not recurring", and the app never adds, stops or changes anything by itself. Normal, personal and income books are never added together. Limits live in config/recurring.php. Another kind of entry joins Coming up by giving name, date, amount and link. Covered by tests/Feature/RecurringTest.php and tests/Browser/recurring_test.py.

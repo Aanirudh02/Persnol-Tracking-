@@ -9,6 +9,8 @@
 //  7. Changing the category resets the subcategory; a new subcategory is created only on save.
 //  Shortcuts avoid Alt+D, Alt+E and Alt+F (browser menus) and Alt+G (Chrome opens Gemini), so GST is Alt+X.
 
+import { initRecurringHint } from './recurring-hint.js';
+
 const num = (value) => Number(String(value ?? '').replace(/,/g, '')) || 0;
 const inr = (value) => `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fixed = (value) => (Math.round(value * 100) / 100).toFixed(2);
@@ -737,6 +739,9 @@ function initExpenseForm(form) {
     form.expenseForm = api;
     (window.expenseForms ||= {})[form.id] = api;
     reset(config.values || {});
+    initRecurringHint(form, { description: fields.description, category: fields.category, date: fields.date, amount: fields.amount, total: bill });
+    // Duplicate: the description is what usually changes
+    if (config.values?.select_description) setTimeout(() => { fields.description.focus(); fields.description.select(); });
     return api;
 }
 

@@ -4,6 +4,8 @@
 //  - Payment method and tally option are chips: 1–9 or ← → pick, Enter moves on.
 //  - Alt+K: Don't carry to next day. Alt+O: More (category, notes). Never Alt+D/E/F/G (browser menus, Gemini).
 
+import { initRecurringHint } from './recurring-hint.js';
+
 const num = (value) => Number(String(value ?? '').replace(/,/g, '')) || 0;
 const isShown = (element) => !!element && element.getClientRects().length > 0;
 
@@ -157,6 +159,9 @@ function initIncomeForm(form) {
 
     renderPay();
     renderTally();
+    initRecurringHint(form, { description: el('description'), date: fields.date, amount: fields.amount, total: () => num(fields.amount.value) });
+    // Duplicate: the description is what usually changes
+    if (el('description').hasAttribute('data-select')) setTimeout(() => { el('description').focus(); el('description').select(); });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
