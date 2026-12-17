@@ -7,6 +7,7 @@
 //  5. GST on moves the cursor to the GST amount; bill = amount + GST.
 //  6. Change: the amount stays the real cost; "came back by" never lists Split.
 //  7. Changing the category resets the subcategory; a new subcategory is created only on save.
+//  8. People (personal): given less change adds up to the bill; it closes Change received and More than one method.
 //  Shortcuts avoid Alt+D, Alt+E and Alt+F (browser menus) and Alt+G (Chrome opens Gemini), so GST is Alt+X.
 
 import { initRecurringHint } from './recurring-hint.js';
@@ -114,10 +115,11 @@ function initExpenseForm(form) {
         subAdd: el('sub-add'), subNew: el('sub-new'), newSub: el('new-sub'), payChips: el('pay-chips'), payment: el('payment-method'),
         change: el('change'), changeMethod: el('change-method'), lines: el('lines'), payers: el('payers'),
         myShare: el('my-share'), myPaid: el('my-paid'), date: el('date'), time: el('time'), notes: el('notes'),
-        msg: el('msg'), fuel: el('fuel'), logFuel: el('log-fuel'),
+        msg: el('msg'), fuel: el('fuel'), logFuel: el('log-fuel'), people: el('people'), myPart: el('my-part'),
     };
     let lineCount = 0;
     let payerCount = 0;
+    let personCount = 0;
 
     const toast = (message) => window.showToast?.(message, 'info');
     const bill = () => num(fields.amount.value) + (fields.gstChip.classList.contains('on') ? num(fields.gst.value) : 0);
@@ -170,6 +172,14 @@ function initExpenseForm(form) {
             if (open && !fields.payers.children.length) addPayer(false);
             if (!open) { fields.payers.replaceChildren(); fields.myShare.value = ''; fields.myPaid.value = ''; }
         }
+
+        if (key === 'people') {
+            if (open && !fields.people.children.length) { addPerson(false); addPerson(false, { name: 'Me' }); }
+            if (!open) fields.people.replaceChildren();
+        }
+        // One row decides who paid and how: the others close
+        if (open && key === 'people') { toggleRow('change', false, { quiet: true, focus: false }); toggleRow('split', false, { quiet: true, focus: false }); }
+        if (open && (key === 'change' || key === 'split')) toggleRow('people', false, { quiet: true, focus: false });
 
         syncRowFields(key);
         update();
@@ -477,6 +487,49 @@ function initExpenseForm(form) {
     }
     el('add-payer')?.addEventListener('click', () => addPayer(true));
 
+    /* ---------- people (personal expense paid by more than one person) ---------- */
+    function addPerson(focus, values = {}) {
+        if (!fields.people) return;
+        const index = personCount++;
+        const card = document.createElement('div');
+        card.className = 'xf-pcard';
+        card.innerHTML = `
+            <div class="xf-pc-h"><b data-p="number"></b><button type="button" class="xf-pc-x">× Remove</button></div>
+            <div class="xf-pc-g">
+                <div class="xf-pc-who"><span>Who paid</span><select class="xf-inp xf-sm" data-p="name" name="people[${index}][name]" aria-label="Who paid"></select></div>
+                <label><span>Gave (₹)</span><input class="xf-inp xf-sm" data-p="given" name="people[${index}][given]" type="text" inputmode="decimal" placeholder="0.00"></label>
+                <label><span>Change back (₹)</span><input class="xf-inp xf-sm" data-p="change" name="people[${index}][change]" type="text" inputmode="decimal" placeholder="0.00"></label>
+                <label><span>Method</span><select class="xf-inp xf-sm" data-p="method" name="people[${index}][payment_method]" aria-label="Method"></select></label>
+            </div>`;
+        const name = card.querySelector('[data-p="name"]');
+        name.add(new Option('Pick who paid', ''));
+        [...el('done-by').options].forEach((option) => name.add(new Option(option.text, option.value)));
+        setSelect(name, values.name ?? '');
+        const method = card.querySelector('[data-p="method"]');
+        methods.forEach((item) => method.add(new Option(item, item)));
+        setSelect(method, values.payment_method || methods.find((item) => item.toLowerCase() === 'cash') || methods[0]);
+        card.querySelector('[data-p="given"]').value = values.given ?? '';
+        card.querySelector('[data-p="change"]').value = values.change ?? '';
+        card.addEventListener('input', update);
+        card.addEventListener('change', update);
+        card.querySelector('.xf-pc-x').addEventListener('click', () => {
+            if (fields.people.children.length > 2) { card.remove(); update(); }
+        });
+        fields.people.append(card);
+        if (focus) setTimeout(() => (name.ssButton || name).focus());
+        update();
+    }
+    el('add-person')?.addEventListener('click', () => addPerson(true));
+
+    const people = () => [...(fields.people?.children || [])].map((card) => {
+        const field = (key) => card.querySelector(`[data-p="${key}"]`);
+        return { card, field, name: field('name').value, paid: num(field('given').value) - num(field('change').value) };
+    });
+    // What left my own money: my lines when several people paid, else the whole bill when I did it
+    const myPart = () => (isOn('people')
+        ? people().filter((person) => person.name === 'Me').reduce((sum, person) => sum + person.paid, 0)
+        : (el('done-by')?.value === 'Me' ? bill() : 0));
+
     el('quick')?.addEventListener('click', (event) => {
         const button = event.target.closest('[data-q]');
         if (!button) return;
@@ -535,6 +588,17 @@ function initExpenseForm(form) {
                 : '';
         }
 
+        if (fields.people) {
+            const list = people();
+            el('done-by-wrap').classList.toggle('hidden', isOn('people'));
+            list.forEach(({ card, name, paid }, index) => {
+                card.querySelector('[data-p="number"]').textContent = `${name && name !== 'Other' ? name : `Person ${index + 1}`}${paid > 0 ? ` paid ${inr(paid)}` : ''}`;
+                card.querySelector('.xf-pc-x').disabled = list.length <= 2;
+            });
+            const paid = list.reduce((sum, person) => sum + person.paid, 0);
+            el('people-sum').innerHTML = `<span>Bill <b>${inr(bill())}</b></span><span>Paid <b class="${Math.abs(paid - bill()) < 0.005 ? 'xf-ok' : 'xf-warn'}">${inr(paid)}</b></span><span>My part <b>${inr(myPart())}</b></span>`;
+        }
+
         const cards = [...(fields.payers?.children || [])];
         cards.forEach((card, index) => {
             card.querySelector('[data-p="number"]').textContent = `Payer #${index + 1}`;
@@ -591,6 +655,18 @@ function initExpenseForm(form) {
                 list.push({ control: fields.lines, message: `The payment lines add up to ${inr(net)}, not ${inr(linesTarget())}.`, label: 'Payment lines' });
             }
         }
+        if (isOn('people')) {
+            const payers = people();
+            payers.forEach(({ field, name, paid }) => {
+                if (!name) add(field('name'), 'Pick who paid.');
+                if (num(field('given').value) <= 0) add(field('given'), 'Enter what this person gave.');
+                else if (paid < 0) add(field('change'), 'The change cannot be more than this person gave.');
+            });
+            const paid = payers.reduce((sum, person) => sum + person.paid, 0);
+            if (payers.every(({ field, paid: own }) => num(field('given').value) > 0 && own >= 0) && Math.abs(paid - bill()) > 0.004) {
+                list.push({ control: fields.people, message: `Given less change is ${inr(paid)}, but the bill is ${inr(bill())}.`, label: 'Who paid' });
+            }
+        }
         if (isOn('combo')) {
             const cards = [...fields.payers.children];
             cards.map((card) => card.querySelector('[data-p="friend"]')).filter((select) => !select.value)
@@ -614,6 +690,29 @@ function initExpenseForm(form) {
         // Where the form was going, so a pop-up sent back with errors reopens on the same record
         el('action').value = form.action;
     }, true);
+    // My own part of a personal expense: adjustment, normal expense too, or neither
+    const ask = el('part-ask');
+    if (ask) {
+        form.addEventListener('submit', (event) => {
+            if (event.defaultPrevented || fields.myPart.value !== '' || myPart() <= 0) return;
+            event.preventDefault();
+            el('part-amount').textContent = inr(myPart());
+            ask.showModal();
+        });
+        ask.addEventListener('click', (event) => {
+            const choice = event.target.closest('[data-part]')?.dataset.part;
+            if (choice) {
+                ask.close();
+                setSelect(fields.myPart, choice);
+                form.requestSubmit(el('save'));
+            } else if (event.target === ask || event.target.closest('[data-part-close]')) {
+                ask.close();
+            }
+        });
+        ask.addEventListener('close', () => { if (fields.myPart.value === '') el('add-another').value = '0'; });
+        // The form's own keys (Enter moves on, Ctrl+Enter saves) stay out of the question
+        ask.addEventListener('keydown', (event) => event.stopPropagation());
+    }
     form.addEventListener('fe:invalid', () => { el('add-another').value = '0'; });
 
     const save = (another = false) => {
@@ -657,17 +756,19 @@ function initExpenseForm(form) {
         KeyC: () => toggleRow('combo'),
         KeyA: () => { if (!row('combo')) return; if (isOn('combo')) addPayer(true); else toggleRow('combo', true); },
         KeyO: () => toggleRow('more'),
+        KeyP: () => toggleRow('people'),
     };
 
     /* ---------- fill the form (page load, or the personal pop-up opening) ---------- */
     function reset(values = {}) {
-        ['change', 'split', 'combo', 'more'].forEach((key) => {
+        ['change', 'split', 'combo', 'people', 'more'].forEach((key) => {
             const box = row(key);
             if (!box) return;
             box.classList.remove('open');
         });
         fields.lines?.replaceChildren();
         fields.payers?.replaceChildren();
+        fields.people?.replaceChildren();
         fields.amount.value = values.amount ?? '';
         fields.description.value = values.description ?? '';
         fields.notes.value = values.notes ?? '';
@@ -719,16 +820,20 @@ function initExpenseForm(form) {
         const setBox = (name, on) => { const box = el(name); if (box) box.checked = !!on; };
         setBox('voluntary', values.is_voluntary);
         setBox('unlogged', values.is_unlogged);
-        setBox('also-normal', values.record_as_normal_expense);
         setSelect(el('parent'), values.parent_id ?? '');
         setSelect(el('done-by'), values.done_by || 'Me');
         setSelect(el('done-to'), values.done_to ?? '');
+        setSelect(fields.myPart, values.my_part ?? config.myPart);
+        if (row('people') && (values.people || []).length) {
+            row('people').classList.add('open');
+            values.people.forEach((person) => addPerson(false, { ...person }));
+        }
         if (fields.logFuel) fields.logFuel.checked = values.log_fuel ?? true;
-        if (values.notes || values.is_voluntary || values.is_unlogged || values.parent_id || values.record_as_normal_expense) {
+        if (values.notes || values.is_voluntary || values.is_unlogged || values.parent_id) {
             row('more').classList.add('open');
         }
 
-        ['change', 'split', 'combo', 'more'].forEach(syncRowFields);
+        ['change', 'split', 'combo', 'people', 'more'].forEach(syncRowFields);
         renderFuel();
         el('add-another').value = '0';
         update();

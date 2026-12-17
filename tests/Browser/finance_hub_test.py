@@ -27,7 +27,9 @@ OUTSIDE_CARD = """() => [...document.querySelectorAll('main .rc-stat, main .rc-c
 }).slice(0, 5)"""
 
 
-class HubChecks:
+class BrowserChecks:
+    """One logged-in browser with the sample data, for a list of screen sizes."""
+
     name = ''
     sizes: list[tuple[int, int]] = []
     phone = False
@@ -85,6 +87,8 @@ class HubChecks:
         self.press(self.row(name).locator('[data-ra-btn]'))
         self.press(self.page.locator('.ra-menu:visible').get_by_text(item, exact=True))
 
+
+class HubChecks(BrowserChecks):
     def test_the_tabs_and_the_month(self) -> None:
         page = self.page
         for label, path in TABS.items():

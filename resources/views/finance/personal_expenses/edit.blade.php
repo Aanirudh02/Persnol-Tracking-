@@ -20,7 +20,8 @@
             'notes' => $expense->notes ?? '',
             'done_by' => $expense->done_by ?: 'Me',
             'done_to' => $expense->done_to ?? '',
-            'record_as_normal_expense' => (bool) $expense->expense_id,
+            'people' => \App\Services\EntryCopyService::peopleOf($expense),
+            'my_part' => $expense->myPartChoice(),
         ];
         $linked = $expense->credit_debt_id
             ? [['label' => 'Credit #'.$expense->credit_debt_id.' (repayment filed as this expense)', 'url' => route('credits.edit', $expense->credit_debt_id)]]

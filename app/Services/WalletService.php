@@ -7,6 +7,7 @@ use App\Models\Expense;
 use App\Models\Income;
 use App\Models\MoneyBack;
 use App\Models\PaymentWallet;
+use App\Models\PersonalExpense;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -111,7 +112,7 @@ class WalletService
      * Money back for one method since a date, as the cash register counts it (Phase 2.5b):
      * refund and paid back in, given back out, and change that came back by another method
      * (in on the change method, the extra given out on the paid method), plus the split payments
-     * the user added to the register.
+     * the user added to the register, and their part of personal expenses saved as an adjustment.
      *
      * @return array{0: float, 1: float}
      */
@@ -152,6 +153,15 @@ class WalletService
             ->get()
             ->each(function (EntryPayment $payment) use (&$in, &$out): void {
                 $payment->isMoneyIn() ? $in += abs((float) $payment->amount) : $out += abs((float) $payment->amount);
+            });
+
+        PersonalExpense::query()
+            ->adjustingRegister($userId)
+            ->where('date', '>=', $asOf)
+            ->get()
+            ->each(function (PersonalExpense $expense) use ($method, &$in, &$out): void {
+                $part = $expense->myPartByMethod()[$method] ?? 0.0;
+                $part < 0 ? $in += abs($part) : $out += $part;
             });
 
         return [round($in, 2), round($out, 2)];

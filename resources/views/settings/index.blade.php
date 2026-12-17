@@ -4,6 +4,7 @@
     $settingsNav = [
         'Account' => [
             ['profile', '👤', 'Profile', 'Name, photo, logo', true],
+            ['choices', '✅', 'My choices', 'Only for you', true],
             ['security', '🔐', 'Password & security', 'Password, security questions', true],
             ['users', '👥', 'Users & roles', 'Admin only', $isAdmin],
         ],
@@ -67,6 +68,10 @@
 
                 <section data-tab-panel="profile" hidden class="space-y-4">
                     @include('settings.tabs.profile')
+                </section>
+
+                <section data-tab-panel="choices" hidden class="space-y-4">
+                    @include('settings.tabs.choices')
                 </section>
 
                 <section data-tab-panel="security" hidden class="space-y-4">

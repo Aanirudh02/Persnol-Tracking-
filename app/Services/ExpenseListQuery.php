@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Expense;
 use App\Models\PersonalExpense;
+use App\Models\PersonalExpensePayer;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -65,10 +66,11 @@ class ExpenseListQuery
                 $query->where(function ($q) use ($doneBy) {
                     $q->where('done_by', 'like', "%{$doneBy}%")
                         ->orWhereNull('done_by')
-                        ->orWhere('done_by', '');
+                        ->orWhere('done_by', '')
+                        ->orWhereHas('payers', fn ($payer) => $payer->where('name', PersonalExpensePayer::ME));
                 });
             } else {
-                $query->where('done_by', 'like', "%{$doneBy}%");
+                $query->where(fn ($q) => $q->where('done_by', 'like', "%{$doneBy}%")->orWhereHas('payers', fn ($payer) => $payer->where('name', 'like', "%{$doneBy}%")));
             }
         }
 

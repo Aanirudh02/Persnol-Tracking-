@@ -273,6 +273,14 @@ input[type="number"] {
 .xf kbd.xf-alt { display: none; }
 .xf.xf-alt-on kbd.xf-alt, .xf :focus > kbd.xf-alt { display: inline-block; }
 .xf-btn-dash { border-style: dashed; color: var(--ui-acc); }
+/* Tablet held upright: the sidebar takes 256px, so the form is nearly as narrow as on a phone */
+@media (min-width: 768px) and (max-width: 1023px) {
+    .xf-top { grid-template-columns: minmax(0, 1fr) auto; }
+    .xf-top .xf-f-wide { grid-column: 1 / -1; }
+    .xf-cp { grid-template-columns: 1fr; }
+    .xf-dtm { grid-template-columns: 1fr 1fr; }
+    .xf-dtm .xf-row { grid-column: 1 / -1; }
+}
 @media (max-width: 640px) {
     .xf-top { grid-template-columns: minmax(0, 1fr) auto; }
     .xf-top .xf-f-wide { grid-column: 1 / -1; }
@@ -810,3 +818,12 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
     .hub-month { width: 100%; }
     .hub-month input { flex: 1; min-width: 0; min-height: 42px; }
 }
+
+/* ---------- Personal expense: who paid, and the question about my own part ---------- */
+.xf-pc-who { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 11.5px; font-weight: 600; color: #334155; }
+.xf-part-ask { padding: 18px 20px 20px; }
+.xf-part { display: grid; gap: 10px; margin: 14px 0 12px; }
+.xf-part button { display: block; width: 100%; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; }
+.xf-part button:hover, .xf-part button:focus-visible { border-color: #0f172a; background: #f8fafc; outline: none; }
+.xf-part b { display: block; font-size: 14px; font-weight: 700; color: #0f172a; }
+.xf-part small { display: block; margin-top: 2px; font-size: 12.5px; color: #64748b; }

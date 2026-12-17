@@ -8,10 +8,12 @@ use App\Models\Concerns\HasMoneyBack;
 use App\Models\Concerns\JoinsRecurring;
 use App\Models\Concerns\ListedByDescription;
 use App\Services\PersonalCopyService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 class PersonalExpense extends Model
 {
@@ -45,6 +47,7 @@ class PersonalExpense extends Model
         'closed_reason',
         'recurring_mark_id',
         'amount_change_note',
+        'adjusts_register',
     ];
 
     protected $casts = [
@@ -57,6 +60,7 @@ class PersonalExpense extends Model
         'is_archived' => 'boolean',
         'is_closed' => 'boolean',
         'closed_at' => 'datetime',
+        'adjusts_register' => 'boolean',
     ];
 
     protected function moneyBackForeignKey(): string
@@ -109,6 +113,74 @@ class PersonalExpense extends Model
     }
 
     /**
+     * Several people paid: what each gave and got back, in the order entered. Empty when one person paid.
+     */
+    public function payers(): HasMany
+    {
+        return $this->hasMany(PersonalExpensePayer::class)->orderBy('position');
+    }
+
+    public function paidByLabel(): string
+    {
+        return $this->payers->isEmpty() ? ($this->done_by ?: PersonalExpensePayer::ME) : $this->payers->pluck('name')->unique()->implode(' + ');
+    }
+
+    /**
+     * What left the user's own money for this expense, by method. A minus is change that came back by
+     * another method. Empty when somebody else paid it all.
+     *
+     * @return array<string, float>
+     */
+    public function myPartByMethod(): array
+    {
+        if ($this->payers->isNotEmpty()) {
+            return $this->payers->filter->isMe()->groupBy('payment_method')
+                ->map(fn (Collection $payers): float => round((float) $payers->sum(fn (PersonalExpensePayer $payer): float => $payer->paid()), 2))
+                ->filter(fn (float $amount): bool => abs($amount) > 0.004)
+                ->all();
+        }
+        if (strcasecmp(trim($this->done_by ?: PersonalExpensePayer::ME), PersonalExpensePayer::ME) !== 0) {
+            return [];
+        }
+
+        $parts = $this->paymentLines->isNotEmpty()
+            ? $this->paymentLines->groupBy('payment_method')->map(fn (Collection $lines): float => round((float) $lines->sum('amount'), 2))->all()
+            : [$this->payment_method ?: 'Cash' => round($this->totalAmount(), 2)];
+        if ($this->changeReceived() > 0 && ! $this->changeCameBackTheSameWay()) {
+            $parts[array_key_first($parts)] += $this->changeReceived();
+            $parts[$this->changeBackMethod()] = round(($parts[$this->changeBackMethod()] ?? 0) - $this->changeReceived(), 2);
+        }
+
+        return $parts;
+    }
+
+    public function myPart(): float
+    {
+        return round(array_sum($this->myPartByMethod()), 2);
+    }
+
+    /**
+     * What was chosen for the user's part: adjustment, expense (a linked normal expense) or none.
+     */
+    public function myPartChoice(): string
+    {
+        return $this->expense_id !== null ? 'expense' : ($this->adjusts_register ? 'adjustment' : 'none');
+    }
+
+    /**
+     * Personal expenses whose part paid by the user moves the register and wallets without being an expense.
+     *
+     * @param  Builder<PersonalExpense>  $query
+     */
+    public function scopeAdjustingRegister(Builder $query, int $userId): void
+    {
+        $query->where('user_id', $userId)
+            ->where('adjusts_register', true)
+            ->where(fn (Builder $builder) => $builder->whereNull('is_archived')->orWhere('is_archived', false))
+            ->with(['payers', 'paymentLines']);
+    }
+
+    /**
      * The payment lines in the notes format normal expenses use for one record paid several
      * ways ("Payment breakdown: UPI ₹300.00, Cash ₹200.00"), which the Daily Cash Register reads.
      */
@@ -143,10 +215,21 @@ class PersonalExpense extends Model
     /**
      * Record (or refresh) this personal expense in main expenses so the Daily Cash Register sees it.
      * The copy gets its category when it is made and when the personal category changes; otherwise
-     * a category given to the copy itself is left alone.
+     * a category given to the copy itself is left alone. When several people paid, the copy holds only the
+     * user's own part; with no such part there is no copy.
      */
-    public function syncLinkedNormalExpense(bool $categoryChanged = false): Expense
+    public function syncLinkedNormalExpense(bool $categoryChanged = false): ?Expense
     {
+        $isShared = $this->payers->isNotEmpty();
+        if ($isShared && $this->myPart() <= 0) {
+            $this->removeLinkedNormalExpense();
+
+            return null;
+        }
+        if ($this->adjusts_register) {
+            $this->update(['adjusts_register' => false]);
+        }
+
         $categoryName = $this->category?->name ?? 'Personal';
         $copy = $this->linkedExpense;
         $category = ! $copy || $categoryChanged || $copy->category_id === null
@@ -169,6 +252,7 @@ class PersonalExpense extends Model
 '.$this->paymentBreakdownNote())
                 : $this->notes,
             'is_voluntary' => $this->is_voluntary,
+            ...($isShared ? $this->myPartValues() : []),
         ];
 
         if ($this->linkedExpense) {
@@ -191,6 +275,41 @@ class PersonalExpense extends Model
         $this->moneyBacks()->update(['expense_id' => $expense->id]);
 
         return $expense;
+    }
+
+    public function removeLinkedNormalExpense(): void
+    {
+        if ($this->linkedExpense === null) {
+            return;
+        }
+        $this->linkedExpense->delete();
+        $this->update(['expense_id' => null]);
+        $this->unsetRelation('linkedExpense');
+        $this->moneyBacks()->update(['expense_id' => null]);
+    }
+
+    /**
+     * The normal copy of a shared bill: only what the user paid.
+     *
+     * @return array<string, mixed>
+     */
+    private function myPartValues(): array
+    {
+        $mine = $this->payers->filter->isMe();
+        $methods = $this->myPartByMethod();
+        $breakdown = count($methods) > 1
+            ? PHP_EOL.'Payment breakdown: '.collect($methods)->map(fn (float $amount, string $method): string => $method.' ₹'.number_format($amount, 2))->implode(', ')
+            : '';
+        $change = count($methods) === 1 ? (float) $mine->sum('change_back') : 0.0;
+
+        return [
+            'amount' => $this->myPart(),
+            'gst_amount' => 0,
+            'payment_method' => implode(' + ', array_keys($methods)),
+            'change_received' => $change > 0 ? $change : null,
+            'change_method' => null,
+            'notes' => trim(Expense::withoutPaymentBreakdown((string) $this->notes).PHP_EOL.'Total bill: ₹'.number_format($this->totalAmount(), 2).', my part only. Paid with '.$this->payers->reject->isMe()->pluck('name')->unique()->implode(', ').'.'.$breakdown),
+        ];
     }
 
     public function totalAmount(): float

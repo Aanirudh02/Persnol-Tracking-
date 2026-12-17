@@ -1,0 +1,140 @@
+"""Browser tests for shared personal bills and the question about my own part, on a desktop and a phone.
+
+Run: npm run build, then python -I tests/Browser/my_money_test.py
+Same throwaway SQLite setup as expense_forms_test.py. Set SHOTS=<folder> to keep screenshots.
+"""
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import expense_forms_test as harness  # noqa: E402
+import finance_hub_test as hub  # noqa: E402
+from phone_pages_test import OVERFLOW  # noqa: E402
+
+from playwright.sync_api import expect  # noqa: E402
+
+ASK = r'App\Models\UserSetting::query()->delete(); App\Models\FamilyMember::firstOrCreate(["user_id" => App\Models\User::query()->orderBy("id")->value("id"), "name" => "Grandfather"]);'
+
+
+class MoneyChecks(hub.BrowserChecks):
+    def setUp(self) -> None:
+        super().setUp()
+        harness.artisan(harness.state['env'], 'tinker', '--execute', ASK)
+
+    def pick(self, select, text: str) -> None:
+        """Pick from a searchable list by its button, as a person does."""
+        self.press(select.locator('xpath=preceding-sibling::button[contains(@class,"ss-btn")]'))
+        self.press(self.page.locator('.ss-pop:visible').get_by_text(text, exact=True).first)
+
+    def shared_bill(self) -> None:
+        page = self.page
+        page.goto('/finance/personal-expenses/create')
+        page.locator('[data-xf="amount"]').fill('208')
+        page.locator('[data-xf="description"]').fill('Ananda Sweets')
+        self.pick(page.locator('[data-xf="category"]'), 'Family')
+        self.press(page.get_by_role('button', name=re.compile('More than one person paid')))
+        cards = page.locator('[data-xf="people"] .xf-pcard')
+        expect(cards).to_have_count(2)
+        expect(page.locator('[data-xf="done-by-wrap"]')).to_be_hidden()
+        self.pick(cards.nth(0).locator('[data-p="name"]'), 'Grandfather')
+        cards.nth(0).locator('[data-p="given"]').fill('500')
+        cards.nth(0).locator('[data-p="change"]').fill('392')
+        cards.nth(1).locator('[data-p="given"]').fill('10')
+
+    def save(self) -> None:
+        self.press(self.page.locator('[data-xf="save"]'))
+
+    def test_the_hotel_bill(self) -> None:
+        page = self.page
+        self.shared_bill()
+        self.save()
+        expect(page.locator('.fe-msg:visible').first).to_have_text('Given less change is ₹118.00, but the bill is ₹208.00.')
+        cards = page.locator('[data-xf="people"] .xf-pcard')
+        cards.nth(0).locator('[data-p="change"]').fill('302')
+        expect(page.locator('[data-xf="people-sum"]')).to_contain_text('My part ₹10.00')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            cards.nth(0).scroll_into_view_if_needed()
+            self.shot(f'people-{width}')
+        self.resize(*self.sizes[0])
+        self.save()
+        ask = page.locator('[data-xf="part-ask"]')
+        expect(ask).to_be_visible()
+        expect(ask.get_by_role('heading')).to_contain_text('You paid ₹10.00')
+        self.shot('ask')
+        # × goes back to the form, nothing is saved
+        self.press(ask.locator('[data-part-close]'))
+        expect(ask).to_be_hidden()
+        self.assertIn('/create', page.url)
+        self.save()
+        self.press(ask.get_by_role('button', name=re.compile('^Adjustment')))
+        page.wait_for_url(re.compile(r'/finance/personal-expenses(\?|$)'))
+        expect(page.locator('main')).to_contain_text('Grandfather + Me')
+        expect(page.locator('main')).to_contain_text('Adjustment ₹10.00')
+        self.assertEqual([], page.evaluate(OVERFLOW))
+
+        # Edit shows the people again and does not ask
+        page.goto('/finance/personal-expenses?search=Ananda')
+        page.goto(page.locator('a[href$="/edit"]').first.get_attribute('href'))
+        expect(page.locator('[data-xf="people"] .xf-pcard').nth(0).locator('[data-p="given"]')).to_have_value('500.00')
+        self.save()
+        page.wait_for_url(re.compile(r'/finance/personal-expenses(\?|$)'))
+
+    def test_the_keyboard_and_the_other_rows(self) -> None:
+        page = self.page
+        self.shared_bill()
+        # Change received closes the people, and the other way round
+        page.keyboard.press('Alt+KeyR')
+        expect(page.locator('[data-row="people"]')).not_to_have_class(re.compile('open'))
+        expect(page.locator('[data-xf="done-by-wrap"]')).to_be_visible()
+        page.keyboard.press('Alt+KeyP')
+        expect(page.locator('[data-row="change"]')).not_to_have_class(re.compile('open'))
+        page.keyboard.press('Alt+KeyP')
+        # One person paid all: the question is for the whole amount
+        page.locator('[data-xf="amount"]').focus()
+        page.keyboard.press('Control+Enter')
+        ask = page.locator('[data-xf="part-ask"]')
+        expect(ask.get_by_role('heading')).to_contain_text('You paid ₹208.00')
+        self.press(ask.get_by_role('button', name=re.compile('^File as normal')))
+        page.wait_for_url(re.compile(r'/finance/personal-expenses(\?|$)'))
+        page.goto('/finance/expenses?search=Ananda')
+        expect(page.locator('main')).to_contain_text('[Personal] Ananda Sweets')
+
+    def test_the_choice_in_settings(self) -> None:
+        page = self.page
+        page.goto('/settings#choices')
+        self.press(page.get_by_text('Off: never ask', exact=False))
+        self.shot('choices')
+        self.assertEqual([], page.evaluate(OVERFLOW))
+        self.press(page.locator('[data-tab-panel="choices"] button[type="submit"]'))
+        page.wait_for_load_state()
+        expect(page.locator('[data-tab-panel="choices"] input[value="off"]')).to_be_checked()
+        page.goto('/finance/personal-expenses/create')
+        page.locator('[data-xf="amount"]').fill('50')
+        self.pick(page.locator('[data-xf="category"]'), 'Family')
+        self.save()
+        page.wait_for_url(re.compile(r'/finance/personal-expenses(\?|$)'))
+
+
+class DesktopMoney(MoneyChecks, unittest.TestCase):
+    name = 'desktop'
+    sizes = [(1371, 600), (768, 1024), (1024, 768), (1920, 1080)]
+
+
+class PhoneMoney(MoneyChecks, unittest.TestCase):
+    name = 'phone'
+    sizes = [(390, 844), (320, 640), (360, 740)]
+    phone = True
+
+
+if __name__ == '__main__':
+    harness.start_app()
+    try:
+        passed = unittest.main(argv=sys.argv[:1], exit=False, verbosity=2).result.wasSuccessful()
+    finally:
+        harness.stop_app()
+    sys.exit(0 if passed else 1)

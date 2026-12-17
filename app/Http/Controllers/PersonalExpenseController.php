@@ -21,6 +21,7 @@ use App\Services\ExpenseGroupingService;
 use App\Services\ExpenseListQuery;
 use App\Services\MoneyBackService;
 use App\Services\OptionsService;
+use App\Services\PersonalPayerService;
 use App\Services\RecurringEntries;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,6 +53,7 @@ class PersonalExpenseController extends Controller
                 'category.parent',
                 'attachments',
                 'linkedExpense',
+                'payers',
                 'moneyBacks',
                 'personalExpenseGroup.personalExpenses.category.parent',
                 'personalExpenseGroup.personalExpenses.paymentLines',
@@ -146,7 +148,7 @@ class PersonalExpenseController extends Controller
             abort(403);
         }
 
-        $personalExpense->load(['attachments', 'paymentLines']);
+        $personalExpense->load(['attachments', 'paymentLines', 'payers']);
 
         return view('finance.personal_expenses.edit', array_merge($this->formOptions($request, $options), [
             'expense' => $personalExpense,
@@ -156,7 +158,7 @@ class PersonalExpenseController extends Controller
     /**
      * Choices the add and edit pages offer.
      *
-     * @return array{categories: Collection<int, PersonalExpenseCategory>, paymentMethods: array<int, string>, familyMembers: Collection<int, FamilyMember>}
+     * @return array{categories: Collection<int, PersonalExpenseCategory>, paymentMethods: array<int, string>, familyMembers: Collection<int, FamilyMember>, myPartDefault: string}
      */
     private function formOptions(Request $request, OptionsService $options): array
     {
@@ -164,6 +166,7 @@ class PersonalExpenseController extends Controller
             'categories' => PersonalExpenseCategory::query()->where('is_archived', false)->orderBy('name')->get(),
             'paymentMethods' => $options->names('payment_method'),
             'familyMembers' => FamilyMember::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
+            'myPartDefault' => app(PersonalPayerService::class)->defaultChoice($request->user()->id),
         ];
     }
 
@@ -176,15 +179,16 @@ class PersonalExpenseController extends Controller
             abort(403);
         }
 
-        $personalExpense->load(['category.parent', 'moneyBacks', 'linkedExpense', 'attachments']);
+        $personalExpense->load(['category.parent', 'moneyBacks', 'linkedExpense', 'attachments', 'payers']);
 
         return view('finance.personal_expenses.show', ['expense' => $personalExpense]);
     }
 
-    public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
+    public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments, ExpenseFormInput $formInput, PersonalPayerService $payers): RedirectResponse
     {
         $user = $request->user();
         $formInput->dropOffRows($request);
+        $payers->dropOtherRows($request);
 
         $validated = $request->validate([
             'category_id' => 'required|exists:personal_expense_categories,id',
@@ -204,6 +208,7 @@ class PersonalExpenseController extends Controller
             'classification' => 'nullable|string|in:necessary,unwanted,emergency',
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
+            'my_part' => 'nullable|string|in:'.implode(',', PersonalPayerService::MY_PART_CHOICES),
             'new_subcategory' => 'nullable|string|max:80',
             'amount_change_note' => 'nullable|string|max:255',
         ], [
@@ -211,7 +216,9 @@ class PersonalExpenseController extends Controller
             'change_received.required' => 'Enter the change you got back, or turn Change received off.',
             'change_received.gt' => 'Enter the change you got back, or turn Change received off.',
         ]);
-        $paymentLines = $this->paymentLinesFrom($request, round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2));
+        $bill = round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2);
+        $paymentLines = $this->paymentLinesFrom($request, $bill);
+        $people = $payers->linesFrom($request, $bill);
         if (filled($validated['new_subcategory'] ?? null)) {
             $validated['category_id'] = $formInput->subcategoryFor('personal', (int) $validated['category_id'], $validated['new_subcategory'], $user->id)->id;
         }
@@ -230,6 +237,7 @@ class PersonalExpenseController extends Controller
             'description' => $validated['description'] ?? null,
             ...self::paymentFields($validated, $paymentLines),
             'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
+            ...($people ? $payers->recordFields($people) : []),
             'done_to' => $validated['done_to'] ?? null,
             'notes' => $validated['notes'] ?? null,
             'receipt_image' => $receiptImage,
@@ -241,19 +249,18 @@ class PersonalExpenseController extends Controller
 
         $attachments->syncFromRequest($request, $personalExpense);
         $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
-
-        if ($request->boolean('record_as_normal_expense')) {
-            $personalExpense->syncLinkedNormalExpense();
-        }
+        $payers->save($personalExpense, $people ?? collect());
+        $myPart = $payers->applyMyPart($request, $personalExpense);
         PlannedEntry::markReal($request->user()->id, 'personal', $request->input('planned_id'));
 
-        return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', 'Personal expense recorded successfully!');
+        return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', trim('Personal expense recorded successfully! '.$myPart));
     }
 
-    public function update(Request $request, PersonalExpense $personalExpense, CloudinaryService $cloudinary, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
+    public function update(Request $request, PersonalExpense $personalExpense, CloudinaryService $cloudinary, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput, PersonalPayerService $payers): RedirectResponse
     {
         abort_if($personalExpense->user_id !== auth()->id(), 403);
         $formInput->dropOffRows($request);
+        $payers->dropOtherRows($request);
 
         $valuesBeforeEdit = [
             'payment_method' => $personalExpense->payment_method,
@@ -279,6 +286,7 @@ class PersonalExpenseController extends Controller
             'classification' => 'nullable|string|in:necessary,unwanted,emergency',
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
+            'my_part' => 'nullable|string|in:'.implode(',', PersonalPayerService::MY_PART_CHOICES),
             'new_subcategory' => 'nullable|string|max:80',
             'amount_change_note' => 'nullable|string|max:255',
         ], [
@@ -286,11 +294,13 @@ class PersonalExpenseController extends Controller
             'change_received.required' => 'Enter the change you got back, or turn Change received off.',
             'change_received.gt' => 'Enter the change you got back, or turn Change received off.',
         ]);
-        $paymentLines = $this->paymentLinesFrom($request, round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2));
+        $bill = round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2);
+        $paymentLines = $this->paymentLinesFrom($request, $bill);
+        $people = $payers->linesFrom($request, $bill);
         if (filled($validated['new_subcategory'] ?? null)) {
             $validated['category_id'] = $formInput->subcategoryFor('personal', (int) $validated['category_id'], $validated['new_subcategory'], $request->user()->id)->id;
         }
-        app(MoneyBackService::class)->assertAmountCoversMoneyBack($personalExpense, round((float) $validated['amount'] + (float) ($validated['gst_amount'] ?? 0), 2));
+        app(MoneyBackService::class)->assertAmountCoversMoneyBack($personalExpense, $bill);
 
         if ($request->hasFile('receipt_image')) {
             $validated['receipt_image'] = $cloudinary->upload($request->file('receipt_image'), 'receipts');
@@ -305,6 +315,7 @@ class PersonalExpenseController extends Controller
             'description' => $validated['description'] ?? null,
             ...self::paymentFields($validated, $paymentLines),
             'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
+            ...($people ? $payers->recordFields($people) : []),
             'done_to' => $validated['done_to'] ?? null,
             'notes' => $validated['notes'] ?? null,
             'receipt_image' => $validated['receipt_image'] ?? $personalExpense->receipt_image,
@@ -320,16 +331,10 @@ class PersonalExpenseController extends Controller
         if ($request->has('add_group_expense')) {
             $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
         }
-
-        if ($request->boolean('record_as_normal_expense')) {
-            $personalExpense->syncLinkedNormalExpense($categoryChanged);
-        } else {
-            if ($personalExpense->linkedExpense) {
-                $personalExpense->linkedExpense->delete();
-                $personalExpense->update(['expense_id' => null]);
-                $personalExpense->moneyBacks()->update(['expense_id' => null]);
-            }
+        if ($request->has('has_people')) {
+            $payers->save($personalExpense, $people ?? collect());
         }
+        $payers->applyMyPart($request, $personalExpense, $categoryChanged);
 
         // Only when the user confirmed "update both places" in the prompt
         $syncSummary = $creditLinkService->syncCreditFromRecord(
@@ -507,7 +512,9 @@ class PersonalExpenseController extends Controller
     {
         abort_if($personalExpense->user_id !== auth()->id(), 403);
 
-        $personalExpense->syncLinkedNormalExpense();
+        if ($personalExpense->syncLinkedNormalExpense() === null) {
+            return back()->with('error', 'You paid nothing on this bill, so there is no normal expense to record.');
+        }
 
         return back()->with('success', 'Personal expense recorded as a normal expense successfully!');
     }

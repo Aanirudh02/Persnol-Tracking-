@@ -14,6 +14,7 @@
     'record' => null,
     'values' => [],
     'title' => null,
+    'myPartDefault' => '',
     'cancelUrl' => null,
 ])
 {{-- Compact, keyboard-first Add / Edit expense form (UI redesign part 2). One layout for the Add and
@@ -41,6 +42,7 @@
         'today' => now()->toDateString(),
         'yesterday' => now()->subDay()->toDateString(),
         'values' => $values,
+        'myPart' => $mode === 'create' ? $myPartDefault : 'none',
     ];
     $input = 'xf-inp';
 @endphp
@@ -149,7 +151,7 @@
 
         @if($isPersonal)
             <div class="xf-grid mt-2.5">
-                <div>
+                <div data-xf="done-by-wrap">
                     <div class="xf-l">Done by</div>
                     <select name="done_by" data-xf="done-by" class="{{ $input }}" aria-label="Done by">
                         <option value="Me">Me</option>
@@ -209,6 +211,21 @@
                 </div>
             </div>
         </div>
+
+        @if($isPersonal)
+            <div class="xf-row" data-row="people">
+                <button type="button" class="xf-row-h" data-nav data-row-toggle title="More than one person paid, e.g. Father gave ₹500 and I gave ₹10 (Alt+P)"><span class="xf-ic"><x-nav-icon name="users" /></span><b>More than one person paid</b><kbd class="xf-alt">Alt+P</kbd><span class="xf-sw"></span></button>
+                <input type="hidden" name="has_people" value="0" data-row-flag>
+                <div class="xf-row-b">
+                    <div class="xf-lines" data-xf="people" data-fe-for="people" style="gap:8px"></div>
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                        <button type="button" class="xf-btn xf-btn-dash" data-xf="add-person">+ Add person</button>
+                        <span class="xf-hint" style="margin:0">For each person: what they gave, and the change that went back to them.</span>
+                    </div>
+                    <div class="xf-sum" data-xf="people-sum"></div>
+                </div>
+            </div>
+        @endif
 
         @unless($isPersonal)
             <div class="xf-row" data-row="combo">
@@ -274,7 +291,18 @@
                     <x-attachments-field class="mt-2" :record="$record" />
                 </div>
                 @if($isPersonal)
-                    <label class="xf-check mt-1.5"><input type="checkbox" name="record_as_normal_expense" value="1" data-xf="also-normal" data-nav><span>Also record as normal expense<small>one linked entry in your regular expenses; paid several ways it is saved as "UPI + Cash" with the breakdown, so each method's column in the Daily Cash Register drops by its part</small></span></label>
+                    <div class="mt-1.5">
+                        <div class="xf-l">The part paid by me</div>
+                        <select name="my_part" data-xf="my-part" class="{{ $input }}" aria-label="The part paid by me">
+                            @if($mode === 'create')
+                                <option value="">Ask me when I save</option>
+                            @endif
+                            <option value="adjustment">Adjustment: leaves my balance, not a normal expense</option>
+                            <option value="expense">Normal expense too</option>
+                            <option value="none">Neither: only this personal expense</option>
+                        </select>
+                        <p class="xf-hint">Pick what is used first in <a href="{{ route('settings.index') }}#choices" target="_blank" rel="noopener" class="xf-link">Settings, My choices</a>.</p>
+                    </div>
                 @endif
                 <div class="mt-1.5"><div class="xf-l">Notes</div><textarea name="notes" data-xf="notes" rows="2" class="{{ $input }}" placeholder="Additional details…"></textarea></div>
             </div>
@@ -287,6 +315,21 @@
             <div class="xf-l">Reason for change <span class="xf-k">required</span></div>
             <input name="reason" data-xf="reason" type="text" class="{{ $input }}" placeholder="Why is this being updated?">
         </div>
+    @endif
+
+    @if($isPersonal && $mode === 'create')
+        <dialog class="bulk-dialog xf-part-ask" data-xf="part-ask" aria-labelledby="{{ $formId }}-part">
+            <div class="bulk-dialog-head">
+                <h2 id="{{ $formId }}-part">You paid <span data-xf="part-amount"></span>. What should happen with it?</h2>
+                <button type="button" class="bulk-x" data-part-close aria-label="Back to the form">&times;</button>
+            </div>
+            <div class="xf-part">
+                <button type="button" data-part="adjustment"><b>Adjustment</b><small>It leaves your balance and shows in the Daily Cash Register as an adjustment. It is not counted as a normal expense.</small></button>
+                <button type="button" data-part="expense"><b>File as normal expense</b><small>It is also added to your normal expenses, linked to this one. It leaves your balance too.</small></button>
+                <button type="button" data-part="none"><b>Cancel, only save this</b><small>The personal expense is saved. Your balance and register do not change.</small></button>
+            </div>
+            <p class="bulk-hint">To stop this question, pick one in Settings, My choices.</p>
+        </dialog>
     @endif
 
     <div class="xf-save">

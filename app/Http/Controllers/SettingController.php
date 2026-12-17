@@ -14,6 +14,7 @@ use App\Models\PersonalExpenseCategory;
 use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\UserSetting;
 use App\Services\CloudinaryService;
 use App\Services\IncomeCloseOutService;
 use App\Services\OptionsService;
@@ -167,12 +168,13 @@ class SettingController extends Controller
         $showPersonalInDashboard = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
         $allowStatementDeletion = (bool) Setting::getVal('allow_statement_deletion', true);
         $incomeCloseAfterDays = app(IncomeCloseOutService::class)->periodDays();
+        $myPart = UserSetting::getFor($user->id, UserSetting::MY_PART, 'ask');
 
         return view('settings.index', compact(
             'user', 'settings', 'customQuestions', 'auditLogs', 'users', 'roles', 'permissions',
             'expenseCategories', 'personalExpenseCategories', 'incomeCategories', 'foodCategories', 'activityCategories', 'wallets', 'friendRoles',
             'paymentMethods', 'expenseClassifications', 'financeDashboardSections', 'foodDefaultExpenseCategoryId', 'snackDefaultExpenseCategoryId',
-            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays'
+            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays', 'myPart'
         ));
     }
 
@@ -297,6 +299,17 @@ class SettingController extends Controller
     /**
      * Settings → Income: "Close income after" Off / 30 / 60 / 90 days.
      */
+    /**
+     * Settings of this person only, for everybody who can log in.
+     */
+    public function updateChoices(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(['my_part' => ['required', 'in:'.implode(',', array_keys(UserSetting::MY_PART_CHOICES))]]);
+        UserSetting::setFor($request->user()->id, UserSetting::MY_PART, $validated['my_part']);
+
+        return redirect()->to(route('settings.index').'#choices')->with('success', 'Your choices are saved.');
+    }
+
     public function updateIncomeCloseOut(Request $request, IncomeCloseOutService $closeOut): RedirectResponse
     {
         $validated = $request->validate([

@@ -11,7 +11,7 @@
                 · {{ $expense->payment_method ?: 'Cash' }}
             </p>
             <p class="text-xs text-slate-500 mt-1">
-                Done by <strong>{{ $expense->done_by ?: 'Me' }}</strong>@if($expense->done_to) · done to <strong>{{ $expense->done_to }}</strong>@endif
+                {{ $expense->payers->isEmpty() ? 'Done by' : 'Paid by' }} <strong>{{ $expense->paidByLabel() }}</strong>@if($expense->done_to) · done to <strong>{{ $expense->done_to }}</strong>@endif
                 @if($expense->linkedExpense)
                     · <a href="{{ route('expenses.show', $expense->linkedExpense) }}" class="font-semibold text-indigo-600 hover:underline">also in Main expenses</a>
                 @endif
@@ -22,6 +22,25 @@
         @if($expense->linkedExpense)
             <p class="rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs text-indigo-900">
                 This expense is also in Main expenses, so money back recorded here also lowers that expense and shows in the Daily Cash Register.
+            </p>
+        @endif
+
+        @if($expense->payers->isNotEmpty())
+            <section class="rc-card" aria-label="Who paid">
+                <div class="rc-card-head"><h2>Who paid</h2></div>
+                <ul class="divide-y divide-slate-100">
+                    @foreach($expense->payers as $payer)
+                        <li class="hub-line">
+                            <span><b>{{ $payer->name }}</b><small>Gave ₹{{ number_format($payer->amount_given, 2) }} by {{ $payer->payment_method }}@if((float) $payer->change_back > 0), got ₹{{ number_format($payer->change_back, 2) }} back @endif</small></span>
+                            <em>₹{{ number_format($payer->paid(), 2) }}</em>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+        @if($expense->adjusts_register && $expense->myPart() > 0)
+            <p class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
+                Your part, ₹{{ number_format($expense->myPart(), 2) }}, is an adjustment: it left your balance and shows in the Daily Cash Register, but it is not a normal expense.
             </p>
         @endif
 

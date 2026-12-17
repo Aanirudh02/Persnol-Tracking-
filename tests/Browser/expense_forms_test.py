@@ -86,7 +86,9 @@ def start_app() -> None:
             '$st = App\\Models\\ExpenseCategory::firstOrCreate(["name" => "Stationery", "user_id" => $u->id]);'
             'App\\Models\\ExpenseCategory::firstOrCreate(["name" => "Pens", "user_id" => $u->id, "parent_id" => $st->id]);'
             'App\\Models\\ExpenseCategory::firstOrCreate(["name" => "Bills", "user_id" => $u->id]);'
-            'App\\Models\\PersonalExpenseCategory::firstOrCreate(["name" => "Gifts", "user_id" => $u->id]);')
+            'App\\Models\\PersonalExpenseCategory::firstOrCreate(["name" => "Gifts", "user_id" => $u->id]);'
+            # The question about my own part of a personal expense has its own test (my_money_test.py)
+            'App\\Models\\UserSetting::setFor($u->id, "my_part", "off");')
 
     port = free_port()
     server = subprocess.Popen(

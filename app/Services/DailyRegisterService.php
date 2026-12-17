@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\Income;
 use App\Models\MoneyBack;
 use App\Models\PaymentWallet;
+use App\Models\PersonalExpense;
 use App\Models\Setting;
 use App\Models\User;
 use Carbon\Carbon;
@@ -311,6 +312,37 @@ class DailyRegisterService
             } else {
                 $moneyBackOutByDateAndMethod[$d][$method] = ($moneyBackOutByDateAndMethod[$d][$method] ?? 0.0) + $amount;
                 $expenseDetailsByDateAndMethod[$d][$method][] = $line + ['description' => $payment->registerLabel(), 'is_closed' => false];
+            }
+        }
+
+        // The user's part of personal expenses saved as an adjustment: left the money, but is not an expense
+        $adjustments = PersonalExpense::query()
+            ->adjustingRegister($user->id)
+            ->whereDate('date', '>=', $startOfMonth->toDateString())
+            ->whereDate('date', '<=', $maxHistoryDate->toDateString())
+            ->with('category')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        foreach ($adjustments as $personal) {
+            $d = $personal->date->toDateString();
+            $label = 'Adjustment: '.($personal->description ?: ($personal->category?->name ?? 'Personal expense'));
+            foreach ($personal->myPartByMethod() as $method => $part) {
+                $line = [
+                    'id' => $personal->id,
+                    'amount' => abs($part),
+                    'category' => 'Personal expense',
+                    'time' => $personal->time ? substr($personal->time, 0, 5) : null,
+                    'notes' => $personal->payers->isEmpty() ? null : 'My part of ₹'.number_format($personal->totalAmount(), 2),
+                    'kind' => 'adjustment',
+                ];
+                if ($part < 0) {
+                    $moneyBackInByDateAndMethod[$d][$method] = ($moneyBackInByDateAndMethod[$d][$method] ?? 0.0) + abs($part);
+                    $incomeDetailsByDateAndMethod[$d][$method][] = $line + ['source' => $label, 'keep_separate' => false];
+                } else {
+                    $moneyBackOutByDateAndMethod[$d][$method] = ($moneyBackOutByDateAndMethod[$d][$method] ?? 0.0) + $part;
+                    $expenseDetailsByDateAndMethod[$d][$method][] = $line + ['description' => $label, 'is_closed' => false];
+                }
             }
         }
 

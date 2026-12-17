@@ -607,7 +607,12 @@ class BulkExpenseService
         $locked = ! $this->financeService->canEdit('expense', $record);
 
         return match ($action) {
-            'category', 'classification', 'done' => $locked ? 'Locked' : null,
+            'done' => match (true) {
+                $locked => 'Locked',
+                $record instanceof PersonalExpense && $record->payers->isNotEmpty() => 'Several people paid: edit it by itself',
+                default => null,
+            },
+            'category', 'classification' => $locked ? 'Locked' : null,
             'archive' => $locked ? 'Locked' : null,
             'delete' => $this->deletion->blockReason($record)['short']
                 ?? ($this->deletion->isLinked($record) ? 'Linked to a credit or debt: delete it by itself' : null),
@@ -619,7 +624,11 @@ class BulkExpenseService
                 (bool) $record->is_voluntary => 'Voluntary expenses are not listed in statements',
                 default => null,
             },
-            'record_normal' => $record instanceof PersonalExpense && $record->linkedExpense !== null ? 'Already recorded as a normal expense' : null,
+            'record_normal' => match (true) {
+                $record instanceof PersonalExpense && $record->linkedExpense !== null => 'Already recorded as a normal expense',
+                $record instanceof PersonalExpense && $record->payers->isNotEmpty() && $record->myPart() <= 0 => 'You paid nothing on this bill',
+                default => null,
+            },
             default => null,
         };
     }
@@ -718,7 +727,7 @@ class BulkExpenseService
     private function relations(string $type): array
     {
         return $type === 'personal'
-            ? ['category.parent', 'personalExpenseGroup', 'linkedExpense']
+            ? ['category.parent', 'personalExpenseGroup', 'linkedExpense', 'payers']
             : ['category.parent', 'expenseGroup'];
     }
 }

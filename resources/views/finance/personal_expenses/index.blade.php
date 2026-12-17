@@ -252,7 +252,7 @@
                                             <span class="text-slate-500 text-xs">Grouped</span>
                                         @else
                                             <span class="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                                                <span>{{ $exp->done_by ?: 'Me' }}</span>
+                                                <span>{{ $exp->paidByLabel() }}</span>
                                                 @if($exp->done_to)
                                                     <span class="text-slate-400 font-normal">→</span>
                                                     <span class="text-pink-600 dark:text-pink-400">{{ $exp->done_to }}</span>
@@ -269,7 +269,7 @@
                                             @else
                                                 <div class="flex items-center gap-1.5">
                                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                                                        Separate
+                                                        {{ $exp->adjusts_register ? 'Adjustment ₹'.number_format($exp->myPart(), 2) : 'Separate' }}
                                                     </span>
                                                 </div>
                                             @endif

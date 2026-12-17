@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Models\PersonalExpense;
+use App\Models\PersonalExpensePayer;
 use App\Models\PlannedEntry;
 use App\Models\RecurringMark;
 use Carbon\CarbonInterface;
@@ -139,7 +140,7 @@ class EntryCopyService
             'lines' => $lines,
             'notes' => $this->notesOf($record),
             ...($isPersonal
-                ? ['done_by' => $record->done_by ?: 'Me', 'done_to' => $record->done_to, 'record_as_normal_expense' => $record->expense_id !== null]
+                ? ['done_by' => $record->done_by ?: 'Me', 'done_to' => $record->done_to, 'people' => self::peopleOf($record), 'my_part' => $record->myPartChoice()]
                 // A fuel entry needs its own litres, so it is not added for a copy by itself
                 : ['is_voluntary' => $record->is_voluntary, 'log_fuel' => false]),
         ];
@@ -168,6 +169,21 @@ class EntryCopyService
         }
 
         return RecurringEntries::withMonthOf($last['description'], $last['date'], today());
+    }
+
+    /**
+     * The payers of a personal expense, as its form holds them.
+     *
+     * @return array<int, array{name: string, given: string, change: string, payment_method: string}>
+     */
+    public static function peopleOf(PersonalExpense $record): array
+    {
+        return $record->payers->map(fn (PersonalExpensePayer $payer): array => [
+            'name' => $payer->name,
+            'given' => self::money($payer->amount_given),
+            'change' => (float) $payer->change_back > 0 ? self::money($payer->change_back) : '',
+            'payment_method' => $payer->payment_method,
+        ])->values()->all();
     }
 
     private static function money(float|string|null $amount): string

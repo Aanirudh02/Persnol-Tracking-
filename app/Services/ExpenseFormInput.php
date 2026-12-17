@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Input rules shared by the compact Add / Edit expense and personal expense forms (UI redesign part 2).
  *
- * The form sends each option row's state as 0/1 (has_gst, has_change, has_payers, add_group_expense).
+ * The form sends each option row's state as 0/1 (has_gst, has_change, has_payers, add_group_expense, has_people).
  * A row that is off is never saved: its fields are dropped here even if the browser sent them.
  * Forms that do not send these flags (bulk add, quick add, older screens) are left as they were.
  */
@@ -28,6 +28,7 @@ class ExpenseFormInput
             'split_paid_by_friend_amount', 'split_friend_payment_method',
         ],
         'add_group_expense' => ['group_expenses'],
+        'has_people' => ['people'],
     ];
 
     public function __construct(private CategoryTreeService $tree) {}
@@ -87,6 +88,8 @@ class ExpenseFormInput
             'is_voluntary' => (bool) $old('is_voluntary'),
             'is_unlogged' => (bool) $old('is_unlogged'),
             'record_as_normal_expense' => (bool) $old('record_as_normal_expense'),
+            'people' => $old('has_people') ? array_values((array) $old('people', [])) : [],
+            'my_part' => $old('my_part'),
             'done_by' => $old('done_by'),
             'done_to' => $old('done_to'),
             'log_fuel' => (bool) $old('log_fuel'),

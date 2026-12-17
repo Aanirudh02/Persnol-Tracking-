@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CreditDebt;
 use App\Models\Expense;
 use App\Models\PersonalExpense;
+use App\Models\PersonalExpensePayer;
 use App\Models\RecurringMark;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,7 +17,7 @@ use Illuminate\Support\Collection;
  * Normal is the same total as the Expenses page, so it includes the normal copies of personal expenses.
  * All counts such an expense once, as the personal one. Voluntary and archived entries are left out.
  *
- * @phpstan-type HubRow array{date: CarbonInterface, name: string, amount: float, category: string, method: string, by: ?string, book: string, url: string}
+ * @phpstan-type HubRow array{date: CarbonInterface, name: string, amount: float, category: string, method: string, by: ?string, payers: array<int, array{by: string, amount: float}>, book: string, url: string}
  */
 class FinanceHubService
 {
@@ -53,7 +54,7 @@ class FinanceHubService
             'copied' => $copied,
             'categories' => $this->compare($soFar, $beforeRows, 'category'),
             'methods' => $this->compare($soFar, $beforeRows, 'method'),
-            'people' => $this->compare($soFar->whereNotNull('by'), $beforeRows->whereNotNull('by'), 'by'),
+            'people' => $this->compare($this->byPayer($soFar), $this->byPayer($beforeRows), 'by'),
             'biggest' => $rows->sortByDesc('amount')->take(5)->values(),
             // In the running month the latest of any month, or the list would be empty on the first day
             'recent' => ($isCurrent ? $this->rows($userId, $view, null, null, 10)[0] : $rows)->sortByDesc(fn (array $row): string => $row['date']->toDateString())->take(5)->values(),
@@ -149,7 +150,7 @@ class FinanceHubService
             ->when($from && $to, fn (Builder $query) => $query->whereBetween('date', [$from->toDateString(), $to->toDateString()]))
             ->where('is_voluntary', false)
             ->where(fn (Builder $query) => $query->whereNull('is_archived')->orWhere('is_archived', false))
-            ->with('category.parent')
+            ->with(['category.parent', 'payers'])
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->when($latest, fn (Builder $query) => $query->limit($latest))
@@ -182,10 +183,22 @@ class FinanceHubService
             'amount' => $expense->totalAmount(),
             'category' => $category,
             'method' => $expense->payment_method ?: 'Cash',
-            'by' => $book === 'personal' ? ($expense->done_by ?: 'Me') : null,
+            'by' => $book === 'personal' ? $expense->paidByLabel() : null,
+            'payers' => $book === 'personal' ? $expense->payers->map(fn (PersonalExpensePayer $payer): array => ['by' => $payer->name, 'amount' => $payer->paid()])->all() : [],
             'book' => $book,
             'url' => $book === 'personal' ? route('personal-expenses.edit', $expense) : route('expenses.show', $expense),
         ];
+    }
+
+    /**
+     * A bill several people paid counts for each with what they paid.
+     *
+     * @param  Collection<int, HubRow>  $rows
+     * @return Collection<int, array{by: string, amount: float}>
+     */
+    private function byPayer(Collection $rows): Collection
+    {
+        return $rows->whereNotNull('by')->flatMap(fn (array $row): array => $row['payers'] ?: [['by' => $row['by'], 'amount' => $row['amount']]])->values();
     }
 
     /**

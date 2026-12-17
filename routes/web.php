@@ -339,6 +339,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/profile', [SettingController::class, 'updateProfile'])->name('settings.profile');
         Route::post('/password', [SettingController::class, 'updatePassword'])->name('settings.password');
         Route::post('/system', [SettingController::class, 'updateSettings'])->name('settings.system');
+        Route::post('/choices', [SettingController::class, 'updateChoices'])->name('settings.choices');
         Route::post('/income-close-out', [SettingController::class, 'updateIncomeCloseOut'])->name('settings.income-close-out');
         Route::post('/test-cloudinary', [SettingController::class, 'testCloudinary'])->name('settings.test-cloudinary');
         Route::post('/resync-friends', [SettingController::class, 'resyncFriends'])->name('settings.resync-friends');
