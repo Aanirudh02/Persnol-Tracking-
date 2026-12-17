@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Saving;
+use App\Services\SavingsGoalService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -10,7 +11,7 @@ use Illuminate\View\View;
 
 class SavingsController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, SavingsGoalService $goalService): View
     {
         $user = $request->user();
         $query = Saving::query()->where('user_id', $user->id);
@@ -41,7 +42,12 @@ class SavingsController extends Controller
             ->distinct()
             ->pluck('goal_or_category');
 
+        $goalProgress = $goalService->progress($user->id);
+        $goalNames = $goalProgress->pluck('name');
+
         return view('finance.savings.index', compact(
+            'goalProgress',
+            'goalNames',
             'savings',
             'totalSaved',
             'withdrawnTotal',

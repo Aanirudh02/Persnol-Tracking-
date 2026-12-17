@@ -448,6 +448,8 @@ class FinanceEnhancementsAndDeepTestingTest extends TestCase
 
     public function test_income_tally_shows_matching_tallied_expenses_as_full_and_read_only(): void
     {
+        // In the evening every page asks about sleep, with its own value="2"
+        $this->travelTo('2026-09-10 12:00:00');
         $user = $this->createAdminUser();
         $income = Income::query()->create([
             'user_id' => $user->id,

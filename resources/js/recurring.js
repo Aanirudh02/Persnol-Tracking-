@@ -112,6 +112,18 @@ function initPlan(form) {
     paint();
 }
 
+/* ---------- savings goals: a name is used once ---------- */
+function initNames(form) {
+    const names = JSON.parse(form.dataset.recNames).map((name) => name.toLowerCase());
+    const field = form.elements.name;
+    let own = '';
+    form.addEventListener('rec:filled', () => { own = form.action.endsWith('/savings-goals') ? '' : field.value.trim().toLowerCase(); });
+    form.feCheck = () => {
+        const name = field.value.trim().toLowerCase();
+        return name !== own && names.includes(name) ? [{ field, message: 'You already have a goal with this name.' }] : [];
+    };
+}
+
 /* ---------- Add / Edit form ---------- */
 function initForm(form) {
     const config = JSON.parse(form.dataset.config);
@@ -249,6 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
         initDialogs(page);
         page.querySelectorAll('[data-rec-form]').forEach(initForm);
         page.querySelectorAll('[data-rec-plan]').forEach(initPlan);
+        page.querySelectorAll('[data-rec-names]').forEach(initNames);
         page.querySelectorAll('[data-rec-chart]').forEach(initChart);
     });
 });

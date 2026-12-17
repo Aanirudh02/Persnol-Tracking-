@@ -9,7 +9,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
- * "More than one person paid" on a personal expense, and what happens with the user's own part:
+ * "Several people paid" on a personal expense, and what happens with the user's own part:
  * an adjustment in the register, a normal expense too, or neither.
  *
  * @phpstan-type PayerLine array{name: string, amount_given: float, change_back: float, payment_method: string}
@@ -49,8 +49,8 @@ class PersonalPayerService
             'people.*.change' => ['nullable', 'numeric', 'min:0'],
             'people.*.payment_method' => ['required', 'string', 'max:50', 'not_in:Split'],
         ], [
-            'people.required' => 'Add at least two people, or turn off "More than one person paid".',
-            'people.min' => 'Add at least two people, or turn off "More than one person paid".',
+            'people.required' => 'Add at least two people, or turn off "Several people paid".',
+            'people.min' => 'Add at least two people, or turn off "Several people paid".',
             'people.*.name.required' => 'Pick who paid.',
             'people.*.given.required' => 'Enter what this person gave.',
         ]);

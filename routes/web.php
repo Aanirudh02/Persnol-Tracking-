@@ -37,6 +37,7 @@ use App\Http\Controllers\PlannedEntryController;
 use App\Http\Controllers\RecurringController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SavingsController;
+use App\Http\Controllers\SavingsGoalController;
 use App\Http\Controllers\ScooterController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingController;
@@ -135,6 +136,9 @@ Route::middleware('auth')->group(function () {
 
         // Savings Module
         Route::resource('savings', SavingsController::class)->names('savings');
+        Route::post('/savings-goals', [SavingsGoalController::class, 'store'])->name('savings-goals.store');
+        Route::post('/savings-goals/{goal}', [SavingsGoalController::class, 'update'])->name('savings-goals.update');
+        Route::delete('/savings-goals/{goal}', [SavingsGoalController::class, 'destroy'])->name('savings-goals.destroy');
         Route::post('/savings/{saving}/withdraw', [SavingsController::class, 'withdraw'])->name('savings.withdraw');
 
         // Daily Balances & Cash Register

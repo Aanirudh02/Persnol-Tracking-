@@ -288,6 +288,14 @@ Noted 2026-12-16. **Built with step 4 on 2026-12-17**, with the sizes in the tab
 - Phone and tablet pages stay the same.
 - Add these sizes to the browser tests, so later pages are checked too.
 
+## Added on 17 Dec 2026 (built)
+
+- **Bill paid by several people** (personal): what each gave and got back. My own part is an adjustment, also a normal expense, or only saved; Settings, My choices decides whether it asks.
+- **Approximation:** expenses with an amount that is not exact, normal or personal. They count as "Approx" until made real as normal or personal; approx, actual and difference are kept.
+- **Food & Snacks:** All, Normal and Personal. Personal food makes a personal expense.
+- **Limits:** month, week and day for normal expenses, per person. They warn, never block.
+- **Savings goals:** target, date, what is left and how much to save a month.
+
 ## Please confirm before building
 
 **Starting amounts:** each family member's balance needs the amount they have on the day this goes live. Without it their money in hand starts at ₹0.

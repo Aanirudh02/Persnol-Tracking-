@@ -227,7 +227,7 @@
 
         @if($isPersonal)
             <div class="xf-row" data-row="people">
-                <button type="button" class="xf-row-h" data-nav data-row-toggle title="More than one person paid, e.g. Father gave ₹500 and I gave ₹10 (Alt+P)"><span class="xf-ic"><x-nav-icon name="users" /></span><b>More than one person paid</b><kbd class="xf-alt">Alt+P</kbd><span class="xf-sw"></span></button>
+                <button type="button" class="xf-row-h" data-nav data-row-toggle title="Several people paid, e.g. Father gave ₹500 and I gave ₹10 (Alt+P)"><span class="xf-ic"><x-nav-icon name="users" /></span><b>Several people paid</b><kbd class="xf-alt">Alt+P</kbd><span class="xf-sw"></span></button>
                 <input type="hidden" name="has_people" value="0" data-row-flag>
                 <div class="xf-row-b">
                     <div class="xf-lines" data-xf="people" data-fe-for="people" style="gap:8px"></div>

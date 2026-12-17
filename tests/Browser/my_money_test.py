@@ -16,7 +16,7 @@ from phone_pages_test import OVERFLOW  # noqa: E402
 
 from playwright.sync_api import expect  # noqa: E402
 
-ASK = r'App\Models\UserSetting::query()->delete(); App\Models\FamilyMember::firstOrCreate(["user_id" => App\Models\User::query()->orderBy("id")->value("id"), "name" => "Grandfather"]);'
+ASK = r'App\Models\UserSetting::query()->delete(); App\Models\SavingsGoal::query()->delete(); App\Models\Saving::query()->forceDelete(); App\Models\FamilyMember::firstOrCreate(["user_id" => App\Models\User::query()->orderBy("id")->value("id"), "name" => "Grandfather"]);'
 
 
 class MoneyChecks(hub.BrowserChecks):
@@ -35,7 +35,7 @@ class MoneyChecks(hub.BrowserChecks):
         page.locator('[data-xf="amount"]').fill('208')
         page.locator('[data-xf="description"]').fill('Ananda Sweets')
         self.pick(page.locator('[data-xf="category"]'), 'Family')
-        self.press(page.get_by_role('button', name=re.compile('More than one person paid')))
+        self.press(page.get_by_role('button', name=re.compile('Several people paid')))
         cards = page.locator('[data-xf="people"] .xf-pcard')
         expect(cards).to_have_count(2)
         expect(page.locator('[data-xf="done-by-wrap"]')).to_be_hidden()
@@ -257,6 +257,45 @@ class MoneyChecks(hub.BrowserChecks):
         box.scroll_into_view_if_needed()
         self.shot('limits-hub')
         self.assertEqual([], page.evaluate(OVERFLOW))
+
+
+    def test_savings_goals(self) -> None:
+        page = self.page
+        page.goto('/finance/savings')
+        self.press(page.get_by_role('button', name='+ Add goal'))
+        dialog = page.locator('#rec-goal')
+        self.press(dialog.get_by_role('button', name='Save'))
+        expect(dialog.locator('.fe-msg:visible')).to_have_count(2)
+        dialog.locator('[name="name"]').fill('A new laptop for college')
+        dialog.locator('[name="target_amount"]').fill('55000')
+        dialog.locator('[name="target_date"]').fill('2099-12-31')
+        self.shot('goal-form')
+        self.press(dialog.get_by_role('button', name='Save'))
+        goals = page.get_by_role('region', name='Goals')
+        expect(goals).to_contain_text('a month to make it by')
+        self.press(goals.get_by_role('button', name='Add money: A new laptop for college'))
+        modal = page.locator('#add-saving-modal')
+        expect(modal.locator('[name="goal_or_category"]')).to_have_value('A new laptop for college')
+        modal.locator('[name="amount"]').fill('15000')
+        modal.locator('[name="source"]').fill('Salary')
+        self.press(modal.get_by_role('button', name='Save Deposit'))
+        expect(goals).to_contain_text('₹40,000 left')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            self.shot(f'goals-{width}')
+        self.resize(*self.sizes[0])
+        self.press(goals.get_by_role('button', name=re.compile('More')))
+        self.press(page.get_by_text('Edit', exact=True).locator('visible=true').first)
+        expect(dialog.locator('[name="target_date"]')).to_have_value('2099-12-31')
+        self.press(dialog.get_by_role('button', name='Save'))
+        expect(goals).to_contain_text('₹40,000 left')
+        # The same name again is refused, with a message
+        self.press(page.get_by_role('button', name='+ Add goal'))
+        dialog.locator('[name="name"]').fill('a new laptop FOR college')
+        dialog.locator('[name="target_amount"]').fill('5')
+        self.press(dialog.get_by_role('button', name='Save'))
+        expect(dialog.locator('.fe-msg:visible')).to_have_text('You already have a goal with this name.')
 
 
 class DesktopMoney(MoneyChecks, unittest.TestCase):

@@ -34,3 +34,12 @@ Models with JoinsRecurring (Expense, PersonalExpense, Income) link themselves to
 
 ## Finance Hub totals, predictions, pause and skip
 FinanceHubService: the All tab counts an expense that is in both lists once, under Personal; the Normal tab is the same total as the Expenses page, copies included. A running month is compared with the same days of the month before. Predictions (planned_entries) count nowhere as spent or received: "Make it real" opens the Add form with ?planned=, and only a saved form closes it (PlannedEntry::markReal). Pause and Skip are dates on recurring_marks (paused_on, paused_until, skipped_until) read by ComingUpService::nextDate; entries are never changed, and Stop / Start again clear them. Covered by tests/Feature/FinanceHubTest.php and tests/Browser/finance_hub_test.py.
+
+## Shared personal bills: only my part touches normal money
+A personal expense paid by several people has personal_expense_payers rows (given, change back). The user's own part goes one of three ways, through PersonalPayerService: adjustment (adjusts_register, moves register and wallets but is not an expense), expense (the "[Personal]" normal copy holds only my part) or none. UserSetting my_part says ask / always / off per person. UserSetting is per person; Setting is shared by everybody.
+
+## Approximate expenses live only in the Approximation section
+is_approximate rows are normal/personal expenses that count in every total and show an "Approx" badge (x-approx-badge), but are added, edited and deleted only in finance/approximations (ApproximateExpenseService). KeepApproximateInItsSection redirects every other finance route for them; bulk actions, income tally and parent pickers skip them. "Make it real" opens an Add form with ?approx=normal-12; saving it deletes the approximate row and keeps approx_amount on the real one.
+
+## Limits warn and never block; goals join savings by name
+SpendingLimitService: month/week/day limits per person, for NORMAL expenses only, counted like the Finance Hub's Normal total. The user chose warnings only: never refuse a save. SavingsGoalService: savings_goals matches savings.goal_or_category by name (case ignored), so renaming a goal renames it in the savings; deleting a goal keeps them. Personal food (food_entries.book) makes a personal expense and never goes under a normal expense.
