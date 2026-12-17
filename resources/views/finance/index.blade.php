@@ -1,9 +1,18 @@
 <x-app-layout title="Finance Hub">
+    @php
+        $money = fn (float $amount): string => ($amount < 0 ? '-' : '').'₹'.number_format(abs($amount), 2);
+        $isCurrent = $month->isSameMonth(today());
+        $monthName = $month->format('F Y');
+        $link = fn (string $tab, $at): string => route('finance.index', array_filter(['view' => $tab === 'all' ? null : $tab, 'month' => $at->isSameMonth(today()) ? null : $at->format('Y-m')]));
+        $previousMonth = $month->copy()->subMonthsNoOverflow(1);
+        $nextMonth = $month->copy()->addMonthsNoOverflow(1);
+        $listRoute = ['all' => 'all-expenses.index', 'personal' => 'personal-expenses.index', 'normal' => 'expenses.index'][$view];
+    @endphp
     <div class="space-y-6">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900">Finance Hub</h1>
-                <p class="text-xs text-slate-500">Monthly overview, friend balances, and payment-method-driven totals.</p>
+                <p class="text-sm text-slate-500">What you spent, what is coming, and what needs you.</p>
             </div>
 
             <div class="flex flex-wrap gap-2 text-xs">
@@ -18,92 +27,166 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="rounded-3xl border border-sky-100 bg-white p-5 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">This Week</span>
-                    <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">7 Days</span>
-                </div>
-                <div class="mt-2 flex items-baseline justify-between">
-                    <div>
-                        <span class="text-[10px] uppercase font-semibold text-slate-400 block">Expense</span>
-                        <div class="text-xl font-bold text-rose-600">₹{{ number_format($weeklyStats['total_expenses'] ?? 0, 2) }}</div>
-                    </div>
-                    <div class="text-right">
-                        <span class="text-[10px] uppercase font-semibold text-slate-400 block">Income</span>
-                        <div class="text-base font-bold text-emerald-600">₹{{ number_format($weeklyStats['total_income'] ?? 0, 2) }}</div>
-                    </div>
-                </div>
-                <div class="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 flex justify-between">
-                    <span>Week Net:</span>
-                    <span class="font-semibold {{ (($weeklyStats['net_savings'] ?? 0) >= 0) ? 'text-emerald-600' : 'text-rose-600' }}">
-                        ₹{{ number_format($weeklyStats['net_savings'] ?? 0, 2) }}
-                    </span>
-                </div>
-            </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <nav class="scroll-tabs" aria-label="Finance Hub">
+                @foreach(App\Services\FinanceHubService::VIEWS as $tab => $label)
+                    <a href="{{ $link($tab, $month) }}" @class(['ct-tab', 'is-on' => $view === $tab]) @if($view === $tab) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+            <form method="GET" action="{{ route('finance.index') }}" class="hub-month" data-no-fe>
+                @if($view !== 'all')
+                    <input type="hidden" name="view" value="{{ $view }}">
+                @endif
+                <a href="{{ $link($view, $previousMonth) }}" class="bulk-btn" aria-label="{{ $previousMonth->format('F Y') }}">&lsaquo;</a>
+                <input type="month" name="month" value="{{ $month->format('Y-m') }}" max="{{ today()->format('Y-m') }}" aria-label="Month" onchange="this.value && this.form.submit()">
+                @if($isCurrent)
+                    <span class="bulk-btn opacity-40" aria-hidden="true">&rsaquo;</span>
+                @else
+                    <a href="{{ $link($view, $nextMonth) }}" class="bulk-btn" aria-label="{{ $nextMonth->format('F Y') }}">&rsaquo;</a>
+                @endif
+            </form>
+        </div>
 
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             @if($sections['show_total_expense'])
-                <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">This Month Expense</span>
-                        <span class="text-lg">💰</span>
-                    </div>
-                    <div class="mt-2 text-2xl font-bold text-rose-600">₹{{ number_format($stats['total_expenses'], 2) }}</div>
-                    <div class="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
-                        Voluntary: ₹{{ number_format($stats['voluntary_spend'] ?? 0, 2) }}
-                    </div>
+                <div class="rc-stat">
+                    <p>Spent in {{ $monthName }}</p>
+                    <b class="text-rose-700">{{ $money($spent['total']) }}</b>
+                    <small><x-recurring.change :now="$spent['soFar']" :before="$spent['before']" /> against {{ $spent['beforeLabel'] }} ({{ $money($spent['before']) }})</small>
+                    @if($view === 'all')
+                        <small>Normal {{ $money($spent['byBook']['normal'] ?? 0) }} · Personal {{ $money($spent['byBook']['personal'] ?? 0) }}</small>
+                        @if($spent['copied'] > 0)
+                            <small>{{ $money($spent['copied']) }} is in both lists and counted once, under Personal.</small>
+                        @endif
+                    @elseif($view === 'normal' && $spent['copied'] > 0)
+                        <small>{{ $money($spent['copied']) }} of this is also in Personal expenses.</small>
+                    @endif
                 </div>
             @endif
-
-            <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">This Month Income</span>
-                    <span class="text-lg">💵</span>
+            @if($isCurrent)
+                <div class="rc-stat">
+                    <p>Spent this week</p>
+                    <b>{{ $money($spent['week']) }}</b>
+                    @if($view !== 'personal')
+                        <small>Income this week {{ $money($weeklyStats['total_income']) }}</small>
+                    @endif
                 </div>
-                <div class="mt-2 text-2xl font-bold text-emerald-600">₹{{ number_format($stats['total_income'], 2) }}</div>
-                <div class="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 flex justify-between">
-                    <span>Net Savings:</span>
-                    <span class="font-semibold {{ $stats['net_savings'] >= 0 ? 'text-slate-900' : 'text-amber-600' }}">₹{{ number_format($stats['net_savings'], 2) }}</span>
+            @endif
+            @if($view !== 'personal')
+                <div class="rc-stat">
+                    <p>Income in {{ $monthName }}</p>
+                    <b class="text-emerald-700">{{ $money($stats['total_income']) }}</b>
+                    <small>Left after normal expenses {{ $money($stats['net_savings']) }}</small>
+                    @if($stats['voluntary_spend'] > 0)
+                        <small>Voluntary, not counted: {{ $money($stats['voluntary_spend']) }}</small>
+                    @endif
                 </div>
-            </div>
-
-            @if($sections['show_current_balance'])
-                <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Current Balance</span>
-                        <span class="text-lg">🏦</span>
+                @if($sections['show_current_balance'])
+                    <div class="rc-stat">
+                        <p>Current Balance</p>
+                        <b class="{{ $currentBalance < 0 ? 'text-rose-700' : '' }}">{{ $money($currentBalance) }}</b>
+                        @if(abs($next['after'] - $currentBalance) > 0.009)
+                            <small>About {{ $money($next['after']) }} after the next month of Coming up{{ $view === 'all' ? ', family items not counted' : '' }}</small>
+                        @endif
                     </div>
-                    <div class="mt-2 text-2xl font-bold {{ $currentBalance >= 0 ? 'text-slate-900' : 'text-rose-600' }}">₹{{ number_format($currentBalance, 2) }}</div>
-                </div>
+                @endif
             @endif
         </div>
 
-        @if($sections['show_wallet_balances'])
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+            <section class="rc-card" aria-labelledby="hub-attention">
+                <div class="rc-card-head"><h2 id="hub-attention">Needs attention</h2></div>
+                <ul class="divide-y divide-slate-100">
+                    @forelse($attention as $item)
+                        <li><a href="{{ $item['url'] }}" class="hub-line"><span><b>{{ $item['text'] }}</b><small>{{ $item['detail'] }}</small></span><i aria-hidden="true">&rsaquo;</i></a></li>
+                    @empty
+                        <li class="p-5 text-sm text-slate-500">Nothing needs you now.</li>
+                    @endforelse
+                </ul>
+            </section>
+
+            <section class="rc-card" aria-labelledby="hub-next">
+                <div class="rc-card-head justify-between"><h2 id="hub-next">Coming up</h2><a href="{{ route('coming-up.index') }}" class="hub-more">{{ $next['more'] > 0 ? 'See all, '.$next['more'].' more' : 'Open' }}</a></div>
+                <ul class="divide-y divide-slate-100">
+                    @forelse($next['rows'] as $row)
+                        <li>
+                            <a href="{{ $row['add_url'] }}" class="hub-line" title="{{ $row['add_label'] }}">
+                                <span><b>{{ $row['name'] }}</b><small>{{ $row['kind'] }}{{ $row['planned'] ? ', predicted' : '' }}</small><small><x-recurring.due :date="$row['date']" /></small></span>
+                                <em class="{{ $row['incoming'] ? 'text-emerald-700' : '' }}">{{ $row['amount'] === null ? 'Not known yet' : ($row['about'] ? 'about ' : '').$money($row['amount']) }}</em>
+                            </a>
+                        </li>
+                    @empty
+                        <li class="p-5 text-sm text-slate-500">Nothing is due in the next month.</li>
+                    @endforelse
+                </ul>
+            </section>
+
+            @foreach([
+                ['show_expense_by_category', 'Expense By Category', 'categories'],
+                ['show_expense_by_payment_type', 'Expense By Payment Type', 'methods'],
+                [null, 'Who Paid', 'people'],
+            ] as [$section, $heading, $key])
+                @continue(($section !== null && ! $sections[$section]) || ($key === 'people' && $view !== 'personal'))
+                <section class="rc-card" aria-label="{{ $heading }}">
+                    <div class="rc-card-head"><h2>{{ $heading }}</h2><p>Change against {{ $spent['beforeLabel'] }}</p></div>
+                    <div class="hub-bars">
+                        @forelse($spent[$key] as $line)
+                            <div>
+                                <p><span>{{ $line['name'] }}</span><span><x-recurring.change :now="$line['total']" :before="$line['before']" /> <b>{{ $money($line['total']) }}</b></span></p>
+                                <i><u style="width: {{ $spent['soFar'] > 0 ? min(100, round($line['total'] / $spent['soFar'] * 100, 1)) : 0 }}%"></u></i>
+                            </div>
+                        @empty
+                            <p class="text-sm text-slate-500">No expenses in {{ $monthName }}.</p>
+                        @endforelse
+                    </div>
+                </section>
+            @endforeach
+
+            @foreach(['biggest' => 'Biggest expenses', 'recent' => 'Recent expenses'] as $key => $heading)
+                <section class="rc-card" aria-label="{{ $heading }}">
+                    <div class="rc-card-head justify-between"><h2>{{ $heading }}</h2><a href="{{ route($listRoute) }}" class="hub-more">See all</a></div>
+                    <ul class="divide-y divide-slate-100">
+                        @forelse($spent[$key] as $line)
+                            <li>
+                                <a href="{{ $line['url'] }}" class="hub-line">
+                                    <span><b>{{ $line['name'] }}</b><small>{{ $line['date']->format('d M Y') }} · {{ $line['category'] }}{{ $view === 'all' ? ' · '.ucfirst($line['book']) : '' }}{{ $line['by'] && $line['by'] !== 'Me' ? ' · paid by '.$line['by'] : '' }}</small></span>
+                                    <em>{{ $money($line['amount']) }}</em>
+                                </a>
+                            </li>
+                        @empty
+                            <li class="p-5 text-sm text-slate-500">No expenses in {{ $monthName }}.</li>
+                        @endforelse
+                    </ul>
+                </section>
+            @endforeach
+        </div>
+
+        @if($view !== 'personal' && $sections['show_wallet_balances'])
+            <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 @foreach($wallets as $wallet)
-                    <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <div class="flex items-center justify-between">
+                    <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                             <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">{{ $wallet->payment_method }}</span>
                             @if($wallet->is_enabled)
                                 <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Enabled</span>
                             @endif
                         </div>
-                        <div class="mt-2 text-xl font-bold {{ $wallet->current_balance >= 0 ? 'text-slate-900' : 'text-rose-600' }}">₹{{ number_format($wallet->current_balance, 2) }}</div>
+                        <div class="mt-2 break-words text-lg font-bold sm:text-xl {{ $wallet->current_balance >= 0 ? 'text-slate-900' : 'text-rose-600' }}">₹{{ number_format($wallet->current_balance, 2) }}</div>
                         <div class="text-xs text-slate-500">Opening ₹{{ number_format($wallet->opening_balance, 2) }}</div>
                     </div>
                 @endforeach
-                <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-5">
                     <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Open Credits</span>
-                    <div class="mt-2 text-xl font-bold text-rose-600">₹{{ number_format($openCredits, 2) }}</div>
+                    <div class="mt-2 break-words text-lg font-bold sm:text-xl text-rose-600">₹{{ number_format($openCredits, 2) }}</div>
                 </div>
-                <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-5">
                     <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Open Debts</span>
-                    <div class="mt-2 text-xl font-bold text-emerald-600">₹{{ number_format($openDebts, 2) }}</div>
+                    <div class="mt-2 break-words text-lg font-bold sm:text-xl text-emerald-600">₹{{ number_format($openDebts, 2) }}</div>
                 </div>
             </div>
         @endif
 
-        @if($sections['show_friend_overview'])
+        @if($view !== 'personal' && $sections['show_friend_overview'])
             <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -120,9 +203,9 @@
                 <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     @forelse($friendBalances as $row)
                         <div class="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                            <div class="flex items-center justify-between">
-                                <span class="font-bold text-slate-900">{{ $row['friend']->name }}</span>
-                                <span class="text-xs font-bold {{ $row['balance']['net'] >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="min-w-0 font-bold text-slate-900 [overflow-wrap:anywhere]">{{ $row['friend']->name }}</span>
+                                <span class="mt-0.5 shrink-0 whitespace-nowrap text-xs font-bold {{ $row['balance']['net'] >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">
                                     {{ $row['balance']['net'] >= 0 ? '+₹'.number_format($row['balance']['net'], 2) : '-₹'.number_format(abs($row['balance']['net']), 2) }}
                                 </span>
                             </div>
@@ -137,88 +220,5 @@
                 </div>
             </div>
         @endif
-
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            @if($sections['show_expense_by_payment_type'])
-                <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h2 class="mb-4 text-sm font-bold text-slate-900">Expense By Payment Type</h2>
-                    <div class="space-y-3">
-                        @forelse($paymentMethodSpending as $row)
-                            <div>
-                                <div class="mb-1 flex items-center justify-between text-xs">
-                                    <span class="font-medium text-slate-700">{{ $row->payment_method }}</span>
-                                    <span class="font-bold text-slate-900">₹{{ number_format($row->total, 2) }}</span>
-                                </div>
-                                @php $pct = $stats['total_expenses'] > 0 ? min(100, round(($row->total / $stats['total_expenses']) * 100)) : 0; @endphp
-                                <div class="h-2 overflow-hidden rounded-full bg-slate-100">
-                                    <div class="h-full rounded-full bg-sky-600" style="width: {{ $pct }}%"></div>
-                                </div>
-                            </div>
-                        @empty
-                            <p class="text-sm text-slate-400">No expense data yet.</p>
-                        @endforelse
-                    </div>
-                </div>
-            @endif
-
-            @if($sections['show_expense_by_category'])
-                <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h2 class="mb-4 text-sm font-bold text-slate-900">Expense By Category</h2>
-                    <div class="space-y-3">
-                        @forelse($categorySpending as $row)
-                            <div>
-                                <div class="mb-1 flex items-center justify-between text-xs">
-                                    <span class="font-medium text-slate-700">{{ $row->name }}</span>
-                                    <span class="font-bold text-slate-900">₹{{ number_format($row->total, 2) }}</span>
-                                </div>
-                                @php $pct = $stats['total_expenses'] > 0 ? min(100, round(($row->total / $stats['total_expenses']) * 100)) : 0; @endphp
-                                <div class="h-2 overflow-hidden rounded-full bg-slate-100">
-                                    <div class="h-full rounded-full bg-indigo-600" style="width: {{ $pct }}%"></div>
-                                </div>
-                            </div>
-                        @empty
-                            <p class="text-sm text-slate-400">No category data yet.</p>
-                        @endforelse
-                    </div>
-                </div>
-            @endif
-        </div>
-
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
-                <div class="mb-3 flex items-center justify-between">
-                    <h2 class="text-sm font-bold text-slate-900">Recent Expenses</h2>
-                    <a href="{{ route('expenses.index') }}" class="text-xs font-semibold text-indigo-600 hover:underline">All expenses</a>
-                </div>
-                <div class="space-y-2">
-                    @foreach($recentExpenses as $expense)
-                        <div class="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-3 text-xs">
-                            <div>
-                                <div class="font-semibold text-slate-900">{{ $expense->description }}</div>
-                                @if($expense->friendSplits->isNotEmpty())
-                                    <div class="text-[11px] font-medium text-indigo-600">
-                                        👥 Split: {{ $expense->friendSplits->map(fn ($s) => ($s->friend?->name ?? 'Friend') . ($s->paid_by_friend_amount > 0 ? ' (paid ₹' . number_format($s->paid_by_friend_amount, 2) . ')' : ''))->implode(', ') }}
-                                    </div>
-                                @elseif($expense->friendSplit)
-                                    <div class="text-[11px] font-medium text-indigo-600">
-                                        👥 Split with {{ $expense->friendSplit->friend?->name }}{{ $expense->friendSplit->paid_by_friend_amount > 0 ? ' (paid ₹' . number_format($expense->friendSplit->paid_by_friend_amount, 2) . ')' : '' }}
-                                    </div>
-                                @elseif($expense->paidByFriend)
-                                    <div class="text-[11px] font-medium text-indigo-600">
-                                        👥 Paid by {{ $expense->paidByFriend->name }} (₹{{ number_format($expense->totalAmount(), 2) }})
-                                    </div>
-                                @elseif(!empty($expense->paid_by) && $expense->paid_by !== 'Me')
-                                    <div class="text-[11px] font-medium text-indigo-600">
-                                        👥 Paid by {{ $expense->paid_by }}
-                                    </div>
-                                @endif
-                            </div>
-                            <div class="font-bold text-rose-600">₹{{ number_format($expense->totalAmount(), 2) }}</div>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-
-        </div>
     </div>
 </x-app-layout>

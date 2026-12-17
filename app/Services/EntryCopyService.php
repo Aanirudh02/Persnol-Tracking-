@@ -5,13 +5,14 @@ namespace App\Services;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Models\PersonalExpense;
+use App\Models\PlannedEntry;
 use App\Models\RecurringMark;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 
 /**
  * Fills the Add form from an earlier entry: "Duplicate" on a row (?from=id) and "Add again" on a recurring
- * item (?recurring=id). The date is today. Receipt, splits, credit link, change, refund and Settled are
+ * item (?recurring=id), and "Make it real" on a prediction (?planned=id). The date is today. Receipt, splits, credit link, change, refund and Settled are
  * not copied, and nothing is saved until the user saves the form.
  */
 class EntryCopyService
@@ -30,6 +31,17 @@ class EntryCopyService
             $record = RecurringEntries::modelOf($book)::query()->where('user_id', $userId)->findOrFail($request->integer('from'));
 
             return [...$this->valuesOf($record), 'select_description' => true];
+        }
+
+        if ($planned = $this->plannedFrom($request, $book)) {
+            return [
+                'amount' => $planned->amount,
+                'description' => $planned->name,
+                'category_id' => $planned->bookCategory()?->id,
+                'notes' => $planned->note,
+                'date' => $planned->due_on->min(today())->toDateString(),
+                ...($book === 'personal' ? ['done_by' => 'Me'] : ['log_fuel' => true]),
+            ];
         }
 
         $mark = $this->markFrom($request, $book);
@@ -70,6 +82,10 @@ class EntryCopyService
             return new Income(Income::query()->where('user_id', $request->user()->id)->findOrFail($request->integer('from'))->only($fields));
         }
 
+        if ($planned = $this->plannedFrom($request, 'income')) {
+            return new Income(['amount' => $planned->amount, 'description' => $planned->name, 'notes' => $planned->note, 'date' => $planned->due_on->min(today())]);
+        }
+
         $mark = $this->markFrom($request, 'income');
         if ($mark === null) {
             return null;
@@ -86,6 +102,13 @@ class EntryCopyService
             ...$record->only($fields),
             'description' => filled($record->description) ? $this->descriptionFor($mark, $last) : null,
         ]);
+    }
+
+    private function plannedFrom(Request $request, string $book): ?PlannedEntry
+    {
+        return $request->filled('planned')
+            ? PlannedEntry::query()->waiting($request->user()->id)->where('book', $book)->findOrFail($request->integer('planned'))
+            : null;
     }
 
     private function markFrom(Request $request, string $book): ?RecurringMark

@@ -44,6 +44,9 @@
     <input type="hidden" name="tally_mode" value="{{ $config['tallyMode'] }}" data-if="tally-mode">
     <input type="hidden" name="keep_separate" value="{{ $keepSeparate ? '1' : '0' }}" data-if="keep-separate">
     <input type="hidden" name="add_another" value="0" data-if="add-another">
+    @if(! $isEdit && is_numeric(old('planned_id', request('planned'))))
+        <input type="hidden" name="planned_id" value="{{ old('planned_id', request('planned')) }}">
+    @endif
 
     @if ($errors->any())
         <div class="xf-errors">

@@ -68,9 +68,11 @@ class ScreenSizesTest(unittest.TestCase):
                 with self.subTest(path, width=width):
                     self.page.set_viewport_size({'width': width, 'height': height})
                     wide = self.page.evaluate(OVERFLOW)
-                    if wide:
-                        # Charts follow the new width a moment later
-                        self.page.wait_for_timeout(400)
+                    for _ in range(15):
+                        if not wide:
+                            break
+                        # Charts follow the new width a moment later; a page that stays too wide still fails
+                        self.page.wait_for_timeout(200)
                         wide = self.page.evaluate(OVERFLOW)
                     self.assertEqual([], wide)
         self.assertEqual([], self.errors)

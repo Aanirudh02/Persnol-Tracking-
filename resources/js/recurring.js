@@ -64,6 +64,7 @@ function initDialogs(page) {
             form.action = opener.dataset.action;
             dialog.querySelectorAll('[data-rec-name]').forEach((element) => { element.textContent = opener.dataset.name; });
             Object.entries(JSON.parse(opener.dataset.values || '{}')).forEach(([name, value]) => { form.elements[name].value = value ?? ''; });
+            form.dispatchEvent(new Event('rec:filled'));
             dialog.showModal();
             return;
         }
@@ -78,6 +79,19 @@ function initDialogs(page) {
             edit.href = url.toString();
         }
     });
+}
+
+/* ---------- predictions on Coming up ---------- */
+function initPlan(form) {
+    const paint = () => form.querySelectorAll('[data-plan-book]').forEach((box) => { box.hidden = box.dataset.planBook !== form.elements.book.value; });
+    form.elements.book.addEventListener('change', paint);
+    form.addEventListener('rec:filled', paint);
+    form.feCheck = () => {
+        const amount = form.elements.amount;
+        const value = amount.value.trim();
+        return value === '' || (Number.isFinite(Number(value)) && Number(value) >= 0) ? [] : [{ field: amount, message: 'Enter a number, 0 or more.' }];
+    };
+    paint();
 }
 
 /* ---------- Add / Edit form ---------- */
@@ -216,6 +230,7 @@ document.addEventListener('DOMContentLoaded', () => {
         initTimings(page);
         initDialogs(page);
         page.querySelectorAll('[data-rec-form]').forEach(initForm);
+        page.querySelectorAll('[data-rec-plan]').forEach(initPlan);
         page.querySelectorAll('[data-rec-chart]').forEach(initChart);
     });
 });

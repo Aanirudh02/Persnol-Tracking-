@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CreditDebt;
+use App\Models\PlannedEntry;
 use App\Models\RecurringMark;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -13,7 +14,8 @@ use Illuminate\Support\Collection;
  *
  * @phpstan-import-type Entry from RecurringEntries
  *
- * @phpstan-type DueRow array{date: CarbonInterface, name: string, kind: string, amount: ?float, about: bool, incoming: bool, url: string, add_url: string, add_label: string}
+ * @phpstan-type DueRow array{date: CarbonInterface, name: string, kind: string, book: string, amount: ?float, about: bool, incoming: bool, url: ?string, add_url: string, add_label: string, mark: ?RecurringMark, planned: ?PlannedEntry}
+ *                                                                     mark: only on its next turn, the one that can be skipped
  */
 class ComingUpService
 {
@@ -33,10 +35,11 @@ class ComingUpService
     {
         [$next, $day] = $this->firstDue($mark, $entries) ?? [null, null];
 
-        // "Still running": the missed turns are over, the next one is after that answer
-        if ($next !== null && $mark->asked_on && $next->lt($mark->asked_on)) {
+        // "Still running", a pause and a skip: the turns before that day are over
+        $from = collect([$mark->asked_on, $mark->paused_on ? $mark->paused_until : null, $mark->skipped_until?->copy()->addDay()])->filter()->max();
+        if ($next !== null && $from !== null && $next->lt($from)) {
             $first = $next;
-            for ($turn = 1; $next->lt($mark->asked_on) && $turn < 500; $turn++) {
+            for ($turn = 1; $next->lt($from) && $turn < 500; $turn++) {
                 $next = $mark->timing()->after($first, $turn, $day);
             }
         }
@@ -76,12 +79,12 @@ class ComingUpService
     public function isQuiet(RecurringMark $mark, Collection $entries): bool
     {
         $timing = $mark->timing();
-        if ($mark->isStopped() || ! $timing->isFixed()) {
+        if ($mark->isStopped() || $mark->isPaused() || ! $timing->isFixed()) {
             return false;
         }
 
         if ($timing->isCounted()) {
-            $since = collect([$entries->last()['date'] ?? $mark->created_at?->copy()->startOfDay(), $mark->asked_on])->filter()->max();
+            $since = collect([$entries->last()['date'] ?? $mark->created_at?->copy()->startOfDay(), $mark->asked_on, $mark->paused_on ? $mark->paused_until : null])->filter()->max();
 
             return $since !== null && $since->lt(today()->subDays((int) config('recurring.daily_quiet_days')));
         }
@@ -92,9 +95,10 @@ class ComingUpService
     }
 
     /**
-     * Everything due in the next month, by date. A weekly item is there once for each week.
+     * Everything due in the next month, by date. A weekly item is there once for each week. Predictions
+     * after that are under `later`, and are not in the totals.
      *
-     * @return array{rows: Collection<int, DueRow>, to_pay: float, to_receive: float, quiet: Collection<int, RecurringMark>, unknown: Collection<int, RecurringMark>, until: CarbonInterface}
+     * @return array{rows: Collection<int, DueRow>, later: Collection<int, DueRow>, to_pay: float, to_receive: float, quiet: Collection<int, RecurringMark>, unknown: Collection<int, RecurringMark>, until: CarbonInterface}
      */
     public function list(int $userId): array
     {
@@ -113,24 +117,32 @@ class ComingUpService
 
             foreach ($tracked as $mark) {
                 $entries = $byMark[$mark->id] ?? collect();
+                if ($mark->isPaused() && $mark->paused_until === null) {
+                    continue;
+                }
                 if ($this->isQuiet($mark, $entries)) {
                     $quiet->push($mark);
                 } elseif ($mark->timing()->isCounted()) {
                     continue;
                 } elseif ($this->nextDate($mark, $entries) === null) {
-                    $unknown->push($mark);
+                    if (! $mark->isPaused()) {
+                        $unknown->push($mark);
+                    }
                 } else {
                     $rows = $rows->concat($this->rowsFor($mark, $entries, $until));
                 }
             }
         }
 
+        [$planned, $later] = $this->planned($userId)->partition(fn (array $row): bool => $row['date']->lte($until));
         $rows = $rows->concat($this->monthlyPayments($userId, $until))
+            ->concat($planned)
             ->sort(fn (array $a, array $b): int => [$a['date']->toDateString(), $a['name']] <=> [$b['date']->toDateString(), $b['name']])
             ->values();
 
         return [
             'rows' => $rows,
+            'later' => $later->values(),
             'to_pay' => round((float) $rows->where('incoming', false)->sum('amount'), 2),
             'to_receive' => round((float) $rows->where('incoming', true)->sum('amount'), 2),
             'quiet' => $quiet,
@@ -166,8 +178,11 @@ class ComingUpService
             }
         }
 
-        return $dates->map(fn (CarbonInterface $date): array => [
+        return $dates->values()->map(fn (CarbonInterface $date, int $turn): array => [
             'date' => $date,
+            'book' => $mark->book,
+            'mark' => $turn === 0 ? $mark : null,
+            'planned' => null,
             'name' => $mark->name,
             'kind' => self::KINDS[$mark->book],
             'amount' => $expected['amount'],
@@ -175,8 +190,38 @@ class ComingUpService
             'incoming' => $mark->book === 'income',
             'url' => route('recurring.show', $mark),
             'add_url' => self::addUrl($mark),
-            'add_label' => $mark->book === 'income' ? 'Got it' : 'Add',
+            'add_label' => $mark->book === 'income' ? 'Got it' : 'Make it real',
         ]);
+    }
+
+    /**
+     * What the user predicted and did not make real yet, late ones included.
+     *
+     * @return Collection<int, DueRow>
+     */
+    private function planned(int $userId): Collection
+    {
+        return PlannedEntry::query()
+            ->waiting($userId)
+            ->with(['expenseCategory.mergedInto', 'personalCategory.mergedInto'])
+            ->orderBy('due_on')
+            ->orderBy('name')
+            ->get()
+            ->toBase()
+            ->map(fn (PlannedEntry $planned): array => [
+                'date' => $planned->due_on,
+                'book' => $planned->book,
+                'mark' => null,
+                'planned' => $planned,
+                'name' => $planned->name,
+                'kind' => self::KINDS[$planned->book],
+                'amount' => $planned->amount === null ? null : (float) $planned->amount,
+                'about' => false,
+                'incoming' => $planned->book === 'income',
+                'url' => null,
+                'add_url' => route(self::ADD_ROUTES[$planned->book], ['planned' => $planned->id]),
+                'add_label' => $planned->book === 'income' ? 'Got it' : 'Make it real',
+            ]);
     }
 
     /**
@@ -202,6 +247,9 @@ class ComingUpService
 
                 return [
                     'date' => $date,
+                    'book' => $item->type,
+                    'mark' => null,
+                    'planned' => null,
                     'name' => ($item->friend?->name ?? 'Friend').($item->description ? ': '.$item->description : ''),
                     'kind' => $isDebt ? 'Monthly debt, to receive' : 'Monthly credit payment',
                     'amount' => round(min((float) $item->monthly_amount, $item->remaining()), 2),
@@ -224,7 +272,7 @@ class ComingUpService
      */
     private function firstDue(RecurringMark $mark, Collection $entries): ?array
     {
-        if ($mark->timing()->isCounted() || $mark->isStopped()) {
+        if ($mark->timing()->isCounted() || $mark->isStopped() || ($mark->isPaused() && $mark->paused_until === null)) {
             return null;
         }
 

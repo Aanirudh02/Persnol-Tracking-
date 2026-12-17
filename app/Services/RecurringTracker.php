@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\RecurringMark;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Saves what the user decided about recurring items: track, change, stop, start again, refuse, delete.
+ * Saves what the user decided about recurring items: track, change, stop, start again, pause, resume, skip,
+ * refuse, delete.
  * The entries themselves are never changed, apart from the link to their item.
  *
  * @phpstan-import-type Entry from RecurringEntries
@@ -84,7 +86,41 @@ class RecurringTracker
 
     public function stop(RecurringMark $mark, string $date, ?string $reason): void
     {
-        $mark->update(['status' => RecurringMark::STOPPED, 'stopped_on' => $date, 'stop_reason' => $reason]);
+        $mark->update(['status' => RecurringMark::STOPPED, 'stopped_on' => $date, 'stop_reason' => $reason, 'paused_on' => null, 'paused_until' => null, 'skipped_until' => null]);
+    }
+
+    /**
+     * Nothing is expected until that day; without a day, until the user resumes it.
+     */
+    public function pause(RecurringMark $mark, ?string $until): void
+    {
+        $mark->update(['paused_on' => today(), 'paused_until' => $until]);
+    }
+
+    /**
+     * Turns missed during the pause are over.
+     */
+    public function resume(RecurringMark $mark): void
+    {
+        $mark->update(['paused_on' => null, 'paused_until' => null, 'asked_on' => today()]);
+    }
+
+    /**
+     * Leaves out the next turn. Returns the date that was skipped, or null when there is none.
+     */
+    public function skipNext(RecurringMark $mark): ?CarbonInterface
+    {
+        $next = app(ComingUpService::class)->nextDate($mark, $this->entriesOf($mark));
+        if ($next !== null) {
+            $mark->update(['skipped_until' => $next]);
+        }
+
+        return $next;
+    }
+
+    public function undoSkip(RecurringMark $mark): void
+    {
+        $mark->update(['skipped_until' => null]);
     }
 
     public function stillRunning(RecurringMark $mark): void
@@ -94,7 +130,7 @@ class RecurringTracker
 
     public function startAgain(RecurringMark $mark, ?string $nextDate): void
     {
-        $mark->fill(['status' => RecurringMark::TRACKED, 'stopped_on' => null, 'stop_reason' => null, 'asked_on' => today()])->save();
+        $mark->fill(['status' => RecurringMark::TRACKED, 'stopped_on' => null, 'stop_reason' => null, 'paused_on' => null, 'paused_until' => null, 'skipped_until' => null, 'asked_on' => today()])->save();
         if (filled($nextDate) && ! $mark->timing()->isCounted()) {
             $mark->update(['asked_on' => null]);
             $this->setNextDate($mark, Carbon::parse($nextDate)->startOfDay(), $this->entriesOf($mark));
@@ -193,7 +229,7 @@ class RecurringTracker
      */
     private function setNextDate(RecurringMark $mark, Carbon $next, Collection $entries): void
     {
-        $mark->fill(['next_date' => null, 'next_date_after' => null]);
+        $mark->fill(['next_date' => null, 'next_date_after' => null, 'skipped_until' => null]);
         $worked = app(ComingUpService::class)->nextDate($mark, $entries);
 
         if ($worked === null || ! $worked->isSameDay($next)) {

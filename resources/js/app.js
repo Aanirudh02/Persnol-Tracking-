@@ -1571,3 +1571,13 @@ window.closePhotoModal = window.closeImageModal;
 
     document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('form[data-xf-keys]').forEach(initSimpleForm));
 })();
+
+/* Tabs that scroll sideways on a phone: start with the open one in view. Only the strip moves, never the page. */
+document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.scroll-tabs').forEach((strip) => {
+    const open = strip.querySelector('[aria-current="page"], .is-on');
+    if (open && strip.scrollWidth > strip.clientWidth) {
+        const at = open.getBoundingClientRect();
+        const box = strip.getBoundingClientRect();
+        strip.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
+    }
+}));

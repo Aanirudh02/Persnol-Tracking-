@@ -53,6 +53,9 @@
     <input type="hidden" name="new_subcategory" data-xf="new-sub" disabled>
     <input type="hidden" name="add_another" value="0" data-xf="add-another">
     <input type="hidden" name="_xf_action" data-xf="action">
+    @if($mode === 'create' && is_numeric(old('planned_id', request('planned'))))
+        <input type="hidden" name="planned_id" value="{{ old('planned_id', request('planned')) }}">
+    @endif
 
     @if($title)
         <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">

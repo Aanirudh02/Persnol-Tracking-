@@ -8,6 +8,7 @@
         $stoppedText = 'Stopped on '.$mark->stopped_on?->format('d M Y').($mark->stop_reason ? ' ('.$mark->stop_reason.')' : '').' · was '.lcfirst($mark->timing()->label());
         $about = array_filter([
             $mark->isStopped() ? $stoppedText : $mark->timing()->label(),
+            $mark->isPaused() ? 'paused'.($mark->paused_until ? ' until '.$mark->paused_until->format('d M Y') : '') : null,
             $isItem ? $row['category'] : 'everything in '.($row['category'] ?? $mark->name),
             $row['next'] ? 'next '.$row['next']->format('d M Y') : null,
         ]);

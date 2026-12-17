@@ -776,3 +776,37 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 .rec-hint[hidden], .rec-hint [hidden] { display: none; }
 .rec-hint button { color: #0f172a; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .rec-hint .xf-inp { flex: 1 1 220px; width: auto; background: #fff; font-weight: 500; }
+
+/* ---------- Coming up: two buttons per row; Finance Hub ---------- */
+.rc-w-act2 { width: 236px; }
+.rc-do { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.rc-stat small { display: block; margin-top: 3px; font-size: 12.5px; color: #64748b; overflow-wrap: anywhere; }
+.hub-month { display: flex; align-items: center; gap: 6px; }
+.hub-month input { min-height: 38px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font-size: 13.5px; font-weight: 600; }
+.hub-month .bulk-btn { min-width: 40px; justify-content: center; text-align: center; }
+.hub-more { font-size: 13px; font-weight: 700; color: #334155; text-decoration: underline; text-underline-offset: 2px; }
+.hub-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 18px; }
+.hub-line:hover, .hub-line:focus-visible { background: #f8fafc; }
+.hub-line > span { min-width: 0; }
+.hub-line b { display: block; font-size: 14px; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
+.hub-line small { display: block; font-size: 12.5px; color: #64748b; overflow-wrap: anywhere; }
+.hub-line em { flex: none; max-width: 45%; text-align: right; font-size: 14px; font-style: normal; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+.hub-line em.text-emerald-700 { color: var(--color-emerald-700); }
+.hub-line i { flex: none; color: #94a3b8; font-size: 18px; font-style: normal; }
+.hub-bars { display: grid; gap: 14px; padding: 16px 18px 18px; }
+.hub-bars p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; margin-bottom: 5px; font-size: 14px; }
+.hub-bars p > span:first-child { min-width: 0; font-weight: 600; color: #334155; overflow-wrap: anywhere; }
+.hub-bars p > span:last-child { margin-left: auto; font-size: 12.5px; text-align: right; }
+.hub-bars p b { margin-left: 8px; font-size: 14px; color: #0f172a; font-variant-numeric: tabular-nums; }
+.hub-bars i { display: block; height: 8px; overflow: hidden; border-radius: 99px; background: #f1f5f9; }
+.hub-bars u { display: block; height: 100%; border-radius: 99px; background: #334155; }
+@media (max-width: 1179px) {
+    .rc.rc-up .rc-act { grid-row: auto; grid-column: 1 / -1; justify-self: stretch; }
+    .rc.rc-up .rc-name { padding-right: 0; }
+    .rc.rc-up .rc-do { justify-content: flex-start; }
+}
+@media (max-width: 639px) {
+    .hub-line, .hub-bars { padding-left: 14px; padding-right: 14px; }
+    .hub-month { width: 100%; }
+    .hub-month input { flex: 1; min-width: 0; min-height: 42px; }
+}

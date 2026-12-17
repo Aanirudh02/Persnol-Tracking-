@@ -12,6 +12,7 @@ use App\Models\Friend;
 use App\Models\FriendSplit;
 use App\Models\FuelEntry;
 use App\Models\PersonalExpenseCategory;
+use App\Models\PlannedEntry;
 use App\Models\Vehicle;
 use App\Services\AttachmentService;
 use App\Services\AuditService;
@@ -332,7 +333,10 @@ class ExpenseController extends Controller
     {
         $formInput->dropOffRows($request);
 
-        return $oneTimePeople->during($request, fn (): RedirectResponse => $this->storeExpense($request, $linkService, $attachments, $formInput, $oneTimePeople));
+        $response = $oneTimePeople->during($request, fn (): RedirectResponse => $this->storeExpense($request, $linkService, $attachments, $formInput, $oneTimePeople));
+        PlannedEntry::markReal($request->user()->id, 'normal', $request->input('planned_id'));
+
+        return $response;
     }
 
     private function storeExpense(Request $request, FinanceLinkService $linkService, AttachmentService $attachments, ExpenseFormInput $formInput, OneTimePersonService $oneTimePeople): RedirectResponse

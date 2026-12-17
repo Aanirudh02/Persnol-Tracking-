@@ -8,6 +8,7 @@ use App\Models\Income;
 use App\Models\IncomeCategory;
 use App\Models\IncomeExpenseTally;
 use App\Models\MoneyBack;
+use App\Models\PlannedEntry;
 use App\Services\AuditService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
@@ -130,6 +131,7 @@ class IncomeController extends Controller
         ]);
 
         AuditService::log('income', $income->id, 'created', null, $income->toArray(), 'Income created');
+        PlannedEntry::markReal($request->user()->id, 'income', $request->input('planned_id'));
 
         if ($request->boolean('add_another')) {
             return redirect()->route('income.create')->with('success', 'Income recorded. Add the next one.');

@@ -38,6 +38,22 @@
     </form>
 </dialog>
 
+<dialog id="rec-pause" class="bulk-dialog" aria-labelledby="rec-pause-title">
+    <form method="POST" action="">
+        @csrf
+        <div class="bulk-dialog-head">
+            <h2 id="rec-pause-title">Pause <span data-rec-name></span></h2>
+            <button type="button" class="bulk-x" data-rec-close aria-label="Close">&times;</button>
+        </div>
+        <label><span class="bulk-label">Runs again on <small>optional</small></span><input type="date" name="paused_until" min="{{ today()->addDay()->toDateString() }}" class="bulk-field mt-1"></label>
+        <p class="bulk-hint">Leave it empty to pause until you resume it. Dates missed in between are skipped.</p>
+        <div class="bulk-dialog-foot">
+            <button type="button" class="bulk-btn" data-rec-close>Cancel</button>
+            <button type="submit" class="bulk-btn rec-dark">Pause</button>
+        </div>
+    </form>
+</dialog>
+
 <dialog id="rec-start" class="bulk-dialog" aria-labelledby="rec-start-title">
     <form method="POST" action="">
         @csrf

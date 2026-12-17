@@ -45,7 +45,8 @@ class RecurringController extends Controller
         $free = $byMark[0] ?? collect();
 
         $rows = $marks->map(fn (RecurringMark $mark): array => $this->row($mark, $byMark[$mark->id] ?? collect()))->values();
-        [$stopped, $tracked] = $rows->partition(fn (array $row): bool => $row['mark']->isStopped());
+        [$stopped, $running] = $rows->partition(fn (array $row): bool => $row['mark']->isStopped());
+        [$paused, $tracked] = $running->partition(fn (array $row): bool => $row['mark']->isPaused());
         $same = $this->finder->sameItem($marks, $free);
 
         return view('finance.recurring.index', [
@@ -55,6 +56,7 @@ class RecurringController extends Controller
                 ->mapWithKeys(fn (string $group): array => [$group => $tracked->filter(fn (array $row): bool => $row['mark']->timing()->group() === $group)->values()])
                 ->filter(fn (Collection $group): bool => $group->isNotEmpty()),
             'stopped' => $stopped->values(),
+            'paused' => $paused->values(),
             'quiet' => $tracked->where('quiet', true)->values(),
             'timingChanges' => $tracked->whereNotNull('timing_change')->values(),
             'same' => $same,
@@ -67,7 +69,13 @@ class RecurringController extends Controller
 
     public function comingUp(Request $request): View
     {
-        return view('finance.recurring.coming_up', $this->comingUp->list($request->user()->id));
+        $userId = $request->user()->id;
+
+        return view('finance.recurring.coming_up', [
+            ...$this->comingUp->list($userId),
+            'categories' => ExpenseCategory::query()->selectableFor($userId)->get(),
+            'personalCategories' => PersonalExpenseCategory::query()->selectableFor($userId)->get(),
+        ]);
     }
 
     /**
@@ -270,6 +278,40 @@ class RecurringController extends Controller
         return back()->with('success', 'Okay. The app will ask again later if nothing comes.');
     }
 
+    public function pause(Request $request, RecurringMark $mark): RedirectResponse
+    {
+        $this->authorizeMark($request, $mark);
+        abort_if($mark->isStopped(), 404);
+        $validated = $request->validate(['paused_until' => ['nullable', 'date', 'after:today']], ['paused_until.after' => 'Pick a day after today, or leave it empty.']);
+        $this->tracker->pause($mark, $validated['paused_until'] ?? null);
+
+        return back()->with('success', $mark->name.' is paused'.($mark->paused_until ? ' until '.$mark->paused_until->format('d M Y') : '').'.');
+    }
+
+    public function resume(Request $request, RecurringMark $mark): RedirectResponse
+    {
+        $this->authorizeMark($request, $mark);
+        $this->tracker->resume($mark);
+
+        return back()->with('success', $mark->name.' is running again.');
+    }
+
+    public function skip(Request $request, RecurringMark $mark): RedirectResponse
+    {
+        $this->authorizeMark($request, $mark);
+        $skipped = $this->tracker->skipNext($mark);
+
+        return back()->with($skipped ? 'success' : 'error', $skipped ? $mark->name.' is skipped on '.$skipped->format('d M Y').'.' : 'There is no next date to skip.');
+    }
+
+    public function undoSkip(Request $request, RecurringMark $mark): RedirectResponse
+    {
+        $this->authorizeMark($request, $mark);
+        $this->tracker->undoSkip($mark);
+
+        return back()->with('success', $mark->name.' is not skipped any more.');
+    }
+
     public function startAgain(Request $request, RecurringMark $mark): RedirectResponse
     {
         $this->authorizeMark($request, $mark);
@@ -378,7 +420,7 @@ class RecurringController extends Controller
             'times' => $entries->count(),
             'next' => $this->comingUp->nextDate($mark, $entries),
             'quiet' => $this->comingUp->isQuiet($mark, $entries),
-            'timing_change' => $mark->isStopped() ? null : $this->finder->timingChange($mark, $entries),
+            'timing_change' => $mark->isStopped() || $mark->isPaused() ? null : $this->finder->timingChange($mark, $entries),
             'month_times' => $now->count(),
             'month_total' => round((float) $now->sum('amount'), 2),
             'last_month_times' => $before->count(),

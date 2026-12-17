@@ -1,6 +1,6 @@
 # Plan: Friends & Splits, one-time people, recurring expenses, roles
 
-Planned 2026-12-15. **Steps 1 to 4 and the screen size fix (section 7) are built.** Next is step 5, which needs each family member's starting amount. Clickable demo: [`friends-recurring-demo.html`](friends-recurring-demo.html) (open it in a browser; sample data only, nothing is saved). The demo shows what each page does. The real pages use the website's own design, colours and components.
+Planned 2026-12-15. **Steps 1 to 4, the screen size fix (section 7) and the Finance Hub tabs are built.** Next is step 5, which needs each family member's starting amount. Clickable demo: [`friends-recurring-demo.html`](friends-recurring-demo.html) (open it in a browser; sample data only, nothing is saved). The demo shows what each page does. The real pages use the website's own design, colours and components.
 
 ## Order
 
@@ -180,6 +180,9 @@ Nothing on these pages is a fixed list. Each page is worked out from the entries
 - **Recurring** (normal), **Family recurring** (personal) and **Recurring income** are never added together.
 - Clicking a name opens its history with a chart: each amount, or each month's total for daily items.
 - **Coming up** lists the next month by date: timed items, expected income and monthly payments. It shows "To pay, about" and "To receive, about". It is worked out each time and saves nothing.
+- **Pause** (until a day, or until resumed), **Resume**, **Skip next time** and **Undo skip** were added on 2026-12-17. A paused item is in its own group and leaves the totals and Coming up.
+- **Predictions** on Coming up (added 2026-12-17): name, amount, date and category of something expected. It counts nowhere until "Make it real", which opens the Add form filled in so anything can be changed before saving.
+- **Finance Hub** (2026-12-17) has three tabs: All, Personal expenses, Normal expenses. Each has a month picker, the change against last month, Needs attention, the next 5 of Coming up, top categories and the biggest and latest expenses.
 - The app never creates an expense or income by itself. "Add again" opens the form filled in.
 
 **Monthly payments:** an open credit or debt can have an amount and a day for each month. It shows "3 of 6 paid" and the next date, and appears in Coming up. Payments are added as usual.

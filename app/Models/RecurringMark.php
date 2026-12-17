@@ -48,6 +48,9 @@ class RecurringMark extends Model
         'asked_on',
         'stopped_on',
         'stop_reason',
+        'paused_on',
+        'paused_until',
+        'skipped_until',
         'status',
     ];
 
@@ -60,6 +63,9 @@ class RecurringMark extends Model
         'next_date_after' => 'date',
         'asked_on' => 'date',
         'stopped_on' => 'date',
+        'paused_on' => 'date',
+        'paused_until' => 'date',
+        'skipped_until' => 'date',
         'set_by_user' => 'boolean',
     ];
 
@@ -112,5 +118,13 @@ class RecurringMark extends Model
     public function isStopped(): bool
     {
         return $this->status === self::STOPPED;
+    }
+
+    /**
+     * On the day in paused_until it runs again by itself.
+     */
+    public function isPaused(): bool
+    {
+        return ! $this->isStopped() && $this->paused_on !== null && ($this->paused_until === null || $this->paused_until->isFuture());
     }
 }

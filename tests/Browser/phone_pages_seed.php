@@ -15,6 +15,7 @@ use App\Models\FriendSplit;
 use App\Models\Income;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
+use App\Models\PlannedEntry;
 use App\Models\RecurringMark;
 use App\Models\Settlement;
 use App\Models\User;
@@ -119,5 +120,17 @@ app(RecurringTracker::class)->stop($old, $today->copy()->subDays(20)->toDateStri
 $track('personal', 'Medicines for Mother', '1 month', ['category_id' => $medicines->id]);
 $track('income', 'Monthly money from home', '1 month');
 CreditDebt::query()->where('description', 'Lunch during review')->update(['monthly_amount' => 50, 'monthly_day' => 20, 'monthly_from' => $today->copy()->subDays(60)]);
+
+$paused = $track('normal', 'Newspaper and weekly magazine', '1 month', ['usual_amount' => 240]);
+app(RecurringTracker::class)->pause($paused, $today->copy()->addDays(40)->toDateString());
+foreach ([
+    ['normal', 'Bike service', 1400, 3, $transport->id, null, 'Change the oil and check the brakes too'],
+    ['personal', 'Birthday gift for Mother', 1200, 12, null, $family->id, null],
+    ['income', 'Scholarship from the college', 5000, 18, null, null, null],
+    ['normal', 'Semester fees', null, -2, null, null, null],
+    ['normal', 'Trip to Ooty with the project friends', 4500, 70, null, null, 'Bus, room and food'],
+] as [$book, $name, $amount, $days, $categoryId, $personalCategoryId, $note]) {
+    PlannedEntry::create(['user_id' => $user->id, 'book' => $book, 'name' => $name, 'amount' => $amount, 'due_on' => $today->copy()->addDays($days), 'category_id' => $categoryId, 'personal_category_id' => $personalCategoryId, 'note' => $note]);
+}
 
 echo 'seeded';

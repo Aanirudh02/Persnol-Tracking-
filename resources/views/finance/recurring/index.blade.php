@@ -3,7 +3,7 @@
         $incoming = $book === 'income';
         $money = fn (float $amount): string => '₹'.number_format($amount, fmod($amount, 1.0) === 0.0 ? 0 : 2);
         $from = ['normal' => 'From normal Expenses only.', 'personal' => 'From Personal Expenses only.', 'income' => 'Income that comes again and again.'][$book];
-        $isEmpty = $groups->isEmpty() && $stopped->isEmpty();
+        $isEmpty = $groups->isEmpty() && $stopped->isEmpty() && $paused->isEmpty();
         $upToDay = min(today()->day, today()->startOfMonth()->subMonthsNoOverflow(1)->daysInMonth);
     @endphp
     <div class="space-y-5" data-recurring>
@@ -102,6 +102,27 @@
             <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
                 Nothing is tracked yet. {{ $found->isNotEmpty() ? 'Track something the app found, or press' : 'Press' }} <b class="text-slate-700">Add recurring</b>, or choose Recurring in the Actions menu of an entry.
             </div>
+        @endif
+
+        @if($paused->isNotEmpty())
+            <section class="rc-card" aria-labelledby="rc-paused">
+                <div class="rc-card-head"><h2 id="rc-paused">Paused</h2><p>Not in the totals or Coming up.</p></div>
+                <table class="rc">
+                    <thead><tr><th>Name</th><th class="rc-w-m">Paused on</th><th class="rc-w-l">Runs again</th><th class="rc-num rc-w-m">Last amount</th><th class="rc-w-act"><span class="sr-only">Actions</span></th></tr></thead>
+                    <tbody>
+                        @foreach($paused as $row)
+                            @php $mark = $row['mark']; @endphp
+                            <tr id="recurring-{{ $mark->id }}">
+                                <td class="rc-name"><a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a><small>{{ $mark->timing()->label() }}</small></td>
+                                <td data-l="Paused on"><span>{{ $mark->paused_on->format('d M Y') }}</span></td>
+                                <td data-l="Runs again"><span>{{ $mark->paused_until?->format('d M Y') ?? 'When you resume it' }}</span></td>
+                                <td class="rc-num" data-l="Last amount"><span>{{ $row['last'] ? $money($row['last']['amount']) : '–' }}</span></td>
+                                <td class="rc-act">@include('finance.recurring._actions')</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </section>
         @endif
 
         @if($stopped->isNotEmpty())

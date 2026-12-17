@@ -23,6 +23,16 @@
     @else
         <x-action-item :href="App\Services\ComingUpService::addUrl($mark)" note="Opens the form filled in">Add again</x-action-item>
         <x-action-item :href="route('recurring.edit', $mark)">Edit</x-action-item>
+        @if($mark->isPaused())
+            <x-action-item :action="route('recurring.resume', $mark)">Resume</x-action-item>
+        @else
+            @if($mark->skipped_until?->gte(today()->subDays(7)) && (! $row['last'] || $row['last']['date']->lt($mark->skipped_until)))
+                <x-action-item :action="route('recurring.undo-skip', $mark)" method="DELETE" :note="'Skipped on '.$mark->skipped_until->format('d M Y')">Undo skip</x-action-item>
+            @elseif($row['next'])
+                <x-action-item :action="route('recurring.skip', $mark)" :note="'Nothing on '.$row['next']->format('d M Y')">Skip next time</x-action-item>
+            @endif
+            <x-action-item data-rec-open="pause" :data-action="route('recurring.pause', $mark)" :data-name="$mark->name" data-values="{}" note="Until a day you pick, or until you resume it">Pause</x-action-item>
+        @endif
         <x-action-item data-rec-open="stop" :data-action="route('recurring.stop', $mark)" :data-name="$mark->name" :data-values="json_encode(['stopped_on' => $stopOn])" note="It moves to Stopped with its history">Stop</x-action-item>
     @endif
     <x-action-item :action="route('recurring.destroy', $mark)" method="DELETE" danger :ask="$deleteAsk">Delete</x-action-item>

@@ -32,6 +32,7 @@ use App\Http\Controllers\OldEntryFixController;
 use App\Http\Controllers\OptionController;
 use App\Http\Controllers\PersonalExpenseController;
 use App\Http\Controllers\PetrolController;
+use App\Http\Controllers\PlannedEntryController;
 use App\Http\Controllers\RecurringController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SavingsController;
@@ -160,6 +161,9 @@ Route::middleware('auth')->group(function () {
 
         // Recurring (normal, family, income) and Coming up
         Route::get('/coming-up', [RecurringController::class, 'comingUp'])->name('coming-up.index');
+        Route::post('/coming-up/planned', [PlannedEntryController::class, 'store'])->name('planned.store');
+        Route::post('/coming-up/planned/{planned}', [PlannedEntryController::class, 'update'])->name('planned.update');
+        Route::delete('/coming-up/planned/{planned}', [PlannedEntryController::class, 'destroy'])->name('planned.destroy');
         Route::prefix('recurring/items/{mark}')->group(function () {
             Route::get('/', [RecurringController::class, 'show'])->name('recurring.show');
             Route::get('/edit', [RecurringController::class, 'edit'])->name('recurring.edit');
@@ -168,6 +172,10 @@ Route::middleware('auth')->group(function () {
             Route::post('/timing', [RecurringController::class, 'timing'])->name('recurring.timing');
             Route::post('/stop', [RecurringController::class, 'stop'])->name('recurring.stop');
             Route::post('/running', [RecurringController::class, 'running'])->name('recurring.running');
+            Route::post('/pause', [RecurringController::class, 'pause'])->name('recurring.pause');
+            Route::post('/resume', [RecurringController::class, 'resume'])->name('recurring.resume');
+            Route::post('/skip', [RecurringController::class, 'skip'])->name('recurring.skip');
+            Route::delete('/skip', [RecurringController::class, 'undoSkip'])->name('recurring.undo-skip');
             Route::post('/start-again', [RecurringController::class, 'startAgain'])->name('recurring.start-again');
             Route::post('/same', [RecurringController::class, 'same'])->name('recurring.same');
             Route::delete('/entries/{entry}', [RecurringController::class, 'takeOut'])->name('recurring.entries.take-out');

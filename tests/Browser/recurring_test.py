@@ -17,6 +17,7 @@ from playwright.sync_api import expect  # noqa: E402
 
 CLEAR = r'''
 App\Models\RecurringMark::query()->delete();
+App\Models\PlannedEntry::query()->delete();
 foreach ([App\Models\Expense::class, App\Models\PersonalExpense::class] as $class) { $class::withTrashed()->forceDelete(); }
 foreach ([App\Models\Income::class, App\Models\CreditDebtPayment::class, App\Models\CreditDebt::class, App\Models\EntryPayment::class, App\Models\FriendSplit::class, App\Models\Settlement::class, App\Models\Friend::class] as $class) { $class::query()->delete(); }
 require "tests/Browser/phone_pages_seed.php";

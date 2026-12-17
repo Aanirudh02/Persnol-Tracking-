@@ -7,7 +7,6 @@ use App\Models\Income;
 use App\Models\Setting;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class FinanceService
@@ -123,36 +122,6 @@ class FinanceService
         ];
     }
 
-    /**
-     * @return Collection<int, object>
-     */
-    public function monthlyExpenseByCategory(int $userId, ?int $year = null, ?int $month = null): Collection
-    {
-        [$from, $to] = $this->monthBounds($year, $month);
-
-        return $this->expenseBaseQuery($userId, $from, $to)
-            // Subcategories count under their main category.
-            ->leftJoin('expense_categories as main_categories', 'main_categories.id', '=', DB::raw('coalesce(expense_categories.parent_id, expense_categories.id)'))
-            ->selectRaw('main_categories.name, main_categories.color, sum(expenses.amount + expenses.gst_amount) as total')
-            ->groupBy('main_categories.name', 'main_categories.color')
-            ->orderByDesc('total')
-            ->get();
-    }
-
-    /**
-     * @return Collection<int, object>
-     */
-    public function monthlyExpenseByPaymentMethod(int $userId, ?int $year = null, ?int $month = null): Collection
-    {
-        [$from, $to] = $this->monthBounds($year, $month);
-
-        return $this->expenseBaseQuery($userId, $from, $to)
-            ->selectRaw('expenses.payment_method, sum(expenses.amount + expenses.gst_amount) as total')
-            ->groupBy('expenses.payment_method')
-            ->orderByDesc('total')
-            ->get();
-    }
-
     public function expenseBaseQuery(int $userId, ?string $from = null, ?string $to = null): Builder
     {
         $query = Expense::query()
@@ -170,15 +139,5 @@ class FinanceService
         }
 
         return $query;
-    }
-
-    /**
-     * @return array{0: string, 1: string}
-     */
-    private function monthBounds(?int $year = null, ?int $month = null): array
-    {
-        $date = Carbon::createFromDate($year ?? now()->year, $month ?? now()->month, 1);
-
-        return [$date->startOfMonth()->toDateString(), $date->endOfMonth()->toDateString()];
     }
 }

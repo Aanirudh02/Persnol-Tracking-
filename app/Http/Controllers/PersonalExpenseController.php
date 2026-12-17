@@ -8,6 +8,7 @@ use App\Models\MoneyBack;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\PersonalExpenseGroup;
+use App\Models\PlannedEntry;
 use App\Services\AttachmentService;
 use App\Services\CategoryTabsService;
 use App\Services\CloudinaryService;
@@ -244,6 +245,7 @@ class PersonalExpenseController extends Controller
         if ($request->boolean('record_as_normal_expense')) {
             $personalExpense->syncLinkedNormalExpense();
         }
+        PlannedEntry::markReal($request->user()->id, 'personal', $request->input('planned_id'));
 
         return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', 'Personal expense recorded successfully!');
     }

@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\CreditDebt;
-use App\Models\Expense;
 use App\Models\Friend;
-use App\Models\Income;
 use App\Models\Setting;
+use App\Services\FinanceHubService;
 use App\Services\FinanceService;
 use App\Services\FriendBalanceService;
 use App\Services\WalletService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -19,28 +19,15 @@ class FinanceDashboardController extends Controller
         Request $request,
         FinanceService $financeService,
         WalletService $walletService,
-        FriendBalanceService $balanceService
+        FriendBalanceService $balanceService,
+        FinanceHubService $hub
     ): View {
         $user = $request->user();
-        $stats = $financeService->getMonthlyStats($user->id);
+        $view = array_key_exists((string) $request->string('view'), FinanceHubService::VIEWS) ? (string) $request->string('view') : 'all';
+        $picked = (string) $request->string('month');
+        $month = preg_match('/^20\d\d-(0[1-9]|1[0-2])$/', $picked) === 1 && $picked <= today()->format('Y-m') ? Carbon::parse($picked.'-01') : today()->startOfMonth();
+        $stats = $financeService->getMonthlyStats($user->id, $month->year, $month->month);
         $weeklyStats = $financeService->getWeeklyStats($user->id);
-
-        $recentExpenses = Expense::query()
-            ->where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->with(['category', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend'])
-            ->orderByDesc('date')
-            ->orderByDesc('created_at')
-            ->take(5)
-            ->get();
-
-        $recentIncomes = Income::query()
-            ->where('user_id', $user->id)
-            ->with('category')
-            ->orderByDesc('date')
-            ->orderByDesc('created_at')
-            ->take(5)
-            ->get();
 
         $friends = Friend::query()
             ->where('user_id', $user->id)
@@ -65,8 +52,6 @@ class FinanceDashboardController extends Controller
             }
         }
 
-        $categorySpending = $financeService->monthlyExpenseByCategory($user->id);
-        $paymentMethodSpending = $financeService->monthlyExpenseByPaymentMethod($user->id);
         $wallets = $walletService->displayWallets($user->id);
         $currentBalance = $walletService->currentBalanceTotal($user->id);
         $openCredits = (float) CreditDebt::query()->where('user_id', $user->id)->where('type', 'credit')->get()->sum(fn ($item) => $item->remaining());
@@ -81,16 +66,21 @@ class FinanceDashboardController extends Controller
             'show_friend_overview' => true,
         ], Setting::getVal('finance_dashboard_sections', []));
 
+        $spent = $hub->month($user->id, $view, $month);
+        $next = $hub->next($user->id, $view, $currentBalance);
+        $attention = $hub->attention($user->id, $view, $next, $totalOwedToMe, $totalIOwe);
+
         return view('finance.index', compact(
+            'view',
+            'month',
+            'spent',
+            'next',
+            'attention',
             'stats',
             'weeklyStats',
-            'recentExpenses',
-            'recentIncomes',
             'friendBalances',
             'totalOwedToMe',
             'totalIOwe',
-            'categorySpending',
-            'paymentMethodSpending',
             'wallets',
             'currentBalance',
             'openCredits',
