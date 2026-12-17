@@ -167,6 +167,7 @@
                                     </td>
                                     <td class="py-3 px-4 font-semibold text-slate-900">
                                         {{ $item['description'] }}
+                                        @if($item['is_approximate'])<x-approx-badge />@endif
                                         <x-image-gallery-button class="ml-1" :urls="$item['image_urls'] ?? []" :title="'Receipt: '.$item['description']" :subtitle="'₹'.number_format($item['amount'], 2)" />
                                     </td>
                                     <td class="py-3 px-4 whitespace-nowrap">

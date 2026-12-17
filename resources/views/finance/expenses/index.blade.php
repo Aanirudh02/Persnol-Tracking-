@@ -365,6 +365,7 @@
                                     </td>
                                     <td class="xr-desc py-3 px-4 font-semibold text-slate-900 dark:text-white">
                                         <a href="{{ route('expenses.show', $displayExpense) }}" class="font-semibold text-slate-900 dark:text-white hover:underline">{{ $isGroup ? $exp->expenseGroup->name : $exp->description }}</a>
+                                        @if(!$isGroup && $exp->is_approximate)<x-approx-badge />@endif
                                         @if($isArchivedTab && $exp->trashed())
                                             <span class="ml-1 inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">Deleted</span>
                                         @endif
@@ -442,6 +443,10 @@
                                             <x-row-actions :title="$exp->description">
                                                 <x-action-item :action="route('expenses.restore', $exp)">Restore</x-action-item>
                                                 <x-action-item danger onclick="openExpenseDeleteModal({{ $exp->id }}, {{ Js::from($exp->description) }}, {{ $exp->totalAmount() }}, {{ Js::from($displayDate->format('d M Y')) }}, true)">Delete</x-action-item>
+                                            </x-row-actions>
+                                        @elseif($exp->is_approximate)
+                                            <x-row-actions :title="$exp->description">
+                                                <x-action-item :href="route('approximations.index')" note="Edit, delete or make it real">Open in Approximation</x-action-item>
                                             </x-row-actions>
                                         @else
                                             <x-row-actions :title="$exp->description">

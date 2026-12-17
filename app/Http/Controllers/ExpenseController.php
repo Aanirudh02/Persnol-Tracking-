@@ -14,6 +14,7 @@ use App\Models\FuelEntry;
 use App\Models\PersonalExpenseCategory;
 use App\Models\PlannedEntry;
 use App\Models\Vehicle;
+use App\Services\ApproximateExpenseService;
 use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\CategoryTabsService;
@@ -319,7 +320,7 @@ class ExpenseController extends Controller
         if (! in_array('Split', $paymentMethods, true)) {
             $paymentMethods[] = 'Split';
         }
-        $parents = Expense::query()->where('user_id', auth()->id())->whereNull('parent_id')->latest()->take(30)->get();
+        $parents = Expense::query()->where('user_id', auth()->id())->whereNull('parent_id')->where('is_approximate', false)->latest()->take(30)->get();
         $fuelVehicles = Vehicle::query()->where('user_id', auth()->id())->active()->orderByDesc('is_default')->orderBy('name')->get();
         $defaultFuelVehicle = Vehicle::defaultFor(auth()->id());
 
@@ -335,6 +336,9 @@ class ExpenseController extends Controller
 
         $response = $oneTimePeople->during($request, fn (): RedirectResponse => $this->storeExpense($request, $linkService, $attachments, $formInput, $oneTimePeople));
         PlannedEntry::markReal($request->user()->id, 'normal', $request->input('planned_id'));
+        if ($saved = $request->attributes->get('saved_expenses')) {
+            app(ApproximateExpenseService::class)->replace($request->user()->id, $request->input('approx'), $saved);
+        }
 
         return $response;
     }
@@ -580,6 +584,7 @@ class ExpenseController extends Controller
             $attachments->syncFromRequest($request, $expenses->first());
         }
 
+        $request->attributes->set('saved_expenses', $expenses);
         if ($fuelLog && ! $parentId && $expenses->count() === 1) {
             $this->logFuelForExpense($expenses->first(), $fuelLog);
         }

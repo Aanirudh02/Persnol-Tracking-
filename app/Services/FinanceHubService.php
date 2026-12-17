@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
  * Normal is the same total as the Expenses page, so it includes the normal copies of personal expenses.
  * All counts such an expense once, as the personal one. Voluntary and archived entries are left out.
  *
- * @phpstan-type HubRow array{date: CarbonInterface, name: string, amount: float, category: string, method: string, by: ?string, payers: array<int, array{by: string, amount: float}>, book: string, url: string}
+ * @phpstan-type HubRow array{date: CarbonInterface, name: string, amount: float, category: string, method: string, by: ?string, payers: array<int, array{by: string, amount: float}>, book: string, approx: bool, url: string}
  */
 class FinanceHubService
 {
@@ -28,6 +28,7 @@ class FinanceHubService
         private ComingUpService $comingUp,
         private RecurringEntries $entries,
         private RecurringFinder $finder,
+        private ApproximateExpenseService $approximates,
     ) {}
 
     /**
@@ -103,6 +104,10 @@ class FinanceHubService
         }
         foreach ($next['quiet']->groupBy('book') as $book => $marks) {
             $add($marks->count() === 1 ? 'Still running?' : $marks->count().' items: still running?', $names($marks->pluck('name')), route('recurring.index', $book));
+        }
+        $approximate = $this->approximates->waiting($userId)->filter(fn (Expense|PersonalExpense $expense): bool => $view === 'all' || $view === ApproximateExpenseService::bookOf($expense));
+        if ($approximate->isNotEmpty()) {
+            $add($approximate->count().' approximate '.($approximate->count() === 1 ? 'amount' : 'amounts').', about ₹'.number_format($approximate->sum->totalAmount(), 2), $names($approximate->map(fn (Expense|PersonalExpense $expense): string => $expense->description ?: 'Expense')->values()), route('approximations.index'));
         }
         foreach ($view === 'all' ? RecurringMark::BOOKS : ($view === 'personal' ? ['personal'] : ['normal', 'income']) as $book) {
             $free = $this->entries->byMark($this->entries->load($userId, $book), $this->entries->marks($userId, $book))[0] ?? collect();
@@ -186,7 +191,12 @@ class FinanceHubService
             'by' => $book === 'personal' ? $expense->paidByLabel() : null,
             'payers' => $book === 'personal' ? $expense->payers->map(fn (PersonalExpensePayer $payer): array => ['by' => $payer->name, 'amount' => $payer->paid()])->all() : [],
             'book' => $book,
-            'url' => $book === 'personal' ? route('personal-expenses.edit', $expense) : route('expenses.show', $expense),
+            'approx' => (bool) $expense->is_approximate,
+            'url' => match (true) {
+                (bool) $expense->is_approximate => route('approximations.index'),
+                $book === 'personal' => route('personal-expenses.show', $expense),
+                default => route('expenses.show', $expense),
+            },
         ];
     }
 

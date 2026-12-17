@@ -319,6 +319,7 @@ class IncomeController extends Controller
             ->where('user_id', $request->user()->id)
             ->whereNull('parent_id')
             ->where('is_voluntary', false)
+            ->where('is_approximate', false) // tallied once the real amount is known
             ->where('payment_method', $income->payment_method)
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->whereDoesntHave('incomeTallies', fn ($q) => $q->where('income_id', $income->id));
@@ -384,6 +385,7 @@ class IncomeController extends Controller
                 ->where('user_id', $request->user()->id)
                 ->whereNull('parent_id')
                 ->where('is_voluntary', false)
+                ->where('is_approximate', false)
                 ->where('payment_method', $lockedIncome->payment_method)
                 ->where(fn ($query) => $query->whereNull('is_archived')->orWhere('is_archived', false))
                 ->whereIn('id', $expenseIds)

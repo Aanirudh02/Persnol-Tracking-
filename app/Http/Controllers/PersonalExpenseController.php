@@ -9,6 +9,7 @@ use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\PersonalExpenseGroup;
 use App\Models\PlannedEntry;
+use App\Services\ApproximateExpenseService;
 use App\Services\AttachmentService;
 use App\Services\CategoryTabsService;
 use App\Services\CloudinaryService;
@@ -251,7 +252,8 @@ class PersonalExpenseController extends Controller
         $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
         $payers->save($personalExpense, $people ?? collect());
         $myPart = $payers->applyMyPart($request, $personalExpense);
-        PlannedEntry::markReal($request->user()->id, 'personal', $request->input('planned_id'));
+        PlannedEntry::markReal($user->id, 'personal', $request->input('planned_id'));
+        app(ApproximateExpenseService::class)->replace($user->id, $request->input('approx'), collect([$personalExpense]));
 
         return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', trim('Personal expense recorded successfully! '.$myPart));
     }

@@ -182,7 +182,7 @@ class DailyRegisterService
 
             foreach ($breakdown as $method => $amount) {
                 $amount = (float) $amount;
-                $description = $exp->description ?: 'Expense';
+                $description = ($exp->description ?: 'Expense').($exp->is_approximate ? ' (approx)' : '');
                 $gave = null;
 
                 if ($changeSameWay && $method === $changeMethod) {
@@ -326,7 +326,7 @@ class DailyRegisterService
 
         foreach ($adjustments as $personal) {
             $d = $personal->date->toDateString();
-            $label = 'Adjustment: '.($personal->description ?: ($personal->category?->name ?? 'Personal expense'));
+            $label = 'Adjustment: '.($personal->description ?: ($personal->category?->name ?? 'Personal expense')).($personal->is_approximate ? ' (approx)' : '');
             foreach ($personal->myPartByMethod() as $method => $part) {
                 $line = [
                     'id' => $personal->id,

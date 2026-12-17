@@ -9,6 +9,7 @@
     <td class="py-2 px-4 font-mono text-slate-600 whitespace-nowrap align-top">{{ $itemDate ? \Carbon\Carbon::parse($itemDate)->format('d M') : '-' }}</td>
     <td class="py-2 px-4 align-top">
         <span class="font-semibold text-slate-900">{{ $item->description ?: ($item->title ?? ($item->category?->name ?? 'Expense Item')) }}</span>
+        @if($item->is_approximate)<x-approx-badge />@endif
         @if($notCountedReason)
             <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-200 text-slate-600">{{ $notCountedReason }} · not counted</span>
         @endif

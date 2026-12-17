@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AllExpensesController;
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\ApproximateExpenseController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BulkEntryController;
 use App\Http\Controllers\BulkExpenseController;
@@ -43,6 +44,7 @@ use App\Http\Controllers\SleepController;
 use App\Http\Controllers\StatementController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\WalletController;
+use App\Http\Middleware\KeepApproximateInItsSection;
 use App\Models\RecurringMark;
 use Illuminate\Support\Facades\Route;
 
@@ -75,7 +77,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/timeline/{date?}', [DailyRecordController::class, 'timeline'])->name('timeline')->middleware('permission:calendar.view');
 
     // Finance Module
-    Route::prefix('finance')->group(function () {
+    Route::prefix('finance')->middleware(KeepApproximateInItsSection::class)->group(function () {
         Route::get('/', [FinanceDashboardController::class, 'index'])->name('finance.index')->middleware('permission:finance.view');
 
         // All Expenses overview
@@ -158,6 +160,12 @@ Route::middleware('auth')->group(function () {
         Route::delete('/income/{income}/tally/{tally}', [IncomeController::class, 'untallyExpense'])->name('income.untally');
         Route::post('/income/{income}/close', [IncomeController::class, 'close'])->name('income.close');
         Route::post('/income/{income}/reopen', [IncomeController::class, 'reopen'])->name('income.reopen');
+
+        // Approximation: expenses with an amount that is not exact
+        Route::get('/approximations', [ApproximateExpenseController::class, 'index'])->name('approximations.index');
+        Route::post('/approximations', [ApproximateExpenseController::class, 'store'])->name('approximations.store');
+        Route::post('/approximations/{key}', [ApproximateExpenseController::class, 'update'])->name('approximations.update');
+        Route::delete('/approximations/{key}', [ApproximateExpenseController::class, 'destroy'])->name('approximations.destroy');
 
         // Recurring (normal, family, income) and Coming up
         Route::get('/coming-up', [RecurringController::class, 'comingUp'])->name('coming-up.index');

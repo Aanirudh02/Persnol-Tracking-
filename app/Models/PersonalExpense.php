@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\CanBeApproximate;
 use App\Models\Concerns\FollowsMergedCategory;
 use App\Models\Concerns\HasAttachments;
 use App\Models\Concerns\HasMoneyBack;
@@ -17,7 +18,7 @@ use Illuminate\Support\Collection;
 
 class PersonalExpense extends Model
 {
-    use FollowsMergedCategory, HasAttachments, HasMoneyBack, JoinsRecurring, ListedByDescription, SoftDeletes;
+    use CanBeApproximate, FollowsMergedCategory, HasAttachments, HasMoneyBack, JoinsRecurring, ListedByDescription, SoftDeletes;
 
     protected $fillable = [
         'user_id',
@@ -252,6 +253,7 @@ class PersonalExpense extends Model
 '.$this->paymentBreakdownNote())
                 : $this->notes,
             'is_voluntary' => $this->is_voluntary,
+            'is_approximate' => (bool) $this->is_approximate,
             ...($isShared ? $this->myPartValues() : []),
         ];
 

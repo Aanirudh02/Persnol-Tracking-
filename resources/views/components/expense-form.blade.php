@@ -55,6 +55,9 @@
     <input type="hidden" name="new_subcategory" data-xf="new-sub" disabled>
     <input type="hidden" name="add_another" value="0" data-xf="add-another">
     <input type="hidden" name="_xf_action" data-xf="action">
+    @if($mode === 'create' && is_string($approx = old('approx', request('approx'))))
+        <input type="hidden" name="approx" value="{{ $approx }}">
+    @endif
     @if($mode === 'create' && is_numeric(old('planned_id', request('planned'))))
         <input type="hidden" name="planned_id" value="{{ old('planned_id', request('planned')) }}">
     @endif

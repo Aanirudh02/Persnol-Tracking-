@@ -13,7 +13,8 @@ use Illuminate\Http\Request;
 
 /**
  * Fills the Add form from an earlier entry: "Duplicate" on a row (?from=id) and "Add again" on a recurring
- * item (?recurring=id), and "Make it real" on a prediction (?planned=id). The date is today. Receipt, splits, credit link, change, refund and Settled are
+ * item (?recurring=id), and "Make it real" on a prediction (?planned=id)
+ * or an approximate expense (?approx=normal-id). The date is today. Receipt, splits, credit link, change, refund and Settled are
  * not copied, and nothing is saved until the user saves the form.
  */
 class EntryCopyService
@@ -32,6 +33,10 @@ class EntryCopyService
             $record = RecurringEntries::modelOf($book)::query()->where('user_id', $userId)->findOrFail($request->integer('from'));
 
             return [...$this->valuesOf($record), 'select_description' => true];
+        }
+
+        if ($request->filled('approx')) {
+            return $this->approximateValues($request, $book);
         }
 
         if ($planned = $this->plannedFrom($request, $book)) {
@@ -103,6 +108,31 @@ class EntryCopyService
             ...$record->only($fields),
             'description' => filled($record->description) ? $this->descriptionFor($mark, $last) : null,
         ]);
+    }
+
+    /**
+     * An approximate expense made real, in the same list or the other one (then the category is picked again).
+     *
+     * @return array<string, mixed>
+     */
+    private function approximateValues(Request $request, string $book): array
+    {
+        $approximate = app(ApproximateExpenseService::class)->find($request->user()->id, $request->query('approx')) ?? abort(404);
+        $isSameBook = ApproximateExpenseService::bookOf($approximate) === $book;
+
+        return [
+            'amount' => $approximate->amount,
+            'description' => $approximate->description,
+            'category_id' => $isSameBook ? $approximate->category_id : null,
+            'payment_method' => $approximate->payment_method,
+            'notes' => $approximate->notes,
+            'date' => $approximate->date->toDateString(),
+            'time' => substr((string) $approximate->time, 0, 5),
+            'select_amount' => true,
+            ...($book === 'personal'
+                ? ['done_by' => $approximate->done_by ?: 'Me', ...($isSameBook ? ['my_part' => $approximate->myPartChoice()] : [])]
+                : ['log_fuel' => true]),
+        ];
     }
 
     private function plannedFrom(Request $request, string $book): ?PlannedEntry

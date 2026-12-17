@@ -29,12 +29,13 @@
         $desktopNavGroups = [
             'Money' => [
                 'icon' => 'credit-card',
-                'active' => request()->routeIs('income.*', 'expenses.*', 'expense-groups.*', 'personal-expenses.*', 'personal-expense-groups.*', 'all-expenses.*', 'bulk-entry.*', 'classification.*', 'recurring.*', 'coming-up.*'),
+                'active' => request()->routeIs('income.*', 'expenses.*', 'expense-groups.*', 'personal-expenses.*', 'personal-expense-groups.*', 'all-expenses.*', 'bulk-entry.*', 'classification.*', 'recurring.*', 'coming-up.*', 'approximations.*'),
                 'sections' => [
                     'Income & expenses' => [
                         ['income.index', [], 'Income', request()->routeIs('income.*'), 'trending-up'],
                         ['expenses.index', [], 'Expenses', request()->routeIs('expenses.*', 'expense-groups.*'), 'trending-down'],
                         ['personal-expenses.index', [], 'Personal Expenses', request()->routeIs('personal-expenses.*', 'personal-expense-groups.*'), 'user'],
+                        ['approximations.index', [], 'Approximation', request()->routeIs('approximations.*'), 'tag'],
                     ],
                     'Repeating' => [
                         ['coming-up.index', [], 'Coming up', request()->routeIs('coming-up.*'), 'calendar'],
@@ -294,7 +295,7 @@
             <button type="button" onclick="window.openQuickAdd()" class="w-13 h-13 rounded-full bg-slate-900 text-white shadow-xl flex items-center justify-center text-2xl font-bold active:scale-95 transition-transform cursor-pointer" title="Quick Add">+</button>
         </div>
         @php
-            $financeActive = request()->routeIs('finance.*', 'expenses.*', 'expense-groups.*', 'personal-expenses.*', 'all-expenses.*', 'bulk-entry.*', 'income.*', 'recurring.*', 'coming-up.*', 'statements.*', 'classification.*', 'savings.*', 'daily-balances.*', 'friends.*', 'credits.*', 'family-members.*');
+            $financeActive = request()->routeIs('finance.*', 'expenses.*', 'expense-groups.*', 'personal-expenses.*', 'all-expenses.*', 'bulk-entry.*', 'income.*', 'recurring.*', 'coming-up.*', 'approximations.*', 'statements.*', 'classification.*', 'savings.*', 'daily-balances.*', 'friends.*', 'credits.*', 'family-members.*');
         @endphp
         <button type="button" onclick="window.toggleMobileDrawer('mobile-finance-menu')" aria-haspopup="dialog" aria-controls="mobile-finance-menu" class="flex flex-col items-center justify-center flex-1 py-1 text-sm cursor-pointer {{ $financeActive ? 'text-slate-900 font-bold' : 'text-slate-500' }}">
             <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -313,6 +314,7 @@
                 ['income.index', [], 'Income', 'bg-emerald-100 text-emerald-700', 'M12 5v14m0-14l-6 6m6-6l6 6'],
                 ['expenses.index', [], 'Expenses', 'bg-rose-100 text-rose-700', 'M12 19V5m0 14l-6-6m6 6l6-6'],
                 ['personal-expenses.index', [], 'Personal Expenses', 'bg-pink-100 text-pink-700', 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'],
+                ['approximations.index', [], 'Approximation', 'bg-amber-100 text-amber-700', 'M4 9c3-4 5 4 8 0s5 4 8 0M4 15c3-4 5 4 8 0s5 4 8 0'],
                 ['bulk-entry.create', [], 'Bulk Add', 'bg-slate-900 text-white', 'M12 4v16m8-8H4'],
                 ['all-expenses.index', [], 'All Expenses', 'bg-sky-100 text-sky-700', 'M4 6h16M4 12h16M4 18h10'],
                 ['classification.index', [], 'Classifications', 'bg-violet-100 text-violet-700', 'M7 7h.01M7 3h5l8 8-9 9-8-8V7a4 4 0 014-4z'],

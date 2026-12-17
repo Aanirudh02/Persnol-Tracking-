@@ -21,6 +21,7 @@
                 <a href="{{ route('savings.index') }}" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 font-bold text-emerald-800 hover:bg-emerald-100">🏦 Savings & Funds</a>
                 <a href="{{ route('daily-balances.index') }}" class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 font-bold text-amber-800 hover:bg-amber-100">🧾 Daily Cash Register</a>
                 <a href="{{ route('finance.gpay-auditor.index') }}" class="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 font-bold text-emerald-800 hover:bg-emerald-100">📱 GPay Auditor</a>
+                <a href="{{ route('approximations.index') }}" class="rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">Approximation</a>
                 <a href="{{ route('friends.index') }}" class="rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">Friends & Splits</a>
                 <a href="{{ route('classification.index') }}" class="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 font-bold text-violet-700 hover:bg-violet-100">🏷️ Classifications</a>
                 <a href="{{ route('settings.index') }}" class="rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">Settings</a>
@@ -149,7 +150,7 @@
                         @forelse($spent[$key] as $line)
                             <li>
                                 <a href="{{ $line['url'] }}" class="hub-line">
-                                    <span><b>{{ $line['name'] }}</b><small>{{ $line['date']->format('d M Y') }} · {{ $line['category'] }}{{ $view === 'all' ? ' · '.ucfirst($line['book']) : '' }}{{ $line['by'] && $line['by'] !== 'Me' ? ' · paid by '.$line['by'] : '' }}</small></span>
+                                    <span><b>{{ $line['name'] }} @if($line['approx'])<x-approx-badge />@endif</b><small>{{ $line['date']->format('d M Y') }} · {{ $line['category'] }}{{ $view === 'all' ? ' · '.ucfirst($line['book']) : '' }}{{ $line['by'] && $line['by'] !== 'Me' ? ' · paid by '.$line['by'] : '' }}</small></span>
                                     <em>{{ $money($line['amount']) }}</em>
                                 </a>
                             </li>

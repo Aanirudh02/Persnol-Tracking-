@@ -64,6 +64,7 @@ function initDialogs(page) {
             form.action = opener.dataset.action;
             dialog.querySelectorAll('[data-rec-name]').forEach((element) => { element.textContent = opener.dataset.name; });
             Object.entries(JSON.parse(opener.dataset.values || '{}')).forEach(([name, value]) => { form.elements[name].value = value ?? ''; });
+            window.formErrors.clear(form);
             form.dispatchEvent(new Event('rec:filled'));
             dialog.showModal();
             return;
@@ -81,15 +82,32 @@ function initDialogs(page) {
     });
 }
 
-/* ---------- predictions on Coming up ---------- */
+/* ---------- predictions on Coming up, approximate expenses ---------- */
 function initPlan(form) {
-    const paint = () => form.querySelectorAll('[data-plan-book]').forEach((box) => { box.hidden = box.dataset.planBook !== form.elements.book.value; });
-    form.elements.book.addEventListener('change', paint);
+    const { book, amount, done_by: doneBy } = form.elements;
+    const paint = () => {
+        form.querySelectorAll('[data-plan-book]').forEach((box) => { box.hidden = box.dataset.planBook !== book.value; });
+        const mine = form.querySelector('[data-plan-mine]');
+        if (mine) mine.hidden = doneBy.value !== 'Me';
+    };
+    book.addEventListener('change', () => {
+        // The other kind has its own category field, so the old messages no longer fit
+        window.formErrors.clear(form);
+        paint();
+    });
+    doneBy?.addEventListener('change', paint);
     form.addEventListener('rec:filled', paint);
     form.feCheck = () => {
-        const amount = form.elements.amount;
+        const list = [];
         const value = amount.value.trim();
-        return value === '' || (Number.isFinite(Number(value)) && Number(value) >= 0) ? [] : [{ field: amount, message: 'Enter a number, 0 or more.' }];
+        if (value !== '' && !(Number.isFinite(Number(value)) && Number(value) >= (amount.required ? 0.01 : 0))) {
+            list.push({ field: amount, message: amount.required ? 'Enter a number more than 0.' : 'Enter a number, 0 or more.' });
+        }
+        form.querySelectorAll('[data-plan-needs]:not([hidden])').forEach((box) => {
+            const field = form.elements[box.dataset.planNeeds];
+            if (!field.value) list.push({ field, message: 'Pick a category.' });
+        });
+        return list;
     };
     paint();
 }

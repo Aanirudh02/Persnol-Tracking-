@@ -120,6 +120,61 @@ class MoneyChecks(hub.BrowserChecks):
         page.wait_for_url(re.compile(r'/finance/personal-expenses(\?|$)'))
 
 
+    def test_an_approximate_amount(self) -> None:
+        page = self.page
+        page.goto('/finance/approximations')
+        self.press(page.get_by_role('button', name='+ Add approximate'))
+        dialog = page.locator('#rec-approx')
+        expect(dialog).to_be_visible()
+        # Nothing filled in: each field says what is missing
+        self.press(dialog.get_by_role('button', name='Save'))
+        self.assertGreaterEqual(dialog.locator('.fe-msg:visible').count(), 3)
+        dialog.locator('[name="book"]').select_option('personal')
+        expect(dialog.locator('.fe-msg:visible, .fe-summary:visible')).to_have_count(0)
+        dialog.locator('[name="name"]').fill('Vegetables')
+        dialog.locator('[name="amount"]').fill('200')
+        expect(dialog.locator('[data-plan-mine]')).to_be_visible()
+        dialog.locator('[name="done_by"]').select_option('Grandfather')
+        expect(dialog.locator('[data-plan-mine]')).to_be_hidden()
+        dialog.locator('[name="done_by"]').select_option('Me')
+        self.pick(dialog.locator('[name="personal_category_id"]'), 'Family')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            self.shot(f'approx-form-{width}')
+        self.resize(*self.sizes[0])
+        self.press(dialog.get_by_role('button', name='Save'))
+        row = page.get_by_role('row').filter(has_text='Vegetables')
+        expect(row).to_contain_text('about ₹200')
+        page.goto('/finance/personal-expenses')
+        expect(page.locator('main')).to_contain_text('Approx')
+        self.assertEqual([], page.evaluate(OVERFLOW))
+        self.shot('approx-list')
+
+        # The menu, and edit filled in
+        page.goto('/finance/approximations')
+        self.press(row.get_by_role('button', name=re.compile('More')))
+        self.shot('approx-menu')
+        self.press(page.get_by_text('Edit', exact=True).locator('visible=true').first)
+        expect(dialog.locator('[name="amount"]')).to_have_value('200')
+        expect(dialog.locator('[name="personal_category_id"]')).not_to_have_value('')
+        self.press(dialog.locator('[data-rec-close]').first)
+
+        # Make it real
+        self.press(page.get_by_role('link', name='Make it real: Vegetables'))
+        amount = page.locator('[data-xf="amount"]')
+        expect(amount).to_have_value(re.compile(r'^200'))
+        amount.fill('208')
+        self.save()
+        page.wait_for_url(re.compile(r'/finance/personal-expenses(\?|$)'))
+        page.goto('/finance/approximations')
+        expect(page.get_by_role('region', name='Made real')).to_contain_text('₹8 more')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            self.shot(f'approx-done-{width}')
+
+
 class DesktopMoney(MoneyChecks, unittest.TestCase):
     name = 'desktop'
     sizes = [(1371, 600), (768, 1024), (1024, 768), (1920, 1080)]

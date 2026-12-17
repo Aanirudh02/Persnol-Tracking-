@@ -223,6 +223,7 @@
                                                 <x-image-gallery-button class="ml-1" :urls="$exp->imageUrls()" :title="'Receipt: '.($exp->description ?: 'Personal Expense')" :subtitle="'₹'.number_format($exp->totalAmount(), 2).' · '.$exp->date?->format('d M Y')" />
                                             @endif
                                         </span>
+                                        @if(!$isGroup && $exp->is_approximate)<x-approx-badge />@endif
                                         @if(!$isGroup && $exp->is_closed)
                                             <span class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">🔒 Settled{{ $exp->closed_reason === 'debt_closed' ? ' (debt closed)' : '' }}</span>
                                         @endif
@@ -294,6 +295,10 @@
                                             <x-row-actions :title="$exp->description ?: 'Personal Expense'">
                                                 <x-action-item :action="route('personal-expenses.restore', $exp)">Restore</x-action-item>
                                                 <x-action-item danger onclick="openPersonalDeleteModal({{ $exp->id }}, {{ Js::from($exp->description ?: 'Personal Expense') }}, {{ $exp->totalAmount() }}, {{ Js::from($displayDate->format('d M Y')) }}, true)">Delete</x-action-item>
+                                            </x-row-actions>
+                                        @elseif($exp->is_approximate)
+                                            <x-row-actions :title="$exp->description ?: 'Personal Expense'">
+                                                <x-action-item :href="route('approximations.index')" note="Edit, delete or make it real">Open in Approximation</x-action-item>
                                             </x-row-actions>
                                         @else
                                             <x-row-actions :title="$exp->description ?: 'Personal Expense'">

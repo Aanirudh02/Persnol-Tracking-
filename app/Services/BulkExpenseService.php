@@ -604,6 +604,9 @@ class BulkExpenseService
      */
     private function skipReason(string $action, Expense|PersonalExpense $record): ?string
     {
+        if ($record->is_approximate) {
+            return 'Approximate: change it in Approximation';
+        }
         $locked = ! $this->financeService->canEdit('expense', $record);
 
         return match ($action) {

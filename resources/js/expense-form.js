@@ -846,6 +846,7 @@ function initExpenseForm(form) {
     reset(config.values || {});
     initRecurringHint(form, { description: fields.description, category: fields.category, date: fields.date, amount: fields.amount, total: bill });
     // Duplicate: the description is what usually changes
+    if (config.values?.select_amount) setTimeout(() => { fields.amount.focus(); fields.amount.select(); });
     if (config.values?.select_description) setTimeout(() => { fields.description.focus(); fields.description.select(); });
     return api;
 }

@@ -107,6 +107,7 @@ class AllExpensesController extends Controller
                     'amount' => $exp->totalAmount(),
                     'payment_method' => $exp->payment_method ?: 'Cash',
                     'is_voluntary' => $exp->is_voluntary,
+                    'is_approximate' => (bool) $exp->is_approximate,
                     'is_archived' => (bool) ($exp->category?->is_archived),
                     'model' => $exp,
                 ]);
@@ -128,6 +129,7 @@ class AllExpensesController extends Controller
                     'amount' => $pexp->totalAmount(),
                     'payment_method' => $pexp->payment_method ?: 'Cash',
                     'is_voluntary' => $pexp->is_voluntary,
+                    'is_approximate' => (bool) $pexp->is_approximate,
                     'is_archived' => (bool) ($pexp->category?->is_archived),
                     'model' => $pexp,
                 ]);
