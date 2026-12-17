@@ -105,7 +105,7 @@ class DayTimelineService
                 'icon' => $f->is_snack ? '☕' : '🍔',
                 'title' => $f->item_name,
                 'desc' => '₹'.number_format($f->totalAmount(), 2).($f->location ? " @ {$f->location}" : ''),
-                'badge' => $f->is_snack ? 'Snack' : 'Meal',
+                'badge' => ($f->book === 'personal' ? 'Personal ' : '').($f->is_snack ? 'Snack' : 'Meal'),
                 'badge_color' => 'bg-orange-100 text-orange-800',
                 'color' => 'orange',
                 'children' => [],

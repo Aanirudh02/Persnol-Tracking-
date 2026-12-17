@@ -7,11 +7,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class FoodEntry extends Model
 {
+    public const BOOKS = ['normal' => 'Normal', 'personal' => 'Personal'];
+
+    protected $attributes = ['book' => 'normal'];
+
     protected $fillable = [
         'user_id',
         'daily_record_id',
         'category_id',
         'expense_id',
+        'book',
+        'personal_expense_id',
         'auto_create_expense',
         'item_name',
         'is_snack',
@@ -52,6 +58,11 @@ class FoodEntry extends Model
     public function expense(): BelongsTo
     {
         return $this->belongsTo(Expense::class);
+    }
+
+    public function personalExpense(): BelongsTo
+    {
+        return $this->belongsTo(PersonalExpense::class);
     }
 
     public function totalAmount(): float

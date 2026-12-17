@@ -731,6 +731,7 @@ class ExpenseController extends Controller
         $expense->load(['moneyBacks', 'category.parent', 'attachments', 'subItems.category', 'foodEntries.category', 'paidByFriend', 'splitWithFriend', 'expenseGroup.expenses', 'friendSplit.friend', 'friendSplits.friend']);
         $unlinkableFoods = FoodEntry::query()
             ->where('user_id', auth()->id())
+            ->where('book', 'normal')
             ->whereDate('date', $expense->date)
             ->where(function ($query) use ($expense) {
                 $query->whereNull('expense_id')->orWhere('expense_id', '!=', $expense->id);
@@ -765,6 +766,7 @@ class ExpenseController extends Controller
         DB::transaction(function () use ($request, $validated, $expense): void {
             $foodEntries = FoodEntry::query()
                 ->where('user_id', $request->user()->id)
+                ->where('book', 'normal')
                 ->whereIn('id', $validated['food_entry_ids'])
                 ->lockForUpdate()
                 ->get();

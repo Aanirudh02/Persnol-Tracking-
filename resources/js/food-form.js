@@ -17,7 +17,7 @@ const KEYMAP = [
     ['Dropdowns'],
     ['Enter / ↓ / start typing', 'Open the list (typing also filters)'],
     ['Expense'],
-    ['1 – 4 or ← →', 'Habit only / New expense / Under an expense / Voluntary'],
+    ['1 – 2 or ← →', 'Normal / Personal'], ['1 – 4 or ← →', 'Habit only / New expense / Under an expense (normal only) / Voluntary'],
     ['Payment method'],
     ['1 – 9 or ← →', 'Pick (shown when an expense is added)'],
     ['Option rows'],
@@ -33,18 +33,21 @@ function initFoodForm(form) {
     const el = (name) => form.querySelector(`[data-ff="${name}"]`);
     const row = (key) => form.querySelector(`[data-row="${key}"]`);
     const methods = config.methods.length ? config.methods : ['Cash'];
-    const modes = config.modes;
     const values = config.values || {};
     const state = {
-        mode: modes.some((mode) => mode.key === values.expense_mode) ? values.expense_mode : 'none',
+        book: values.book,
+        mode: 'none',
+        part: values.my_part,
         pay: methods.includes(values.payment_method) ? values.payment_method : methods[0],
     };
     const fields = {
         items: el('items'), gstChip: el('gst-chip'), gstRow: el('gst-row'), gst: el('gst'), totals: el('totals'),
         modeChips: el('mode-chips'), modeHint: el('mode-hint'), mode: el('mode'), linkWrap: el('link-wrap'), parent: el('parent'),
         linkInfo: el('link-info'), payWrap: el('pay-wrap'), payChips: el('pay-chips'), payment: el('payment-method'),
+        book: el('book'), bookChips: el('book-chips'), whoWrap: el('who-wrap'), doneBy: el('done-by'), partWrap: el('part-wrap'), partChips: el('part-chips'), part: el('my-part'),
         snack: el('is-snack'), date: el('date'), time: el('time'), notes: el('notes'), location: el('location'),
     };
+    const modes = () => config.modes.filter((mode) => !mode.only || mode.only === state.book);
     let lineCount = 0;
 
     const chip = (key, label, on) => {
@@ -135,22 +138,43 @@ function initFoodForm(form) {
     });
 
     /* ---------- chips ---------- */
-    function renderMode() {
-        fields.modeChips.replaceChildren(...modes.map((mode, index) => {
-            const button = chip(String(index + 1), mode.label, mode.key === state.mode);
-            button.dataset.pick = mode.key;
+    function paintChips(box, list, current) {
+        box.replaceChildren(...list.map((item, index) => {
+            const button = chip(String(index + 1), item.label, item.key === current);
+            button.dataset.pick = item.key;
             return button;
         }));
+    }
+
+    function renderMode() {
+        const list = modes();
+        // Personal food cannot go under a normal expense
+        if (!list.some((mode) => mode.key === state.mode)) state.mode = 'separate';
+        paintChips(fields.bookChips, config.books, state.book);
+        paintChips(fields.modeChips, list, state.mode);
+        el('mode-keys').textContent = `1–${list.length} or ← →`;
+        fields.book.value = state.book;
         fields.mode.value = state.mode;
-        fields.modeHint.textContent = modes.find((mode) => mode.key === state.mode)?.hint ?? '';
+        const picked = list.find((mode) => mode.key === state.mode);
+        fields.modeHint.textContent = (state.book === 'personal' && picked.personal_hint) || picked.hint;
         const linking = state.mode === 'sub_item';
         const paying = state.mode === 'separate' || state.mode === 'voluntary';
         fields.linkWrap.classList.toggle('hidden', !linking);
         fields.parent.disabled = !linking;
         fields.payWrap.classList.toggle('hidden', !paying);
         fields.payment.disabled = !paying;
+        const personal = paying && state.book === 'personal';
+        const mine = personal && fields.doneBy.value === 'Me';
+        fields.whoWrap.classList.toggle('hidden', !personal);
+        fields.doneBy.disabled = !personal;
+        fields.partWrap.classList.toggle('hidden', !mine);
+        fields.part.disabled = !mine;
+        fields.part.value = state.part;
+        paintChips(fields.partChips, config.parts, state.part);
+        el('part-hint').textContent = config.parts.find((part) => part.key === state.part).hint;
         update();
     }
+    fields.doneBy.addEventListener('change', renderMode);
 
     function renderPay() {
         fields.payChips.replaceChildren(...methods.map((method, index) => {
@@ -179,7 +203,9 @@ function initFoodForm(form) {
             else if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); window.focusNextField(box, event.shiftKey ? -1 : 1); }
         });
     }
-    chipKeys(fields.modeChips, () => modes.map((mode) => mode.key), () => state.mode, (key) => { state.mode = key; renderMode(); });
+    chipKeys(fields.bookChips, () => config.books.map((book) => book.key), () => state.book, (key) => { state.book = key; renderMode(); });
+    chipKeys(fields.partChips, () => config.parts.map((part) => part.key), () => state.part, (key) => { state.part = key; renderMode(); });
+    chipKeys(fields.modeChips, () => modes().map((mode) => mode.key), () => state.mode, (key) => { state.mode = key; renderMode(); });
     chipKeys(fields.payChips, () => methods, () => state.pay, (method) => { state.pay = method; renderPay(); });
 
     /* ---------- option rows ---------- */
@@ -236,7 +262,9 @@ function initFoodForm(form) {
         fields.notes.value = start.notes ?? '';
         fields.date.value = start.date || config.today;
         if (start.time) fields.time.value = start.time;
-        state.mode = modes.some((mode) => mode.key === start.expense_mode) ? start.expense_mode : 'none';
+        state.book = start.book || values.book;
+        state.part = start.my_part || values.my_part;
+        state.mode = modes().some((mode) => mode.key === start.expense_mode) ? start.expense_mode : 'none';
         fields.parent.value = start.parent_expense_id ?? '';
         renderMode();
         renderPay();

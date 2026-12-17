@@ -5,39 +5,48 @@ namespace App\Http\Controllers;
 use App\Models\DailyRecord;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\FamilyMember;
 use App\Models\FoodCategory;
 use App\Models\FoodEntry;
 use App\Models\Setting;
+use App\Services\FoodPersonalExpenseService;
 use App\Services\OptionsService;
+use App\Services\PersonalPayerService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class FoodController extends Controller
 {
-    public function index(Request $request, OptionsService $options)
+    public function __construct(private FoodPersonalExpenseService $personalExpenses) {}
+
+    public function index(Request $request, OptionsService $options, PersonalPayerService $payers)
     {
         $user = $request->user();
         $today = Carbon::today()->toDateString();
         $startOfWeek = Carbon::today()->startOfWeek()->toDateString();
         $startOfMonth = Carbon::today()->startOfMonth()->toDateString();
+        $book = array_key_exists((string) $request->query('book'), FoodEntry::BOOKS) ? $request->query('book') : null;
+        $food = fn (): Builder => FoodEntry::query()->where('user_id', $user->id)->when($book, fn (Builder $query) => $query->where('book', $book));
 
-        $todaySnacks = FoodEntry::where('user_id', $user->id)
+        $todaySnacks = $food()
             ->where('date', $today)
             ->where('is_snack', true)
             ->count();
 
-        $weeklySnackSpend = (float) FoodEntry::where('user_id', $user->id)
+        $weeklySnackSpend = (float) $food()
             ->where('date', '>=', $startOfWeek)
             ->where('is_snack', true)
             ->sum(DB::raw('amount + gst_amount'));
 
-        $monthlySnackSpend = (float) FoodEntry::where('user_id', $user->id)
+        $monthlySnackSpend = (float) $food()
             ->where('date', '>=', $startOfMonth)
             ->where('is_snack', true)
             ->sum(DB::raw('amount + gst_amount'));
 
-        $frequentSnacks = FoodEntry::where('user_id', $user->id)
+        $frequentSnacks = $food()
             ->where('is_snack', true)
             ->select('item_name', DB::raw('count(*) as count'), DB::raw('sum(amount + gst_amount) as total_spent'))
             ->groupBy('item_name')
@@ -45,7 +54,7 @@ class FoodController extends Controller
             ->take(5)
             ->get();
 
-        $query = FoodEntry::where('user_id', $user->id)->with(['category', 'expense.expenseGroup']);
+        $query = $food()->with(['category', 'expense.expenseGroup', 'personalExpense']);
         if ($request->filled('is_snack')) {
             $query->where('is_snack', $request->boolean('is_snack'));
         }
@@ -73,7 +82,13 @@ class FoodController extends Controller
             $expense->remaining_amount = round(max(0, $capacity - $consumed), 2);
         });
 
+        $familyMembers = FamilyMember::query()->where('user_id', $user->id)->orderBy('name')->pluck('name')->reject(fn (string $name): bool => strcasecmp($name, 'Me') === 0)->values();
+        $myPartDefault = $payers->defaultChoice($user->id) ?: 'adjustment';
+
         return view('food.index', compact(
+            'book',
+            'familyMembers',
+            'myPartDefault',
             'entries',
             'categories',
             'todaySnacks',
@@ -116,6 +131,9 @@ class FoodController extends Controller
             'expense_mode' => 'nullable|in:none,separate,sub_item,voluntary',
             'parent_expense_id' => 'nullable|required_if:expense_mode,sub_item|exists:expenses,id',
             'payment_method' => 'nullable|string|max:50',
+            'book' => ['nullable', Rule::in(array_keys(FoodEntry::BOOKS))],
+            'done_by' => 'nullable|string|max:100',
+            'my_part' => ['nullable', Rule::in(PersonalPayerService::MY_PART_CHOICES)],
         ], [
             'parent_expense_id.required_if' => 'Pick the expense to put these items under.',
         ]);
@@ -136,12 +154,11 @@ class FoodController extends Controller
             return back()->withInput()->withErrors([$field => 'Enter at least one item name.']);
         }
 
-        $dailyRecord = DailyRecord::firstOrCreate([
-            'user_id' => $request->user()->id,
-            'record_date' => $validated['date'],
-        ]);
+        $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $validated['date']);
 
-        $parentExpenseId = filled($validated['parent_expense_id'] ?? null) ? (int) $validated['parent_expense_id'] : null;
+        $book = $validated['book'] ?? 'normal';
+        // Personal items never go under a normal expense
+        $parentExpenseId = $book === 'normal' && filled($validated['parent_expense_id'] ?? null) ? (int) $validated['parent_expense_id'] : null;
         $mode = $validated['expense_mode'] ?? 'none';
         if ($parentExpenseId) {
             $mode = 'sub_item';
@@ -151,6 +168,7 @@ class FoodController extends Controller
         $gstAmount = round((float) ($validated['gst_amount'] ?? 0), 2);
         $names = $items->pluck('item_name')->implode(', ');
         $expenseId = null;
+        $personalExpenseId = null;
         $autoCreated = false;
         $allocatedGst = $items->map(function (array $row, int $index) use ($items, $totalAmount, $gstAmount): array {
             $row['gst_amount'] = $index === $items->count() - 1
@@ -178,8 +196,18 @@ class FoodController extends Controller
         }
 
         // Expense + entries are written together so a failure can't leave an orphan expense
-        DB::transaction(function () use ($request, $validated, $options, $mode, $allocatedGst, $dailyRecord, $totalAmount, $gstAmount, $names, &$expenseId, &$autoCreated): void {
-            if (in_array($mode, ['separate', 'voluntary'], true) && $totalAmount + $gstAmount > 0) {
+        DB::transaction(function () use ($request, $validated, $options, $mode, $book, $allocatedGst, $dailyRecord, $totalAmount, $gstAmount, $names, &$expenseId, &$personalExpenseId, &$autoCreated): void {
+            $addsExpense = in_array($mode, ['separate', 'voluntary'], true) && $totalAmount + $gstAmount > 0;
+            $defaultMethod = $validated['payment_method'] ?? ($options->names('payment_method')[0] ?? 'Cash');
+
+            if ($addsExpense && $book === 'personal') {
+                $personalExpenseId = $this->personalExpenses->create($request->user()->id, $request->boolean('is_snack'), [
+                    'description' => $names, 'amount' => $totalAmount, 'gst_amount' => $gstAmount, 'date' => $validated['date'],
+                    'time' => $validated['time'] ?? Carbon::now()->format('H:i'), 'payment_method' => $defaultMethod, 'is_voluntary' => $mode === 'voluntary',
+                    'done_by' => $validated['done_by'] ?? null, 'my_part' => $validated['my_part'] ?? null,
+                ])->id;
+                $autoCreated = true;
+            } elseif ($addsExpense) {
                 $expCat = null;
                 if ($mode === 'voluntary') {
                     $expCat = ExpenseCategory::where('is_voluntary', true)->first()
@@ -204,9 +232,6 @@ class FoodController extends Controller
                             );
                     }
                 }
-
-                $defaultMethod = $validated['payment_method']
-                    ?? ($options->names('payment_method')[0] ?? 'Cash');
 
                 $expense = Expense::create([
                     'user_id' => $request->user()->id,
@@ -234,6 +259,8 @@ class FoodController extends Controller
                     'daily_record_id' => $dailyRecord->id,
                     'category_id' => $row['category_id'],
                     'expense_id' => $expenseId,
+                    'book' => $book,
+                    'personal_expense_id' => $personalExpenseId,
                     'auto_create_expense' => $autoCreated,
                     'item_name' => $row['item_name'],
                     'is_snack' => $request->boolean('is_snack'),
@@ -253,13 +280,15 @@ class FoodController extends Controller
         if ($mode === 'sub_item' && $expenseId) {
             $msg .= ' Linked under existing expense.';
         } elseif ($autoCreated) {
-            $msg .= ' Linked expense ₹'.number_format($totalAmount, 2).'.';
+            $msg .= ($book === 'personal' ? ' Personal expense ₹' : ' Linked expense ₹').number_format($totalAmount, 2).'.';
         }
 
         // Save & add another opens the form again for the next entry
         $redirect = route('food.index', array_filter([
+            'book' => $request->filled('from_book') ? $book : null,
             'is_snack' => $request->boolean('is_snack') ? 1 : null,
             'add' => $request->boolean('add_another') ? 1 : null,
+            'for' => $request->boolean('add_another') && $book === 'personal' ? $book : null,
         ]));
 
         return redirect($redirect)->with('success', $msg);
@@ -283,7 +312,15 @@ class FoodController extends Controller
             'is_snack' => 'nullable|boolean',
             'parent_expense_id' => 'nullable|exists:expenses,id',
             'notes' => 'nullable|string',
+            'book' => ['nullable', Rule::in(array_keys(FoodEntry::BOOKS))],
         ]);
+
+        // An item with an expense stays in that expense's list
+        $hasExpense = $food->expense_id !== null || $food->personalExpense !== null;
+        $book = $hasExpense ? $food->book : ($validated['book'] ?? $food->book);
+        if ($book === 'personal' && filled($validated['parent_expense_id'] ?? null)) {
+            return back()->withInput()->withErrors(['parent_expense_id' => 'A personal item cannot go under a normal expense.']);
+        }
 
         $expenseId = null;
         if (filled($validated['parent_expense_id'] ?? null)) {
@@ -312,8 +349,9 @@ class FoodController extends Controller
             }
         }
 
-        DB::transaction(function () use ($food, $validated, $request, $newGst, $expenseId, $keepsOwnAutoExpense, $ownAutoExpenseId): void {
+        DB::transaction(function () use ($food, $validated, $request, $newGst, $book, $expenseId, $keepsOwnAutoExpense, $ownAutoExpenseId): void {
             $food->update([
+                'book' => $book,
                 'item_name' => $validated['item_name'],
                 'category_id' => $validated['category_id'] ?? null,
                 'quantity' => max(1, (int) ($validated['quantity'] ?? 1)),
@@ -324,12 +362,15 @@ class FoodController extends Controller
                 'location' => $validated['location'] ?? null,
                 'is_snack' => $request->boolean('is_snack'),
                 'expense_id' => $expenseId,
-                'auto_create_expense' => $keepsOwnAutoExpense,
+                'auto_create_expense' => $keepsOwnAutoExpense || ($food->auto_create_expense && $food->personal_expense_id !== null),
                 'notes' => array_key_exists('notes', $validated) ? $validated['notes'] : $food->notes,
             ]);
 
             if ($ownAutoExpenseId) {
                 $this->syncAutoCreatedExpense($ownAutoExpenseId);
+            }
+            if ($food->personal_expense_id !== null) {
+                $this->personalExpenses->sync($food->personal_expense_id);
             }
         });
 
@@ -349,9 +390,12 @@ class FoodController extends Controller
             if ($ownAutoExpenseId) {
                 $this->syncAutoCreatedExpense($ownAutoExpenseId);
             }
+            if ($food->personal_expense_id !== null) {
+                $this->personalExpenses->sync($food->personal_expense_id);
+            }
         });
 
-        return redirect()->route('food.index')->with('success', 'Food entry deleted.');
+        return back()->with('success', 'Food entry deleted.');
     }
 
     /**

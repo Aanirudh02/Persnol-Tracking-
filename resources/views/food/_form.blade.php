@@ -11,6 +11,7 @@
         'items' => array_values(array_filter((array) $old('items', []), 'is_array')),
         'gst_amount' => $old('gst_amount'),
         'is_snack' => $hasOld ? (bool) old('is_snack') : request()->boolean('is_snack'),
+        'book' => $old('book', request('for', request('book'))) === 'personal' ? 'personal' : 'normal',
         'expense_mode' => $old('expense_mode', 'none'),
         'parent_expense_id' => $old('parent_expense_id'),
         'payment_method' => $old('payment_method'),
@@ -18,14 +19,24 @@
         'time' => $old('time'),
         'location' => $old('location'),
         'notes' => $old('notes'),
+        'my_part' => $old('my_part', $myPartDefault),
     ];
     $config = [
         'categories' => $categories->map(fn ($category) => ['id' => $category->id, 'name' => $category->name])->values(),
         'methods' => $methods,
+        'books' => [
+            ['key' => 'normal', 'label' => 'Normal'],
+            ['key' => 'personal', 'label' => 'Personal'],
+        ],
+        'parts' => [
+            ['key' => 'adjustment', 'label' => 'Adjustment', 'hint' => 'It leaves your cash or account, but is not counted as your normal expense.'],
+            ['key' => 'expense', 'label' => 'Also a normal expense', 'hint' => 'It is also filed in your normal expenses.'],
+            ['key' => 'none', 'label' => 'Only save it', 'hint' => 'Only the personal expense. Your cash and accounts do not change.'],
+        ],
         'modes' => [
             ['key' => 'none', 'label' => 'Habit only', 'hint' => 'Only the food log. No expense is added.'],
-            ['key' => 'separate', 'label' => 'New expense', 'hint' => 'Adds one expense for the total, in your Food or Snacks category.'],
-            ['key' => 'sub_item', 'label' => 'Under an expense', 'hint' => 'Items go under an expense or group you already recorded (e.g. Mario). No second spend.'],
+            ['key' => 'separate', 'label' => 'New expense', 'hint' => 'Adds one expense for the total, in your Food or Snacks category.', 'personal_hint' => 'Adds one personal expense for the total, in your personal Food or Snacks category.'],
+            ['key' => 'sub_item', 'label' => 'Under an expense', 'hint' => 'Items go under an expense or group you already recorded (e.g. Mario). No second spend.', 'only' => 'normal'],
             ['key' => 'voluntary', 'label' => 'Voluntary', 'hint' => 'Adds a voluntary spend, kept out of expense totals and statements.'],
         ],
         'today' => now()->toDateString(),
@@ -38,6 +49,11 @@
       class="xf mx-auto w-full max-w-3xl {{ $open ? '' : 'hidden' }}" data-food-form data-config='@json($config)' @if(request()->boolean('add')) data-autofocus @endif>
     @csrf
     <input type="hidden" name="is_snack" value="{{ $values['is_snack'] ? '1' : '0' }}" data-ff="is-snack">
+    <input type="hidden" name="book" value="{{ $values['book'] }}" data-ff="book">
+    @if($book)
+        <input type="hidden" name="from_book" value="1">
+    @endif
+    <input type="hidden" name="my_part" data-ff="my-part" disabled>
     <input type="hidden" name="expense_mode" value="{{ $values['expense_mode'] }}" data-ff="mode">
     <input type="hidden" name="payment_method" data-ff="payment-method">
     <input type="hidden" name="add_another" value="0" data-ff="add-another">
@@ -82,8 +98,12 @@
 
     {{-- Expense tracking, link and payment method --}}
     <div class="xf-sec">
+        <div class="xf-f mb-4">
+            <div class="xf-l">This food is <span class="xf-k">1–2 or ← →</span></div>
+            <div class="xf-chips" data-ff="book-chips" data-fe-for="book" tabindex="0" data-nav aria-label="Normal or personal"></div>
+        </div>
         <div class="xf-f">
-            <div class="xf-l">Expense <span class="xf-k">1–4 or ← →</span></div>
+            <div class="xf-l">Expense <span class="xf-k" data-ff="mode-keys"></span></div>
             <div class="xf-chips" data-ff="mode-chips" data-fe-for="expense_mode" tabindex="0" data-nav aria-label="Expense"></div>
             <p class="xf-hint" data-ff="mode-hint"></p>
         </div>
@@ -107,6 +127,22 @@
         <div class="xf-f mt-4 hidden" data-ff="pay-wrap">
             <div class="xf-l">Payment method <span class="xf-k" data-ff="pay-hint"></span></div>
             <div class="xf-chips" data-ff="pay-chips" data-fe-for="payment_method" tabindex="0" data-nav aria-label="Payment method"></div>
+        </div>
+        <div class="mt-4 hidden" data-ff="who-wrap">
+            <div class="xf-f sm:max-w-xs">
+                <div class="xf-l">Paid by</div>
+                <select name="done_by" data-ff="done-by" class="xf-inp" aria-label="Paid by" disabled>
+                    <option value="Me">Me</option>
+                    @foreach($familyMembers as $member)
+                        <option value="{{ $member }}" @selected($old('done_by') === $member)>{{ $member }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+        <div class="xf-f mt-4 hidden" data-ff="part-wrap">
+            <div class="xf-l">The part paid by me <span class="xf-k">1–3 or ← →</span></div>
+            <div class="xf-chips" data-ff="part-chips" data-fe-for="my_part" tabindex="0" data-nav aria-label="The part paid by me"></div>
+            <p class="xf-hint" data-ff="part-hint"></p>
         </div>
     </div>
 

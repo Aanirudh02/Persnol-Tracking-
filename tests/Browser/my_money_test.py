@@ -175,6 +175,50 @@ class MoneyChecks(hub.BrowserChecks):
             self.shot(f'approx-done-{width}')
 
 
+    def test_personal_food(self) -> None:
+        page = self.page
+        page.goto('/food?book=personal&add=1')
+        form = page.locator('#food-log-form')
+        expect(form.locator('[data-ff="book"]')).to_have_value('personal')
+        form.locator('[data-i="name"]').first.fill('Vada pav')
+        form.locator('[data-i="amount"]').first.fill('30')
+        # A personal item cannot go under a normal expense, so that choice is not there
+        modes = form.locator('[data-ff="mode-chips"]')
+        expect(modes).not_to_contain_text('Under an expense')
+        modes.focus()
+        page.keyboard.press('2')
+        expect(form.locator('[data-ff="part-wrap"]')).to_be_visible()
+        form.locator('[data-ff="part-chips"]').focus()
+        page.keyboard.press('1')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            modes.scroll_into_view_if_needed()
+            self.shot(f'food-form-{width}')
+        self.resize(*self.sizes[0])
+        # Paid by somebody else: nothing to ask about my part
+        self.pick(form.locator('[data-ff="done-by"]'), 'Grandfather')
+        expect(form.locator('[data-ff="part-wrap"]')).to_be_hidden()
+        # Normal brings the normal choices back
+        form.locator('[data-ff="book-chips"]').focus()
+        page.keyboard.press('1')
+        expect(modes).to_contain_text('Under an expense')
+        expect(form.locator('[data-ff="who-wrap"]')).to_be_hidden()
+        page.keyboard.press('2')
+        page.keyboard.press('Control+Enter')
+        page.wait_for_url(re.compile(r'book=personal'))
+        expect(form).to_be_hidden()
+        expect(page.locator('main table')).to_contain_text('Vada pav')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            self.shot(f'food-{width}')
+        self.press(page.get_by_role('navigation', name='Food & Snacks').get_by_role('link', name='Normal'))
+        expect(page.locator('main table')).not_to_contain_text('Vada pav')
+        page.goto('/finance/personal-expenses?search=Vada')
+        expect(page.locator('main')).to_contain_text('Grandfather')
+
+
 class DesktopMoney(MoneyChecks, unittest.TestCase):
     name = 'desktop'
     sizes = [(1371, 600), (768, 1024), (1024, 768), (1920, 1080)]
