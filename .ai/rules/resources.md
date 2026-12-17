@@ -25,3 +25,6 @@ resources/js/app.js window.formErrors validates every <form> on submit: HTML rul
 
 ## Page size follows the width: change the base font, never CSS zoom
 resources/css/app.css sets the base font by page width: 17px below 1024px and in print, 14px from 1024px, 15px from 1440px, 16px from 1920px. The user's laptop gives pages only about 1371x600 CSS px at 100% zoom. Size new things in rem, let .app-content set the list width (no max-w-7xl in pages), and keep --container-3xl at 816px or the payment chips on the expense forms wrap. Never use CSS zoom: menus and dropdowns would open in the wrong place. Run tests/Browser/screen_sizes_test.py after layout changes.
+
+## Never close a dropdown or menu because the page changed size
+On a phone the keyboard and the address bar fire window resize. Closing the list on resize made it open and vanish (reported as flicker). In resources/js/app.js the list is re-placed instead, is position: absolute on the page (fixed only inside dialogs and sticky/fixed boxes) so it scrolls with its field, and does not focus its search box on touch, so the keyboard comes up only when that box is tapped. Never use scrollIntoView inside the list: it moves the page too. Run tests/Browser/phone_dropdown_test.py after any change to dropdowns or menus.

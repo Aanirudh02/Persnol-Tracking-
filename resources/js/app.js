@@ -769,7 +769,7 @@ window.closePhotoModal = window.closeImageModal;
         pop.remove();
         current = null;
         button.setAttribute('aria-expanded', 'false');
-        if (refocus) button.focus();
+        if (refocus) button.focus({ preventScroll: true });
     };
 
     const itemsOf = (select) => [...select.options]
@@ -843,6 +843,7 @@ window.closePhotoModal = window.closeImageModal;
             closeAll.classList.toggle('hidden', query !== '');
             if (active >= shown.length) active = shown.length - 1;
             if (active < 0) active = 0;
+            const scrolled = list.scrollTop;
             list.replaceChildren();
             let lastGroup = null;
             shown.forEach((item, index) => {
@@ -887,32 +888,67 @@ window.closePhotoModal = window.closeImageModal;
                 empty.textContent = `Nothing matches "${search.value}"`;
                 list.append(empty);
             }
-            list.querySelector('.ss-act')?.scrollIntoView({ block: 'nearest' });
+            // Only the list scrolls, from where it was: scrollIntoView would also move the page
+            list.scrollTop = scrolled;
+            const row = list.querySelector('.ss-act')?.getBoundingClientRect();
+            const box = list.getBoundingClientRect();
+            if (row && row.top < box.top) list.scrollTop -= box.top - row.top;
+            else if (row && row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
         };
         // The list always opens BELOW its field and never flips above, even while typing
         // filters it (a flipping list was confusing). See .ai/rules/resources.md.
         const place = () => {
             const rect = button.getBoundingClientRect();
             pop.style.minWidth = `${rect.width}px`;
-            pop.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - pop.offsetWidth - 8))}px`;
-            pop.style.top = `${rect.bottom + 4}px`;
+            const now = pop.getBoundingClientRect();
+            const left = Math.max(8, Math.min(rect.left, window.innerWidth - now.width - 8));
+            const shift = (side, distance) => {
+                if (Math.abs(distance) >= 0.5) pop.style[side] = `${(parseFloat(pop.style[side]) || 0) + distance}px`;
+            };
+            shift('left', left - now.left);
+            shift('top', rect.bottom + 4 - now.top);
         };
-        // Once, on opening: scroll the page (or the scrolling box around the field) so the list
-        // fits below; if it still can't, the list gets shorter. Its height is then fixed.
-        const makeRoomBelow = () => {
-            const wanted = pop.offsetHeight + 12;
-            let room = window.innerHeight - button.getBoundingClientRect().bottom;
-            if (room < wanted) {
+        // The bottom of what can be seen: the top of the keyboard when a phone shows one
+        const seenBottom = () => {
+            const view = window.visualViewport;
+            return view && view.scale < 1.01 ? Math.min(window.innerHeight, view.offsetTop + view.height) : window.innerHeight;
+        };
+        // In a pop-up or a sticky bar the list is fixed to the screen. On the page it is part of the page,
+        // so it scrolls together with its field instead of following it a moment later.
+        let onPage = !select.closest('dialog');
+        for (let box = button; onPage && box && box !== document.body; box = box.parentElement) {
+            onPage = !['fixed', 'sticky'].includes(getComputedStyle(box).position);
+        }
+        // On opening (and when the keyboard comes up) the page, or the scrolling box around the field, is
+        // scrolled so the list fits below; if it still can't, the list gets shorter.
+        const settle = (mayScroll) => {
+            pop.style.position = 'fixed';
+            list.style.maxHeight = '';
+            place();
+            const rest = pop.offsetHeight - list.offsetHeight;
+            const room = () => seenBottom() - button.getBoundingClientRect().bottom - 12;
+            const missing = pop.offsetHeight - room();
+            if (mayScroll && missing > 0) {
                 let box = button.parentElement;
                 while (box && box !== document.body && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) {
                     box = box.parentElement;
                 }
-                (box && box !== document.body ? box : window).scrollBy({ top: wanted - room, behavior: 'instant' });
-                room = window.innerHeight - button.getBoundingClientRect().bottom;
+                const isBox = box && box !== document.body;
+                // The field itself stays in view, under the top bar
+                const top = isBox ? box.getBoundingClientRect().top : document.querySelector('.app-body header')?.getBoundingClientRect().bottom || 0;
+                const most = Math.max(0, button.getBoundingClientRect().top - top - 8);
+                (isBox ? box : window).scrollBy({ top: Math.min(missing, most), behavior: 'instant' });
             }
-            if (room < wanted) {
-                list.style.maxHeight = `${Math.max(96, list.offsetHeight - (wanted - room))}px`;
-            }
+            const tallest = parseFloat(getComputedStyle(list).maxHeight);
+            list.style.maxHeight = `${Math.max(96, Math.min(tallest, room() - rest))}px`;
+            if (onPage) pop.style.position = 'absolute';
+            place();
+        };
+        // Never closed by a new page size: a phone changes it when the keyboard opens or the address bar hides
+        let fullHeight = seenBottom();
+        const resized = () => {
+            fullHeight = Math.max(fullHeight, seenBottom());
+            settle(document.activeElement === search && seenBottom() < fullHeight - 120);
         };
         const move = (step) => {
             if (!shown.length) return;
@@ -937,20 +973,16 @@ window.closePhotoModal = window.closeImageModal;
         active = Math.max(0, items.filter((item) => !item.parentKey || !closed.has(item.parentKey)).findIndex((item) => item.option.selected));
         if (typed) active = 0;
         draw();
-        place();
-        makeRoomBelow();
-        place();
-        current = { select, button, pop, place };
+        settle(true);
+        current = { select, button, pop, place, resized };
         button.setAttribute('aria-expanded', 'true');
-        if (showSearch) {
-            search.focus();
-        } else {
-            list.tabIndex = -1;
-            list.focus();
-        }
+        list.tabIndex = -1;
+        // On a phone the keyboard comes up only when the search box is tapped
+        (showSearch && (!touch || typed) ? search : list).focus({ preventScroll: true });
 
         const onKey = (event) => {
             event.stopPropagation();
+            if (showSearch && event.key.length === 1 && !event.ctrlKey && !event.metaKey) search.focus({ preventScroll: true });
             if (event.key === 'ArrowDown') { event.preventDefault(); move(1); }
             else if (event.key === 'ArrowUp') { event.preventDefault(); move(-1); }
             else if (event.key === 'Home') { event.preventDefault(); active = 0; draw(); }
@@ -966,7 +998,7 @@ window.closePhotoModal = window.closeImageModal;
         };
         search.addEventListener('keydown', onKey);
         list.addEventListener('keydown', onKey);
-        search.addEventListener('input', () => { active = 0; draw(); place(); });
+        search.addEventListener('input', () => { active = 0; list.scrollTop = 0; draw(); place(); });
         closeAll.addEventListener('mousedown', (event) => {
             event.preventDefault();
             const mains = items.filter((item) => item.hasChildren);
@@ -1075,7 +1107,8 @@ window.closePhotoModal = window.closeImageModal;
         // The path, not contains(): an arrow click redraws the list, so its target is already gone
         if (current && !event.composedPath().includes(current.pop) && event.target !== current.button && !current.button.contains(event.target)) close();
     });
-    window.addEventListener('resize', () => close());
+    window.addEventListener('resize', () => current?.resized());
+    window.visualViewport?.addEventListener('resize', () => current?.resized());
     document.addEventListener('scroll', (event) => {
         if (current && !current.pop.contains(event.target)) current.place();
     }, true);

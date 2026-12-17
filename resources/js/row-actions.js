@@ -89,7 +89,12 @@
         else if (event.key === 'Tab') close();
     }, true);
 
-    window.addEventListener('resize', () => close());
+    // On a phone the menu is a sheet at the bottom: the address bar changes the page height and must not close it
+    let wasPhone = phone.matches;
+    window.addEventListener('resize', () => {
+        if (!phone.matches || !wasPhone) close();
+        wasPhone = phone.matches;
+    });
     window.addEventListener('scroll', (event) => {
         if (current && !phone.matches && !current.menu.contains(event.target)) close();
     }, true);
