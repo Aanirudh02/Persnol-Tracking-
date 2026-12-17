@@ -11,11 +11,15 @@ use App\Models\Income;
 use App\Models\Mistake;
 use App\Models\Note;
 use App\Models\ScooterTrip;
+use App\Services\AccessService;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
 {
-    public function search(Request $request)
+    /** Each kind of result shows only with the View tick of its page */
+    private const PAGE_OF = ['friend_transactions' => 'friends'];
+
+    public function search(Request $request, AccessService $access)
     {
         $user = $request->user();
         $q = trim($request->get('q', ''));
@@ -64,6 +68,12 @@ class SearchController extends Controller
                 ->where(fn ($query) => $query->where('title', 'like', "%{$q}%")->orWhere('content', 'like', "%{$q}%")->orWhere('tags', 'like', "%{$q}%"))
                 ->take(10)->get(),
         ];
+
+        foreach ($results as $kind => $found) {
+            if (! $access->allows($user, (self::PAGE_OF[$kind] ?? $kind).'.view')) {
+                $results[$kind] = collect();
+            }
+        }
 
         $totalMatches = array_sum(array_map(fn ($arr) => count($arr), $results));
 

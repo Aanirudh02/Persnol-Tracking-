@@ -5,11 +5,13 @@ namespace App\Providers;
 use App\Models\ActivityCategory;
 use App\Models\ExpenseCategory;
 use App\Models\IncomeCategory;
+use App\Services\AccessService;
 use App\Services\DailyPromptService;
 use App\Services\Maps\MapProviderInterface;
 use App\Services\Maps\OsmMapProvider;
 use App\Services\OptionsService;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
@@ -19,6 +21,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(AccessService::class);
         $this->app->bind(MapProviderInterface::class, OsmMapProvider::class);
     }
 
@@ -32,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // Every form also carries whose records it was opened for
+        Blade::directive('csrf', fn (): string => '<?php echo csrf_field().app(\\App\\Services\\AccessService::class)->formField(); ?>');
+
         View::composer(['components.app-layout', 'components.quick-add-modal'], function ($view): void {
             $prompts = [];
             $quickAddOptions = [
@@ -43,7 +49,8 @@ class AppServiceProvider extends ServiceProvider
             ];
 
             if (auth()->check()) {
-                $prompts = app(DailyPromptService::class)->getActivePrompts(auth()->id());
+                // Reminders are for the person themselves, not for who looks at their records
+                $prompts = app(AccessService::class)->owner() === null ? app(DailyPromptService::class)->getActivePrompts(auth()->id()) : [];
                 $options = app(OptionsService::class);
                 $quickAddOptions = [
                     'expenseCategories' => ExpenseCategory::query()->whereNull('merged_into_id')->orderBy('name')->get(),

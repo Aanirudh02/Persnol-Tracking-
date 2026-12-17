@@ -13,3 +13,6 @@ Expense, personal expense and income forms (.xf) are keyboard-first: Enter (Shif
 
 ## Food & Snacks form is an .xf keyboard-first form too
 resources/views/food/_form.blade.php + resources/js/food-form.js follow the expense/income form rules: Enter never saves, Ctrl+Enter saves, Ctrl+Shift+Enter saves & adds another (server redirects to food.index?add=1, form reopens). Shortcuts: Alt+N item row, Alt+X GST, Alt+S snack/tea, Alt+O more. Expense tracking (none/separate/sub_item/voluntary) and payment method are chips; the link picker shows only for sub_item and the payment chips only when an expense is created. The server requires parent_expense_id for sub_item. Covered by tests/Browser/expense_forms_test.py.
+
+## Buttons the person may not use are hidden by address
+resources/js/access.js hides links, forms, formaction and data-rec-open buttons whose address needs a missing tick, also ones added later. Give an action a real href or form action (or data-action) instead of building the address in a click handler, or it stays visible and ends in a 403. Covered by tests/Browser/permissions_test.py.

@@ -1,6 +1,6 @@
 # Plan: Friends & Splits, one-time people, recurring expenses, roles
 
-Planned 2026-12-15. **Steps 1 to 5, the screen size fix (section 7) and the Finance Hub tabs are built.** Next is step 6. Each family member's starting amount is typed in the app, on Family money. Clickable demo: [`friends-recurring-demo.html`](friends-recurring-demo.html) (open it in a browser; sample data only, nothing is saved). The demo shows what each page does. The real pages use the website's own design, colours and components.
+Planned 2026-12-15. **All steps (1 to 6), the screen size fix (section 7) and the Finance Hub tabs are built.** Each family member's starting amount is typed in the app, on Family money. Clickable demo: [`friends-recurring-demo.html`](friends-recurring-demo.html) (open it in a browser; sample data only, nothing is saved). The demo shows what each page does. The real pages use the website's own design, colours and components.
 
 ## Order
 
@@ -230,7 +230,9 @@ This takes the family transfers part out of the suspended Phase 3B. The rest of 
 
 ## 6. Roles and permissions
 
-**Today:** roles and permissions exist, but most finance routes do not check them. The Settings screen can add a user, but has no permission table.
+**Built on 17 Dec 2026, both parts.** Settings, Users & roles, Permissions. Every route needs a tick of its page. Another person's records open with "Records of" at the top of a page, one person at a time, starting on Mine.
+
+**Before:** roles and permissions existed, but most finance routes did not check them. The Settings screen could add a user, but had no permission table.
 
 **New screen:** a table of checkboxes with two tabs.
 - Rows are the pages. Columns are View, Create, Edit and Delete for **Own records**, the same four for **Other people's records**, and an All box.

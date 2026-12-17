@@ -32,6 +32,7 @@ use App\Http\Controllers\NoteController;
 use App\Http\Controllers\OdometerController;
 use App\Http\Controllers\OldEntryFixController;
 use App\Http\Controllers\OptionController;
+use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\PersonalExpenseController;
 use App\Http\Controllers\PetrolController;
 use App\Http\Controllers\PlannedEntryController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\SleepController;
 use App\Http\Controllers\StatementController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\WalletController;
+use App\Http\Middleware\CheckAccess;
 use App\Http\Middleware\KeepApproximateInItsSection;
 use App\Models\RecurringMark;
 use Illuminate\Support\Facades\Route;
@@ -65,22 +67,23 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
 // Protected Application Routes
-Route::middleware('auth')->group(function () {
-    Route::get('/', fn () => redirect()->route('dashboard'));
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard')->middleware('permission:dashboard.view');
-    Route::get('/dashboard/chart-data', [DashboardController::class, 'chartData'])->name('dashboard.chart-data')->middleware('permission:dashboard.view');
-    Route::get('/dashboard/chart-breakdown', [DashboardController::class, 'chartBreakdown'])->name('dashboard.chart-breakdown')->middleware('permission:dashboard.view');
+Route::middleware(['auth', CheckAccess::class])->group(function () {
+    Route::get('/', fn () => redirect()->route('dashboard'))->name('home');
+    Route::get('/records-of/{person}', [PermissionController::class, 'person'])->whereNumber('person')->name('access.person');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/chart-data', [DashboardController::class, 'chartData'])->name('dashboard.chart-data');
+    Route::get('/dashboard/chart-breakdown', [DashboardController::class, 'chartBreakdown'])->name('dashboard.chart-breakdown');
 
     // Daily Life & Prompts
     Route::post('/daily/wakeup', [DailyRecordController::class, 'recordWakeup'])->name('daily.wakeup');
     Route::post('/daily/sleep', [DailyRecordController::class, 'recordSleep'])->name('daily.sleep');
     Route::post('/daily/dismiss/{type}', [DailyRecordController::class, 'dismissPrompt'])->name('daily.dismiss')->whereIn('type', ['wakeup', 'sleep', 'petrol']);
-    Route::get('/calendar', [DailyRecordController::class, 'calendar'])->name('calendar')->middleware('permission:calendar.view');
-    Route::get('/timeline/{date?}', [DailyRecordController::class, 'timeline'])->name('timeline')->middleware('permission:calendar.view');
+    Route::get('/calendar', [DailyRecordController::class, 'calendar'])->name('calendar');
+    Route::get('/timeline/{date?}', [DailyRecordController::class, 'timeline'])->name('timeline');
 
     // Finance Module
     Route::prefix('finance')->middleware(KeepApproximateInItsSection::class)->group(function () {
-        Route::get('/', [FinanceDashboardController::class, 'index'])->name('finance.index')->middleware('permission:finance.view');
+        Route::get('/', [FinanceDashboardController::class, 'index'])->name('finance.index');
 
         // All Expenses overview
         Route::get('/all-expenses', [AllExpensesController::class, 'index'])->name('all-expenses.index');
@@ -292,28 +295,28 @@ Route::middleware('auth')->group(function () {
     Route::delete('/vehicles/{vehicle}', [VehicleController::class, 'destroy'])->name('vehicles.destroy');
     Route::resource('family-members', FamilyMemberController::class)->names('family-members');
 
-    Route::get('/food', [FoodController::class, 'index'])->name('food.index')->middleware('permission:food.view');
-    Route::post('/food', [FoodController::class, 'store'])->name('food.store')->middleware('permission:food.create');
-    Route::put('/food/{food}', [FoodController::class, 'update'])->name('food.update')->middleware('permission:food.edit');
-    Route::delete('/food/{food}', [FoodController::class, 'destroy'])->name('food.destroy')->middleware('permission:food.delete');
+    Route::get('/food', [FoodController::class, 'index'])->name('food.index');
+    Route::post('/food', [FoodController::class, 'store'])->name('food.store');
+    Route::put('/food/{food}', [FoodController::class, 'update'])->name('food.update');
+    Route::delete('/food/{food}', [FoodController::class, 'destroy'])->name('food.destroy');
 
     Route::get('/sleep', [SleepController::class, 'index'])->name('sleep.index');
     Route::post('/sleep', [SleepController::class, 'store'])->name('sleep.store');
 
     // Activities
-    Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index')->middleware('permission:activities.view');
-    Route::post('/activities', [ActivityController::class, 'store'])->name('activities.store')->middleware('permission:activities.create');
-    Route::delete('/activities/{activity}', [ActivityController::class, 'destroy'])->name('activities.destroy')->middleware('permission:activities.delete');
+    Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
+    Route::post('/activities', [ActivityController::class, 'store'])->name('activities.store');
+    Route::delete('/activities/{activity}', [ActivityController::class, 'destroy'])->name('activities.destroy');
 
     // Scooter & Geolocation
-    Route::get('/scooter', [ScooterController::class, 'index'])->name('scooter.index')->middleware('permission:scooter.view');
-    Route::get('/scooter/plan', [ScooterController::class, 'plan'])->name('scooter.plan')->middleware('permission:scooter.create');
-    Route::post('/scooter/plan', [ScooterController::class, 'storePlanned'])->name('scooter.plan.store')->middleware('permission:scooter.create');
-    Route::get('/scooter/{trip}/edit', [ScooterController::class, 'edit'])->name('scooter.edit')->middleware('permission:scooter.edit');
-    Route::put('/scooter/{trip}', [ScooterController::class, 'update'])->name('scooter.update')->middleware('permission:scooter.edit');
-    Route::delete('/scooter/{trip}', [ScooterController::class, 'destroy'])->name('scooter.destroy')->middleware('permission:scooter.delete');
-    Route::post('/scooter/start', [ScooterController::class, 'startTrip'])->name('scooter.start')->middleware('permission:scooter.create');
-    Route::post('/scooter/{trip}/end', [ScooterController::class, 'endTrip'])->name('scooter.end')->middleware('permission:scooter.edit');
+    Route::get('/scooter', [ScooterController::class, 'index'])->name('scooter.index');
+    Route::get('/scooter/plan', [ScooterController::class, 'plan'])->name('scooter.plan');
+    Route::post('/scooter/plan', [ScooterController::class, 'storePlanned'])->name('scooter.plan.store');
+    Route::get('/scooter/{trip}/edit', [ScooterController::class, 'edit'])->name('scooter.edit');
+    Route::put('/scooter/{trip}', [ScooterController::class, 'update'])->name('scooter.update');
+    Route::delete('/scooter/{trip}', [ScooterController::class, 'destroy'])->name('scooter.destroy');
+    Route::post('/scooter/start', [ScooterController::class, 'startTrip'])->name('scooter.start');
+    Route::post('/scooter/{trip}/end', [ScooterController::class, 'endTrip'])->name('scooter.end');
 
     // Petrol
     Route::post('/petrol/{petrol}/link-expense', [PetrolController::class, 'linkExpense'])->name('petrol.link-expense');
@@ -340,8 +343,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/notes/{note}/pin', [NoteController::class, 'togglePin'])->name('notes.pin');
 
     // Analytics
-    Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index')->middleware('permission:analytics.view');
-    Route::get('/analytics/drilldown', [AnalyticsController::class, 'drilldown'])->name('analytics.drilldown')->middleware('permission:analytics.view');
+    Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');
+    Route::get('/analytics/drilldown', [AnalyticsController::class, 'drilldown'])->name('analytics.drilldown');
 
     // Reports
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
@@ -355,7 +358,7 @@ Route::middleware('auth')->group(function () {
 
     // Settings
     Route::prefix('settings')->group(function () {
-        Route::get('/', [SettingController::class, 'index'])->name('settings.index')->middleware('permission:settings.view');
+        Route::get('/', [SettingController::class, 'index'])->name('settings.index');
         Route::get('/export/json', [SettingController::class, 'exportJson'])->name('settings.export.json');
         Route::get('/export/csv', [SettingController::class, 'exportCsv'])->name('settings.export.csv');
         Route::post('/profile', [SettingController::class, 'updateProfile'])->name('settings.profile');
@@ -371,8 +374,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/old-entries/{log}/undo', [OldEntryFixController::class, 'undo'])->name('old-entries.undo');
         Route::post('/custom-answer/{question}', [SettingController::class, 'saveCustomAnswer'])->name('settings.custom-answer');
         Route::post('/users', [SettingController::class, 'storeUser'])->name('settings.users')->middleware('role:Admin');
-        Route::post('/roles', [SettingController::class, 'storeRole'])->name('settings.roles.store')->middleware('role:Admin');
-        Route::post('/roles/{role}/permissions', [SettingController::class, 'updateRolePermissions'])->name('settings.roles.permissions')->middleware('role:Admin');
+        Route::get('/permissions', [PermissionController::class, 'index'])->name('access.index')->middleware('role:Admin');
+        Route::post('/permissions', [PermissionController::class, 'save'])->name('access.save')->middleware('role:Admin');
     });
 });
 

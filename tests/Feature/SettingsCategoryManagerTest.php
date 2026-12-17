@@ -30,8 +30,8 @@ class SettingsCategoryManagerTest extends TestCase
     private function member(): User
     {
         $user = User::factory()->create();
-        $role = Role::create(['name' => 'Member', 'display_name' => 'Member']);
-        $role->permissions()->attach(Permission::create(['name' => 'settings.view', 'display_name' => 'View settings', 'module' => 'settings']));
+        $role = Role::firstOrCreate(['name' => 'Member'], ['display_name' => 'Member']);
+        $role->permissions()->attach(Permission::firstOrCreate(['name' => 'settings.view'], ['display_name' => 'View settings', 'module' => 'settings']));
         $user->roles()->attach($role);
 
         return $user;

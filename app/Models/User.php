@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\AccessService;
 use App\Services\CloudinaryService;
 use App\Services\OptionsService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,6 +48,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
             'is_active' => 'boolean',
+            'can_reach_everyone' => 'boolean',
             'preferences' => 'array',
             'password' => 'hashed',
         ];
@@ -100,21 +102,19 @@ class User extends Authenticatable
         return $this->roles()->whereIn('name', $roles)->exists();
     }
 
+    /**
+     * While someone works with another person's records, the rights are those of the one who is signed in.
+     */
     public function isAdmin(): bool
     {
-        return $this->hasRole('Admin');
+        $access = app(AccessService::class);
+
+        return ($access->owner()?->is($this) ? $access->actor() : $this)->hasRole('Admin');
     }
 
-    public function hasPermission(string $permission): bool
+    public function hasPermission(string $permission, bool $others = false): bool
     {
-        if ($this->isAdmin()) {
-            return true;
-        }
-
-        return $this->roles()
-            ->whereHas('permissions', function ($q) use ($permission) {
-                $q->where('name', $permission);
-            })->exists();
+        return app(AccessService::class)->allows($this, $permission, $others);
     }
 
     public function dailyRecords(): HasMany

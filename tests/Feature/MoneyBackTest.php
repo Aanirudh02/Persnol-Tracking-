@@ -44,7 +44,7 @@ class MoneyBackTest extends TestCase
     private function user(): User
     {
         $user = User::factory()->create();
-        $user->roles()->attach(Role::query()->create(['name' => 'Admin', 'display_name' => 'Admin']));
+        $user->roles()->attach(Role::query()->firstOrCreate(['name' => 'Admin']));
 
         return $user;
     }

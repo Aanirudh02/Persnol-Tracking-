@@ -19,7 +19,7 @@ EDGES = [(1023, 768), (1439, 800), (1919, 1000), (1828, 800), (1523, 667), (1246
 FORMS = [
     '/finance/expenses/create', '/finance/personal-expenses/create', '/finance/income/create', '/finance/recurring/normal/add',
     '/finance/credits?type=credit&add=1', '/finance/bulk-entry', '/food?add=1', '/finance/friends/1', '/finance/recurring/items/1',
-    '/finance/family?tab=moves', '/finance/family?tab=who', '/finance/family/members/2',
+    '/finance/family?tab=moves', '/finance/family?tab=who', '/finance/family/members/2', '/settings/permissions',
 ]
 SHOTS = {
     'dashboard': '/dashboard', 'expenses': '/finance/expenses', 'add-expense': '/finance/expenses/create', 'recurring': '/finance/recurring',
@@ -69,7 +69,7 @@ class ScreenSizesTest(unittest.TestCase):
                 with self.subTest(path, width=width):
                     self.page.set_viewport_size({'width': width, 'height': height})
                     wide = self.page.evaluate(OVERFLOW)
-                    for _ in range(15):
+                    for _ in range(50):
                         if not wide:
                             break
                         # Charts follow the new width a moment later; a page that stays too wide still fails

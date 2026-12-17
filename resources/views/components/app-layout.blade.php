@@ -1,6 +1,9 @@
 @props(['title' => 'Dashboard'])
 @php
-    $authUser = auth()->user();
+    $access = app(App\Services\AccessService::class);
+    // Who is signed in, also while another person's records are open
+    $authUser = $access->actor();
+    $linkRules = $access->linkRules();
     $profilePhotoUrl = $authUser?->profilePhotoUrl();
     $appIconUrl = $authUser?->appIconUrl(192);
 @endphp
@@ -10,6 +13,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if($authUser && $access->people($authUser)->isNotEmpty())
+        <meta name="records-of" content="{{ auth()->id() }}">
+    @endif
     <title>{{ $title }} - {{ config('app.name', 'LifeTracker') }}</title>
     @if($appIconUrl)
         <link rel="icon" type="image/png" sizes="192x192" href="{{ $appIconUrl }}">
@@ -112,6 +118,8 @@
                 ],
             ],
         ];
+        // Only the pages the person may open
+        $desktopNavGroups = collect($desktopNavGroups)->map(fn (array $group): array => [...$group, 'sections' => collect($group['sections'])->map(fn (array $links): array => array_values(array_filter($links, fn (array $link): bool => $access->canOpen($link[0]))))->filter()->all()])->filter(fn (array $group): bool => $group['sections'] !== [])->all();
     @endphp
 
     <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 z-30 bg-white border-r border-slate-200">
@@ -124,8 +132,8 @@
         </a>
 
         <nav aria-label="Main" data-sidebar-nav class="flex-1 flex flex-col overflow-y-auto px-4 py-4 space-y-1">
-            <x-nav-link href="{{ route('dashboard') }}" :active="request()->routeIs('dashboard')" icon="home">Dashboard</x-nav-link>
-            <x-nav-link href="{{ route('calendar') }}" :active="request()->routeIs('calendar', 'timeline')" icon="calendar">Calendar & Timeline</x-nav-link>
+            @if($access->canOpen('dashboard'))<x-nav-link href="{{ route('dashboard') }}" :active="request()->routeIs('dashboard')" icon="home">Dashboard</x-nav-link>@endif
+            @if($access->canOpen('calendar'))<x-nav-link href="{{ route('calendar') }}" :active="request()->routeIs('calendar', 'timeline')" icon="calendar">Calendar & Timeline</x-nav-link>@endif
 
             @foreach($desktopNavGroups as $groupLabel => $group)
                 <details data-nav-group="{{ $groupLabel }}" @if($group['active']) data-nav-group-active @endif open class="group/nav pt-2">
@@ -210,7 +218,7 @@
                     @endif
                     <div class="hidden sm:block text-left">
                         <span class="block text-sm font-semibold text-slate-800 leading-tight">{{ $authUser->name }}</span>
-                        <span class="block text-xs text-slate-400 capitalize">{{ $authUser->roles->first()?->name ?? 'User' }}</span>
+                        <span class="block text-xs text-slate-400 capitalize">{{ ($authUser->roles->firstWhere('name', 'Admin') ?? $authUser->roles->first())?->display_name ?? 'No role' }}</span>
                     </div>
                     <form action="{{ route('logout') }}" method="POST" class="inline">
                         @csrf
@@ -223,6 +231,7 @@
         </header>
 
         <main class="app-content flex-1 pb-24 md:pb-12 px-3 sm:px-6 lg:px-8 pt-6">
+            <x-person-bar />
             @if(!empty($globalPrompts ?? []))
                 <div class="space-y-3 mb-6 print:hidden">
                     @foreach($globalPrompts as $prompt)
@@ -366,6 +375,9 @@
                 ['settings.index', [], 'Settings', 'bg-slate-200 text-slate-700', 'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3M15 4v4M9 10v4m6 2v4'],
             ],
         ];
+        $mayOpen = fn (array $sections): array => collect($sections)->map(fn (array $links): array => array_values(array_filter($links, fn (array $link): bool => $access->canOpen($link[0]))))->filter()->all();
+        $financeDrawerSections = $mayOpen($financeDrawerSections);
+        $moreDrawerSections = $mayOpen($moreDrawerSections);
     @endphp
 
     <div id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex flex-col justify-end" onclick="if(event.target === this) this.classList.add('hidden')">
@@ -389,6 +401,10 @@
     </div>
 
     <x-quick-add-modal />
+
+    @if($linkRules !== null)
+        <script type="application/json" id="access-rules">@json($linkRules)</script>
+    @endif
 
     <div id="toast-container" class="fixed bottom-20 md:bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none print:hidden"></div>
 

@@ -139,7 +139,7 @@ class FinanceResyncFriendsCommandTest extends TestCase
     private function makeUserAndFriend(): array
     {
         $user = User::factory()->create();
-        $role = Role::query()->create(['name' => 'Admin', 'display_name' => 'Admin']);
+        $role = Role::query()->firstOrCreate(['name' => 'Admin']);
         $user->roles()->attach($role);
         $friend = Friend::query()->create([
             'user_id' => $user->id,

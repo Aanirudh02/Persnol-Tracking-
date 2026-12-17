@@ -400,7 +400,7 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
     public function test_dashboard_totals_leave_out_closed_expenses_and_link_to_the_total_with_them(): void
     {
         $user = User::factory()->create();
-        $user->roles()->attach(Role::query()->create(['name' => 'Admin', 'display_name' => 'Admin']));
+        $user->roles()->attach(Role::query()->firstOrCreate(['name' => 'Admin']));
         $today = now()->toDateString();
         $this->expenseFor($user, ['amount' => 100, 'date' => $today]);
         $this->expenseFor($user, ['amount' => 40, 'date' => $today, 'is_closed' => true]);

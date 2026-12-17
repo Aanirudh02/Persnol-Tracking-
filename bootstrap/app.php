@@ -1,14 +1,16 @@
 <?php
 
-use App\Http\Middleware\CheckPermission;
+use App\Http\Middleware\CheckAccess;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\ResolveOtherChoices;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -23,8 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
             ResolveOtherChoices::class,
         ]);
 
+        // Before the records in the address are looked up, so a page without a tick is refused first
+        $middleware->appendToPriorityList(AuthenticatesRequests::class, CheckAccess::class);
+
         $middleware->alias([
-            'permission' => CheckPermission::class,
             'role' => CheckRole::class,
         ]);
     })
@@ -34,7 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $exceptions->render(function (Throwable $exception, Request $request) {
-            if (! $request->routeIs('friends.index') || $request->expectsJson()) {
+            if ($exception instanceof HttpExceptionInterface || ! $request->routeIs('friends.index') || $request->expectsJson()) {
                 return null;
             }
 

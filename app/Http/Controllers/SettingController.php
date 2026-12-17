@@ -9,7 +9,6 @@ use App\Models\CustomQuestion;
 use App\Models\ExpenseCategory;
 use App\Models\FoodCategory;
 use App\Models\IncomeCategory;
-use App\Models\Permission;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Role;
 use App\Models\Setting;
@@ -134,8 +133,7 @@ class SettingController extends Controller
             ->get();
 
         $users = $user->isAdmin() ? User::with('roles')->get() : [];
-        $roles = $user->isAdmin() ? Role::with('permissions')->get() : [];
-        $permissions = $user->isAdmin() ? Permission::all() : [];
+        $roles = $user->isAdmin() ? Role::query()->orderBy('id')->get() : [];
 
         $expenseCategories = ExpenseCategory::where(function ($q) use ($user) {
             $q->whereNull('user_id')->orWhere('user_id', $user->id);
@@ -173,7 +171,7 @@ class SettingController extends Controller
         $myLimits = app(SpendingLimitService::class)->limits($user->id);
 
         return view('settings.index', compact(
-            'user', 'settings', 'customQuestions', 'auditLogs', 'users', 'roles', 'permissions',
+            'user', 'settings', 'customQuestions', 'auditLogs', 'users', 'roles',
             'expenseCategories', 'personalExpenseCategories', 'incomeCategories', 'foodCategories', 'activityCategories', 'wallets', 'friendRoles',
             'paymentMethods', 'expenseClassifications', 'financeDashboardSections', 'foodDefaultExpenseCategoryId', 'snackDefaultExpenseCategoryId',
             'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays', 'myPart', 'myLimits'
@@ -367,42 +365,6 @@ class SettingController extends Controller
     private function currentCategoryId(mixed $categoryId): mixed
     {
         return filled($categoryId) ? (ExpenseCategory::query()->find($categoryId)?->mergeTarget()->id ?? $categoryId) : $categoryId;
-    }
-
-    public function storeRole(Request $request)
-    {
-        if (! auth()->user()->isAdmin()) {
-            abort(403);
-        }
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:50|unique:roles,name',
-            'permissions' => 'nullable|array',
-            'permissions.*' => 'exists:permissions,id',
-        ]);
-
-        $role = Role::create(['name' => $validated['name']]);
-        if (! empty($validated['permissions'])) {
-            $role->permissions()->sync($validated['permissions']);
-        }
-
-        return back()->with('success', 'Role created.');
-    }
-
-    public function updateRolePermissions(Request $request, Role $role)
-    {
-        if (! auth()->user()->isAdmin()) {
-            abort(403);
-        }
-
-        $validated = $request->validate([
-            'permissions' => 'nullable|array',
-            'permissions.*' => 'exists:permissions,id',
-        ]);
-
-        $role->permissions()->sync($validated['permissions'] ?? []);
-
-        return back()->with('success', 'Role permissions updated.');
     }
 
     public function saveCustomAnswer(Request $request, CustomQuestion $question)

@@ -46,3 +46,9 @@ SpendingLimitService: month/week/day limits per person, for NORMAL expenses only
 
 ## Family money: balances are worked out, moves are not income or expense
 FamilyMoneyService works out money in hand (started with + taken - given - spent) from family_moves and personal expenses each time; never save a balance. The person who paid is matched by name (done_by, payers.name), so rename a member only through FamilyMemberNameService. A move touches my Income or Expenses only when linked (income_id / expense_id); always save and delete moves with FamilyMoveService so the linked entry follows.
+
+## Every new route needs a page in AccessService::PAGES
+CheckAccess (on all signed-in routes) refuses a route that AccessService::needs() does not know, and tests/Feature/PermissionsTest.php fails. Name the route after its page (page.index, .create, .store, .edit, .update, .destroy) or add it to SPECIAL. A new page also needs its permissions and role ticks in a migration. Never put permission middleware on single routes.
+
+## Another person's records: auth()->user() is the owner, AccessService::actor() is who is signed in
+While "Records of" shows someone else, CheckAccess makes that person the signed-in user of the request, so pages keep using $request->user()->id and need no filter of their own. Use actor() for anything about the real person (name in the header, rights). User::isAdmin() already answers for the actor. Always write forms with the csrf directive: it adds _person, so a form saves for the person it was opened for. Own-account pages go in OWN_ONLY or OPEN.

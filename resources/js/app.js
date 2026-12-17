@@ -6,6 +6,8 @@ import './bulk-entry.js';
 import './row-actions.js';
 import './bulk-actions.js';
 import './recurring.js';
+import './permissions.js';
+import './access.js';
 
 window.Chart = Chart;
 
@@ -1581,3 +1583,13 @@ document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('.
         strip.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
     }
 }));
+
+/* A chart that is still moving while the page changes size can miss the new size and stay too wide. */
+let chartTimer = null;
+window.addEventListener('resize', () => {
+    clearTimeout(chartTimer);
+    chartTimer = setTimeout(() => Object.values(Chart.instances).forEach((chart) => {
+        const box = chart.canvas?.parentElement;
+        if (box?.clientWidth && chart.width > box.clientWidth) chart.resize();
+    }), 400);
+});

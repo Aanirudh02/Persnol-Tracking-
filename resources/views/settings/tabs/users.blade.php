@@ -8,6 +8,7 @@
                 </h2>
             </div>
             <div class="p-6">
+                <a href="{{ route('access.index') }}" class="mb-5 flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm hover:bg-slate-50"><span><b class="block text-slate-900">Permissions</b><span class="text-slate-500">What each role and each person can open and change</span></span><span aria-hidden="true" class="text-lg text-slate-400">&rsaquo;</span></a>
                 <!-- Existing Users -->
                 @if(is_countable($users) && count($users))
                 <div class="mb-6 overflow-x-auto">
@@ -25,7 +26,7 @@
                             <tr>
                                 <td class="py-3 pr-4 font-medium text-slate-900 dark:text-white">{{ $u->name }}</td>
                                 <td class="py-3 pr-4 text-slate-600 dark:text-slate-400">{{ $u->email }}</td>
-                                <td class="py-3 pr-4"><span class="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">{{ $u->roles->first()?->name ?? 'None' }}</span></td>
+                                <td class="py-3 pr-4"><span class="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">{{ $u->roles->first()?->display_name ?? 'None' }}</span></td>
                                 <td class="py-3 text-slate-500 dark:text-slate-400">{{ $u->created_at->format('M d, Y') }}</td>
                             </tr>
                             @endforeach
@@ -46,7 +47,7 @@
                         <div class="flex gap-3">
                             <select name="role" required class="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white transition">
                                 @foreach($roles as $role)
-                                    <option value="{{ $role->name }}">{{ $role->name }}</option>
+                                    <option value="{{ $role->name }}">{{ $role->display_name }}</option>
                                 @endforeach
                             </select>
                             <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition active:scale-95 whitespace-nowrap">Add User</button>
