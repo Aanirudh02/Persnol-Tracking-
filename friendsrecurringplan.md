@@ -1,6 +1,6 @@
 # Plan: Friends & Splits, one-time people, recurring expenses, roles
 
-Planned 2026-12-15. **Steps 1 to 4, the screen size fix (section 7) and the Finance Hub tabs are built.** Next is step 5, which needs each family member's starting amount. Clickable demo: [`friends-recurring-demo.html`](friends-recurring-demo.html) (open it in a browser; sample data only, nothing is saved). The demo shows what each page does. The real pages use the website's own design, colours and components.
+Planned 2026-12-15. **Steps 1 to 5, the screen size fix (section 7) and the Finance Hub tabs are built.** Next is step 6. Each family member's starting amount is typed in the app, on Family money. Clickable demo: [`friends-recurring-demo.html`](friends-recurring-demo.html) (open it in a browser; sample data only, nothing is saved). The demo shows what each page does. The real pages use the website's own design, colours and components.
 
 ## Order
 

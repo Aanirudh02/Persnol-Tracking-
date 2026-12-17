@@ -16,6 +16,17 @@ class FamilyMember extends Model
         'relationship',
         'details',
         'phone',
+        'opening_balance',
+        'opening_as_of',
+        'add_to_income',
+        'add_to_expense',
+    ];
+
+    protected $casts = [
+        'opening_balance' => 'decimal:2',
+        'opening_as_of' => 'date',
+        'add_to_income' => 'boolean',
+        'add_to_expense' => 'boolean',
     ];
 
     public function user(): BelongsTo

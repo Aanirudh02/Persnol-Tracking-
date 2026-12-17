@@ -43,3 +43,6 @@ is_approximate rows are normal/personal expenses that count in every total and s
 
 ## Limits warn and never block; goals join savings by name
 SpendingLimitService: month/week/day limits per person, for NORMAL expenses only, counted like the Finance Hub's Normal total. The user chose warnings only: never refuse a save. SavingsGoalService: savings_goals matches savings.goal_or_category by name (case ignored), so renaming a goal renames it in the savings; deleting a goal keeps them. Personal food (food_entries.book) makes a personal expense and never goes under a normal expense.
+
+## Family money: balances are worked out, moves are not income or expense
+FamilyMoneyService works out money in hand (started with + taken - given - spent) from family_moves and personal expenses each time; never save a balance. The person who paid is matched by name (done_by, payers.name), so rename a member only through FamilyMemberNameService. A move touches my Income or Expenses only when linked (income_id / expense_id); always save and delete moves with FamilyMoveService so the linked entry follows.

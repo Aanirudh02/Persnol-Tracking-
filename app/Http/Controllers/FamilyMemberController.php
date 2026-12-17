@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\FamilyMember;
+use App\Services\FamilyMemberNameService;
+use App\Services\FamilyMoneyService;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -29,10 +32,10 @@ class FamilyMemberController extends Controller
         return view('family_members.index', compact('members'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, FamilyMemberNameService $names): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:150',
+            'name' => ['required', 'string', 'max:150', $this->notTaken($request, $names)],
             'relationship' => 'nullable|string|max:100',
             'details' => 'nullable|string|max:500',
             'phone' => 'nullable|string|max:30',
@@ -49,20 +52,23 @@ class FamilyMemberController extends Controller
         return redirect()->route('family-members.index')->with('success', 'Family member added successfully!');
     }
 
-    public function update(Request $request, FamilyMember $familyMember): RedirectResponse
+    public function update(Request $request, FamilyMember $familyMember, FamilyMemberNameService $names): RedirectResponse
     {
         abort_if($familyMember->user_id !== $request->user()->id, 403);
 
         $validated = $request->validate([
-            'name' => 'required|string|max:150',
+            'name' => ['required', 'string', 'max:150', $this->notTaken($request, $names, $familyMember)],
             'relationship' => 'nullable|string|max:100',
             'details' => 'nullable|string|max:500',
             'phone' => 'nullable|string|max:30',
         ]);
 
+        $oldName = $familyMember->name;
         $familyMember->update($validated);
+        // Personal expenses keep the name, so they follow a new one
+        $count = $oldName === $familyMember->name ? 0 : $names->rename($familyMember->user_id, $oldName, $familyMember->name);
 
-        return redirect()->route('family-members.index')->with('success', 'Family member updated.');
+        return redirect()->route('family-members.index')->with('success', 'Family member updated.'.($count > 0 ? ' '.$count.' personal '.($count === 1 ? 'expense has' : 'expenses have').' the new name too.' : ''));
     }
 
     public function destroy(Request $request, FamilyMember $familyMember): RedirectResponse
@@ -72,5 +78,15 @@ class FamilyMemberController extends Controller
         $familyMember->delete();
 
         return redirect()->route('family-members.index')->with('success', 'Family member removed.');
+    }
+
+    private function notTaken(Request $request, FamilyMemberNameService $names, ?FamilyMember $member = null): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($request, $names, $member): void {
+            $isSame = $member !== null && FamilyMoneyService::key($member->name) === FamilyMoneyService::key((string) $value);
+            if (! $isSame && $names->isTaken($request->user()->id, (string) $value, $member?->id)) {
+                $fail('You already have a family member with this name.');
+            }
+        };
     }
 }

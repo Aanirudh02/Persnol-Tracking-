@@ -16,6 +16,7 @@ use App\Http\Controllers\EntryPaymentController;
 use App\Http\Controllers\ExpenseClassificationController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FamilyMemberController;
+use App\Http\Controllers\FamilyMoneyController;
 use App\Http\Controllers\FinanceDashboardController;
 use App\Http\Controllers\FoodController;
 use App\Http\Controllers\FriendController;
@@ -164,6 +165,15 @@ Route::middleware('auth')->group(function () {
         Route::delete('/income/{income}/tally/{tally}', [IncomeController::class, 'untallyExpense'])->name('income.untally');
         Route::post('/income/{income}/close', [IncomeController::class, 'close'])->name('income.close');
         Route::post('/income/{income}/reopen', [IncomeController::class, 'reopen'])->name('income.reopen');
+
+        // Family money: balance per member and money moves
+        Route::get('/family', [FamilyMoneyController::class, 'index'])->name('family-money.index');
+        Route::get('/family/members/{familyMember}', [FamilyMoneyController::class, 'show'])->name('family-money.show');
+        Route::post('/family/members/{familyMember}', [FamilyMoneyController::class, 'settings'])->name('family-money.settings');
+        Route::post('/family/name', [FamilyMoneyController::class, 'name'])->name('family-money.name');
+        Route::post('/family/moves', [FamilyMoneyController::class, 'store'])->name('family-moves.store');
+        Route::post('/family/moves/{move}', [FamilyMoneyController::class, 'update'])->name('family-moves.update');
+        Route::delete('/family/moves/{move}', [FamilyMoneyController::class, 'destroy'])->name('family-moves.destroy');
 
         // Approximation: expenses with an amount that is not exact
         Route::get('/approximations', [ApproximateExpenseController::class, 'index'])->name('approximations.index');

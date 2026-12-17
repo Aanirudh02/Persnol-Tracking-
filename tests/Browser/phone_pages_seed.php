@@ -10,6 +10,7 @@ use App\Models\CreditDebtPayment;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FamilyMember;
+use App\Models\FamilyMove;
 use App\Models\Friend;
 use App\Models\FriendSplit;
 use App\Models\Income;
@@ -86,6 +87,14 @@ foreach (range(1, 40) as $day) {
 $spend('Dinner at Saravana', $food->id, 900, $today->copy()->subDays(4));
 
 $members = collect(['Mother', 'Father', 'Abba'])->map(fn (string $name) => FamilyMember::firstOrCreate(['user_id' => $user->id, 'name' => $name]));
+[$mother, $father, $abba] = $members->all();
+$father->update(['opening_balance' => 123456.75, 'opening_as_of' => $today->copy()->subDays(60), 'add_to_income' => true]);
+$mother->update(['opening_balance' => 0, 'opening_as_of' => $today->copy()->subDays(20)]);
+$abba->update(['opening_balance' => null, 'opening_as_of' => null, 'add_to_expense' => false]);
+FamilyMove::query()->delete();
+foreach ([[null, $father, 45000, true, 'Pension of the month'], [$father, $mother, 12500.5, false, 'For the house, groceries and the gas bill'], [$abba, $father, 300, false, null], [$father, null, 2000, false, 'For college fees and the bus pass']] as [$from, $to, $amount, $isOutside, $note]) {
+    FamilyMove::create(['user_id' => $user->id, 'date' => $today->copy()->subDays(6), 'from_member_id' => $from?->id, 'to_member_id' => $to?->id, 'is_from_outside' => $isOutside, 'amount' => $amount, 'payment_method' => 'Cash', 'notes' => $note]);
+}
 $home = $category(PersonalExpenseCategory::class, 'Home');
 $milk = $category(PersonalExpenseCategory::class, 'Milk', $home->id);
 $family = $category(PersonalExpenseCategory::class, 'Family');
@@ -121,6 +130,8 @@ $track('personal', 'Medicines for Mother', '1 month', ['category_id' => $medicin
 $track('income', 'Monthly money from home', '1 month');
 CreditDebt::query()->where('description', 'Lunch during review')->update(['monthly_amount' => 50, 'monthly_day' => 20, 'monthly_from' => $today->copy()->subDays(60)]);
 
+$personal('Vegetables and fruits', $home->id, 640, $today->copy()->subDays(5), 'Mother');
+$personal('Temple flowers and lamp oil', $home->id, 210, $today->copy()->subDays(3), 'Grandmother');
 $paused = $track('normal', 'Newspaper and weekly magazine', '1 month', ['usual_amount' => 240]);
 app(RecurringTracker::class)->pause($paused, $today->copy()->addDays(40)->toDateString());
 foreach ([

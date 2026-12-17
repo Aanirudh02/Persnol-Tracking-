@@ -54,18 +54,46 @@ function initTimings(page) {
 }
 
 /* ---------- dialogs ---------- */
+const SENT = 'rec-dialog-sent';
+
+function fillDialog(dialog, { action, name, values }) {
+    const form = dialog.querySelector('form');
+    form.reset();
+    form.action = action;
+    dialog.querySelectorAll('[data-rec-name]').forEach((element) => { element.textContent = name; });
+    Object.entries(values).forEach(([key, value]) => {
+        const field = form.elements[key];
+        if (field.type === 'checkbox') field.checked = !!value;
+        else field.value = value ?? '';
+    });
+    window.formErrors.clear(form);
+    form.dispatchEvent(new Event('rec:filled'));
+}
+
+// The server refused what was sent from a dialog: it opens again with the same values and the message
+function initRefused(page) {
+    let sent = null;
+    try { sent = JSON.parse(sessionStorage.getItem(SENT) || 'null'); sessionStorage.removeItem(SENT); } catch { /* private mode */ }
+    page.querySelectorAll('dialog.bulk-dialog form[method="POST" i]').forEach((form) => {
+        const dialog = form.closest('dialog');
+        form.addEventListener('submit', () => {
+            const values = Object.fromEntries([...form.elements].filter((field) => field.name && !field.name.startsWith('_')).map((field) => [field.name, field.type === 'checkbox' ? field.checked : field.value]));
+            const name = dialog.querySelector('[data-rec-name]')?.textContent;
+            try { sessionStorage.setItem(SENT, JSON.stringify({ path: location.pathname, id: dialog.id, action: form.action, name, values })); } catch { /* private mode */ }
+        });
+        if (sent?.id === dialog.id && sent.path === location.pathname && document.getElementById('fe-server')) {
+            fillDialog(dialog, sent);
+            dialog.showModal();
+        }
+    });
+}
+
 function initDialogs(page) {
     page.addEventListener('click', (event) => {
         const opener = event.target.closest('[data-rec-open]');
         if (opener) {
             const dialog = document.getElementById(`rec-${opener.dataset.recOpen}`);
-            const form = dialog.querySelector('form');
-            form.reset();
-            form.action = opener.dataset.action;
-            dialog.querySelectorAll('[data-rec-name]').forEach((element) => { element.textContent = opener.dataset.name; });
-            Object.entries(JSON.parse(opener.dataset.values || '{}')).forEach(([name, value]) => { form.elements[name].value = value ?? ''; });
-            window.formErrors.clear(form);
-            form.dispatchEvent(new Event('rec:filled'));
+            fillDialog(dialog, { action: opener.dataset.action, name: opener.dataset.name, values: JSON.parse(opener.dataset.values || '{}') });
             dialog.showModal();
             return;
         }
@@ -107,6 +135,44 @@ function initPlan(form) {
             const field = form.elements[box.dataset.planNeeds];
             if (!field.value) list.push({ field, message: 'Pick a category.' });
         });
+        return list;
+    };
+    paint();
+}
+
+/* ---------- family money moves ---------- */
+function initMove(form) {
+    const { from, to, is_linked: linked, returns_move_id: returns } = form.elements;
+    const box = (name) => form.querySelector(`[data-move="${name}"]`);
+    const prefers = (select, key) => select.selectedOptions[0]?.dataset[key] === '1';
+    const paint = () => {
+        const toMe = to.value === 'me' && from.value !== 'me' && from.value !== 'outside';
+        const fromMe = from.value === 'me' && to.value !== 'me';
+        box('people').hidden = !!returns.value;
+        box('linked').hidden = !((toMe && from.value) || (fromMe && to.value));
+        box('income').hidden = !toMe;
+        box('expense').hidden = !fromMe;
+        box('category').hidden = box('linked').hidden || !fromMe || !linked.checked;
+    };
+    [from, to].forEach((select) => select.addEventListener('change', () => {
+        // Each person's own setting fills in the tick; it can be changed for this one
+        linked.checked = to.value === 'me' ? prefers(from, 'income') : (from.value === 'me' && prefers(to, 'expense'));
+        window.formErrors.clear(form);
+        paint();
+    }));
+    linked.addEventListener('change', paint);
+    form.addEventListener('rec:filled', paint);
+    form.feCheck = () => {
+        const list = [];
+        const amount = form.elements.amount;
+        if (amount.value.trim() !== '' && !(Number(amount.value) >= 0.01)) list.push({ field: amount, message: 'Enter a number more than 0.' });
+        if (!returns.value) {
+            if (!from.value) list.push({ field: from, message: 'Pick who gave it.' });
+            if (!to.value) list.push({ field: to, message: 'Pick who took it.' });
+            else if (from.value === to.value) list.push({ field: to, message: 'Pick two different people.' });
+            else if (from.value === 'outside' && to.value === 'me') list.push({ field: to, message: 'Money that comes to you from outside is an income. Add it in Income.' });
+        }
+        if (!box('category').hidden && !form.elements.category_id.value) list.push({ field: form.elements.category_id, message: 'Pick a category.' });
         return list;
     };
     paint();
@@ -262,6 +328,8 @@ document.addEventListener('DOMContentLoaded', () => {
         page.querySelectorAll('[data-rec-form]').forEach(initForm);
         page.querySelectorAll('[data-rec-plan]').forEach(initPlan);
         page.querySelectorAll('[data-rec-names]').forEach(initNames);
+        page.querySelectorAll('[data-rec-move]').forEach(initMove);
         page.querySelectorAll('[data-rec-chart]').forEach(initChart);
+        initRefused(page);
     });
 });
