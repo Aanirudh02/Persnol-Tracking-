@@ -15,6 +15,17 @@
                 </label>
             @endforeach
         </fieldset>
+        <fieldset class="space-y-2 pt-2">
+            <legend class="mb-1 text-sm font-semibold text-slate-800">My limits for normal expenses</legend>
+            <p class="text-xs text-slate-500">You see what is left when you add an expense and in the Finance Hub. Going over is only a warning. Empty means no limit.</p>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                @foreach(['month' => 'A month', 'week' => 'A week (from Monday)', 'day' => 'A day'] as $period => $label)
+                    <label><span class="mb-1 block text-xs font-semibold text-slate-600">{{ $label }}</span>
+                        <input type="number" name="limits[{{ $period }}]" min="1" max="9999999999" step="0.01" inputmode="decimal" value="{{ $myLimits[$period] ?? '' }}" placeholder="No limit" class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2">
+                    </label>
+                @endforeach
+            </div>
+        </fieldset>
         <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">Save</button>
     </form>
 </div>

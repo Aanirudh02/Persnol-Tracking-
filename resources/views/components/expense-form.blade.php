@@ -36,6 +36,7 @@
             'name' => $category->name,
             'parent' => $category->parent_id,
             'locked' => $tree->isProtected($category) || strcasecmp(trim($category->name), 'Me') === 0,
+            'voluntary' => ! $isPersonal && (bool) $category->is_voluntary,
             'fuel' => ! $isPersonal && preg_match('/petrol|fuel|diesel/i', $category->name.' '.($category->parent_id ? ($namesById[$category->parent_id] ?? '') : '')) === 1,
         ])->values(),
         'friends' => collect($friends)->map(fn ($friend) => ['id' => $friend->id, 'name' => $friend->listName()])->values(),
@@ -44,6 +45,12 @@
         'values' => $values,
         'myPart' => $mode === 'create' ? $myPartDefault : 'none',
     ];
+    if (! $isPersonal) {
+        // The expense being edited or made real is not counted twice
+        $madeReal = $mode === 'create' ? app(\App\Services\ApproximateExpenseService::class)->find(auth()->id(), old('approx', request('approx'))) : null;
+        $except = array_filter([$record?->id, $madeReal instanceof \App\Models\PersonalExpense ? $madeReal->expense_id : $madeReal?->id]);
+        $config['limits'] = app(\App\Services\SpendingLimitService::class)->status(auth()->id(), $except);
+    }
     $input = 'xf-inp';
 @endphp
 
@@ -104,6 +111,9 @@
                 <input name="description" data-xf="description" class="{{ $input }}" type="text" maxlength="255" placeholder="{{ $isPersonal ? 'e.g. Hotel with family, Spotify' : 'e.g. Surya Bakery, Lunch, Petrol…' }}">
             </div>
             <x-recurring.hint :book="$kind" :except="$record?->id" :note="old('amount_change_note', $record?->amount_change_note)" />
+            @if(! $isPersonal)
+                <p class="xf-limits" data-xf="limits" aria-live="polite" hidden></p>
+            @endif
         </div>
         <input type="hidden" name="has_gst" value="0" data-xf="has-gst">
     </div>

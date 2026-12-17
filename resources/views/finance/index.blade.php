@@ -106,6 +106,22 @@
                 </ul>
             </section>
 
+            @if($limits !== null)
+                <section class="rc-card" aria-labelledby="hub-limits">
+                    <div class="rc-card-head justify-between"><h2 id="hub-limits">My limits</h2><a href="{{ route('settings.index') }}#choices" class="hub-more">{{ $limits->isEmpty() ? 'Set' : 'Change' }}</a></div>
+                    <div class="hub-bars">
+                        @forelse($limits as $limit)
+                            <div>
+                                <p><span>{{ ucfirst($limit['label']) }}</span><span @class(['font-semibold text-rose-700' => $limit['left'] < 0])>{{ $limit['left'] < 0 ? $money(-$limit['left']).' over' : $money($limit['left']).' left' }}<b>{{ $money($limit['spent']) }} of {{ $money($limit['limit']) }}</b></span></p>
+                                <i><u @class(['is-over' => $limit['left'] < 0, 'is-near' => $limit['left'] >= 0 && $limit['percent'] >= App\Services\SpendingLimitService::WARN_AT]) style="width: {{ min(100, $limit['percent']) }}%"></u></i>
+                            </div>
+                        @empty
+                            <p class="text-sm text-slate-500">No limits for normal expenses yet.</p>
+                        @endforelse
+                    </div>
+                </section>
+            @endif
+
             <section class="rc-card" aria-labelledby="hub-next">
                 <div class="rc-card-head justify-between"><h2 id="hub-next">Coming up</h2><a href="{{ route('coming-up.index') }}" class="hub-more">{{ $next['more'] > 0 ? 'See all, '.$next['more'].' more' : 'Open' }}</a></div>
                 <ul class="divide-y divide-slate-100">

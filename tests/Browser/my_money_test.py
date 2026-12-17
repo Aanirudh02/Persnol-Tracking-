@@ -219,6 +219,46 @@ class MoneyChecks(hub.BrowserChecks):
         expect(page.locator('main')).to_contain_text('Grandfather')
 
 
+    def test_limits_for_normal_expenses(self) -> None:
+        page = self.page
+        page.goto('/finance/expenses/create')
+        expect(page.locator('[data-xf="limits"]')).to_be_hidden()
+        page.goto('/settings#choices')
+        page.locator('[name="limits[month]"]').fill('100000')
+        page.locator('[name="limits[day]"]').fill('50000')
+        self.shot('limits-settings')
+        self.assertEqual([], page.evaluate(OVERFLOW))
+        self.press(page.locator('[data-tab-panel="choices"] button[type="submit"]'))
+        page.wait_for_load_state()
+        expect(page.locator('[name="limits[month]"]')).to_have_value('100000')
+
+        page.goto('/finance/expenses/create')
+        line = page.locator('[data-xf="limits"]')
+        expect(line).to_contain_text('this month')
+        page.locator('[data-xf="amount"]').fill('60000')
+        expect(line).to_contain_text(re.compile(r'^Over your limit: ₹[\d,.]+ today'))
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            self.shot(f'limits-form-{width}')
+        self.resize(*self.sizes[0])
+        page.locator('[data-xf="amount"]').fill('10')
+        expect(line).to_contain_text('Left after this')
+        # Another month is not in these limits
+        page.locator('[data-xf="date"]').fill('2020-01-05')
+        expect(line).to_be_hidden()
+        page.locator('[data-xf="date"]').focus()
+        page.keyboard.press('t')
+        expect(line).to_be_visible()
+
+        page.goto('/finance')
+        box = page.get_by_role('region', name='My limits')
+        expect(box).to_contain_text('left')
+        box.scroll_into_view_if_needed()
+        self.shot('limits-hub')
+        self.assertEqual([], page.evaluate(OVERFLOW))
+
+
 class DesktopMoney(MoneyChecks, unittest.TestCase):
     name = 'desktop'
     sizes = [(1371, 600), (768, 1024), (1024, 768), (1920, 1080)]

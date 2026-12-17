@@ -20,6 +20,9 @@ class UserSetting extends Model
         'off' => 'Off: never ask, only save the personal expense',
     ];
 
+    /** Limits for normal expenses, e.g. {"month": 5000, "day": 300} (SpendingLimitService). */
+    public const NORMAL_LIMITS = 'normal_limits';
+
     protected $fillable = ['user_id', 'key', 'value'];
 
     protected $casts = ['value' => 'json'];

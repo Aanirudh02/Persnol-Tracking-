@@ -18,6 +18,7 @@ use App\Models\UserSetting;
 use App\Services\CloudinaryService;
 use App\Services\IncomeCloseOutService;
 use App\Services\OptionsService;
+use App\Services\SpendingLimitService;
 use App\Services\WalletService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -169,12 +170,13 @@ class SettingController extends Controller
         $allowStatementDeletion = (bool) Setting::getVal('allow_statement_deletion', true);
         $incomeCloseAfterDays = app(IncomeCloseOutService::class)->periodDays();
         $myPart = UserSetting::getFor($user->id, UserSetting::MY_PART, 'ask');
+        $myLimits = app(SpendingLimitService::class)->limits($user->id);
 
         return view('settings.index', compact(
             'user', 'settings', 'customQuestions', 'auditLogs', 'users', 'roles', 'permissions',
             'expenseCategories', 'personalExpenseCategories', 'incomeCategories', 'foodCategories', 'activityCategories', 'wallets', 'friendRoles',
             'paymentMethods', 'expenseClassifications', 'financeDashboardSections', 'foodDefaultExpenseCategoryId', 'snackDefaultExpenseCategoryId',
-            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays', 'myPart'
+            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays', 'myPart', 'myLimits'
         ));
     }
 
@@ -302,9 +304,16 @@ class SettingController extends Controller
     /**
      * Settings of this person only, for everybody who can log in.
      */
-    public function updateChoices(Request $request): RedirectResponse
+    public function updateChoices(Request $request, SpendingLimitService $limits): RedirectResponse
     {
-        $validated = $request->validate(['my_part' => ['required', 'in:'.implode(',', array_keys(UserSetting::MY_PART_CHOICES))]]);
+        $validated = $request->validate([
+            'my_part' => ['required', 'in:'.implode(',', array_keys(UserSetting::MY_PART_CHOICES))],
+            'limits' => ['sometimes', 'array'],
+            'limits.*' => ['nullable', 'numeric', 'min:1', 'max:9999999999'],
+        ], ['limits.*.min' => 'Enter 1 or more, or leave it empty for no limit.']);
+        if ($request->has('limits')) {
+            $limits->save($request->user()->id, $validated['limits']);
+        }
         UserSetting::setFor($request->user()->id, UserSetting::MY_PART, $validated['my_part']);
 
         return redirect()->to(route('settings.index').'#choices')->with('success', 'Your choices are saved.');

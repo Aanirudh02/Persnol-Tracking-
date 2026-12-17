@@ -29,6 +29,7 @@ class FinanceHubService
         private RecurringEntries $entries,
         private RecurringFinder $finder,
         private ApproximateExpenseService $approximates,
+        private SpendingLimitService $limits,
     ) {}
 
     /**
@@ -99,6 +100,19 @@ class FinanceHubService
         };
         $names = fn (Collection $list): string => $list->take(3)->implode(', ').($list->count() > 3 ? ' and '.($list->count() - 3).' more' : '');
 
+        foreach ($view === 'personal' ? [] : $this->limits->status($userId) as $limit) {
+            if ($limit['percent'] >= SpendingLimitService::WARN_AT) {
+                $add(
+                    match (true) {
+                        $limit['left'] < 0 => '₹'.number_format(-$limit['left'], 2).' over your limit '.$limit['label'],
+                        $limit['left'] == 0 => 'Your limit '.$limit['label'].' is reached',
+                        default => '₹'.number_format($limit['left'], 2).' left of your limit '.$limit['label'],
+                    },
+                    '₹'.number_format($limit['spent'], 2).' of ₹'.number_format($limit['limit'], 2).' in normal expenses',
+                    route('expenses.index'),
+                );
+            }
+        }
         if ($next['late']->isNotEmpty()) {
             $add($next['late']->count().' late in Coming up', $names($next['late']->pluck('name')->unique()->values()), route('coming-up.index'));
         }

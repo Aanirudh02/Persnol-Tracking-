@@ -616,6 +616,7 @@ function initExpenseForm(form) {
             show('settled', config.mode === 'create' && owesMe > 0.004);
             card.querySelector('[data-p="settled-note"]').textContent = `their ${inr(Math.max(0, owesMe))} is saved as paid, so nothing stays open`;
         });
+        let counted = bill();
         const summary = el('combo-sum');
         if (summary) {
             const total = bill();
@@ -624,12 +625,32 @@ function initExpenseForm(form) {
             const paid = friendsPaid + num(fields.myPaid.value);
             const ok = (value) => Math.abs(value - total) < 0.05;
             const mine = friendsPaid > 0 ? (num(fields.myShare.value) > 0 ? num(fields.myShare.value) : num(fields.myPaid.value)) : total;
+            if (isOn('combo')) counted = mine;
             summary.innerHTML = `<span>Bill <b>${inr(total)}</b></span>`
                 + `<span>Shares <b class="${shares === 0 || ok(shares) ? 'xf-ok' : 'xf-warn'}">${inr(shares)}</b></span>`
                 + `<span>Paid <b class="${ok(paid) ? 'xf-ok' : 'xf-warn'}">${inr(paid)}</b></span>`
                 + `<span>Your registered expense <b>${inr(mine)}</b></span>`;
         }
+        paintLimits(counted);
     }
+
+    // My own limits for normal expenses: what is left after this one. Only a warning, saving always works.
+    function paintLimits(amount) {
+        const line = el('limits');
+        if (!line) return;
+        // Voluntary spending and items under another expense are not in the totals
+        const isCounted = !el('voluntary').checked && !el('parent')?.value && !categories.get(fields.category.value)?.voluntary;
+        const limits = !isCounted ? [] : config.limits.filter((limit) => fields.date.value >= limit.from && fields.date.value <= limit.to)
+            .map((limit) => ({ ...limit, after: Math.round((limit.limit - limit.spent - amount) * 100) / 100 }));
+        const over = limits.filter((limit) => limit.after < 0);
+        line.hidden = limits.length === 0;
+        line.classList.toggle('is-over', over.length > 0);
+        line.textContent = over.length
+            ? `Over your limit: ${over.map((limit) => `${inr(-limit.after)} ${limit.label}`).join(', ')}`
+            : `${amount > 0 ? 'Left after this' : 'Left'}: ${limits.map((limit) => `${inr(limit.after)} ${limit.label}`).join(', ')}`;
+    }
+    fields.date.addEventListener('change', update);
+    [el('voluntary'), el('parent'), fields.category].forEach((input) => input?.addEventListener('change', update));
     [fields.amount, fields.gst, fields.change].forEach((input) => input?.addEventListener('input', update));
 
     /* ---------- checks before saving (the server checks again) ---------- */
@@ -729,6 +750,7 @@ function initExpenseForm(form) {
         if ((key === 't' || key === 'y') && !event.ctrlKey && !event.altKey) {
             event.preventDefault();
             fields.date.value = key === 't' ? config.today : config.yesterday;
+            fields.date.dispatchEvent(new Event('change', { bubbles: true }));
             window.focusNextField(fields.date);
         }
     });

@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Services\FinanceHubService;
 use App\Services\FinanceService;
 use App\Services\FriendBalanceService;
+use App\Services\SpendingLimitService;
 use App\Services\WalletService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -20,7 +21,8 @@ class FinanceDashboardController extends Controller
         FinanceService $financeService,
         WalletService $walletService,
         FriendBalanceService $balanceService,
-        FinanceHubService $hub
+        FinanceHubService $hub,
+        SpendingLimitService $spendingLimits
     ): View {
         $user = $request->user();
         $view = array_key_exists((string) $request->string('view'), FinanceHubService::VIEWS) ? (string) $request->string('view') : 'all';
@@ -70,8 +72,11 @@ class FinanceDashboardController extends Controller
         $next = $hub->next($user->id, $view, $currentBalance);
         $attention = $hub->attention($user->id, $view, $next, $totalOwedToMe, $totalIOwe);
 
+        $limits = $view !== 'personal' && $month->isSameMonth(today()) ? $spendingLimits->status($user->id) : null;
+
         return view('finance.index', compact(
             'view',
+            'limits',
             'month',
             'spent',
             'next',
