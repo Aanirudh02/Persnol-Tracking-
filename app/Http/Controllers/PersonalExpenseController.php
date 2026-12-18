@@ -188,6 +188,7 @@ class PersonalExpenseController extends Controller
     public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments, ExpenseFormInput $formInput, PersonalPayerService $payers): RedirectResponse
     {
         $user = $request->user();
+        app(ApproximateExpenseService::class)->assertCanBeReplaced($user->id, $request->input('approx'));
         $formInput->dropOffRows($request);
         $payers->dropOtherRows($request);
 
@@ -253,6 +254,7 @@ class PersonalExpenseController extends Controller
         $payers->save($personalExpense, $people ?? collect());
         $myPart = $payers->applyMyPart($request, $personalExpense);
         PlannedEntry::markReal($user->id, 'personal', $request->input('planned_id'));
+        $request->attributes->set('saved_expenses', collect([$personalExpense]));
         app(ApproximateExpenseService::class)->replace($user->id, $request->input('approx'), collect([$personalExpense]));
 
         return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', trim('Personal expense recorded successfully! '.$myPart));

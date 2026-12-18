@@ -127,7 +127,7 @@ class RecurringTest extends TestCase
     public static function repeatingDates(): array
     {
         return [
-            'daily needs six' => [['2026-12-08', '2026-12-09', '2026-12-11', '2026-12-13', '2026-12-15'], null],
+            'daily needs six, until then no fixed time' => [['2026-12-08', '2026-12-09', '2026-12-11', '2026-12-13', '2026-12-15'], 'any'],
             'daily' => [['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-11', '2026-12-13', '2026-12-15'], '1 day'],
             'weekly needs three' => [['2026-12-07', '2026-12-14'], null],
             'weekly' => [['2026-11-30', '2026-12-07', '2026-12-14'], '1 week'],
@@ -136,6 +136,9 @@ class RecurringTest extends TestCase
             'every two months' => [['2026-08-05', '2026-10-05', '2026-12-05'], '2 month'],
             'yearly' => [['2025-12-10', '2026-12-10'], '1 year'],
             'own gap' => [['2026-10-27', '2026-11-16', '2026-12-06'], '20 day'],
+            'monthly with a month left out' => [['2026-09-12', '2026-10-15', '2026-12-16'], '1 month'],
+            'short gaps with a long break' => [['2026-09-10', '2026-09-11', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20'], 'any'],
+            'often, at no fixed time' => [['2026-10-01', '2026-10-08', '2026-11-20', '2026-12-10'], 'any'],
             'gaps that jump around' => [['2026-06-01', '2026-06-06', '2026-08-20', '2026-09-01', '2026-12-10'], null],
             'several on one day count once' => [['2026-12-05', '2026-12-05', '2026-12-05'], null],
             'over long ago' => [['2026-03-05', '2026-04-05', '2026-05-05'], null],
@@ -177,7 +180,7 @@ class RecurringTest extends TestCase
         $this->assertTrue($this->found()->isEmpty());
     }
 
-    public function test_the_normal_copy_of_a_family_expense_is_only_in_the_family_book(): void
+    public function test_normal_copies_of_family_expenses_are_suggested_only_in_the_family_book(): void
     {
         $category = PersonalExpenseCategory::create(['name' => 'Home', 'user_id' => $this->user->id]);
         foreach (['2026-11-05', '2026-12-05'] as $date) {
@@ -190,6 +193,96 @@ class RecurringTest extends TestCase
 
         $family = PersonalExpense::query()->latest('id')->first();
         $this->get(route('expenses.index'))->assertOk()->assertSee(e(route('recurring.create', ['book' => 'personal', 'entry' => $family->id])), false);
+    }
+
+    public function test_a_tracked_item_counts_the_normal_copies_of_personal_expenses(): void
+    {
+        $personal = PersonalExpenseCategory::create(['name' => 'Personal', 'user_id' => $this->user->id]);
+        $copy = $this->expense('2026-09-12', '[Personal] Spotify Recharge', 139);
+        $original = PersonalExpense::create(['user_id' => $this->user->id, 'category_id' => $personal->id, 'amount' => 139, 'gst_amount' => 0, 'date' => '2026-09-12', 'description' => 'Spotify Recharge', 'payment_method' => 'UPI', 'done_by' => 'Me', 'expense_id' => $copy->id]);
+        $this->expense('2026-10-15', 'Spotify Recharge', 69);
+        $this->expense('2026-12-16', 'Sptofiy Recharge', 69);
+
+        // All three are suggested as one, spelling mistake included
+        $item = $this->found()->sole();
+        $this->assertSame('Spotify Recharge', $item['name']);
+        $this->assertSame(3, $item['guess']['times']);
+        $this->assertSame('1 month', $item['guess']['timing']->value());
+
+        $category = $this->track('', '1 month', ['match' => 'category', 'category_id' => $this->category->id]);
+        $this->assertSame(3, $this->row($category)['times']);
+        $this->get(route('recurring.index'))->assertSee('3 times since 12 Sep 2026')->assertSee('₹277 in all');
+        $this->get(route('recurring.show', $category))->assertOk()->assertSee('12 Sep 2026')->assertSee('₹139');
+
+        // Tracked under Family as well: it counts there only
+        $this->track('Spotify Recharge', '1 month', [], 'personal');
+        $this->assertNotNull($original->fresh()->recurring_mark_id);
+        $this->assertSame(2, $this->row($category)['times']);
+    }
+
+    public function test_one_thing_written_in_many_ways_is_one_suggestion(): void
+    {
+        foreach (['2026-12-01' => 'Coffe Meet Break-1', '2026-12-02' => 'Cofee Break -1', '2026-12-04' => 'Coffee Meet Break 2', '2026-12-07' => 'Coffee Break -1 , Surya Bakery', '2026-12-09' => 'Surya Bakery Coffee Break', '2026-12-11' => 'Coffe meet  Break -2', '2026-12-14' => 'Coffe Meet Break-1'] as $date => $name) {
+            $this->expense($date, $name, 50);
+        }
+        $this->expense('2026-12-03', 'Auto to office');
+
+        $item = $this->found()->sole();
+        $this->assertSame(7, $item['guess']['times']);
+        $this->assertSame('1 day', $item['guess']['timing']->value());
+
+        $mark = $this->track($item['name'], '1 day', ['keys' => $item['keys']]);
+        $this->assertSame(7, $this->row($mark)['times']);
+    }
+
+    public function test_bills_with_different_numbers_or_names_stay_apart(): void
+    {
+        foreach (['2026-11-05', '2026-12-05'] as $date) {
+            $this->expense($date, 'LIC 1234', 500);
+            $this->expense($date, 'LIC 5678', 900);
+            $this->expense($date, 'House rent', 8000);
+            $this->expense($date, 'Shop rent', 5000);
+        }
+
+        $this->assertSame(['House rent', 'LIC 1234', 'LIC 5678', 'Shop rent'], $this->found()->pluck('name')->sort()->values()->all());
+    }
+
+    public function test_a_category_with_different_descriptions_is_suggested_and_can_be_refused(): void
+    {
+        $skylink = PersonalExpenseCategory::create(['name' => 'SkyLink Recharge', 'user_id' => $this->user->id]);
+        $add = fn (string $date, string $name, float $amount): PersonalExpense => PersonalExpense::create(['user_id' => $this->user->id, 'category_id' => $skylink->id, 'amount' => $amount, 'gst_amount' => 0, 'date' => $date, 'description' => $name, 'payment_method' => 'Cash', 'done_by' => 'Father']);
+        $add('2026-10-04', 'TV pack', 700);
+        $add('2026-11-04', 'For the dish', 707);
+
+        $item = $this->found('personal')->sole();
+        $this->assertSame([$skylink->id, 'SkyLink Recharge', '1 month'], [$item['category_id'], $item['name'], $item['guess']['timing']->value()]);
+        $this->get(route('recurring.index', 'personal'))->assertSee('Everything in this category');
+        $this->get(route('recurring.create', ['book' => 'personal', 'category' => $skylink->id]))->assertOk()->assertViewHas('values', fn (array $values): bool => $values['match'] === 'category' && $values['category_id'] === $skylink->id);
+
+        $refuse = ['match' => 'category', 'category_id' => $skylink->id, 'name' => 'SkyLink Recharge'];
+        $this->post(route('recurring.refuse', 'personal'), $refuse)->assertSessionHas('success');
+        $this->assertTrue($this->found('personal')->isEmpty());
+
+        // Still possible by hand, and "Stop tracking" does not bring the suggestion back
+        $mark = $this->track('', '1 month', ['match' => 'category', 'category_id' => $skylink->id], 'personal');
+        $this->assertSame(1, RecurringMark::query()->count());
+        $this->delete(route('recurring.destroy', $mark));
+        $this->assertTrue($this->found('personal')->isEmpty());
+
+        $this->actingAs($this->newUser());
+        $this->post(route('recurring.refuse', 'personal'), $refuse)->assertNotFound();
+    }
+
+    public function test_a_few_entries_with_other_amounts_or_a_broad_category_are_not_suggested(): void
+    {
+        $xerox = ExpenseCategory::create(['name' => 'Xerox', 'user_id' => $this->user->id]);
+        $this->expense('2026-11-05', 'Annexure', 180, ['category_id' => $xerox->id]);
+        $this->expense('2026-12-05', 'Night print', 25, ['category_id' => $xerox->id]);
+        foreach (['2026-11-06' => 'Pen', '2026-12-06' => 'Lamp'] as $date => $name) {
+            $this->expense($date, $name, 50);
+        }
+
+        $this->assertTrue($this->found()->isEmpty());
     }
 
     public function test_one_bill_paid_with_two_methods_is_one_entry(): void

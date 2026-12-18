@@ -2,19 +2,22 @@
 
 namespace App\Services;
 
-use App\Models\DailyRecord;
 use App\Models\Expense;
 use App\Models\PersonalExpense;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Expenses with an amount that is not exact. They are normal or personal expense rows, so totals, balance
- * and the register count them; only this service adds, changes, deletes and replaces them.
+ * and the register count them. They are saved by the same form and code as real ones
+ * (ApproximateExpenseController); this service marks, deletes and replaces them.
  */
 class ApproximateExpenseService
 {
     public const BOOKS = ['normal' => 'Normal expense', 'personal' => 'Personal expense'];
+
+    public function __construct(private ExpenseDeletionService $deletion) {}
 
     /**
      * @return Collection<int, Expense|PersonalExpense> latest first; the normal copy of a personal one is not listed
@@ -44,56 +47,45 @@ class ApproximateExpenseService
     }
 
     /**
-     * @param  array{name: string, amount: float|string, date: string, category_id: int|string, payment_method: string, notes: ?string, done_by: ?string, my_part: ?string}  $data
+     * Rows just saved by the normal or personal expense form are approximate from now on.
+     *
+     * @param  Collection<int, Expense|PersonalExpense>  $saved
      */
-    public function save(int $userId, string $book, array $data, Expense|PersonalExpense|null $expense = null): Expense|PersonalExpense
+    public function mark(Collection $saved): void
     {
-        return DB::transaction(function () use ($userId, $book, $data, $expense): Expense|PersonalExpense {
-            // Moved to the other list: the old row goes, a new one is made there
-            if ($expense !== null && self::bookOf($expense) !== $book) {
-                $this->delete($expense);
-                $expense = null;
-            }
-
-            $values = [
-                'user_id' => $userId,
-                'category_id' => $data['category_id'],
-                'amount' => $data['amount'],
-                'gst_amount' => 0,
-                'date' => $data['date'],
-                'time' => $expense?->time ?? now()->format('H:i'),
-                'description' => $data['name'],
-                'payment_method' => $data['payment_method'],
-                'notes' => $data['notes'] ?? null,
-                'is_approximate' => true,
-                'approx_amount' => $data['amount'],
-                ...($book === 'personal'
-                    ? ['done_by' => $data['done_by'] ?: 'Me', 'classification' => 'necessary', 'is_voluntary' => false, 'is_archived' => false]
-                    : ['daily_record_id' => DailyRecord::forUserOnDate($userId, $data['date'])->id, 'paid_by' => 'Me', 'paid_by_type' => 'me', 'is_voluntary' => false]),
-            ];
-
-            if ($expense !== null) {
-                $expense->update($values);
-            } else {
-                $expense = $book === 'personal' ? PersonalExpense::create($values) : Expense::create($values);
-            }
-
+        foreach ($saved as $expense) {
+            $expense->update(['is_approximate' => true, 'approx_amount' => $expense->totalAmount()]);
             if ($expense instanceof PersonalExpense) {
-                $this->fileMyPart($expense->refresh(), $data['my_part'] ?? 'none');
+                $expense->unsetRelation('linkedExpense')->linkedExpense?->update(['is_approximate' => true]);
             }
-
-            return $expense;
-        });
+        }
     }
 
+    /**
+     * It goes for good, with its normal copy and its part in friends' balances.
+     */
     public function delete(Expense|PersonalExpense $expense): void
     {
-        DB::transaction(function () use ($expense): void {
-            if ($expense instanceof PersonalExpense) {
-                $expense->linkedExpense()->withTrashed()->first()?->forceDelete();
-            }
-            $expense->forceDelete();
-        });
+        $this->deletion->delete($expense, null, permanent: true);
+    }
+
+    /**
+     * Why it cannot be deleted or replaced, or null.
+     */
+    public function blockReason(Expense|PersonalExpense $expense): ?string
+    {
+        return $this->deletion->attachedReason($expense);
+    }
+
+    /**
+     * Before the real one is saved: the approximate row has to be able to go.
+     */
+    public function assertCanBeReplaced(int $userId, mixed $key): void
+    {
+        $approximate = $this->find($userId, $key);
+        if ($approximate !== null && ($reason = $this->blockReason($approximate)) !== null) {
+            throw ValidationException::withMessages(['amount' => $reason]);
+        }
     }
 
     /**
@@ -128,21 +120,22 @@ class ApproximateExpenseService
                 $row->update(['approx_amount' => $part]);
                 $left = round($left - $part, 2);
             }
+            $this->movePhotos($approximate, $real->first());
             $this->delete($approximate);
         });
 
         return true;
     }
 
-    private function fileMyPart(PersonalExpense $expense, string $choice): void
+    /**
+     * The receipt and photos go along to the real expense, unless it has its own receipt.
+     */
+    private function movePhotos(Expense|PersonalExpense $from, Expense|PersonalExpense $to): void
     {
-        if ($choice === 'expense' && $expense->myPart() > 0) {
-            $expense->syncLinkedNormalExpense();
-
-            return;
+        if ($from->receipt_image && ! $to->receipt_image) {
+            $to->update(['receipt_image' => $from->receipt_image]);
         }
-        $expense->linkedExpense?->forceDelete();
-        $expense->update(['expense_id' => null, 'adjusts_register' => $choice === 'adjustment' && $expense->myPart() > 0]);
+        $from->attachments()->update(['attachable_type' => $to->getMorphClass(), 'attachable_id' => $to->id]);
     }
 
     /**

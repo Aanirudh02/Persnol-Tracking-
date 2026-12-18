@@ -1,49 +1,7 @@
 <x-app-layout title="Edit Expense">
     @php
-        $splits = $expense->friendSplits->isNotEmpty() ? $expense->friendSplits : ($expense->friendSplit ? collect([$expense->friendSplit]) : collect());
-        $payers = $splits->map(fn ($split) => [
-            'friend_id' => $split->friend_id,
-            'friend_share' => $split->friend_share,
-            'paid_by_friend_amount' => $split->paid_by_friend_amount,
-            'payment_method' => $split->payment_method,
-        ])->values()->all();
-        if ($payers === [] && ($expense->split_with_friend_id || $expense->paid_by_friend_id)) {
-            $payers = [[
-                'friend_id' => $expense->split_with_friend_id ?: $expense->paid_by_friend_id,
-                'friend_share' => $expense->split_friend_share,
-                'paid_by_friend_amount' => $expense->paid_by_type === 'friend' ? ($originalBillTotal ?: $expense->amount) : 0,
-                'payment_method' => null,
-            ]];
-        }
-        // A breakdown line shows what was given; its change comes back off it
-        $lines = $expense->hasPaymentBreakdown()
-            ? collect($expense->paymentBreakdownAmounts())->map(function ($amount, $method) use ($expense) {
-                $change = $expense->changeReceived() > 0 && $expense->changeBackMethod() === $method ? $expense->changeReceived() : null;
-
-                return ['amount' => $change ? $amount + $change : $amount, 'payment_method' => $method, 'change' => $change];
-            })->values()->all()
-            : [];
-        $firstSplit = $splits->first();
-        $values = app(\App\Services\ExpenseFormInput::class)->oldValues() ?? [
-            'amount' => $originalBillTotal ?? $expense->amount,
-            'gst_amount' => (float) $expense->gst_amount > 0 ? $expense->gst_amount : null,
-            'description' => $expense->description,
-            'category_id' => $expense->category_id,
-            'payment_method' => $expense->payment_method,
-            'change_received' => $lines === [] ? $expense->change_received : null,
-            'change_method' => $expense->change_method,
-            'lines' => $lines,
-            'payers' => $payers,
-            'my_share' => $expense->split_my_share ?? $firstSplit?->my_share,
-            'my_paid' => $firstSplit?->paid_by_me_amount > 0
-                ? $firstSplit->paid_by_me_amount
-                : (($isCombination ?? false) ? $expense->amount : ($expense->paid_by_type === 'me' ? $expense->totalAmount() : 0)),
-            'date' => $expense->date->toDateString(),
-            'time' => $expense->time ? substr($expense->time, 0, 5) : null,
-            'notes' => \App\Models\Expense::withoutPaymentBreakdown($expense->notes),
-            'is_voluntary' => (bool) $expense->is_voluntary,
-            'is_unlogged' => (bool) $expense->is_unlogged,
-        ];
+        $formInput = app(\App\Services\ExpenseFormInput::class);
+        $values = $formInput->oldValues() ?? $formInput->valuesOf($expense);
     @endphp
     <div class="mx-auto max-w-3xl space-y-3">
         <x-form-header :back="route('expenses.show', $expense)" back-label="Back to expense" :title="'Edit Expense #'.$expense->id" subtitle="Changes are recorded in the audit trail." />

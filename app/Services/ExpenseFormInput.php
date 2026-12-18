@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Expense;
 use App\Models\ExpenseCategory;
+use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -93,6 +95,101 @@ class ExpenseFormInput
             'done_by' => $old('done_by'),
             'done_to' => $old('done_to'),
             'log_fuel' => (bool) $old('log_fuel'),
+        ];
+    }
+
+    /**
+     * A saved expense as the form holds it, for the Edit pages and for making an approximate one real.
+     *
+     * @return array<string, mixed>
+     */
+    public function valuesOf(Expense|PersonalExpense $expense): array
+    {
+        return $expense instanceof PersonalExpense ? $this->personalValues($expense) : $this->normalValues($expense);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function normalValues(Expense $expense): array
+    {
+        $splits = $expense->friendSplits->isNotEmpty() ? $expense->friendSplits : ($expense->friendSplit ? collect([$expense->friendSplit]) : collect());
+        $bill = $expense->originalBillTotal();
+        $payers = $splits->map(fn ($split): array => [
+            'friend_id' => $split->friend_id,
+            'friend_share' => $split->friend_share,
+            'paid_by_friend_amount' => $split->paid_by_friend_amount,
+            'payment_method' => $split->payment_method,
+        ])->values()->all();
+        if ($payers === [] && ($expense->split_with_friend_id || $expense->paid_by_friend_id)) {
+            $payers = [[
+                'friend_id' => $expense->split_with_friend_id ?: $expense->paid_by_friend_id,
+                'friend_share' => $expense->split_friend_share,
+                'paid_by_friend_amount' => $expense->paid_by_type === 'friend' ? ($bill ?: $expense->amount) : 0,
+                'payment_method' => null,
+            ]];
+        }
+        // A breakdown line shows what was given; its change comes back off it
+        $lines = $expense->hasPaymentBreakdown()
+            ? collect($expense->paymentBreakdownAmounts())->map(function ($amount, $method) use ($expense): array {
+                $change = $expense->changeReceived() > 0 && $expense->changeBackMethod() === $method ? $expense->changeReceived() : null;
+
+                return ['amount' => $change ? $amount + $change : $amount, 'payment_method' => $method, 'change' => $change];
+            })->values()->all()
+            : [];
+        $firstSplit = $splits->first();
+
+        return [
+            'amount' => $bill,
+            'gst_amount' => (float) $expense->gst_amount > 0 ? $expense->gst_amount : null,
+            'description' => $expense->description,
+            'category_id' => $expense->category_id,
+            'payment_method' => $expense->payment_method,
+            'change_received' => $lines === [] ? $expense->change_received : null,
+            'change_method' => $expense->change_method,
+            'lines' => $lines,
+            'payers' => $payers,
+            'my_share' => $expense->split_my_share ?? $firstSplit?->my_share,
+            'my_paid' => $firstSplit?->paid_by_me_amount > 0
+                ? $firstSplit->paid_by_me_amount
+                : ($expense->isCombinationPayment() ? $expense->amount : ($expense->paid_by_type === 'me' ? $expense->totalAmount() : 0)),
+            'date' => $expense->date->toDateString(),
+            'time' => $expense->time ? substr($expense->time, 0, 5) : null,
+            'notes' => Expense::withoutPaymentBreakdown($expense->notes),
+            'is_voluntary' => (bool) $expense->is_voluntary,
+            'is_unlogged' => (bool) $expense->is_unlogged,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function personalValues(PersonalExpense $expense): array
+    {
+        $money = fn (float $amount): string => number_format($amount, 2, '.', '');
+        // A line shows what was given: what it really paid plus the change that came back on it
+        $lines = $expense->paymentLines->map(fn ($line): array => [
+            'amount' => $money((float) $line->amount + (float) $line->change_received),
+            'payment_method' => $line->payment_method,
+            'change' => (float) $line->change_received > 0 ? $money((float) $line->change_received) : '',
+        ])->values()->all();
+
+        return [
+            'amount' => $expense->amount,
+            'gst_amount' => (float) $expense->gst_amount > 0 ? $money((float) $expense->gst_amount) : null,
+            'description' => $expense->description ?? '',
+            'category_id' => $expense->category_id ?? '',
+            'payment_method' => $lines !== [] ? 'Split' : $expense->payment_method,
+            'change_received' => $lines !== [] ? null : $expense->change_received,
+            'change_method' => $expense->change_method ?? '',
+            'lines' => $lines,
+            'date' => $expense->date?->toDateString(),
+            'time' => $expense->time ? substr($expense->time, 0, 5) : null,
+            'notes' => $expense->notes ?? '',
+            'done_by' => $expense->done_by ?: 'Me',
+            'done_to' => $expense->done_to ?? '',
+            'people' => EntryCopyService::peopleOf($expense),
+            'my_part' => $expense->myPartChoice(),
         ];
     }
 

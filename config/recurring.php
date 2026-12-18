@@ -27,9 +27,26 @@ return [
     'regular_share' => 0.5,
     'regular_within' => 0.4,
 
+    // Short gaps (under 10 days) with long breaks are not daily or weekly: the average gap may be at most
+    // this many times the middle one.
+    'short_gap_breaks' => 2.5,
+
     // Not suggested when nothing was entered for this many turns (and at least this many days).
     'current_turns' => 3,
     'current_days' => 45,
+
+    // Comes often but the gaps jump around: suggested as "No fixed time" after this many different days
+    // within the last days.
+    'often_entries' => 4,
+    'often_days' => 90,
+
+    // When the descriptions differ, a whole category can be suggested. Not these: they hold all kinds of
+    // things. With fewer than `often_entries` days the amounts must be within this part of each other.
+    'category_steady_within' => 0.25,
+    'broad_categories' => [
+        'other', 'others', 'personal', 'me', 'family', 'voluntary', 'archived / historical', 'loan / lending',
+        'debt repayment', 'transfer', 'shopping', 'travel', 'tour', 'college', 'bills', 'health', 'entertainment',
+    ],
 
     // "This now comes about every N days. Change it?" looks at the last gaps only, and stays quiet
     // when the new gap is within this part of the chosen timing.

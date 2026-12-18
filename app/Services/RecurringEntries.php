@@ -16,10 +16,11 @@ use Illuminate\Support\Collection;
  * Normal expenses, family expenses and income as one kind of entry, and which recurring item each one
  * belongs to. Order: a link saved on the entry, then its description, then its category.
  *
- * Archived, deleted and voluntary entries, sub-items, entries filed from a credit or debt, and the normal
- * copy of a family expense are left out.
+ * Archived, deleted and voluntary entries, sub-items and entries filed from a credit or debt are left out.
+ * The normal copy of a personal expense is in the normal book, as on the Expenses page, unless the personal
+ * expense itself belongs to a Family recurring item.
  *
- * @phpstan-type Entry array{id: int, ids: array<int, int>, date: CarbonInterface, description: string, amount: float, category_id: ?int, key: string, note: ?string, mark_id: ?int}
+ * @phpstan-type Entry array{id: int, ids: array<int, int>, date: CarbonInterface, description: string, amount: float, category_id: ?int, key: string, note: ?string, mark_id: ?int, copy: bool}
  */
 class RecurringEntries
 {
@@ -89,7 +90,11 @@ class RecurringEntries
             ->orderBy('id')
             ->get();
 
-        $entries = $records->toBase()->map(fn (Expense|PersonalExpense|Income $record): array => $this->entry($record));
+        $originals = $book === 'normal' ? $this->originalsOf($userId, $records) : collect();
+        $inFamily = $originals->isEmpty() ? [] : $this->marksForRecords($userId, 'personal', $originals);
+        $records = $records->reject(fn (Expense|PersonalExpense|Income $record): bool => $originals->has($record->id) && isset($inFamily[$originals[$record->id]->id]))->values();
+
+        $entries = $records->toBase()->map(fn (Expense|PersonalExpense|Income $record): array => [...$this->entry($record), 'copy' => $originals->has($record->id)]);
 
         return $book === 'normal' ? $this->joinPaymentLines($entries, $records->keyBy('id')) : $entries;
     }
@@ -106,8 +111,21 @@ class RecurringEntries
                 ->where('is_voluntary', false)
                 ->where(fn (Builder $query) => $query->whereNull('is_archived')->orWhere('is_archived', false)))
             ->when($book === 'normal', fn (Builder $query) => $query
-                ->whereNull('parent_id')
-                ->whereNotIn('id', PersonalExpense::query()->where('user_id', $userId)->whereNotNull('expense_id')->select('expense_id')));
+                ->whereNull('parent_id'));
+    }
+
+    /**
+     * The personal expenses that the given normal ones are copies of, by the id of the copy.
+     *
+     * @param  Collection<int, Expense>  $records
+     * @return Collection<int, PersonalExpense>
+     */
+    private function originalsOf(int $userId, Collection $records): Collection
+    {
+        return PersonalExpense::query()->where('user_id', $userId)->whereNotNull('expense_id')->get()
+            ->whereIn('expense_id', $records->pluck('id')->all())
+            ->keyBy('expense_id')
+            ->toBase();
     }
 
     /**
@@ -132,15 +150,21 @@ class RecurringEntries
             'key' => self::keyOf($description),
             'note' => $record instanceof Income ? null : $record->amount_change_note,
             'mark_id' => $record->recurring_mark_id === null ? null : (int) $record->recurring_mark_id,
+            'copy' => false,
         ];
     }
 
     /**
-     * An income without a description goes by its source.
+     * An income without a description goes by its source; the normal copy of a personal expense goes by the
+     * description of that expense.
      */
     public static function nameOf(Expense|PersonalExpense|Income $record): string
     {
-        return trim((string) ($record instanceof Income ? ($record->description ?: $record->source) : $record->description));
+        return match (true) {
+            $record instanceof Income => trim((string) ($record->description ?: $record->source)),
+            $record instanceof Expense => trim((string) preg_replace('/^\s*\[Personal\]\s*/i', '', (string) $record->description)),
+            default => trim((string) $record->description),
+        };
     }
 
     /**
@@ -208,7 +232,7 @@ class RecurringEntries
     /**
      * The Recurring line of each Actions menu: the history when it is tracked, else the page to track it.
      * Voluntary entries, sub-items and entries filed from a credit or debt have none. The normal copy of a
-     * family expense leads to the family expense.
+     * personal expense leads to the personal expense, unless only the copy is tracked.
      *
      * @param  iterable<int, Expense|PersonalExpense|Income>  $records
      * @return array<int, array{url: string, label: string, note: string}> by record id
@@ -223,8 +247,13 @@ class RecurringEntries
         }
 
         $originals = $book === 'normal'
-            ? PersonalExpense::query()->where('user_id', $userId)->whereIn('expense_id', $records->pluck('id'))->get()->keyBy('expense_id')
+            ? $this->originalsOf($userId, $records)
             : collect();
+        if ($originals->isNotEmpty()) {
+            $inFamily = $this->marksForRecords($userId, 'personal', $originals);
+            $tracked = $this->marksForRecords($userId, 'normal', $records->whereIn('id', $originals->keys()));
+            $originals = $originals->reject(fn (PersonalExpense $original, int $copyId): bool => isset($tracked[$copyId]) && ! isset($inFamily[$original->id]));
+        }
         $links = [];
         foreach ([[$book, $records->reject(fn ($record): bool => $originals->has($record->id))], ['personal', $originals]] as [$ownBook, $own]) {
             $marks = $own->isEmpty() ? [] : $this->marksForRecords($userId, $ownBook, $own);

@@ -79,7 +79,8 @@ class RecurringController extends Controller
     }
 
     /**
-     * Add by hand, from a row of a list (?entry=id), or from a suggestion that is changed first (&keys[]=...).
+     * Add by hand, from a row of a list (?entry=id), or from a suggestion that is changed first (&keys[]=...,
+     * or ?category=id when a whole category repeats).
      */
     public function create(Request $request, string $book): View|RedirectResponse
     {
@@ -98,7 +99,15 @@ class RecurringController extends Controller
             $keys = $keys ?: [$entry['key']];
         }
 
-        $matching = $entry ? $all->whereIn('key', array_filter($keys))->values() : collect();
+        $categoryId = $entry === null && $book !== 'income' && $request->filled('category')
+            ? $this->categoryClass($book)::query()->selectableFor($userId)->findOrFail($request->integer('category'))->id
+            : null;
+
+        $matching = match (true) {
+            $entry !== null => $all->whereIn('key', array_filter($keys))->values(),
+            $categoryId !== null => $all->where('category_id', $categoryId)->values(),
+            default => collect(),
+        };
         $guess = $this->finder->guess($matching);
         // The timing picked in the "Found by the app" row comes along to the form
         $asked = $request->query('timing');
@@ -113,9 +122,9 @@ class RecurringController extends Controller
             'keys' => $keys,
             'guess' => $guess,
             'values' => [
-                'match' => $entry && $entry['key'] === '' ? RecurringMark::CATEGORY : RecurringMark::ITEM,
+                'match' => $categoryId !== null || ($entry && $entry['key'] === '') ? RecurringMark::CATEGORY : RecurringMark::ITEM,
                 'name' => $entry ? RecurringEntries::itemName($entry['description']) : '',
-                'category_id' => $entry['category_id'] ?? null,
+                'category_id' => $categoryId ?? $entry['category_id'] ?? null,
                 'timing' => $timing->value(),
                 'usual_amount' => $matching->last()['amount'] ?? $entry['amount'] ?? null,
                 'next_date' => null,
@@ -163,8 +172,16 @@ class RecurringController extends Controller
      */
     public function refuse(Request $request, string $book): RedirectResponse
     {
+        $userId = $request->user()->id;
+        if ($book !== 'income' && $request->input('match') === RecurringMark::CATEGORY) {
+            $category = $this->categoryClass($book)::query()->selectableFor($userId)->findOrFail($request->integer('category_id'));
+            $this->tracker->refuseCategory($userId, $book, $category->id, $category->name);
+
+            return back()->with('success', 'The app will not suggest '.$category->name.' again. You can still add it by hand.');
+        }
+
         $validated = $request->validate(['name' => ['required', 'string', 'max:255'], 'keys' => ['required', 'array'], 'keys.*' => ['string', 'max:255']]);
-        $this->tracker->refuse($request->user()->id, $book, $validated['name'], $validated['keys']);
+        $this->tracker->refuse($userId, $book, $validated['name'], $validated['keys']);
 
         return back()->with('success', 'The app will not suggest '.$validated['name'].' again. You can still add it by hand.');
     }
@@ -418,6 +435,8 @@ class RecurringController extends Controller
             'previous' => $entries->count() > 1 ? $entries[$entries->count() - 2] : null,
             'trend' => $entries->take(-(int) config('recurring.trend_points'))->values(),
             'times' => $entries->count(),
+            'first' => $entries->first(),
+            'total' => round((float) $entries->sum('amount'), 2),
             'next' => $this->comingUp->nextDate($mark, $entries),
             'quiet' => $this->comingUp->isQuiet($mark, $entries),
             'timing_change' => $mark->isStopped() || $mark->isPaused() ? null : $this->finder->timingChange($mark, $entries),

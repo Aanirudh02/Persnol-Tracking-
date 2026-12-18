@@ -65,6 +65,16 @@ class ExpenseDeletionService
     }
 
     /**
+     * What is attached to it and would be lost, whether it is locked or not.
+     */
+    public function attachedReason(Expense|PersonalExpense $record): ?string
+    {
+        $normal = $record instanceof Expense ? $record : $this->copyOf($record);
+
+        return $normal === null ? null : ($this->contentBlock($normal)['message'] ?? null);
+    }
+
+    /**
      * Whether the record, or its normal copy, is linked to a credit or debt.
      */
     public function isLinked(Expense|PersonalExpense $record): bool

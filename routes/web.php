@@ -180,7 +180,9 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
 
         // Approximation: expenses with an amount that is not exact
         Route::get('/approximations', [ApproximateExpenseController::class, 'index'])->name('approximations.index');
+        Route::get('/approximations/create', [ApproximateExpenseController::class, 'create'])->name('approximations.create');
         Route::post('/approximations', [ApproximateExpenseController::class, 'store'])->name('approximations.store');
+        Route::get('/approximations/{key}/edit', [ApproximateExpenseController::class, 'edit'])->name('approximations.edit');
         Route::post('/approximations/{key}', [ApproximateExpenseController::class, 'update'])->name('approximations.update');
         Route::delete('/approximations/{key}', [ApproximateExpenseController::class, 'destroy'])->name('approximations.destroy');
 

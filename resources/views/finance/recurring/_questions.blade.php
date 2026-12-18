@@ -53,25 +53,35 @@
         <div class="rc-card-head"><h2 id="rc-found">Found by the app</h2><p>These repeat in your entries. Change the timing if it is wrong, then track.</p></div>
         <ul class="divide-y divide-slate-100">
             @foreach($found as $item)
-                @php $name = App\Services\RecurringEntries::itemName($item['last']['description']); @endphp
+                @php
+                    $name = $item['name'];
+                    $isCategory = $item['category_id'] !== null;
+                    $gap = $item['guess']['gap'];
+                    $often = match (true) { $gap === 0 => 'at no fixed time', $gap === 1 => 'about every day', default => 'about every '.$gap.' days' };
+                    $editQuery = $isCategory ? ['category' => $item['category_id']] : ['entry' => $item['last']['id'], 'keys' => $item['keys']];
+                @endphp
                 <li class="rc-ask">
                     <div>
                         <b>{{ $name }}</b>
-                        <span>{{ $item['guess']['times'] }} times, about every {{ $item['guess']['gap'] === 1 ? 'day' : $item['guess']['gap'].' days' }} · last {{ $money($item['last']['amount']) }} on {{ $item['last']['date']->format('d M Y') }}</span>
+                        <span>{{ $item['guess']['times'] }} times, {{ $often }} · last {{ $money($item['last']['amount']) }} on {{ $item['last']['date']->format('d M Y') }}</span>
                         @if(count($item['names']) > 1)
-                            <span>Together: {{ implode(', ', array_slice($item['names'], 0, 4)) }}{{ count($item['names']) > 4 ? ' and '.(count($item['names']) - 4).' more' : '' }}</span>
+                            <span>{{ $isCategory ? 'Everything in this category' : 'Together' }}: {{ implode(', ', array_slice($item['names'], 0, 4)) }}{{ count($item['names']) > 4 ? ' and '.(count($item['names']) - 4).' more' : '' }}</span>
                         @endif
                     </div>
                     <form method="POST" action="{{ route('recurring.store', $book) }}" class="rc-ask-do">
                         @csrf
                         <input type="hidden" name="name" value="{{ $name }}">
-                        <input type="hidden" name="category_id" value="{{ $incoming ? '' : $item['last']['category_id'] }}">
-                        @foreach($item['keys'] as $key)
-                            <input type="hidden" name="keys[]" value="{{ $key }}">
-                        @endforeach
+                        <input type="hidden" name="category_id" value="{{ $incoming ? '' : ($item['category_id'] ?? $item['last']['category_id']) }}">
+                        @if($isCategory)
+                            <input type="hidden" name="match" value="category">
+                        @else
+                            @foreach($item['keys'] as $key)
+                                <input type="hidden" name="keys[]" value="{{ $key }}">
+                            @endforeach
+                        @endif
                         <x-recurring.timing-select :value="$item['guess']['timing']->value()" :label="'How often: '.$name" class="rc-timing" />
                         <button type="submit" class="bulk-btn rec-dark">Track</button>
-                        <a href="{{ route('recurring.create', ['book' => $book, 'entry' => $item['last']['id'], 'keys' => $item['keys']]) }}" data-rec-edit class="bulk-btn">Edit</a>
+                        <a href="{{ route('recurring.create', ['book' => $book, ...$editQuery]) }}" data-rec-edit class="bulk-btn">Edit</a>
                         <button type="submit" formaction="{{ route('recurring.refuse', $book) }}" class="bulk-btn">Not recurring</button>
                     </form>
                 </li>

@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
  * Fills the Add form from an earlier entry: "Duplicate" on a row (?from=id) and "Add again" on a recurring
  * item (?recurring=id), and "Make it real" on a prediction (?planned=id)
  * or an approximate expense (?approx=normal-id). The date is today. Receipt, splits, credit link, change, refund and Settled are
- * not copied, and nothing is saved until the user saves the form.
+ * not copied (an approximate expense keeps its splits and change), and nothing is saved until the user saves the form.
  */
 class EntryCopyService
 {
@@ -120,18 +120,18 @@ class EntryCopyService
         $approximate = app(ApproximateExpenseService::class)->find($request->user()->id, $request->query('approx')) ?? abort(404);
         $isSameBook = ApproximateExpenseService::bookOf($approximate) === $book;
 
+        $values = app(ExpenseFormInput::class)->valuesOf($approximate);
+        if ($approximate instanceof Expense) {
+            $values['notes'] = $this->notesOf($approximate);
+        }
+
         return [
-            'amount' => $approximate->amount,
-            'description' => $approximate->description,
-            'category_id' => $isSameBook ? $approximate->category_id : null,
-            'payment_method' => $approximate->payment_method,
-            'notes' => $approximate->notes,
-            'date' => $approximate->date->toDateString(),
-            'time' => substr((string) $approximate->time, 0, 5),
+            ...($isSameBook ? $values : [
+                ...array_intersect_key($values, array_flip(['amount', 'gst_amount', 'description', 'payment_method', 'change_received', 'change_method', 'lines', 'notes', 'date', 'time'])),
+                ...($book === 'personal' ? ['done_by' => 'Me'] : []),
+            ]),
             'select_amount' => true,
-            ...($book === 'personal'
-                ? ['done_by' => $approximate->done_by ?: 'Me', ...($isSameBook ? ['my_part' => $approximate->myPartChoice()] : [])]
-                : ['log_fuel' => true]),
+            ...($book === 'personal' ? [] : ['log_fuel' => true]),
         ];
     }
 

@@ -110,20 +110,17 @@ function initDialogs(page) {
     });
 }
 
-/* ---------- predictions on Coming up, approximate expenses ---------- */
+/* ---------- predictions on Coming up ---------- */
 function initPlan(form) {
-    const { book, amount, done_by: doneBy } = form.elements;
+    const { book, amount } = form.elements;
     const paint = () => {
         form.querySelectorAll('[data-plan-book]').forEach((box) => { box.hidden = box.dataset.planBook !== book.value; });
-        const mine = form.querySelector('[data-plan-mine]');
-        if (mine) mine.hidden = doneBy.value !== 'Me';
     };
     book.addEventListener('change', () => {
         // The other kind has its own category field, so the old messages no longer fit
         window.formErrors.clear(form);
         paint();
     });
-    doneBy?.addEventListener('change', paint);
     form.addEventListener('rec:filled', paint);
     form.feCheck = () => {
         const list = [];

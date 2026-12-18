@@ -16,10 +16,12 @@
     'title' => null,
     'myPartDefault' => '',
     'cancelUrl' => null,
+    'approximate' => false,
 ])
 {{-- Compact, keyboard-first Add / Edit expense form (UI redesign part 2). One layout for the Add and
      Edit pages of normal and personal expenses. resources/js/expense-form.js drives it:
-     option rows that are off are disabled (not sent) and their has_* flag says 0, so the server drops them too. --}}
+     option rows that are off are disabled (not sent) and their has_* flag says 0, so the server drops them too.
+     The Approximation section uses it too (approximate): the same form without the parent and the Petrol log. --}}
 @php
     $isPersonal = $kind === 'personal';
     $tree = app(\App\Services\CategoryTreeService::class);
@@ -30,6 +32,7 @@
     $config = [
         'kind' => $kind,
         'mode' => $mode,
+        'approximate' => $approximate,
         'methods' => $methods,
         'categories' => $categories->map(fn ($category) => [
             'id' => $category->id,
@@ -94,7 +97,7 @@
     <div class="xf-sec">
         <div class="xf-top">
             <div class="xf-f">
-                <div class="xf-l">Amount <span class="xf-k">Enter → next</span></div>
+                <div class="xf-l">{{ $approximate ? 'About how much' : 'Amount' }} <span class="xf-k">Enter → next</span></div>
                 <div class="xf-money"><input name="amount" data-xf="amount" class="{{ $input }}" type="text" inputmode="decimal" placeholder="0.00" @if($mode === 'create') autofocus @endif></div>
             </div>
             <button type="button" class="xf-chip" data-xf="gst-chip" data-nav title="Include GST (Alt+X)"><span class="xf-box">✓</span>Include GST <kbd class="xf-alt">Alt+X</kbd></button>
@@ -280,9 +283,9 @@
             <div class="xf-f"><div class="xf-l">Date <span class="xf-k"><kbd>T</kbd> today · <kbd>Y</kbd> yesterday</span></div><input name="date" data-xf="date" type="date" class="{{ $input }}"></div>
             <div class="xf-f"><div class="xf-l">Time</div><input name="time" data-xf="time" type="time" class="{{ $input }}" @if($mode === 'create') data-now @endif></div>
         <div class="xf-row" data-row="more">
-            <button type="button" class="xf-row-h" data-nav data-row-toggle title="More (Alt+O)"><span class="xf-ic"><x-nav-icon name="more" /></span><b>More</b><span class="xf-s">{{ $isPersonal ? 'photos · notes · also record as normal' : ($mode === 'create' ? 'parent · voluntary · unlogged · photos · notes' : 'voluntary · unlogged · photos · notes') }}</span><kbd class="xf-alt">Alt+O</kbd><span class="xf-sw"></span></button>
+            <button type="button" class="xf-row-h" data-nav data-row-toggle title="More (Alt+O)"><span class="xf-ic"><x-nav-icon name="more" /></span><b>More</b><span class="xf-s">{{ $isPersonal ? 'photos · notes · also record as normal' : ($mode === 'create' && ! $approximate ? 'parent · voluntary · unlogged · photos · notes' : 'voluntary · unlogged · photos · notes') }}</span><kbd class="xf-alt">Alt+O</kbd><span class="xf-sw"></span></button>
             <div class="xf-row-b" data-keep-enabled>
-                @if(! $isPersonal && $mode === 'create')
+                @if(! $isPersonal && $mode === 'create' && ! $approximate)
                     <div class="mb-2">
                         <div class="xf-l">Under parent expense <span class="xf-k">optional</span></div>
                         <select name="parent_id" data-xf="parent" class="{{ $input }}" aria-label="Under parent expense">
@@ -323,7 +326,7 @@
     </div>
     </div>
 
-    @if(! $isPersonal && $mode === 'edit')
+    @if(! $isPersonal && $mode === 'edit' && ! $approximate)
         <div class="xf-sec">
             <div class="xf-l">Reason for change <span class="xf-k">required</span></div>
             <input name="reason" data-xf="reason" type="text" class="{{ $input }}" placeholder="Why is this being updated?">
@@ -355,7 +358,7 @@
         @if($mode === 'create')
             <button type="button" class="xf-btn big" data-xf="save-another">Save &amp; add another</button>
         @endif
-        <button type="submit" class="xf-btn pri" data-xf="save">{{ $mode === 'edit' ? 'Update expense' : 'Save expense' }}</button>
+        <button type="submit" class="xf-btn pri" data-xf="save">{{ $approximate ? 'Save approximate' : ($mode === 'edit' ? 'Update expense' : 'Save expense') }}</button>
         <div class="xf-msg" data-xf="msg" role="alert"></div>
     </div>
 </form>

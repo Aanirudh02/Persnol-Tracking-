@@ -54,6 +54,9 @@
                                     @elseif($row['category'])
                                         <small>{{ $row['category'] }}</small>
                                     @endif
+                                    @if($row['times'] > 1)
+                                        <small>{{ $row['times'] }} times since {{ $row['first']['date']->format('d M Y') }} · {{ $money($row['total']) }} in all</small>
+                                    @endif
                                 </td>
                                 <td data-l="How often">
                                     <form method="POST" action="{{ route('recurring.timing', $mark) }}">

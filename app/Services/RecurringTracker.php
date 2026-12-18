@@ -48,7 +48,10 @@ class RecurringTracker
                 'status' => $mark->status ?? RecurringMark::TRACKED,
             ])->save();
 
-            $isItem ? $this->forgetRefusals($mark) : $this->unlink($mark);
+            $this->forgetRefusals($mark);
+            if (! $isItem) {
+                $this->unlink($mark);
+            }
             $entries = $this->entriesOf($mark);
             if ($isItem) {
                 $this->link($mark, $entries);
@@ -138,13 +141,13 @@ class RecurringTracker
     }
 
     /**
-     * The entries stay. Its descriptions are kept as refused, so the app does not suggest it again.
+     * The entries stay. Its descriptions, or its category, are kept as refused, so the app does not suggest it again.
      */
     public function delete(RecurringMark $mark): void
     {
         DB::transaction(function () use ($mark): void {
             $this->unlink($mark);
-            $mark->match === RecurringMark::ITEM ? $mark->update(['status' => RecurringMark::REFUSED]) : $mark->delete();
+            $mark->update(['status' => RecurringMark::REFUSED]);
         });
     }
 
@@ -164,6 +167,21 @@ class RecurringTracker
             'name' => $name,
             'match_key' => $keys[0] ?? RecurringEntries::keyOf($name),
             'also_keys' => array_slice($keys, 1) ?: null,
+            'status' => RecurringMark::REFUSED,
+        ]);
+    }
+
+    /**
+     * "Not recurring" for a whole category.
+     */
+    public function refuseCategory(int $userId, string $book, int $categoryId, string $name): RecurringMark
+    {
+        return RecurringMark::create([
+            'user_id' => $userId,
+            'book' => $book,
+            'match' => RecurringMark::CATEGORY,
+            $book === 'personal' ? 'personal_category_id' : 'category_id' => $categoryId,
+            'name' => $name,
             'status' => RecurringMark::REFUSED,
         ]);
     }
@@ -271,6 +289,13 @@ class RecurringTracker
             ->whereKeyNot($mark->id)
             ->get()
             ->each(function (RecurringMark $refused) use ($mark): void {
+                if ($refused->match === RecurringMark::CATEGORY) {
+                    if ($mark->match === RecurringMark::CATEGORY && $refused->bookCategory()?->id === $mark->bookCategory()?->id) {
+                        $refused->delete();
+                    }
+
+                    return;
+                }
                 $left = array_values(array_diff($refused->keys(), $mark->keys()));
                 $left === [] ? $refused->delete() : $refused->update(['match_key' => $left[0], 'also_keys' => array_slice($left, 1) ?: null]);
             });

@@ -613,7 +613,7 @@ function initExpenseForm(form) {
             show('new', card.querySelector('[data-p="friend"]').value === NEW_PERSON);
             // Only while adding, and only when this payer owes me something
             const owesMe = num(card.querySelector('[data-p="share"]').value) - num(card.querySelector('[data-p="paid"]').value);
-            show('settled', config.mode === 'create' && owesMe > 0.004);
+            show('settled', config.mode === 'create' && !config.approximate && owesMe > 0.004);
             card.querySelector('[data-p="settled-note"]').textContent = `their ${inr(Math.max(0, owesMe))} is saved as paid, so nothing stays open`;
         });
         let counted = bill();
@@ -898,6 +898,16 @@ window.addEventListener('blur', () => showAltKeys(false));
 
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('form[data-expense-form]').forEach(initExpenseForm);
+    // Approximation: what is typed already goes along to the other kind
+    document.querySelectorAll('[data-approx-switch]').forEach((link) => link.addEventListener('click', () => {
+        const form = document.querySelector('form[data-expense-form]');
+        const url = new URL(link.href);
+        ['amount', 'description', 'date', 'notes'].forEach((name) => {
+            const value = form.elements[name]?.value.trim();
+            if (value) url.searchParams.set(name, value);
+        });
+        link.href = url.toString();
+    }));
 });
 
 window.initExpenseForm = initExpenseForm;

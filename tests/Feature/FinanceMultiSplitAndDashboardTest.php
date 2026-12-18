@@ -12,6 +12,7 @@ use App\Models\PaymentWallet;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\DailyRegisterService;
+use App\Services\ExpenseFormInput;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -379,8 +380,9 @@ class FinanceMultiSplitAndDashboardTest extends TestCase
         // Now test Edit view preloads correctly
         $editResponse = $this->actingAs($user)->get(route('expenses.edit', $expense));
         $editResponse->assertOk();
-        $editResponse->assertViewHas('originalBillTotal', 130.0);
-        $editResponse->assertViewHas('isCombination', true);
+        $values = app(ExpenseFormInput::class)->valuesOf($expense->fresh());
+        $this->assertEquals([130, 100], [$values['amount'], $values['my_paid']]);
+        $this->assertEquals(30, $values['payers'][0]['paid_by_friend_amount']);
 
         // Submit update on the expense with time with seconds
         $updateResponse = $this->actingAs($user)->put(route('expenses.update', $expense), [

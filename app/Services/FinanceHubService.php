@@ -127,7 +127,7 @@ class FinanceHubService
             $free = $this->entries->byMark($this->entries->load($userId, $book), $this->entries->marks($userId, $book))[0] ?? collect();
             $found = $this->finder->found($userId, $book, $free);
             if ($found->isNotEmpty()) {
-                $add($found->count().' repeating '.($book === 'income' ? 'income' : ($book === 'personal' ? 'family' : 'normal')).' '.($found->count() === 1 ? 'item' : 'items').' found', $names($found->map(fn (array $item): string => RecurringEntries::itemName($item['last']['description']))), route('recurring.index', $book));
+                $add($found->count().' repeating '.($book === 'income' ? 'income' : ($book === 'personal' ? 'family' : 'normal')).' '.($found->count() === 1 ? 'item' : 'items').' found', $names($found->pluck('name')), route('recurring.index', $book));
             }
         }
 

@@ -315,7 +315,10 @@ class ExpenseController extends Controller
             ->get();
         // The shared "Snacks" category is created once by migration, not on every visit
 
-        $friends = Friend::query()->listedFor(auth()->id())->get();
+        // Duplicate (?from=) and Add again (?recurring=) open the form filled in
+        $copiedValues = $copies->expenseValues($request, 'normal');
+
+        $friends = Friend::query()->listedFor(auth()->id(), array_column($copiedValues['payers'] ?? [], 'friend_id'))->get();
         $paymentMethods = $options->names('payment_method');
         if (! in_array('Split', $paymentMethods, true)) {
             $paymentMethods[] = 'Split';
@@ -324,14 +327,12 @@ class ExpenseController extends Controller
         $fuelVehicles = Vehicle::query()->where('user_id', auth()->id())->active()->orderByDesc('is_default')->orderBy('name')->get();
         $defaultFuelVehicle = Vehicle::defaultFor(auth()->id());
 
-        // Duplicate (?from=) and Add again (?recurring=) open the form filled in
-        $copiedValues = $copies->expenseValues($request, 'normal');
-
         return view('finance.expenses.create', compact('categories', 'friends', 'paymentMethods', 'parents', 'fuelVehicles', 'defaultFuelVehicle', 'copiedValues'));
     }
 
     public function store(Request $request, FinanceLinkService $linkService, AttachmentService $attachments, ExpenseFormInput $formInput, OneTimePersonService $oneTimePeople): RedirectResponse
     {
+        app(ApproximateExpenseService::class)->assertCanBeReplaced($request->user()->id, $request->input('approx'));
         $formInput->dropOffRows($request);
 
         $response = $oneTimePeople->during($request, fn (): RedirectResponse => $this->storeExpense($request, $linkService, $attachments, $formInput, $oneTimePeople));
@@ -470,8 +471,9 @@ class ExpenseController extends Controller
                 ]);
             }
 
+            // An approximate expense is always one record, so it can be made real in one go.
             // If friend split is active with grouped lines, record as a single top-level expense with payment breakdown in notes
-            if ($splitData !== null && $isGrouped) {
+            if ($isGrouped && ($splitData !== null || $request->attributes->get('approximate'))) {
                 $breakdownText = $this->paymentBreakdownText($groupLines);
                 $combinedNotes = trim(($validated['notes'] ?? '')."\n".$breakdownText);
                 $combinedMethod = $groupLines->pluck('payment_method')->unique()->implode(' + ');
@@ -801,8 +803,6 @@ class ExpenseController extends Controller
         }
 
         $expense->load(['friendSplits.friend', 'friendSplit.friend']);
-        $isCombination = $expense->isCombinationPayment();
-        $originalBillTotal = $expense->originalBillTotal();
         $categories = ExpenseCategory::query()
             ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', auth()->id()))
             ->where(function ($q) use ($expense) {
@@ -818,7 +818,7 @@ class ExpenseController extends Controller
 
         $creditLinked = $creditLinkService->describeCreditFor($expense);
 
-        return view('finance.expenses.edit', compact('expense', 'categories', 'friends', 'paymentMethods', 'isCombination', 'originalBillTotal', 'creditLinked'));
+        return view('finance.expenses.edit', compact('expense', 'categories', 'friends', 'paymentMethods', 'creditLinked'));
     }
 
     public function update(Request $request, Expense $expense, FinanceService $financeService, FinanceLinkService $linkService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput, OneTimePersonService $oneTimePeople): RedirectResponse
@@ -827,7 +827,7 @@ class ExpenseController extends Controller
             abort(403);
         }
 
-        if (! $financeService->canEdit('expense', $expense)) {
+        if (! $expense->is_approximate && ! $financeService->canEdit('expense', $expense)) {
             return redirect()->route('expenses.index')->with('error', 'This expense is locked and can no longer be edited.');
         }
 
