@@ -48,6 +48,7 @@ class RecurringController extends Controller
         [$stopped, $running] = $rows->partition(fn (array $row): bool => $row['mark']->isStopped());
         [$paused, $tracked] = $running->partition(fn (array $row): bool => $row['mark']->isPaused());
         $same = $this->finder->sameItem($marks, $free);
+        $found = $this->foundIn($userId, $book, $free, $same);
 
         return view('finance.recurring.index', [
             'book' => $book,
@@ -60,10 +61,62 @@ class RecurringController extends Controller
             'quiet' => $tracked->where('quiet', true)->values(),
             'timingChanges' => $tracked->whereNotNull('timing_change')->values(),
             'same' => $same,
-            // A question about the same description comes first; it is not suggested as a new item as well
-            'found' => $this->finder->found($userId, $book, $free->whereNotIn('key', $same->pluck('key')->all())->values()),
+            'found' => $found,
+            'categoryLabels' => $this->categoriesOf($book, $found->pluck('last'))->pluck('label', 'id'),
             'thisMonth' => round((float) $tracked->sum('month_total'), 2),
             'lastMonth' => round((float) $tracked->sum('last_month_total'), 2),
+        ]);
+    }
+
+    /**
+     * The entries of one suggestion with a graph, and what else is in its category: ?entry=id of one of its
+     * entries, or ?category=id when a whole category is suggested.
+     */
+    public function history(Request $request, string $book): View|RedirectResponse
+    {
+        $userId = $request->user()->id;
+        $marks = $this->entries->marks($userId, $book);
+        $free = $this->entries->byMark($this->entries->load($userId, $book), $marks)[0] ?? collect();
+        $categoryId = $request->integer('category');
+        $entryId = $request->integer('entry');
+        $item = $this->foundIn($userId, $book, $free, $this->finder->sameItem($marks, $free))
+            ->first(fn (array $item): bool => $categoryId > 0
+                ? $item['category_id'] === $categoryId
+                : $item['category_id'] === null && $item['entries']->contains('id', $entryId));
+
+        if ($item === null) {
+            // Tracked or refused meanwhile: go on, with the message of that
+            $request->session()->reflash();
+            $record = $entryId > 0 ? $this->entries->query($userId, $book)->find($entryId) : null;
+            $mark = $record ? ($this->entries->marksForRecords($userId, $book, [$record])[$record->id] ?? null) : null;
+
+            return $mark !== null ? redirect()->route('recurring.show', $mark) : redirect()->route('recurring.index', $book);
+        }
+
+        $entries = $item['entries'];
+        $isCounted = $item['guess']['timing']->isCounted();
+        $thisMonth = $entries->filter(fn (array $entry): bool => $entry['date']->isSameMonth(today()));
+        $usualCategory = $entries->countBy('category_id')->sortDesc()->keys()->first();
+        $usualCategory = $usualCategory ? (int) $usualCategory : null;
+        $others = $usualCategory === null ? collect() : $free->where('category_id', $usualCategory)->whereNotIn('id', $entries->pluck('id')->all())->reverse()->values();
+        $rows = $entries->map(fn (array $entry, int $index): array => ['entry' => $entry, 'before' => $index > 0 ? $entries[$index - 1] : null]);
+        [$rows, $sort] = $this->sorted($rows, $request);
+        $page = LengthAwarePaginator::resolveCurrentPage();
+
+        return view('finance.recurring.history', [
+            'book' => $book,
+            'title' => self::TITLES[$book],
+            'item' => $item,
+            'isCounted' => $isCounted,
+            'points' => $this->points($entries, $isCounted),
+            'thisMonth' => ['total' => round((float) $thisMonth->sum('amount'), 2), 'times' => $thisMonth->count()],
+            'average' => round((float) $entries->avg('amount'), 2),
+            'usualCategory' => $usualCategory,
+            'categories' => $categories = $this->categoriesOf($book, $entries),
+            'categoryLabels' => $categories->pluck('label', 'id'),
+            'others' => $others,
+            'sort' => $sort,
+            'rows' => (new LengthAwarePaginator($rows->forPage($page, 20)->values(), $rows->count(), 20, $page, ['path' => $request->url()]))->withQueryString(),
         ]);
     }
 
@@ -192,37 +245,25 @@ class RecurringController extends Controller
 
         $entries = $this->tracker->entriesOf($mark);
         $isCounted = $mark->timing()->isCounted();
-        $points = $isCounted
-            ? $entries->groupBy(fn (array $entry): string => $entry['date']->format('Y-m'))->map(fn (Collection $month, string $key): array => [
-                'label' => $month->first()['date']->format('M Y').($key === today()->format('Y-m') ? ' so far' : ''),
-                'short' => $month->first()['date']->format('M y'),
-                'amount' => round((float) $month->sum('amount'), 2),
-                'times' => $month->count(),
-            ])->values()
-            : $entries->map(fn (array $entry): array => [
-                'label' => $entry['date']->format('d M Y'),
-                'short' => $entry['date']->format('d M'),
-                'amount' => $entry['amount'],
-                'times' => null,
-            ]);
-
         $rows = $entries->map(fn (array $entry, int $index): array => [
             'entry' => $entry,
             'before' => $index > 0 ? $entries[$index - 1]['amount'] : null,
             // Held only by its link: its description was changed to another one
             'can_take_out' => $mark->match === RecurringMark::ITEM && $entry['mark_id'] !== null && ! in_array($entry['key'], $mark->keys(), true),
-        ])->reverse()->values();
+        ]);
+        [$rows, $sort] = $this->sorted($rows, $request);
         $page = LengthAwarePaginator::resolveCurrentPage();
 
         return view('finance.recurring.show', [
             'mark' => $mark,
             'title' => self::TITLES[$mark->book],
             'row' => $this->row($mark, $entries),
-            'points' => $points->take(-24)->values(),
+            'points' => $this->points($entries, $isCounted),
             'average' => $entries->isEmpty() ? null : round((float) $entries->avg('amount'), 2),
             'first' => $entries->first(),
             'isCounted' => $isCounted,
-            'rows' => new LengthAwarePaginator($rows->forPage($page, 20)->values(), $rows->count(), 20, $page, ['path' => $request->url()]),
+            'sort' => $sort,
+            'rows' => (new LengthAwarePaginator($rows->forPage($page, 20)->values(), $rows->count(), 20, $page, ['path' => $request->url()]))->withQueryString(),
         ]);
     }
 
@@ -569,5 +610,67 @@ class RecurringController extends Controller
     {
         abort_if($mark->user_id !== $request->user()->id, 403);
         abort_if($mark->status === RecurringMark::REFUSED, 404);
+    }
+
+    /**
+     * What the app found among the entries that belong to no item. A question about the same description comes
+     * first; it is not suggested as a new item as well.
+     *
+     * @param  Collection<int, array<string, mixed>>  $free
+     * @param  Collection<int, array<string, mixed>>  $same
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function foundIn(int $userId, string $book, Collection $free, Collection $same): Collection
+    {
+        return $this->finder->found($userId, $book, $free->whereNotIn('key', $same->pluck('key')->all())->values());
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $entries
+     * @return Collection<int, ExpenseCategory|PersonalExpenseCategory> by id
+     */
+    private function categoriesOf(string $book, Collection $entries): Collection
+    {
+        return $book === 'income' ? collect() : $this->categoryClass($book)::query()->with('parent')
+            ->whereKey($entries->pluck('category_id')->filter()->unique()->values()->all())->get()->toBase()->keyBy('id');
+    }
+
+    /**
+     * Lines of a history by date or amount (?sort=amount&dir=asc); the newest first when nothing is picked.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows  oldest first
+     * @return array{0: Collection<int, array<string, mixed>>, 1: array{by: string, dir: string}}
+     */
+    private function sorted(Collection $rows, Request $request): array
+    {
+        $by = $request->query('sort') === 'amount' ? 'amount' : 'date';
+        $dir = $request->query('dir') === 'asc' ? 'asc' : 'desc';
+        // The same amounts stay newest first
+        $rows = $by === 'amount' ? $rows->reverse()->sortBy(fn (array $row): float => $row['entry']['amount'], descending: $dir === 'desc') : ($dir === 'desc' ? $rows->reverse() : $rows);
+
+        return [$rows->values(), compact('by', 'dir')];
+    }
+
+    /**
+     * The last 24 points of the graph: each month for daily things, else each entry.
+     *
+     * @param  Collection<int, array<string, mixed>>  $entries
+     * @return Collection<int, array{label: string, short: string, amount: float, times: ?int}>
+     */
+    private function points(Collection $entries, bool $isCounted): Collection
+    {
+        return ($isCounted
+            ? $entries->groupBy(fn (array $entry): string => $entry['date']->format('Y-m'))->map(fn (Collection $month, string $key): array => [
+                'label' => $month->first()['date']->format('M Y').($key === today()->format('Y-m') ? ' so far' : ''),
+                'short' => $month->first()['date']->format('M y'),
+                'amount' => round((float) $month->sum('amount'), 2),
+                'times' => $month->count(),
+            ])->values()
+            : $entries->map(fn (array $entry): array => [
+                'label' => $entry['date']->format('d M Y'),
+                'short' => $entry['date']->format('d M'),
+                'amount' => $entry['amount'],
+                'times' => null,
+            ]))->take(-24)->values();
     }
 }

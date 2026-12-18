@@ -690,13 +690,56 @@ class RecurringTest extends TestCase
         $this->assertSame('Rent', RecurringEntries::withMonthOf('Rent', Carbon::parse('2026-11-05'), Carbon::parse('2026-12-05')));
     }
 
-    public function test_a_suggestion_shows_the_history_of_its_entries(): void
+    public function test_a_suggestion_has_a_history_page_with_a_graph_and_a_category_check(): void
     {
         $this->expenses(['2026-09-12', '2026-10-12'], 'Spotify', 100);
         $last = $this->expense('2026-11-12', 'Spotify', 77);
+        $url = route('recurring.history', ['book' => 'normal', 'entry' => $last->id]);
+        $this->get(route('recurring.index', 'normal'))->assertOk()->assertSee('href="'.$url.'"', false)->assertSee('₹277 in all')->assertSee('In Bills');
 
-        $this->get(route('recurring.index', 'normal'))->assertOk()
-            ->assertSeeInOrder(['History · ₹277 in all', '12 Nov 2026', '₹77', '31 days after the one before', '12 Oct 2026', '30 days after the one before', '12 Sep 2026', 'First entry'])
+        $this->get($url)->assertOk()->assertSee('data-rec-chart', false)->assertSee('All 3 are in Bills')->assertSee('Nothing else untracked is in this category.')
+            ->assertSeeInOrder(['12 Nov 2026', '31 days', '₹77', '12 Oct 2026', '30 days', '₹100', '12 Sep 2026', 'First'])
             ->assertSee('href="'.route('expenses.show', $last).'"', false);
+
+        // Another entry of the category, and one of these moved to a category of its own
+        $music = ExpenseCategory::create(['name' => 'Music', 'user_id' => $this->user->id]);
+        $last->update(['category_id' => $music->id]);
+        $this->expense('2026-12-01', 'Gaana pack', 99);
+        $this->get($url)->assertOk()->assertSee('2 of 3 are in Bills')->assertSee('The others: Music')->assertSee('1 more in this category is not part of it: Gaana pack');
+
+        // Tracked: the same link leads to the item. Refused: back to the list with its message
+        $mark = $this->track('Spotify');
+        $this->get($url)->assertRedirect(route('recurring.show', $mark));
+        $this->delete(route('recurring.destroy', $mark));
+        $this->from($url)->followingRedirects()->post(route('recurring.refuse', 'normal'), ['name' => 'Spotify', 'keys' => ['spotify']])->assertOk()->assertSee('will not suggest Spotify again');
+        $this->actingAs($this->newUser())->get($url)->assertRedirect(route('recurring.index', 'normal'));
+    }
+
+    public function test_a_suggested_category_has_a_history_page_too(): void
+    {
+        $skylink = ExpenseCategory::create(['name' => 'SkyLink Recharge', 'user_id' => $this->user->id]);
+        $this->expense('2026-10-04', 'TV pack', 700, ['category_id' => $skylink->id]);
+        $this->expense('2026-11-04', 'For the dish', 707, ['category_id' => $skylink->id]);
+
+        $this->get(route('recurring.history', ['book' => 'normal', 'category' => $skylink->id]))->assertOk()
+            ->assertSee('All 2 are in SkyLink Recharge')->assertSee('TV pack')->assertSee('For the dish')->assertDontSee('Track the whole category');
+    }
+
+    public function test_a_history_can_be_sorted_by_date_and_amount_both_ways(): void
+    {
+        $this->expense('2026-09-12', 'Spotify', 139);
+        $this->expense('2026-10-12', 'Spotify', 69);
+        $id = $this->expense('2026-11-12', 'Spotify', 79)->id;
+        $amounts = fn (string $url): array => $this->get($url)->assertOk()->viewData('rows')->getCollection()->pluck('entry.amount')->all();
+        $check = function (callable $url) use ($amounts): void {
+            $this->assertSame([79.0, 69.0, 139.0], $amounts($url([])));
+            $this->assertSame([139.0, 69.0, 79.0], $amounts($url(['sort' => 'date', 'dir' => 'asc'])));
+            $this->assertSame([139.0, 79.0, 69.0], $amounts($url(['sort' => 'amount', 'dir' => 'desc'])));
+            $this->assertSame([69.0, 79.0, 139.0], $amounts($url(['sort' => 'amount', 'dir' => 'asc'])));
+        };
+
+        $check(fn (array $query): string => route('recurring.history', ['book' => 'normal', 'entry' => $id, ...$query]));
+        $mark = $this->track('Spotify');
+        $check(fn (array $query): string => route('recurring.show', [$mark, ...$query]));
     }
 }

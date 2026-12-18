@@ -50,7 +50,7 @@
 
 @if($found->isNotEmpty())
     <section class="rc-card" aria-labelledby="rc-found">
-        <div class="rc-card-head"><h2 id="rc-found">Found by the app</h2><p>These repeat in your entries. Change the timing if it is wrong, then track. Open History to see every entry.</p></div>
+        <div class="rc-card-head"><h2 id="rc-found">Found by the app</h2><p>These repeat in your entries. Change the timing if it is wrong, then track. Open History for the graph and every entry.</p></div>
         <ul class="divide-y divide-slate-100">
             @foreach($found as $item)
                 @php
@@ -58,50 +58,20 @@
                     $isCategory = $item['category_id'] !== null;
                     $gap = $item['guess']['gap'];
                     $often = match (true) { $gap === 0 => 'at no fixed time', $gap === 1 => 'about every day', default => 'about every '.$gap.' days' };
-                    $history = $item['entries']->reverse()->values();
-                    $editQuery = $isCategory ? ['category' => $item['category_id']] : ['entry' => $item['last']['id'], 'keys' => $item['keys']];
+                    $category = $categoryLabels[$item['last']['category_id']] ?? null;
+                    $historyUrl = route('recurring.history', ['book' => $book, ...($isCategory ? ['category' => $item['category_id']] : ['entry' => $item['last']['id']])]);
                 @endphp
                 <li class="rc-ask">
                     <div>
                         <b>{{ $name }}</b>
+                        @if($category && ! $isCategory)<span>In {{ $category }}</span>@endif
                         <span>{{ $item['guess']['times'] }} times, {{ $often }} · last {{ $money($item['last']['amount']) }} on {{ $item['last']['date']->format('d M Y') }}</span>
                         @if(count($item['names']) > 1)
                             <span>{{ $isCategory ? 'Everything in this category' : 'Together' }}: {{ implode(', ', array_slice($item['names'], 0, 4)) }}{{ count($item['names']) > 4 ? ' and '.(count($item['names']) - 4).' more' : '' }}</span>
                         @endif
+                        <a href="{{ $historyUrl }}" class="rc-hist" aria-label="History of {{ $name }}">History and graph · {{ $money($item['entries']->sum('amount')) }} in all ›</a>
                     </div>
-                    <form method="POST" action="{{ route('recurring.store', $book) }}" class="rc-ask-do">
-                        @csrf
-                        <input type="hidden" name="name" value="{{ $name }}">
-                        <input type="hidden" name="category_id" value="{{ $incoming ? '' : ($item['category_id'] ?? $item['last']['category_id']) }}">
-                        @if($isCategory)
-                            <input type="hidden" name="match" value="category">
-                        @else
-                            @foreach($item['keys'] as $key)
-                                <input type="hidden" name="keys[]" value="{{ $key }}">
-                            @endforeach
-                        @endif
-                        <x-recurring.timing-select :value="$item['guess']['timing']->value()" :label="'How often: '.$name" class="rc-timing" />
-                        <button type="submit" class="bulk-btn rec-dark">Track</button>
-                        <a href="{{ route('recurring.create', ['book' => $book, ...$editQuery]) }}" data-rec-edit class="bulk-btn">Edit</a>
-                        <button type="submit" formaction="{{ route('recurring.refuse', $book) }}" class="bulk-btn">Not recurring</button>
-                    </form>
-                    <details class="rc-hist">
-                        <summary>History · {{ $money($item['entries']->sum('amount')) }} in all</summary>
-                        <ol tabindex="0" aria-label="History of {{ $name }}">
-                            @foreach($history as $entry)
-                                @php
-                                    $before = $history[$loop->index + 1] ?? null;
-                                    $days = $before ? (int) $before['date']->copy()->startOfDay()->diffInDays($entry['date']->copy()->startOfDay()) : null;
-                                @endphp
-                                <li>
-                                    <time datetime="{{ $entry['date']->toDateString() }}">{{ $entry['date']->format('d M Y') }}</time>
-                                    <a href="{{ route(['normal' => 'expenses.show', 'personal' => 'personal-expenses.show', 'income' => 'income.show'][$book], $entry['id']) }}">{{ $entry['description'] ?: 'No description' }}</a>
-                                    <strong>{{ $money($entry['amount']) }}</strong>
-                                    <em>{{ match (true) { $days === null => 'First entry', $days === 0 => 'Same day', default => $days.' '.Str::plural('day', $days).' after the one before' } }}</em>
-                                </li>
-                            @endforeach
-                        </ol>
-                    </details>
+                    @include('finance.recurring._found_form')
                 </li>
             @endforeach
         </ul>

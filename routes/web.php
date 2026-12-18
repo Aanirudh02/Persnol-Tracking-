@@ -213,6 +213,7 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
             Route::get('/add', [RecurringController::class, 'create'])->name('recurring.create');
             Route::post('/refuse', [RecurringController::class, 'refuse'])->name('recurring.refuse');
             Route::get('/hint', [RecurringController::class, 'hint'])->name('recurring.hint');
+            Route::get('/history', [RecurringController::class, 'history'])->name('recurring.history');
         });
         Route::get('/recurring/{book?}', [RecurringController::class, 'index'])->name('recurring.index')->whereIn('book', RecurringMark::BOOKS);
 

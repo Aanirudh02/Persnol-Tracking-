@@ -629,7 +629,7 @@ input[type="checkbox"].fe-bad, input[type="radio"].fe-bad { outline: 2px solid #
 .cat-badge { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 13rem; line-height: 1.35; text-align: left; white-space: normal; }
 .cat-badge b { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 8px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; color: #1e293b; font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
 .cat-badge i { width: 8px; height: 8px; flex: none; border-radius: 3px; background: #94a3b8; }
-.cat-badge small { display: inline-flex; gap: 5px; padding-left: 10px; color: #64748b; font-size: 12px; font-weight: 550; overflow-wrap: anywhere; }
+.cat-badge small, .rc td .cat-badge small { display: inline-flex; gap: 5px; padding-left: 10px; color: #64748b; font-size: 12px; font-weight: 550; overflow-wrap: anywhere; }
 .cat-badge small::before { content: ""; width: 7px; height: 8px; flex: none; border-left: 1.5px solid #cbd5e1; border-bottom: 1.5px solid #cbd5e1; border-bottom-left-radius: 4px; }
 .cat-badge.is-none b { border-style: dashed; background: #fff; color: #64748b; font-weight: 550; }
 
@@ -716,19 +716,14 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 .rc-ask > div:first-child { flex: 1 1 260px; min-width: 0; }
 .rc-ask b { display: block; font-size: 14.5px; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
 .rc-ask > div:first-child span { display: block; font-size: 13px; color: #64748b; overflow-wrap: anywhere; }
-.rc-hist { flex: 1 1 100%; min-width: 0; font-size: 13px; }
-.rc-hist summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: #4f46e5; font-weight: 700; cursor: pointer; list-style: none; }
-.rc-hist summary::-webkit-details-marker { display: none; }
-.rc-hist summary::before { content: "›"; font-size: 16px; line-height: 1; transition: transform .15s; }
-.rc-hist[open] summary::before { transform: rotate(90deg); }
-.rc-hist ol { max-height: 17rem; margin-top: 4px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; }
-.rc-hist li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; padding: 8px 12px; }
-.rc-hist li + li { border-top: 1px solid #f1f5f9; }
-.rc-hist li a { font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
-.rc-hist li a:hover { text-decoration: underline; }
-.rc-hist li em { grid-column: 2 / -1; font-style: normal; font-size: 12px; color: #64748b; }
-.rc-hist li strong { color: #0f172a; font-variant-numeric: tabular-nums; }
-.rc-hist time { color: #475569; white-space: nowrap; }
+.rc-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b; }
+.rc-sort a { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #334155; font-weight: 700; }
+.rc-sort a:hover { background: #f1f5f9; }
+.rc-sort a.is-on { border-color: #0f172a; background: #0f172a; color: #fff; }
+.rc-sort i { font-style: normal; }
+.rc-sort small { font-size: 12px; font-weight: 500; color: #cbd5e1; }
+.rc-hist { display: inline-flex; align-items: center; min-height: 32px; color: #4f46e5; font-size: 13px; font-weight: 700; }
+.rc-hist:hover { text-decoration: underline; text-underline-offset: 2px; }
 .rc-ask-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rc-timing { width: 150px; min-height: 36px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font-size: 13px; font-weight: 600; }
 .rc { width: 100%; border-collapse: collapse; font-size: 14px; color: #334155; table-layout: fixed; }
@@ -758,6 +753,7 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
     .rc td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 600; color: #64748b; }
     .rc .rc-act { grid-row: 1; grid-column: 2; justify-self: end; }
     .rc .rc-name { grid-row: 1; }
+    .rc .rc-name-full { padding-right: 0; }
     .rc .rc-timing { width: 100%; max-width: 220px; }
 }
 @media (min-width: 640px) and (max-width: 1179px) {
