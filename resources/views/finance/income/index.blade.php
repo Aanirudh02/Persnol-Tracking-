@@ -10,6 +10,9 @@
             <div class="flex items-center gap-2">
                 <form method="GET" action="{{ route('income.index') }}" class="flex items-center gap-2 text-xs">
                     <input type="month" name="month" value="{{ $month ?? '' }}" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-white shadow-2xs cursor-pointer" title="Filter by month">
+                    @foreach(array_filter(['by' => $tabsBy === 'source' ? 'source' : null, 'tab' => $tab, 'status' => $status]) as $keep => $keepValue)
+                        <input type="hidden" name="{{ $keep }}" value="{{ $keepValue }}">
+                    @endforeach
                     @if(request('month') || request('source'))
                         <a href="{{ route('income.index') }}" class="p-1.5 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="Clear Filter">&times; Clear</a>
                     @endif
@@ -18,6 +21,27 @@
                     <span>+</span> Record Income
                 </a>
             </div>
+        </div>
+
+        @php
+            $tabUrl = fn (array $changes): string => route('income.index', array_filter([...request()->only(['month', 'source', 'from_date', 'to_date', 'status', 'by', 'tab']), ...$changes], fn ($value): bool => filled($value)));
+        @endphp
+        <div class="space-y-3">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-semibold text-slate-500">Show tabs by</span>
+                <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1" role="group" aria-label="Show tabs by">
+                    @foreach(['method' => 'Payment method', 'source' => 'Source'] as $byKey => $byLabel)
+                        <a href="{{ $tabUrl(['by' => $byKey === 'source' ? 'source' : null, 'tab' => null]) }}" @if($tabsBy === $byKey) aria-current="true" @endif
+                           class="rounded-lg px-3 py-1.5 font-semibold {{ $tabsBy === $byKey ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50' }}">{{ $byLabel }}</a>
+                    @endforeach
+                </div>
+            </div>
+            <nav class="scroll-tabs" aria-label="Income by {{ $tabsBy === 'source' ? 'source' : 'payment method' }}">
+                @foreach($tabs as $item)
+                    <a href="{{ $tabUrl(['tab' => $item['key']]) }}" @class(['ct-tab', 'is-on' => $item['key'] === $tab]) @if($item['key'] === $tab) aria-current="page" @endif
+                       title="{{ $item['count'] }} {{ Str::plural('entry', $item['count']) }}">{{ $item['label'] }} <small>₹{{ number_format($item['total'], fmod($item['total'], 1.0) === 0.0 ? 0 : 2) }}</small></a>
+                @endforeach
+            </nav>
         </div>
 
         <nav class="flex flex-wrap items-center gap-2 text-xs" aria-label="Open or closed income">
@@ -59,7 +83,7 @@
                                             <span class="ml-1 inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700" title="Counts in the Daily Cash Register on its own day only; not carried to the next day">Not carried</span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 text-slate-600 dark:text-slate-400">{{ $inc->description ?? '--' }}<x-saved-note :text="$inc->notes" /></td>
+                                    <td class="py-3 px-4 text-slate-600 dark:text-slate-400">{{ $inc->description ?? '--' }}<x-image-gallery-button class="ml-1" label="screenshot" :urls="$inc->imageUrls()" :title="'Income: '.($inc->description ?: $inc->source)" :subtitle="'₹'.number_format($inc->amount, 2).' · '.$inc->date->format('d M Y')" /><x-saved-note :text="$inc->notes" /></td>
                                     <td class="py-3 px-4 font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">₹{{ number_format($inc->amount, 2) }}@if($inc->givenBackTotal() > 0)<span class="block text-[10px] font-semibold text-teal-700">↩ ₹{{ number_format($inc->givenBackTotal(), 2) }} given back · kept ₹{{ number_format($inc->netAmount(), 2) }}</span>@endif</td>
                                     <td class="py-3 px-4 text-slate-600 dark:text-slate-400">{{ $inc->payment_method }}</td>
                                     <td class="py-3 px-4 whitespace-nowrap">

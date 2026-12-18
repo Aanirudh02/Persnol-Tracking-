@@ -14,6 +14,7 @@
                     <h2 class="mt-2 text-2xl font-black text-slate-900">{{ $income->source }}</h2>
                     <p class="text-xs text-slate-500">{{ $income->date->format('d M Y') }} · {{ $income->payment_method }}</p>
                     <x-saved-note :text="$income->notes" />
+                    <x-image-gallery-button label="Screenshot" :urls="$income->imageUrls()" :title="'Income: '.($income->description ?: $income->source)" :subtitle="'₹'.number_format($income->amount, 2).' · '.$income->date->format('d M Y')" />
                 </div>
                 <div class="text-left sm:text-right">
                     <span class="text-xs font-bold uppercase text-slate-400">Total Income Amount</span>

@@ -9,6 +9,7 @@ use App\Models\IncomeCategory;
 use App\Models\IncomeExpenseTally;
 use App\Models\MoneyBack;
 use App\Models\PlannedEntry;
+use App\Services\AttachmentService;
 use App\Services\AuditService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
@@ -24,7 +25,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -33,7 +36,7 @@ class IncomeController extends Controller
     public function index(Request $request, IncomeCloseOutService $closeOut, RecurringEntries $recurringEntries)
     {
         $user = $request->user();
-        $query = Income::where('user_id', $user->id)->with(['category', 'moneyBacks']);
+        $query = Income::where('user_id', $user->id)->with(['category', 'moneyBacks', 'attachments']);
 
         if ($request->filled('source')) {
             $query->where('source', 'like', "%{$request->source}%");
@@ -55,10 +58,22 @@ class IncomeController extends Controller
 
         // Open / Closed depend on tallies and the close-out period, so they are worked out per income
         $listQuery = (clone $query)->withSum('tallies as tallied_sum', 'allocated_amount');
-        $closeStates = (clone $listQuery)->get()->mapWithKeys(fn (Income $income): array => [$income->id => $closeOut->stateOf($income, $periodDays)]);
+        $all = (clone $listQuery)->get();
+        $closeStates = $all->mapWithKeys(fn (Income $income): array => [$income->id => $closeOut->stateOf($income, $periodDays)]);
+
+        // Tabs by payment method or by source; All is the default. The tabs follow the status, the status counts follow the tab
+        $tabsBy = $request->get('by') === 'source' ? 'source' : 'method';
+        $tab = is_string($request->get('tab')) && $request->get('tab') !== '' ? $request->get('tab') : null;
+        $tabs = $this->incomeTabs($status === null ? $all : $all->filter(fn (Income $income): bool => $closeStates[$income->id]['state'] === $status), $tabsBy, $tab);
+        if ($tab !== null) {
+            $inTab = $all->filter(fn (Income $income): bool => $this->tabKeyOf($income, $tabsBy) === $tab)->pluck('id')->all();
+            $query->whereKey($inTab);
+            $listQuery->whereKey($inTab);
+        }
+        $statesInTab = $tab === null ? $closeStates : $closeStates->only($inTab);
         $statusCounts = [
-            IncomeCloseOutService::STATE_OPEN => $closeStates->where('state', IncomeCloseOutService::STATE_OPEN)->count(),
-            IncomeCloseOutService::STATE_CLOSED => $closeStates->where('state', IncomeCloseOutService::STATE_CLOSED)->count(),
+            IncomeCloseOutService::STATE_OPEN => $statesInTab->where('state', IncomeCloseOutService::STATE_OPEN)->count(),
+            IncomeCloseOutService::STATE_CLOSED => $statesInTab->where('state', IncomeCloseOutService::STATE_CLOSED)->count(),
         ];
 
         $ordered = (clone $listQuery)->orderByDesc('date')->orderByDesc('created_at');
@@ -80,7 +95,44 @@ class IncomeController extends Controller
 
         $recurringLinks = $recurringEntries->menuLinks($user->id, 'income', $incomes->getCollection());
 
-        return view('finance.income.index', compact('recurringLinks', 'incomes', 'categories', 'totalAmount', 'month', 'status', 'statusCounts', 'closeStates', 'periodDays'));
+        return view('finance.income.index', compact('recurringLinks', 'incomes', 'categories', 'totalAmount', 'month', 'status', 'statusCounts', 'closeStates', 'periodDays', 'tabs', 'tabsBy', 'tab'));
+    }
+
+    /**
+     * All, then Cash and UPI, then the others with the most money first.
+     *
+     * @param  Collection<int, Income>  $incomes
+     * @return Collection<int, array{key: ?string, label: string, count: int, total: float}>
+     */
+    private function incomeTabs(Collection $incomes, string $by, ?string $current): Collection
+    {
+        $row = fn (?string $key, string $label, Collection $group): array => [
+            'key' => $key,
+            'label' => $label,
+            'count' => $group->count(),
+            'total' => round((float) $group->sum(fn (Income $income): float => $income->netAmount()), 2),
+        ];
+        $first = $by === 'method' ? ['cash' => 0, 'upi' => 1] : [];
+        $tabs = $incomes->toBase()
+            ->groupBy(fn (Income $income): string => $this->tabKeyOf($income, $by))
+            ->map(fn (Collection $group, string|int $key): array => $row((string) $key, trim((string) ($by === 'source' ? $group->first()->source : $group->first()->payment_method)) ?: 'Not set', $group))
+            ->values();
+        // The open tab stays, also in a month without any
+        if ($current !== null && ! $tabs->contains('key', $current)) {
+            $tabs->push($row($current, Str::title($current), collect()));
+        }
+
+        return $tabs->sort(fn (array $a, array $b): int => [$first[$a['key']] ?? 9, $b['total'], $a['label']] <=> [$first[$b['key']] ?? 9, $a['total'], $b['label']])
+            ->prepend($row(null, 'All', $incomes->toBase()))
+            ->values();
+    }
+
+    /**
+     * "Cash" and "cash " are the same tab.
+     */
+    private function tabKeyOf(Income $income, string $by): string
+    {
+        return mb_strtolower(trim((string) ($by === 'source' ? $income->source : $income->payment_method))) ?: 'not set';
     }
 
     public function create(Request $request, OptionsService $options, EntryCopyService $copies)
@@ -95,7 +147,7 @@ class IncomeController extends Controller
         return view('finance.income.create', compact('categories', 'paymentMethods', 'incomeSources', 'prefill'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, AttachmentService $attachments)
     {
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
@@ -108,6 +160,7 @@ class IncomeController extends Controller
             'keep_separate' => 'nullable|boolean',
             'description' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
+            ...AttachmentService::rules(),
         ]);
 
         $dailyRecord = DailyRecord::firstOrCreate([
@@ -131,6 +184,7 @@ class IncomeController extends Controller
         ]);
 
         AuditService::log('income', $income->id, 'created', null, $income->toArray(), 'Income created');
+        $attachments->syncFromRequest($request, $income);
         PlannedEntry::markReal($request->user()->id, 'income', $request->input('planned_id'));
 
         if ($request->boolean('add_another')) {
@@ -159,7 +213,7 @@ class IncomeController extends Controller
         return view('finance.income.edit', compact('income', 'categories', 'paymentMethods', 'incomeSources', 'creditLinked'));
     }
 
-    public function update(Request $request, Income $income, FinanceService $financeService, CreditDebtLinkService $creditLinkService)
+    public function update(Request $request, Income $income, FinanceService $financeService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments)
     {
         if ($income->user_id !== auth()->id()) {
             abort(403);
@@ -180,6 +234,7 @@ class IncomeController extends Controller
             'keep_separate' => 'nullable|boolean',
             'description' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
+            ...AttachmentService::rules(),
             'reason' => 'nullable|string|max:255',
         ]);
         app(MoneyBackService::class)->assertAmountCoversMoneyBack($income, round((float) $validated['amount'], 2));
@@ -211,6 +266,7 @@ class IncomeController extends Controller
             newValues: $income->only(['amount', 'source', 'date', 'payment_method', 'tally_mode']),
             reason: $request->input('reason', 'Updated by user')
         );
+        $attachments->syncFromRequest($request, $income);
 
         // Only when the user confirmed "update both places" in the prompt
         $syncSummary = $creditLinkService->syncCreditFromRecord(

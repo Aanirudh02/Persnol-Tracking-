@@ -34,7 +34,7 @@
     ];
 @endphp
 
-<form id="{{ $formId }}" action="{{ $action }}" method="POST" autocomplete="off" novalidate
+<form id="{{ $formId }}" action="{{ $action }}" method="POST" enctype="multipart/form-data" autocomplete="off" novalidate
       class="xf" data-income-form data-config='@json($config)'>
     @csrf
     @if($isEdit)
@@ -117,8 +117,8 @@
                 <p class="xf-hint" style="margin:0">Counts on its own day only. From the next day the opening balance is lower by this amount.</p>
             </div>
         </div>
-            <div class="xf-row @if($categoryId || filled($notes)) open @endif" data-row="more">
-                <button type="button" class="xf-row-h" data-nav data-row-toggle title="More (Alt+O)"><span class="xf-ic"><x-nav-icon name="more" /></span><b>More</b><span class="xf-s">category · notes</span><kbd class="xf-alt">Alt+O</kbd><span class="xf-sw"></span></button>
+            <div class="xf-row @if($categoryId || filled($notes) || ($isEdit && $income->attachments->isNotEmpty())) open @endif" data-row="more">
+                <button type="button" class="xf-row-h" data-nav data-row-toggle title="More (Alt+O)"><span class="xf-ic"><x-nav-icon name="more" /></span><b>More</b><span class="xf-s">category · screenshots · notes</span><kbd class="xf-alt">Alt+O</kbd><span class="xf-sw"></span></button>
                 <div class="xf-row-b">
                     <div class="xf-l">Category <span class="xf-opt">optional</span></div>
                     <select name="category_id" data-if="category" class="xf-inp" aria-label="Category">
@@ -127,6 +127,7 @@
                             <option value="{{ $category->id }}" @selected((string) $categoryId === (string) $category->id)>{{ $category->name }}</option>
                         @endforeach
                     </select>
+                    <x-attachments-field class="mt-3" label="Screenshots or photos (optional)" :record="$isEdit ? $income : null" />
                     <div class="mt-3"><div class="xf-l">Notes</div><textarea name="notes" data-if="notes" rows="2" class="xf-inp" placeholder="Additional details…">{{ $notes }}</textarea></div>
                 </div>
             </div>

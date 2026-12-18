@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasAttachments;
 use App\Models\Concerns\JoinsRecurring;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Income extends Model
 {
-    use JoinsRecurring, SoftDeletes;
+    use HasAttachments, JoinsRecurring, SoftDeletes;
 
     protected $fillable = [
         'user_id',
