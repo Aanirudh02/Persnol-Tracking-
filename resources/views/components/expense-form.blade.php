@@ -48,12 +48,14 @@
         'values' => $values,
         'myPart' => $mode === 'create' ? $myPartDefault : 'none',
     ];
-    if (! $isPersonal) {
-        // The expense being edited or made real is not counted twice
-        $madeReal = $mode === 'create' ? app(\App\Services\ApproximateExpenseService::class)->find(auth()->id(), old('approx', request('approx'))) : null;
-        $except = array_filter([$record?->id, $madeReal instanceof \App\Models\PersonalExpense ? $madeReal->expense_id : $madeReal?->id]);
-        $config['limits'] = app(\App\Services\SpendingLimitService::class)->status(auth()->id(), $except);
-    }
+    // The expense being edited or made real is not counted twice
+    $madeReal = $mode === 'create' ? app(\App\Services\ApproximateExpenseService::class)->find(auth()->id(), old('approx', request('approx'))) : null;
+    $madeRealId = $madeReal instanceof \App\Models\PersonalExpense ? ($isPersonal ? $madeReal->id : $madeReal->expense_id) : ($isPersonal ? null : $madeReal?->id);
+    $except = array_filter([$record?->id, $madeRealId]);
+    $spendingLimits = app(\App\Services\SpendingLimitService::class);
+    $config['limits'] = $spendingLimits->status(auth()->id(), $except, $kind);
+    $config['categoryLimits'] = $spendingLimits->categoryStatus(auth()->id(), $kind, $except)
+        ->map(fn (array $limit): array => [...$limit, 'label' => 'in '.$limit['label'].' this month']);
     $input = 'xf-inp';
 @endphp
 
@@ -114,9 +116,7 @@
                 <input name="description" data-xf="description" class="{{ $input }}" type="text" maxlength="255" placeholder="{{ $isPersonal ? 'e.g. Hotel with family, Spotify' : 'e.g. Surya Bakery, Lunch, Petrol…' }}">
             </div>
             <x-recurring.hint :book="$kind" :except="$record?->id" :note="old('amount_change_note', $record?->amount_change_note)" />
-            @if(! $isPersonal)
-                <p class="xf-limits" data-xf="limits" aria-live="polite" hidden></p>
-            @endif
+            <p class="xf-limits" data-xf="limits" aria-live="polite" hidden></p>
         </div>
         <input type="hidden" name="has_gst" value="0" data-xf="has-gst">
     </div>

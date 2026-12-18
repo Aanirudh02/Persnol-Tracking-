@@ -332,8 +332,6 @@
                                     <div class="font-bold text-slate-800 dark:text-slate-200">{{ $inc->source ?? 'Income' }}</div>
                                     <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
                                         <span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold">{{ $inc->payment_method ?: 'Cash' }}</span>
-                                        <span>&bull;</span>
-                                        <span>{{ $inc->category->name ?? 'General' }}</span>
                                     </div>
                                 </div>
                                 <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400">+₹{{ number_format($inc->amount, 2) }}</span>

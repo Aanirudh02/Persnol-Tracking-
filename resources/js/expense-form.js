@@ -634,13 +634,14 @@ function initExpenseForm(form) {
         paintLimits(counted);
     }
 
-    // My own limits for normal expenses: what is left after this one. Only a warning, saving always works.
+    // My own limits, in all and for the picked category: what is left after this one.
+    // Only a warning, saving always works.
     function paintLimits(amount) {
         const line = el('limits');
         if (!line) return;
         // Voluntary spending and items under another expense are not in the totals
-        const isCounted = !el('voluntary').checked && !el('parent')?.value && !categories.get(fields.category.value)?.voluntary;
-        const limits = !isCounted ? [] : config.limits.filter((limit) => fields.date.value >= limit.from && fields.date.value <= limit.to)
+        const isCounted = !el('voluntary')?.checked && !el('parent')?.value && !categories.get(fields.category.value)?.voluntary;
+        const limits = !isCounted ? [] : [...config.limits, ...config.categoryLimits.filter((limit) => limit.ids.includes(Number(fields.category.value)))].filter((limit) => fields.date.value >= limit.from && fields.date.value <= limit.to)
             .map((limit) => ({ ...limit, after: Math.round((limit.limit - limit.spent - amount) * 100) / 100 }));
         const over = limits.filter((limit) => limit.after < 0);
         line.hidden = limits.length === 0;

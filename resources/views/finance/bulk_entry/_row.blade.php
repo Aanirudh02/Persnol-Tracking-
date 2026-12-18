@@ -126,17 +126,6 @@
                     <input type="checkbox" name="{{ $name('keep_separate') }}" value="1" data-field="keep_separate" @checked(($row['keep_separate'] ?? '') === '1') {{ $off('income') }}>
                     Don't carry to next day
                 </label>
-                @if($categoriesByType['income'] !== [])
-                    <span class="bk-f {{ $for('income') }}" data-for="income">
-                        Income category
-                        <select name="{{ $name('category_id') }}" data-field="income_category" aria-label="Income category" class="{{ $cell('category_id') }} bk-w-sel" {{ $off('income') }}>
-                            <option value="">None</option>
-                            @foreach($categoriesByType['income'] as $option)
-                                <option value="{{ $option['id'] }}" @selected($rowType === 'income' && $category === (string) $option['id'])>{{ $option['name'] }}</option>
-                            @endforeach
-                        </select>
-                    </span>
-                @endif
             </div>
         </td>
     </tr>

@@ -23,6 +23,12 @@ class UserSetting extends Model
     /** Limits for normal expenses, e.g. {"month": 5000, "day": 300} (SpendingLimitService). */
     public const NORMAL_LIMITS = 'normal_limits';
 
+    /** The same for personal expenses. */
+    public const PERSONAL_LIMITS = 'personal_limits';
+
+    /** Limits a month by category id, e.g. {"normal": {"12": 3000}, "personal": {"4": 1500}} (SpendingLimitService). */
+    public const CATEGORY_LIMITS = 'category_limits';
+
     protected $fillable = ['user_id', 'key', 'value'];
 
     protected $casts = ['value' => 'json'];

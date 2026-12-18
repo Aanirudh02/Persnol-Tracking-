@@ -18,7 +18,7 @@ PAGES = [
     '/finance/expenses', '/finance/expenses?search=tea', '/finance/expenses/create',
     '/finance/personal-expenses', '/finance/personal-expenses/create', '/finance/income',
     '/finance', '/finance?view=personal', '/finance?view=normal',
-    '/finance/family', '/finance/family?tab=moves', '/finance/family?tab=who', '/finance/family/members/1', '/finance/family/members/2',
+    '/settings#income', '/finance/all-expenses', '/settings#choices', '/finance/bulk-entry', '/finance/family', '/finance/family?tab=moves', '/finance/family?tab=who', '/finance/family/members/1', '/finance/family/members/2',
     '/finance/recurring', '/finance/recurring/personal', '/finance/recurring/income', '/finance/coming-up',
     '/finance/recurring/normal/add', '/finance/recurring/items/1', '/finance/recurring/items/2', '/finance/recurring/items/1/edit',
 ]
@@ -89,7 +89,16 @@ class PhonePagesTest(unittest.TestCase):
         for path in ('/finance/expenses', '/finance/personal-expenses'):
             with self.subTest(path):
                 self.page.goto(path)
-                self.page.locator('.xr-act [data-ra-btn]').first.click()
+                # A table that scrolls sideways in its own box, as on a computer
+                table = self.page.locator('table.xr').first
+                expect(table.locator('thead').first).to_be_visible()
+                self.assertEqual('table-row', table.locator('tbody > tr').first.evaluate('row => getComputedStyle(row).display'))
+                self.assertGreater(table.evaluate('table => table.parentElement.scrollWidth - table.parentElement.clientWidth'), 100)
+                self.assertEqual([], self.page.evaluate(OVERFLOW))
+                button = self.page.locator('.xr-act [data-ra-btn]').first
+                button.scroll_into_view_if_needed()
+                self.page.wait_for_timeout(300)
+                button.click()
                 items = self.page.locator('.ra-menu:visible [role="menuitem"]')
                 expect(items.filter(has_text='Edit')).to_have_count(1)
                 expect(items.last).to_have_text('Delete')

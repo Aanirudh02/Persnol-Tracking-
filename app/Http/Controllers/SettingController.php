@@ -8,6 +8,7 @@ use App\Models\CustomAnswer;
 use App\Models\CustomQuestion;
 use App\Models\ExpenseCategory;
 use App\Models\FoodCategory;
+use App\Models\Income;
 use App\Models\IncomeCategory;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Role;
@@ -20,14 +21,17 @@ use App\Services\OptionsService;
 use App\Services\SpendingLimitService;
 use App\Services\WalletService;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SettingController extends Controller
@@ -143,9 +147,9 @@ class SettingController extends Controller
             $q->whereNull('user_id')->orWhere('user_id', $user->id);
         })->with('mergedInto.parent')->withCount(['personalExpenses' => fn ($q) => $q->withTrashed(), 'children' => fn ($q) => $q->whereNull('merged_into_id')])->orderBy('name')->get();
         $personalExpenseCategories = PersonalExpenseCategory::inTreeOrder($personalExpenseCategories);
-        $incomeCategories = IncomeCategory::where(function ($q) use ($user) {
-            $q->whereNull('user_id')->orWhere('user_id', $user->id);
-        })->orderBy('name')->get();
+        // Income has only a source now; an archived category still keeps its income out of the totals
+        $archivedIncomeCategories = IncomeCategory::query()->where('is_archived', true)
+            ->whereHas('incomes', fn ($query) => $query->where('user_id', $user->id))->orderBy('name')->get();
         $foodCategories = FoodCategory::where('user_id', $user->id)->orderBy('name')->get();
         $activityCategories = ActivityCategory::where('user_id', $user->id)->orderBy('name')->get();
 
@@ -167,14 +171,20 @@ class SettingController extends Controller
         $showPersonalInDashboard = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
         $allowStatementDeletion = (bool) Setting::getVal('allow_statement_deletion', true);
         $incomeCloseAfterDays = app(IncomeCloseOutService::class)->periodDays();
+        $incomeSources = $this->incomeSources($user->id, $options);
         $myPart = UserSetting::getFor($user->id, UserSetting::MY_PART, 'ask');
-        $myLimits = app(SpendingLimitService::class)->limits($user->id);
+        $myLimits = collect(SpendingLimitService::BOOKS)->map(fn (string $model, string $book): array => app(SpendingLimitService::class)->limits($user->id, $book));
+        $categoryLimits = collect(SpendingLimitService::BOOKS)->map(fn (string $model, string $book): array => [
+            'limits' => app(SpendingLimitService::class)->categoryLimits($user->id, $book),
+            // Voluntary spending is in no total, so a limit would never count anything
+            'categories' => $model::query()->selectableFor($user->id)->with('parent')->get()->reject(fn ($category): bool => (bool) $category->is_voluntary)->values(),
+        ]);
 
         return view('settings.index', compact(
             'user', 'settings', 'customQuestions', 'auditLogs', 'users', 'roles',
-            'expenseCategories', 'personalExpenseCategories', 'incomeCategories', 'foodCategories', 'activityCategories', 'wallets', 'friendRoles',
+            'expenseCategories', 'personalExpenseCategories', 'archivedIncomeCategories', 'foodCategories', 'activityCategories', 'wallets', 'friendRoles',
             'paymentMethods', 'expenseClassifications', 'financeDashboardSections', 'foodDefaultExpenseCategoryId', 'snackDefaultExpenseCategoryId',
-            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays', 'myPart', 'myLimits'
+            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays', 'myPart', 'myLimits', 'categoryLimits', 'incomeSources'
         ));
     }
 
@@ -306,15 +316,89 @@ class SettingController extends Controller
     {
         $validated = $request->validate([
             'my_part' => ['required', 'in:'.implode(',', array_keys(UserSetting::MY_PART_CHOICES))],
-            'limits' => ['sometimes', 'array'],
-            'limits.*' => ['nullable', 'numeric', 'min:1', 'max:9999999999'],
-        ], ['limits.*.min' => 'Enter 1 or more, or leave it empty for no limit.']);
-        if ($request->has('limits')) {
-            $limits->save($request->user()->id, $validated['limits']);
+            'has_limits' => ['sometimes', 'boolean'],
+            'limits' => ['sometimes', 'array:'.implode(',', array_keys(SpendingLimitService::BOOKS))],
+            ...$this->limitRules(),
+            'has_category_limits' => ['sometimes', 'boolean'],
+            ...$this->categoryLimitRules($request->user()->id),
+        ], [
+            'limits.*.*.period.required_with' => 'Pick a month, a week or a day.',
+            'limits.*.*.period.distinct' => 'You already have this one above.',
+            'limits.*.*.amount.required_with' => 'Enter the limit, or remove this row.',
+            'limits.*.*.amount.min' => 'Enter 1 or more.',
+            'category_limits.*.*.category_id.required_with' => 'Pick a category.',
+            'category_limits.*.*.category_id.distinct' => 'This category already has a limit above.',
+            'category_limits.*.*.category_id.in' => 'Pick a category from the list.',
+            'category_limits.*.*.amount.required_with' => 'Enter the limit, or remove this row.',
+            'category_limits.*.*.amount.min' => 'Enter 1 or more.',
+        ]);
+        if ($request->boolean('has_limits')) {
+            foreach (array_keys(SpendingLimitService::BOOKS) as $book) {
+                $limits->save($request->user()->id, $book, collect($validated['limits'][$book] ?? [])->whereNotNull('period')->pluck('amount', 'period')->all());
+            }
+        }
+        if ($request->boolean('has_category_limits')) {
+            $limits->saveCategoryLimits($request->user()->id, collect($validated['category_limits'] ?? [])
+                ->map(fn (array $rows): array => collect($rows)->whereNotNull('category_id')->pluck('amount', 'category_id')->all())
+                ->all());
         }
         UserSetting::setFor($request->user()->id, UserSetting::MY_PART, $validated['my_part']);
 
         return redirect()->to(route('settings.index').'#choices')->with('success', 'Your choices are saved.');
+    }
+
+    /**
+     * Every source in the list to pick from and every one used in an income, the most money first.
+     *
+     * @return Collection<int, array{key: string, name: string, count: int, total: float, last: ?CarbonInterface, option_id: ?int}> option_id: own and not used, so it can be removed
+     */
+    private function incomeSources(int $userId, OptionsService $options): Collection
+    {
+        $key = fn (?string $name): string => mb_strtolower(trim((string) $name));
+        $used = Income::query()->where('user_id', $userId)->with('moneyBacks')->orderBy('date')->get()->toBase()->groupBy(fn (Income $income): string => $key($income->source));
+        $saved = $options->for('income_source', $userId)->keyBy(fn (array $option): string => $key($option['name']));
+
+        return $saved->keys()->concat($used->keys())->map(strval(...))->filter()->unique()
+            ->map(fn (string $source): array => [
+                'key' => $source,
+                'name' => $saved[$source]['name'] ?? trim($used[$source]->last()->source),
+                'count' => $used->get($source)?->count() ?? 0,
+                'total' => round((float) $used->get($source)?->sum(fn (Income $income): float => $income->netAmount()), 2),
+                'last' => $used->get($source)?->last()->date,
+                'option_id' => ! $used->has($source) && (int) $saved[$source]['user_id'] === $userId && ! $saved[$source]['is_system'] ? $saved[$source]['id'] : null,
+            ])
+            ->sortBy([['total', 'desc'], ['name', 'asc']])
+            ->values();
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function limitRules(): array
+    {
+        $rules = [];
+        foreach (array_keys(SpendingLimitService::BOOKS) as $book) {
+            $rules["limits.{$book}"] = ['sometimes', 'array', 'max:'.count(SpendingLimitService::PERIODS)];
+            $rules["limits.{$book}.*.period"] = ['nullable', "required_with:limits.{$book}.*.amount", 'distinct', Rule::in(array_keys(SpendingLimitService::PERIODS))];
+            $rules["limits.{$book}.*.amount"] = ['nullable', "required_with:limits.{$book}.*.period", 'numeric', 'min:1', 'max:9999999999'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function categoryLimitRules(int $userId): array
+    {
+        $rules = ['category_limits' => ['sometimes', 'array:'.implode(',', array_keys(SpendingLimitService::BOOKS))]];
+        foreach (SpendingLimitService::BOOKS as $book => $model) {
+            $rules["category_limits.{$book}"] = ['sometimes', 'array', 'max:200'];
+            $rules["category_limits.{$book}.*.category_id"] = ['nullable', "required_with:category_limits.{$book}.*.amount", 'integer', 'distinct', Rule::in($model::query()->selectableFor($userId)->pluck('id'))];
+            $rules["category_limits.{$book}.*.amount"] = ['nullable', "required_with:category_limits.{$book}.*.category_id", 'numeric', 'min:1', 'max:9999999999'];
+        }
+
+        return $rules;
     }
 
     public function updateIncomeCloseOut(Request $request, IncomeCloseOutService $closeOut): RedirectResponse

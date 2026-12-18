@@ -66,7 +66,7 @@ class RecurringBrowserTest(unittest.TestCase):
         return self.page.locator('table.rc tbody tr').filter(has=self.page.get_by_role('link', name=name, exact=True))
 
     def found(self, name: str):
-        return self.section('Found by the app').locator('li').filter(has=self.page.locator(f'b:text-is("{name}")'))
+        return self.section('Found by the app').locator('li.rc-ask').filter(has=self.page.locator(f'b:text-is("{name}")'))
 
     def choose(self, box, text: str) -> None:
         """Pick from the timing list: the searchable button when there is one, else the plain list."""
@@ -89,6 +89,14 @@ class RecurringBrowserTest(unittest.TestCase):
     def test_track_with_an_own_gap_and_not_recurring(self) -> None:
         page = self.page
         page.goto('/finance/recurring')
+        item = self.found('Airtel recharge')
+        expect(item.locator('.rc-hist ol')).to_be_hidden()
+        item.locator('.rc-hist summary').click()
+        expect(item.locator('.rc-hist ol')).to_be_visible()
+        self.assertGreater(item.locator('.rc-hist li').count(), 2)
+        expect(item.locator('.rc-hist li').last).to_contain_text('First entry')
+        self.shot('found-history')
+        item.locator('.rc-hist summary').click()
         self.choose(self.found('Airtel recharge'), 'Set my own gap…')
         dialog = page.locator('#rec-own')
         expect(dialog).to_be_visible()

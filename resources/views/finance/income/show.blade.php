@@ -10,7 +10,7 @@
         <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
                 <div>
-                    <span class="rounded-lg bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-800 uppercase">{{ $income->category?->name ?? 'Income' }}</span>
+                    <span class="rounded-lg bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-800 uppercase">Income</span>
                     <h2 class="mt-2 text-2xl font-black text-slate-900">{{ $income->source }}</h2>
                     <p class="text-xs text-slate-500">{{ $income->date->format('d M Y') }} · {{ $income->payment_method }}</p>
                     <x-saved-note :text="$income->notes" />
@@ -255,7 +255,7 @@
                                             @endif
                                         </td>
                                         <td class="px-3 py-3">
-                                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-700">{{ $exp->category?->label ?? 'No category' }}</span>
+                                            <x-category-badge :category="$exp->category" />
                                         </td>
                                         <td class="whitespace-nowrap px-3 py-3 font-bold {{ $exp->is_selectable ? 'text-rose-600' : 'text-slate-500' }}">
                                             ₹{{ number_format($exp->totalAmount(), 2) }}

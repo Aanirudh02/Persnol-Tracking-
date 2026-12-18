@@ -106,17 +106,23 @@
                 </ul>
             </section>
 
-            @if($limits !== null)
+            @if($limits->isNotEmpty())
+                @php
+                    $limitGroups = $limits->flatMap(fn (array $of, string $book): array => [ucfirst($book).' expenses' => $of['all'], ucfirst($book).' categories this month' => $of['categories']])->filter->isNotEmpty();
+                @endphp
                 <section class="rc-card" aria-labelledby="hub-limits">
-                    <div class="rc-card-head justify-between"><h2 id="hub-limits">My limits</h2><a href="{{ route('settings.index') }}#choices" class="hub-more">{{ $limits->isEmpty() ? 'Set' : 'Change' }}</a></div>
+                    <div class="rc-card-head justify-between"><h2 id="hub-limits">My limits</h2><a href="{{ route('settings.index') }}#choices" class="hub-more">{{ $limitGroups->isEmpty() ? 'Set' : 'Change' }}</a></div>
                     <div class="hub-bars">
-                        @forelse($limits as $limit)
-                            <div>
-                                <p><span>{{ ucfirst($limit['label']) }}</span><span @class(['font-semibold text-rose-700' => $limit['left'] < 0])>{{ $limit['left'] < 0 ? $money(-$limit['left']).' over' : $money($limit['left']).' left' }}<b>{{ $money($limit['spent']) }} of {{ $money($limit['limit']) }}</b></span></p>
-                                <i><u @class(['is-over' => $limit['left'] < 0, 'is-near' => $limit['left'] >= 0 && $limit['percent'] >= App\Services\SpendingLimitService::WARN_AT]) style="width: {{ min(100, $limit['percent']) }}%"></u></i>
-                            </div>
+                        @forelse($limitGroups as $group => $groupLimits)
+                            <h3 class="text-xs font-semibold text-slate-500">{{ $group }}</h3>
+                            @foreach($groupLimits as $limit)
+                                <div>
+                                    <p><span>{{ ucfirst($limit['label']) }}</span><span @class(['font-semibold text-rose-700' => $limit['left'] < 0])>{{ $limit['left'] < 0 ? $money(-$limit['left']).' over' : $money($limit['left']).' left' }}<b>{{ $money($limit['spent']) }} of {{ $money($limit['limit']) }}</b></span></p>
+                                    <i><u @class(['is-over' => $limit['left'] < 0, 'is-near' => $limit['left'] >= 0 && $limit['percent'] >= App\Services\SpendingLimitService::WARN_AT]) style="width: {{ min(100, $limit['percent']) }}%"></u></i>
+                                </div>
+                            @endforeach
                         @empty
-                            <p class="text-sm text-slate-500">No limits for normal expenses yet.</p>
+                            <p class="text-sm text-slate-500">No limits yet. Set one for a month, week, day or category.</p>
                         @endforelse
                     </div>
                 </section>

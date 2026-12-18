@@ -689,4 +689,14 @@ class RecurringTest extends TestCase
         $this->assertSame('Rent, December 2026', RecurringEntries::withMonthOf('Rent, November 2026', Carbon::parse('2026-11-05'), Carbon::parse('2026-12-05')));
         $this->assertSame('Rent', RecurringEntries::withMonthOf('Rent', Carbon::parse('2026-11-05'), Carbon::parse('2026-12-05')));
     }
+
+    public function test_a_suggestion_shows_the_history_of_its_entries(): void
+    {
+        $this->expenses(['2026-09-12', '2026-10-12'], 'Spotify', 100);
+        $last = $this->expense('2026-11-12', 'Spotify', 77);
+
+        $this->get(route('recurring.index', 'normal'))->assertOk()
+            ->assertSeeInOrder(['History · ₹277 in all', '12 Nov 2026', '₹77', '31 days after the one before', '12 Oct 2026', '30 days after the one before', '12 Sep 2026', 'First entry'])
+            ->assertSee('href="'.route('expenses.show', $last).'"', false);
+    }
 }

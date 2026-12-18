@@ -72,7 +72,13 @@ class FinanceDashboardController extends Controller
         $next = $hub->next($user->id, $view, $currentBalance);
         $attention = $hub->attention($user->id, $view, $next, $totalOwedToMe, $totalIOwe);
 
-        $limits = $view !== 'personal' && $month->isSameMonth(today()) ? $spendingLimits->status($user->id) : null;
+        // Shown only in the running month, by book: normal, personal
+        $limits = collect(array_keys(SpendingLimitService::BOOKS))
+            ->filter(fn (string $book): bool => in_array($view, ['all', $book], true) && $month->isSameMonth(today()))
+            ->mapWithKeys(fn (string $book): array => [$book => [
+                'all' => $spendingLimits->status($user->id, [], $book),
+                'categories' => $spendingLimits->categoryStatus($user->id, $book),
+            ]]);
 
         return view('finance.index', compact(
             'view',

@@ -100,17 +100,32 @@ class FinanceHubService
         };
         $names = fn (Collection $list): string => $list->take(3)->implode(', ').($list->count() > 3 ? ' and '.($list->count() - 3).' more' : '');
 
-        foreach ($view === 'personal' ? [] : $this->limits->status($userId) as $limit) {
-            if ($limit['percent'] >= SpendingLimitService::WARN_AT) {
-                $add(
-                    match (true) {
-                        $limit['left'] < 0 => '₹'.number_format(-$limit['left'], 2).' over your limit '.$limit['label'],
-                        $limit['left'] == 0 => 'Your limit '.$limit['label'].' is reached',
-                        default => '₹'.number_format($limit['left'], 2).' left of your limit '.$limit['label'],
-                    },
-                    '₹'.number_format($limit['spent'], 2).' of ₹'.number_format($limit['limit'], 2).' in normal expenses',
-                    route('expenses.index'),
-                );
+        foreach (array_keys(SpendingLimitService::BOOKS) as $book) {
+            foreach ($view === 'all' || $view === $book ? $this->limits->status($userId, [], $book) : [] as $limit) {
+                if ($limit['percent'] >= SpendingLimitService::WARN_AT) {
+                    $add(
+                        match (true) {
+                            $limit['left'] < 0 => '₹'.number_format(-$limit['left'], 2).' over your '.($book === 'personal' ? 'personal ' : '').'limit '.$limit['label'],
+                            $limit['left'] == 0 => 'Your '.($book === 'personal' ? 'personal ' : '').'limit '.$limit['label'].' is reached',
+                            default => '₹'.number_format($limit['left'], 2).' left of your '.($book === 'personal' ? 'personal ' : '').'limit '.$limit['label'],
+                        },
+                        '₹'.number_format($limit['spent'], 2).' of ₹'.number_format($limit['limit'], 2)." in {$book} expenses",
+                        route($book === 'personal' ? 'personal-expenses.index' : 'expenses.index'),
+                    );
+                }
+            }
+            foreach ($view === 'all' || $view === $book ? $this->limits->categoryStatus($userId, $book) : [] as $limit) {
+                if ($limit['percent'] >= SpendingLimitService::WARN_AT) {
+                    $add(
+                        $limit['label'].': '.match (true) {
+                            $limit['left'] < 0 => '₹'.number_format(-$limit['left'], 2).' over the limit this month',
+                            $limit['left'] == 0 => 'the limit this month is reached',
+                            default => '₹'.number_format($limit['left'], 2).' left this month',
+                        },
+                        '₹'.number_format($limit['spent'], 2).' of ₹'.number_format($limit['limit'], 2)." in {$book} expenses",
+                        route($book === 'personal' ? 'personal-expenses.index' : 'expenses.index', ['category_id' => $limit['category_id']]),
+                    );
+                }
             }
         }
         if ($next['late']->isNotEmpty()) {
@@ -165,10 +180,8 @@ class FinanceHubService
             ->toBase();
         $copyIds = $normal->isEmpty() ? collect() : PersonalExpense::query()->where('user_id', $userId)->whereIn('expense_id', $normal->pluck('id'))->pluck('expense_id')->flip();
         $personal = $view === 'normal' ? collect() : PersonalExpense::query()
-            ->where('user_id', $userId)
+            ->countedFor($userId)
             ->when($from && $to, fn (Builder $query) => $query->whereBetween('date', [$from->toDateString(), $to->toDateString()]))
-            ->where('is_voluntary', false)
-            ->where(fn (Builder $query) => $query->whereNull('is_archived')->orWhere('is_archived', false))
             ->with(['category.parent', 'payers'])
             ->orderByDesc('date')
             ->orderByDesc('id')

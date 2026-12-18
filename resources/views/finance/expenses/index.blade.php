@@ -300,7 +300,7 @@
                     No expense records found.
                 </div>
             @else
-                <div class="sm:overflow-x-auto">
+                <div class="overflow-x-auto">
                     <table class="xr w-full text-left text-xs">
                         <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-200/80 dark:border-slate-800">
                             <tr>
@@ -397,9 +397,7 @@
                                         @endif
                                     </td>
                                     <td class="xr-cat py-3 px-4">
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                            {{ $displayExpense->category?->label ?? 'No category' }}
-                                        </span>
+                                        <x-category-badge :category="$displayExpense->category" />
                                     </td>
                                     <td class="xr-amount py-3 px-4 font-bold text-rose-600 dark:text-rose-400 text-sm whitespace-nowrap">
                                         @if($isGroup)
@@ -494,7 +492,7 @@
                                                         
                                                     </div>
                                                 </div>
-                                                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs sm:overflow-x-auto">
+                                                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs overflow-x-auto">
                                                     <table class="xr w-full text-left text-xs">
                                                         <thead class="bg-slate-50 dark:bg-slate-800 text-slate-400 font-semibold border-b border-slate-100 dark:border-slate-700">
                                                             <tr>
@@ -533,9 +531,7 @@
                                                                         @endif
                                                                     </td>
                                                                     <td class="xr-cat py-2 px-3 whitespace-nowrap">
-                                                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                                                            {{ $child->category?->label ?? 'No category' }}
-                                                                        </span>
+                                                                        <x-category-badge :category="$child->category" />
                                                                     </td>
                                                                     <td class="xr-amount py-2 px-3 font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
                                                                         ₹{{ number_format($childMyPaid, 2) }}

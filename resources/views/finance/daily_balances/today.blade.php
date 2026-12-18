@@ -171,7 +171,7 @@
                                 <div class="flex items-center justify-between rounded-xl bg-white dark:bg-slate-900 p-3 text-xs border border-emerald-100 dark:border-emerald-950/50 shadow-2xs">
                                     <div>
                                         <div class="font-bold text-slate-900 dark:text-white">{{ $inc->source ?: 'Income' }}</div>
-                                        <div class="text-[11px] text-slate-400">{{ $inc->category?->name ?? 'General' }} · {{ $inc->time ? substr($inc->time, 0, 5) : 'Today' }}</div>
+                                        <div class="text-[11px] text-slate-400">{{ $inc->payment_method ?: 'Cash' }} · {{ $inc->time ? substr($inc->time, 0, 5) : 'Today' }}</div>
                                     </div>
                                     <div class="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
                                         +₹{{ number_format($inc->amount, 2) }}
@@ -232,7 +232,7 @@
                                 <div class="flex items-center justify-between rounded-xl bg-white dark:bg-slate-900 p-3 text-xs border border-emerald-100 dark:border-emerald-950/50 shadow-2xs">
                                     <div>
                                         <div class="font-bold text-slate-900 dark:text-white">{{ $inc->source ?: 'Income' }}</div>
-                                        <div class="text-[11px] text-slate-400">{{ $inc->category?->name ?? 'General' }} · {{ $inc->time ? substr($inc->time, 0, 5) : 'Today' }}</div>
+                                        <div class="text-[11px] text-slate-400">{{ $inc->payment_method ?: 'Cash' }} · {{ $inc->time ? substr($inc->time, 0, 5) : 'Today' }}</div>
                                     </div>
                                     <div class="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
                                         +₹{{ number_format($inc->amount, 2) }}

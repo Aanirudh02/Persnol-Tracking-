@@ -159,7 +159,7 @@
                     No personal expenses recorded for this filter.
                 </div>
             @else
-                <div class="sm:overflow-x-auto">
+                <div class="overflow-x-auto">
                     <table class="xr w-full text-left text-xs">
                         <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-200 dark:border-slate-800">
                             <tr>
@@ -234,9 +234,7 @@
                                         @endif
                                     </td>
                                     <td class="xr-cat py-3 px-4 whitespace-nowrap">
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-900">
-                                            {{ $displayExpense->category?->label ?? 'Personal' }}
-                                        </span>
+                                        <x-category-badge :category="$displayExpense->category" empty="Personal" />
                                     </td>
                                     <td class="xr-amount py-3 px-4 font-bold text-pink-600 text-sm whitespace-nowrap">
                                         ₹{{ number_format($displayAmount, 2) }}
@@ -341,7 +339,7 @@
                                                         
                                                     </div>
                                                 </div>
-                                                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs sm:overflow-x-auto">
+                                                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs overflow-x-auto">
                                                     <table class="xr w-full text-left text-xs">
                                                         <thead class="bg-slate-50 dark:bg-slate-800 text-slate-400 font-semibold border-b border-slate-100 dark:border-slate-700">
                                                             <tr>
@@ -370,9 +368,7 @@
                                                                         @if($child->notes)<span class="block text-[10px] text-slate-400">{{ $child->notes }}</span>@endif
                                                                     </td>
                                                                     <td class="xr-cat py-2 px-3 whitespace-nowrap">
-                                                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-pink-50 dark:bg-pink-950/40 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-900">
-                                                                            {{ $child->category?->label ?? 'Personal' }}
-                                                                        </span>
+                                                                        <x-category-badge :category="$child->category" empty="Personal" />
                                                                     </td>
                                                                     <td class="xr-amount py-2 px-3 font-bold text-pink-600 dark:text-pink-400 whitespace-nowrap">
                                                                         ₹{{ number_format($child->totalAmount(), 2) }}

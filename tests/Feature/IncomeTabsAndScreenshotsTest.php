@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Income;
+use App\Models\IncomeCategory;
+use App\Models\LookupOption;
 use App\Models\MoneyBack;
 use App\Models\Role;
 use App\Models\User;
@@ -109,5 +111,46 @@ class IncomeTabsAndScreenshotsTest extends TestCase
         // Only pictures; and a duplicate starts without them
         $this->post(route('income.store'), [...$fields, 'images' => [UploadedFile::fake()->create('list.pdf', 10, 'application/pdf')]])->assertSessionHasErrors('images.0');
         $this->get(route('income.create', ['from' => $income->id]))->assertOk()->assertDontSee('two.jpg');
+    }
+
+    public function test_a_new_source_is_a_tab_by_itself_and_income_has_no_category_to_fill_in(): void
+    {
+        $category = IncomeCategory::create(['name' => 'Old category', 'user_id' => $this->user->id]);
+        $this->get(route('income.create'))->assertOk()->assertDontSee('data-if="category"', false)->assertDontSee('Old category');
+        $this->post(route('income.store'), $fields = ['amount' => 500, 'source' => 'Cashback', 'date' => '2026-12-18', 'payment_method' => 'UPI'])->assertSessionHasNoErrors();
+        $this->assertSame(['All 500 (1)', 'Cashback 500 (1)'], $this->tabs(['by' => 'source'])->all());
+
+        // An edit keeps the category an old income has
+        $income = Income::sole();
+        $income->update(['category_id' => $category->id]);
+        $this->get(route('income.edit', $income))->assertOk()->assertDontSee('data-if="category"', false);
+        $this->put(route('income.update', $income), [...$fields, 'amount' => 600])->assertSessionHasNoErrors();
+        $this->assertSame([$category->id, 600.0], [$income->fresh()->category_id, (float) $income->fresh()->amount]);
+
+        // Settings shows an income category only while it is archived and leaves my income out
+        IncomeCategory::create(['name' => 'Archived and empty', 'user_id' => $this->user->id, 'is_archived' => true]);
+        $this->get(route('settings.index'))->assertOk()->assertDontSee('Old income categories');
+        $category->update(['is_archived' => true]);
+        $this->get(route('settings.index'))->assertOk()->assertSee('Old income categories')->assertSee('Unarchive');
+    }
+
+    public function test_settings_lists_the_sources_from_the_income_itself(): void
+    {
+        Income::create(['user_id' => $this->user->id, 'amount' => 700, 'source' => 'Pocket Money', 'date' => '2026-12-01', 'payment_method' => 'UPI']);
+        Income::create(['user_id' => $this->user->id, 'amount' => 300, 'source' => 'pocket money ', 'date' => '2026-12-05', 'payment_method' => 'Cash']);
+        Income::create(['user_id' => User::factory()->create()->id, 'amount' => 9000, 'source' => 'Not mine', 'date' => '2026-12-05', 'payment_method' => 'Cash']);
+        $sources = fn (): Collection => $this->get(route('settings.index'))->assertOk()->viewData('incomeSources')->keyBy('key');
+
+        $pocket = $sources()['pocket money'];
+        $this->assertSame([2, 1000.0, '2026-12-05', null], [$pocket['count'], $pocket['total'], $pocket['last']->toDateString(), $pocket['option_id']]);
+        $this->assertFalse($sources()->has('not mine'));
+
+        // Added once, also when it is typed again; removed only while it is not used
+        $this->post(route('options.store'), ['type' => 'income_source', 'name' => 'Cashback'])->assertSessionHas('success', 'Option added.');
+        $this->post(route('options.store'), ['type' => 'income_source', 'name' => ' cashback'])->assertSessionHas('success', 'Cashback is already in the list.');
+        $option = LookupOption::where('name', 'Cashback')->sole();
+        $this->assertSame($option->id, $sources()['cashback']['option_id']);
+        $this->delete(route('options.destroy', $option))->assertRedirect();
+        $this->assertFalse($sources()->has('cashback'));
     }
 }

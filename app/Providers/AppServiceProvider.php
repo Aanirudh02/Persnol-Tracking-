@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Models\ActivityCategory;
 use App\Models\ExpenseCategory;
-use App\Models\IncomeCategory;
 use App\Services\AccessService;
 use App\Services\DailyPromptService;
 use App\Services\Maps\MapProviderInterface;
@@ -42,7 +41,6 @@ class AppServiceProvider extends ServiceProvider
             $prompts = [];
             $quickAddOptions = [
                 'expenseCategories' => collect(),
-                'incomeCategories' => collect(),
                 'activityCategories' => collect(),
                 'paymentMethods' => [],
                 'incomeSources' => [],
@@ -54,7 +52,6 @@ class AppServiceProvider extends ServiceProvider
                 $options = app(OptionsService::class);
                 $quickAddOptions = [
                     'expenseCategories' => ExpenseCategory::query()->whereNull('merged_into_id')->orderBy('name')->get(),
-                    'incomeCategories' => IncomeCategory::query()->orderBy('name')->get(),
                     'activityCategories' => ActivityCategory::query()->orderBy('name')->get(),
                     'paymentMethods' => $options->names('payment_method'),
                     'incomeSources' => $options->names('income_source'),

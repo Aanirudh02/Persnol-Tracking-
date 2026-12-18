@@ -28,3 +28,9 @@ resources/css/app.css sets the base font by page width: 17px below 1024px and in
 
 ## Never close a dropdown or menu because the page changed size
 On a phone the keyboard and the address bar fire window resize. Closing the list on resize made it open and vanish (reported as flicker). In resources/js/app.js the list is re-placed instead, is position: absolute on the page (fixed only inside dialogs and sticky/fixed boxes) so it scrolls with its field, and does not focus its search box on touch, so the keyboard comes up only when that box is tapped. Never use scrollIntoView inside the list: it moves the page too. Run tests/Browser/phone_dropdown_test.py after any change to dropdowns or menus.
+
+## Expense lists stay a table on phones
+The user tried stacked cards and asked for the table back: table.xr (Expenses, Personal expenses, entries of a group) keeps its columns on a phone and scrolls sideways in its own box, with Actions as the last column. Do not turn it into cards again. Show a category in a list with x-category-badge (main with its color, subcategory on its own line), never as one wrapped "Main → Sub" pill.
+
+## Income has a source, not a category
+The user wants only the source: no income category in forms, lists or Settings (except to unarchive an old one, whose income is left out of totals). Saving an old income keeps its category_id. The Source tabs, and the sources list in Settings → Income, are made from the entries themselves (plus income_source options).

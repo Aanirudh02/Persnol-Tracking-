@@ -50,7 +50,7 @@
 
 @if($found->isNotEmpty())
     <section class="rc-card" aria-labelledby="rc-found">
-        <div class="rc-card-head"><h2 id="rc-found">Found by the app</h2><p>These repeat in your entries. Change the timing if it is wrong, then track.</p></div>
+        <div class="rc-card-head"><h2 id="rc-found">Found by the app</h2><p>These repeat in your entries. Change the timing if it is wrong, then track. Open History to see every entry.</p></div>
         <ul class="divide-y divide-slate-100">
             @foreach($found as $item)
                 @php
@@ -58,6 +58,7 @@
                     $isCategory = $item['category_id'] !== null;
                     $gap = $item['guess']['gap'];
                     $often = match (true) { $gap === 0 => 'at no fixed time', $gap === 1 => 'about every day', default => 'about every '.$gap.' days' };
+                    $history = $item['entries']->reverse()->values();
                     $editQuery = $isCategory ? ['category' => $item['category_id']] : ['entry' => $item['last']['id'], 'keys' => $item['keys']];
                 @endphp
                 <li class="rc-ask">
@@ -84,6 +85,23 @@
                         <a href="{{ route('recurring.create', ['book' => $book, ...$editQuery]) }}" data-rec-edit class="bulk-btn">Edit</a>
                         <button type="submit" formaction="{{ route('recurring.refuse', $book) }}" class="bulk-btn">Not recurring</button>
                     </form>
+                    <details class="rc-hist">
+                        <summary>History · {{ $money($item['entries']->sum('amount')) }} in all</summary>
+                        <ol tabindex="0" aria-label="History of {{ $name }}">
+                            @foreach($history as $entry)
+                                @php
+                                    $before = $history[$loop->index + 1] ?? null;
+                                    $days = $before ? (int) $before['date']->copy()->startOfDay()->diffInDays($entry['date']->copy()->startOfDay()) : null;
+                                @endphp
+                                <li>
+                                    <time datetime="{{ $entry['date']->toDateString() }}">{{ $entry['date']->format('d M Y') }}</time>
+                                    <a href="{{ route(['normal' => 'expenses.show', 'personal' => 'personal-expenses.show', 'income' => 'income.show'][$book], $entry['id']) }}">{{ $entry['description'] ?: 'No description' }}</a>
+                                    <strong>{{ $money($entry['amount']) }}</strong>
+                                    <em>{{ match (true) { $days === null => 'First entry', $days === 0 => 'Same day', default => $days.' '.Str::plural('day', $days).' after the one before' } }}</em>
+                                </li>
+                            @endforeach
+                        </ol>
+                    </details>
                 </li>
             @endforeach
         </ul>

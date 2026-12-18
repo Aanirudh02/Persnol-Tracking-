@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\DailyRecord;
 use App\Models\Expense;
 use App\Models\Income;
-use App\Models\IncomeCategory;
 use App\Models\IncomeExpenseTally;
 use App\Models\MoneyBack;
 use App\Models\PlannedEntry;
@@ -36,7 +35,7 @@ class IncomeController extends Controller
     public function index(Request $request, IncomeCloseOutService $closeOut, RecurringEntries $recurringEntries)
     {
         $user = $request->user();
-        $query = Income::where('user_id', $user->id)->with(['category', 'moneyBacks', 'attachments']);
+        $query = Income::where('user_id', $user->id)->with(['moneyBacks', 'attachments']);
 
         if ($request->filled('source')) {
             $query->where('source', 'like', "%{$request->source}%");
@@ -86,7 +85,6 @@ class IncomeController extends Controller
                 'path' => LengthAwarePaginator::resolveCurrentPath(),
             ]))->withQueryString();
         }
-        $categories = IncomeCategory::all();
         // What was kept: income less anything given back (Phase 2.5b)
         $totalAmount = round((float) (clone $query)->sum('amount') - (float) MoneyBack::query()
             ->whereIn('income_id', (clone $query)->reorder()->select('incomes.id'))
@@ -95,7 +93,7 @@ class IncomeController extends Controller
 
         $recurringLinks = $recurringEntries->menuLinks($user->id, 'income', $incomes->getCollection());
 
-        return view('finance.income.index', compact('recurringLinks', 'incomes', 'categories', 'totalAmount', 'month', 'status', 'statusCounts', 'closeStates', 'periodDays', 'tabs', 'tabsBy', 'tab'));
+        return view('finance.income.index', compact('recurringLinks', 'incomes', 'totalAmount', 'month', 'status', 'statusCounts', 'closeStates', 'periodDays', 'tabs', 'tabsBy', 'tab'));
     }
 
     /**
@@ -137,14 +135,13 @@ class IncomeController extends Controller
 
     public function create(Request $request, OptionsService $options, EntryCopyService $copies)
     {
-        $categories = IncomeCategory::all();
         $paymentMethods = $options->names('payment_method');
         $incomeSources = $options->names('income_source');
 
         // Duplicate (?from=) and Add again (?recurring=) open the form filled in
         $prefill = $copies->income($request);
 
-        return view('finance.income.create', compact('categories', 'paymentMethods', 'incomeSources', 'prefill'));
+        return view('finance.income.create', compact('paymentMethods', 'incomeSources', 'prefill'));
     }
 
     public function store(Request $request, AttachmentService $attachments)
@@ -204,13 +201,12 @@ class IncomeController extends Controller
             return redirect()->route('income.index')->with('error', '🔒 This income record is locked.');
         }
 
-        $categories = IncomeCategory::all();
         $paymentMethods = $options->names('payment_method');
         $incomeSources = $options->names('income_source');
         $creditLinked = $creditLinkService->describeCreditFor($income);
         $income->load('tallies.expense');
 
-        return view('finance.income.edit', compact('income', 'categories', 'paymentMethods', 'incomeSources', 'creditLinked'));
+        return view('finance.income.edit', compact('income', 'paymentMethods', 'incomeSources', 'creditLinked'));
     }
 
     public function update(Request $request, Income $income, FinanceService $financeService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments)
@@ -247,7 +243,7 @@ class IncomeController extends Controller
         ];
         $income->update([
             'amount' => $validated['amount'],
-            'category_id' => $validated['category_id'] ?? null,
+            'category_id' => array_key_exists('category_id', $validated) ? $validated['category_id'] : $income->category_id,
             'source' => $validated['source'],
             'date' => $validated['date'],
             'time' => $validated['time'] ?? $income->time,

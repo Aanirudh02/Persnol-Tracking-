@@ -64,6 +64,16 @@ class PersonalExpense extends Model
         'adjusts_register' => 'boolean',
     ];
 
+    /**
+     * The entries in this person's personal totals: not voluntary, not archived.
+     */
+    public function scopeCountedFor(Builder $query, int $userId): Builder
+    {
+        return $query->where($this->qualifyColumn('user_id'), $userId)
+            ->where($this->qualifyColumn('is_voluntary'), false)
+            ->where(fn (Builder $query) => $query->whereNull($this->qualifyColumn('is_archived'))->orWhere($this->qualifyColumn('is_archived'), false));
+    }
+
     protected function moneyBackForeignKey(): string
     {
         return 'personal_expense_id';

@@ -19,7 +19,7 @@
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div>
                             <a href="{{ route('income.show', $income) }}" class="text-sm font-bold text-slate-900 hover:text-indigo-600 dark:text-white">#{{ $income->id }} {{ $income->source }}</a>
-                            <div class="text-slate-500">{{ $income->date->format('d M Y') }} · {{ $income->payment_method ?: 'Cash' }} · {{ $income->category?->name ?? 'Income' }}@if($income->description) · {{ $income->description }}@endif</div>
+                            <div class="text-slate-500">{{ $income->date->format('d M Y') }} · {{ $income->payment_method ?: 'Cash' }}@if($income->description) · {{ $income->description }}@endif</div>
                         </div>
                         <div class="text-base font-black text-emerald-600">₹{{ number_format((float) $income->amount, 2) }}</div>
                     </div>

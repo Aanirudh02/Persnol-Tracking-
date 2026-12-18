@@ -9,6 +9,7 @@ to keep screenshots.
 """
 
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -118,7 +119,7 @@ class BulkActionsBrowserTest(unittest.TestCase):
         self.shot(f'{shots}_3_dialog')
         dialog.locator('[data-bulk-submit]').click()
         expect(page.locator('[data-bulk-result]')).to_contain_text('2 expenses changed')
-        expect(page.locator('tbody').first).to_contain_text('Entertainment → Music apps')
+        expect(page.locator('tbody').first).to_contain_text(re.compile(r'Entertainment\s*Subcategory: Music apps'))
         self.shot(f'{shots}_4_changed')
 
         page.get_by_role('button', name='Undo').click()

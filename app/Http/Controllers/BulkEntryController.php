@@ -67,12 +67,6 @@ class BulkEntryController extends Controller
                 ->pipe(fn ($categories) => PersonalExpenseCategory::inTreeOrder($categories))
                 ->map(fn (PersonalExpenseCategory $category): array => ['id' => $category->id, 'parent_id' => $category->parent_id, 'name' => $category->option_label])
                 ->all(),
-            'income' => IncomeCategory::query()
-                ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->map(fn (IncomeCategory $category): array => ['id' => $category->id, 'parent_id' => null, 'name' => $category->name])
-                ->all(),
         ];
 
         $paymentMethods = array_values(array_filter(

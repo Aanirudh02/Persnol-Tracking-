@@ -15,7 +15,14 @@ class OptionController extends Controller
             'name' => 'required|string|max:100',
         ]);
 
-        $option = $options->create($validated['type'], $validated['name'], $request->user()->id);
+        // The same name again is the one that is already there
+        $name = trim($validated['name']);
+        $saved = $options->for($validated['type'], $request->user()->id)->first(fn (array $option): bool => mb_strtolower(trim($option['name'])) === mb_strtolower($name));
+        if ($saved !== null) {
+            return $request->wantsJson() ? response()->json($saved) : back()->with('success', $saved['name'].' is already in the list.');
+        }
+
+        $option = $options->create($validated['type'], $name, $request->user()->id);
 
         if ($request->wantsJson()) {
             return response()->json($option);

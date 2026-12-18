@@ -2,7 +2,7 @@
 // Markup: resources/views/finance/income/_form.blade.php.
 //  - Enter moves to the next field (Shift+Enter: previous) and never saves; Ctrl+Enter saves.
 //  - Payment method and tally option are chips: 1–9 or ← → pick, Enter moves on.
-//  - Alt+K: Don't carry to next day. Alt+O: More (category, notes). Never Alt+D/E/F/G (browser menus, Gemini).
+//  - Alt+K: Don't carry to next day. Alt+O: More (screenshots, notes). Never Alt+D/E/F/G (browser menus, Gemini).
 
 import { initRecurringHint } from './recurring-hint.js';
 
@@ -20,7 +20,7 @@ const KEYMAP = [
     ['Tally option'],
     ['1 / 2 / 3 or ← →', 'Tally current / Tally for future / Standalone'],
     ['Option rows'],
-    ['Alt+K', "Don't carry to next day"], ['Alt+O', 'More: category, notes'],
+    ['Alt+K', "Don't carry to next day"], ['Alt+O', 'More: screenshots, notes'],
     ['Space on a row', 'Turn it on / off (Enter skips it)'],
     ['Date'],
     ['T / Y', 'Today / yesterday'],

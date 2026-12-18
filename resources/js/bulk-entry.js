@@ -84,7 +84,7 @@ function initBulkEntry(form) {
     }
 
     function clearOptions(row) {
-        ['expense_category', 'personal_category', 'income_category', 'time', 'change_received', 'change_method', 'done_to'].forEach((name) => setValue(row, name, ''));
+        ['expense_category', 'personal_category', 'time', 'change_received', 'change_method', 'done_to'].forEach((name) => setValue(row, name, ''));
         setValue(row, 'source', config.defaultSource);
         setValue(row, 'tally_mode', 'tally_current');
         setValue(row, 'done_by', 'Me');
@@ -118,7 +118,6 @@ function initBulkEntry(form) {
             if (!field(row, 'add_to_main').checked) list.push('not added to main');
         } else {
             if (field(row, 'keep_separate').checked) list.push('don\'t carry');
-            if (value('income_category')) list.push('category');
         }
         return list;
     }

@@ -407,7 +407,7 @@ input[type="number"] {
 .bk-btn.pri kbd { background: rgba(255, 255, 255, .18); border-color: transparent; color: #fff; }
 .bk-paste { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #eef2f6; background: #f0f9ff; font-size: 12px; }
 .bk-paste.hidden { display: none; }
-.bk-wrap { overflow-x: auto; }
+.bk-wrap { position: relative; overflow-x: auto; }
 .bk { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 900px; }
 .bk th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; text-align: left; padding: 8px 5px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; font-weight: 700; }
 .bk td { padding: 5px 3px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
@@ -616,26 +616,22 @@ input[type="checkbox"].fe-bad, input[type="radio"].fe-bad { outline: 2px solid #
 .ct-subs .ct-tab { min-height: 34px; padding: 4px 11px; background: #f8fafc; }
 .ct-subs .ct-tab.is-on { border-color: #475569; background: #475569; }
 
-/* ---------- Expense tables: one stacked block per row on a phone ---------- */
+/* ---------- Expense tables: a real table on a phone too, it scrolls sideways (the user's choice) ---------- */
 @media (max-width: 639px) {
-    .xr, .xr > tbody { display: block; }
-    .xr > thead { display: none; }
-    .xr > tbody > tr:not(.hidden) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 13px 14px; }
-    .xr > tbody > tr > td { padding: 0; }
-    .xr .xr-check { order: 1; align-self: flex-start; padding-top: 2px; }
+    .xr { min-width: 46rem; }
+    .xr th, .xr td { padding-left: 10px; padding-right: 10px; }
+    .xr th { white-space: nowrap; }
+    .xr .xr-desc { min-width: 11rem; max-width: 16rem; overflow-wrap: anywhere; }
     .xr .xr-check input { width: 20px; height: 20px; }
-    .xr .xr-desc { order: 2; flex: 1 1 45%; min-width: 0; align-self: flex-start; font-size: 15px; overflow-wrap: anywhere; }
-    .xr .xr-amount { order: 3; align-self: flex-start; font-size: 15px; text-align: right; white-space: normal; max-width: 42%; }
-    .xr > tbody > tr:not(.hidden)::after { content: ""; order: 4; flex-basis: 100%; height: 0; margin-top: -6px; }
-    .xr .xr-cat { order: 5; }
-    .xr .xr-date { order: 6; font-size: 13px; }
-    .xr .xr-date span { display: none; }
-    .xr .xr-method, .xr .xr-who, .xr .xr-state { order: 7; font-size: 13px; }
-    .xr .xr-act { order: 8; margin-left: auto; }
-    .xr > tbody > tr[id]:not(.hidden) { display: block; padding: 0; }
-    .xr > tbody > tr[id]::after { content: none !important; }
-    .xr > tbody > tr[id] > td { display: block; }
 }
+
+/* ---------- Category in a list (x-category-badge): main with its color, subcategory below ---------- */
+.cat-badge { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 13rem; line-height: 1.35; text-align: left; white-space: normal; }
+.cat-badge b { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 8px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; color: #1e293b; font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.cat-badge i { width: 8px; height: 8px; flex: none; border-radius: 3px; background: #94a3b8; }
+.cat-badge small { display: inline-flex; gap: 5px; padding-left: 10px; color: #64748b; font-size: 12px; font-weight: 550; overflow-wrap: anywhere; }
+.cat-badge small::before { content: ""; width: 7px; height: 8px; flex: none; border-left: 1.5px solid #cbd5e1; border-bottom: 1.5px solid #cbd5e1; border-bottom-left-radius: 4px; }
+.cat-badge.is-none b { border-style: dashed; background: #fff; color: #64748b; font-weight: 550; }
 
 /* ---------- Bulk actions on the expense lists (x-bulk-bar) ---------- */
 .bulk-bar { position: sticky; top: 4rem; z-index: 15; display: flex; min-height: 62px; align-items: center; padding: 10px 16px; background: #fff; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
@@ -663,10 +659,6 @@ input[type="checkbox"].fe-bad, input[type="radio"].fe-bad { outline: 2px solid #
 .bulk-btn:disabled { opacity: .5; cursor: not-allowed; }
 tr.bulk-picked > td { background-color: #f0f9ff; }
 /* On a phone a row is a wrapped card (.xr), so the row itself takes the tint, not its cells */
-@media (max-width: 639px) {
-    .xr > tbody > tr.bulk-picked { background-color: #f0f9ff; }
-    .xr > tbody > tr.bulk-picked > td { background-color: transparent; }
-}
 .bulk-result { margin: 12px 16px 0; padding: 12px 14px; border: 1px solid #a7f3d0; border-radius: 14px; background: #ecfdf5; color: #064e3b; font-size: 13px; }
 .bulk-result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .bulk-result-head strong { margin-right: auto; }
@@ -724,6 +716,19 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 .rc-ask > div:first-child { flex: 1 1 260px; min-width: 0; }
 .rc-ask b { display: block; font-size: 14.5px; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
 .rc-ask > div:first-child span { display: block; font-size: 13px; color: #64748b; overflow-wrap: anywhere; }
+.rc-hist { flex: 1 1 100%; min-width: 0; font-size: 13px; }
+.rc-hist summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: #4f46e5; font-weight: 700; cursor: pointer; list-style: none; }
+.rc-hist summary::-webkit-details-marker { display: none; }
+.rc-hist summary::before { content: "›"; font-size: 16px; line-height: 1; transition: transform .15s; }
+.rc-hist[open] summary::before { transform: rotate(90deg); }
+.rc-hist ol { max-height: 17rem; margin-top: 4px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; }
+.rc-hist li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; padding: 8px 12px; }
+.rc-hist li + li { border-top: 1px solid #f1f5f9; }
+.rc-hist li a { font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
+.rc-hist li a:hover { text-decoration: underline; }
+.rc-hist li em { grid-column: 2 / -1; font-style: normal; font-size: 12px; color: #64748b; }
+.rc-hist li strong { color: #0f172a; font-variant-numeric: tabular-nums; }
+.rc-hist time { color: #475569; white-space: nowrap; }
 .rc-ask-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rc-timing { width: 150px; min-height: 36px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font-size: 13px; font-weight: 600; }
 .rc { width: 100%; border-collapse: collapse; font-size: 14px; color: #334155; table-layout: fixed; }
