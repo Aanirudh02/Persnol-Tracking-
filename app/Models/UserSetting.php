@@ -14,10 +14,10 @@ class UserSetting extends Model
     public const MY_PART = 'my_part';
 
     public const MY_PART_CHOICES = [
-        'ask' => 'Ask each time (Adjustment, Normal expense or Neither)',
+        'ask' => 'Ask each time',
         'adjustment' => 'Always an adjustment',
         'expense' => 'Always a normal expense too',
-        'off' => 'Off: never ask, only save the personal expense',
+        'off' => 'Off, save only the personal expense',
     ];
 
     /** Limits for normal expenses, e.g. {"month": 5000, "day": 300} (SpendingLimitService). */

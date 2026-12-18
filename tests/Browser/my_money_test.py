@@ -230,12 +230,12 @@ class MoneyChecks(hub.BrowserChecks):
     def test_the_choice_in_settings(self) -> None:
         page = self.page
         page.goto('/settings#choices')
-        self.press(page.get_by_text('Off: never ask', exact=False))
+        page.locator('select[name="my_part"]').select_option('off', force=True)
         self.shot('choices')
         self.assertEqual([], page.evaluate(OVERFLOW))
         self.press(page.locator('[data-tab-panel="choices"] button[type="submit"]'))
         page.wait_for_load_state()
-        expect(page.locator('[data-tab-panel="choices"] input[value="off"]')).to_be_checked()
+        expect(page.locator('select[name="my_part"]')).to_have_value('off')
         page.goto('/finance/personal-expenses/create')
         page.locator('[data-xf="amount"]').fill('50')
         self.pick(page.locator('[data-xf="category"]'), 'Family')
@@ -362,6 +362,7 @@ class MoneyChecks(hub.BrowserChecks):
         expect(page.locator('[data-xf="limits"]')).to_be_hidden()
         page.goto('/settings#choices')
         for book in ('normal', 'personal'):
+            self.press(page.locator(f'[data-limit-tab="{book}"]'))
             box = page.locator(f'[data-limit-box="limits-{book}"]')
             for _ in range(3):
                 self.press(box.locator('[data-limit-add]'))
@@ -413,6 +414,7 @@ class MoneyChecks(hub.BrowserChecks):
         page = self.page
         page.goto('/settings#choices')
         for book, amount in (('normal', '100'), ('personal', '200')):
+            self.press(page.locator(f'[data-limit-tab="{book}"]'))
             box = page.locator(f'[data-limit-box="categories-{book}"]')
             for _ in range(2):
                 self.press(box.locator('[data-limit-add]'))
@@ -421,9 +423,15 @@ class MoneyChecks(hub.BrowserChecks):
             self.press(rows.nth(1).locator('[data-limit-remove]'))
             expect(rows).to_have_count(1)
             rows.locator('input').fill(amount)
-        # A row without a category is not saved
+        # A row without a category is not saved, also when it is in the other tab
+        self.press(page.locator('[data-limit-tab="normal"]'))
+        page.locator('[data-limit-box="categories-normal"] [data-limit-remove]').evaluate('button => button.click()')
         self.press(page.locator('[data-tab-panel="choices"] button[type="submit"]'))
-        expect(page.locator('[data-tab-panel="choices"] .fe-msg:visible')).to_have_count(2)
+        expect(page.locator('[data-limit-panel="personal"]')).to_be_visible()
+        expect(page.locator('[data-limit-panel="personal"] .fe-msg:visible')).to_have_count(1)
+        self.press(page.locator('[data-limit-tab="normal"]'))
+        self.press(page.locator('[data-limit-box="categories-normal"] [data-limit-add]'))
+        page.locator('[data-limit-box="categories-normal"] [data-limit-rows] input').fill('100')
         picked = {}
         for book in ('normal', 'personal'):
             picked[book] = page.locator(f'[data-limit-box="categories-{book}"] [data-limit-rows] select').evaluate(
