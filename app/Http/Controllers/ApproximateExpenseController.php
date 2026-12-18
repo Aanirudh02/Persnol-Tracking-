@@ -38,9 +38,15 @@ class ApproximateExpenseController extends Controller
             ->filter(fn (Expense|PersonalExpense $expense): bool => ! $expense->is_voluntary && ApproximateExpenseService::bookOf($expense) === $book)
             ->sum(fn (Expense|PersonalExpense $expense): float => $expense->totalAmount()), 2);
 
+        $book = array_key_exists((string) $request->string('book'), ApproximateExpenseService::BOOKS) ? (string) $request->string('book') : null;
+        $ofBook = fn (Collection $expenses): Collection => $book === null ? $expenses : $expenses
+            ->filter(fn (Expense|PersonalExpense $expense): bool => ApproximateExpenseService::bookOf($expense) === $book)->values();
+
         return view('finance.approximations.index', [
-            'waiting' => $waiting,
-            'done' => $this->approximates->madeReal($userId),
+            'book' => $book,
+            'counts' => $waiting->countBy(fn (Expense|PersonalExpense $expense): string => ApproximateExpenseService::bookOf($expense)),
+            'waiting' => $ofBook($waiting),
+            'done' => $ofBook($this->approximates->madeReal($userId)),
             'normalTotal' => $totalOf('normal'),
             'personalTotal' => $totalOf('personal'),
         ]);

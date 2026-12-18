@@ -34,3 +34,11 @@ The user tried stacked cards and asked for the table back: table.xr (Expenses, P
 
 ## Income has a source, not a category
 The user wants only the source: no income category in forms, lists or Settings (except to unarchive an old one, whose income is left out of totals). Saving an old income keeps its category_id. The Source tabs, and the sources list in Settings → Income, are made from the entries themselves (plus income_source options).
+
+## Standard list: one table on every screen, never cards
+The user found stacked cards on phones clumsy and wants every list to look like Expenses and Personal expenses. A list of records is a real table on every screen size; where it does not fit it scrolls sideways in its own box, the page never does.
+- Lists of expenses (Expenses, Personal expenses, Approximation): table.xr inside div.overflow-x-auto, same column order: Date, Description, Category, Amount, Method, Paid by, Actions.
+- Recurring, Family money, Coming up and other summaries: table.rc inside div.rc-scroll (keep its position: relative, or sr-only text widens the page). Below 1366px its columns take their natural width.
+- Name or date first, amounts right-aligned in .rc, Actions always last with x-row-actions. Extra facts go in a <small> under the value, not in another column. Categories use x-category-badge or a <small>.
+- Kinds of records are tabs above the list (nav.scroll-tabs with .ct-tab). No separate phone markup (no lg:hidden list beside a table). Only questions to the user (.rc-ask) are not tables.
+Run tests/Browser/phone_pages_test.py and screen_sizes_test.py after a change.

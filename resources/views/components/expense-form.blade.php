@@ -200,7 +200,8 @@
             <button type="button" class="xf-row-h" data-nav data-row-toggle title="Change received: e.g. gave ₹500, got ₹150 back (Alt+R)"><span class="xf-ic"><x-nav-icon name="rotate-ccw" /></span><b>Change received</b><kbd class="xf-alt">Alt+R</kbd><span class="xf-sw"></span></button>
             <input type="hidden" name="has_change" value="0" data-row-flag>
             <div class="xf-row-b">
-                <div class="xf-grid">
+                <div class="xf-grid xf-g3">
+                    <div><div class="xf-l">You gave</div><input data-xf="gave" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="e.g. 500" aria-label="You gave"></div>
                     <div><div class="xf-l">Change you got back</div><input name="change_received" data-xf="change" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="0.00"></div>
                     <div><div class="xf-l">Came back by</div>
                         <select name="change_method" data-xf="change-method" class="{{ $input }} xf-sm" aria-label="Came back by">
@@ -211,7 +212,7 @@
                         </select>
                     </div>
                 </div>
-                <p class="xf-hint" data-xf="change-calc">The amount stays the real cost. You gave = amount + change. Not an income.</p>
+                <p class="xf-hint" data-xf="change-calc">The amount stays the real cost. Enter what you gave or the change, the other is worked out. Not an income.</p>
             </div>
         </div>
 
@@ -236,7 +237,7 @@
                     <div class="xf-lines" data-xf="people" data-fe-for="people" style="gap:8px"></div>
                     <div class="mt-2 flex flex-wrap items-center gap-2">
                         <button type="button" class="xf-btn xf-btn-dash" data-xf="add-person">+ Add person</button>
-                        <span class="xf-hint" style="margin:0">For each person: what they gave, and the change that went back to them.</span>
+                        <span class="xf-hint" style="margin:0">For each person: what they gave. The change is worked out and goes to who gave most; correct it if it went to somebody else.</span>
                     </div>
                     <div class="xf-sum" data-xf="people-sum"></div>
                 </div>

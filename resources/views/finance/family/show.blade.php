@@ -27,20 +27,22 @@
             @if($history->isEmpty())
                 <p class="p-8 text-center text-sm text-slate-500">Nothing yet{{ $member->opening_as_of ? ' since '.$member->opening_as_of->format('d M Y') : '' }}.</p>
             @else
-                <table class="rc rc-up">
-                    <thead><tr><th class="rc-w-date">Date</th><th>What</th><th class="rc-num rc-w-l">Amount</th>@if($balance['isSet'])<th class="rc-num rc-w-l">In hand after</th>@endif</tr></thead>
-                    <tbody>
-                        @foreach($history as $line)
-                            @php $text = match ($line['kind']) { 'taken' => 'Taken from '.$line['text'], 'given' => 'Given to '.$line['text'], default => $line['text'] }; @endphp
-                            <tr>
-                                <td data-l="Date"><span>{{ $line['date']->format('d M Y') }}</span></td>
-                                <td class="rc-name">@if($line['url'])<a href="{{ $line['url'] }}">{{ $text }}</a>@else<span>{{ $text }}</span>@endif<small>{{ collect([$line['kind'] === 'spent' ? 'Spent' : null, $line['detail']])->filter()->implode(' · ') }}</small></td>
-                                <td class="rc-num" data-l="Amount"><b class="{{ $line['amount'] > 0 ? 'text-emerald-700' : '' }}">{{ $line['amount'] > 0 ? '+' : '' }}{{ $money($line['amount']) }}</b></td>
-                                @if($balance['isSet'])<td class="rc-num" data-l="In hand after"><span>{{ $money($line['after']) }}</span></td>@endif
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                <div class="rc-scroll">
+                    <table class="rc">
+                        <thead><tr><th class="rc-w-date">Date</th><th>What</th><th class="rc-num rc-w-l">Amount</th>@if($balance['isSet'])<th class="rc-num rc-w-l">In hand after</th>@endif</tr></thead>
+                        <tbody>
+                            @foreach($history as $line)
+                                @php $text = match ($line['kind']) { 'taken' => 'Taken from '.$line['text'], 'given' => 'Given to '.$line['text'], default => $line['text'] }; @endphp
+                                <tr>
+                                    <td data-l="Date"><span>{{ $line['date']->format('d M Y') }}</span></td>
+                                    <td class="rc-name">@if($line['url'])<a href="{{ $line['url'] }}">{{ $text }}</a>@else<span>{{ $text }}</span>@endif<small>{{ collect([$line['kind'] === 'spent' ? 'Spent' : null, $line['detail']])->filter()->implode(' · ') }}</small></td>
+                                    <td class="rc-num" data-l="Amount"><b class="{{ $line['amount'] > 0 ? 'text-emerald-700' : '' }}">{{ $line['amount'] > 0 ? '+' : '' }}{{ $money($line['amount']) }}</b></td>
+                                    @if($balance['isSet'])<td class="rc-num" data-l="In hand after"><span>{{ $money($line['after']) }}</span></td>@endif
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             @endif
         </section>
 

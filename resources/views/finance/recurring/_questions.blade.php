@@ -50,30 +50,35 @@
 
 @if($found->isNotEmpty())
     <section class="rc-card" aria-labelledby="rc-found">
-        <div class="rc-card-head"><h2 id="rc-found">Found by the app</h2><p>These repeat in your entries. Change the timing if it is wrong, then track. Open History for the graph and every entry.</p></div>
-        <ul class="divide-y divide-slate-100">
-            @foreach($found as $item)
-                @php
-                    $name = $item['name'];
-                    $isCategory = $item['category_id'] !== null;
-                    $gap = $item['guess']['gap'];
-                    $often = match (true) { $gap === 0 => 'at no fixed time', $gap === 1 => 'about every day', default => 'about every '.$gap.' days' };
-                    $category = $categoryLabels[$item['last']['category_id']] ?? null;
-                    $historyUrl = route('recurring.history', ['book' => $book, ...($isCategory ? ['category' => $item['category_id']] : ['entry' => $item['last']['id']])]);
-                @endphp
-                <li class="rc-ask">
-                    <div>
-                        <b>{{ $name }}</b>
-                        @if($category && ! $isCategory)<span>In {{ $category }}</span>@endif
-                        <span>{{ $item['guess']['times'] }} times, {{ $often }} · last {{ $money($item['last']['amount']) }} on {{ $item['last']['date']->format('d M Y') }}</span>
-                        @if(count($item['names']) > 1)
-                            <span>{{ $isCategory ? 'Everything in this category' : 'Together' }}: {{ implode(', ', array_slice($item['names'], 0, 4)) }}{{ count($item['names']) > 4 ? ' and '.(count($item['names']) - 4).' more' : '' }}</span>
-                        @endif
-                        <a href="{{ $historyUrl }}" class="rc-hist" aria-label="History of {{ $name }}">History and graph · {{ $money($item['entries']->sum('amount')) }} in all ›</a>
-                    </div>
-                    @include('finance.recurring._found_form')
-                </li>
-            @endforeach
-        </ul>
+        <div class="rc-card-head"><h2 id="rc-found">Found by the app</h2><p>These repeat in your entries. Change the timing if it is wrong, then track. Open a name for its graph and every entry.</p></div>
+        <div class="rc-scroll">
+            <table class="rc">
+                <thead><tr><th>Name</th><th class="rc-w-l">Seen</th><th class="rc-num rc-w-m">Last amount</th><th class="rc-w-found">How often</th></tr></thead>
+                <tbody>
+                @foreach($found as $item)
+                    @php
+                        $name = $item['name'];
+                        $isCategory = $item['category_id'] !== null;
+                        $gap = $item['guess']['gap'];
+                        $often = match (true) { $gap === 0 => 'at no fixed time', $gap === 1 => 'about every day', default => 'about every '.$gap.' days' };
+                        $category = $categoryLabels[$item['last']['category_id']] ?? null;
+                        $historyUrl = route('recurring.history', ['book' => $book, ...($isCategory ? ['category' => $item['category_id']] : ['entry' => $item['last']['id']])]);
+                    @endphp
+                    <tr>
+                        <td class="rc-name">
+                            <a href="{{ $historyUrl }}" class="rc-hist" aria-label="History of {{ $name }}">{{ $name }}</a>
+                            @if($category && ! $isCategory)<small>In {{ $category }}</small>@endif
+                            @if(count($item['names']) > 1)
+                                <small>{{ $isCategory ? 'Everything in this category' : 'Together' }}: {{ implode(', ', array_slice($item['names'], 0, 4)) }}{{ count($item['names']) > 4 ? ' and '.(count($item['names']) - 4).' more' : '' }}</small>
+                            @endif
+                        </td>
+                        <td data-l="Seen"><span>{{ $item['guess']['times'] }} times, {{ $often }}</span><small>{{ $money($item['entries']->sum('amount')) }} in all</small></td>
+                        <td class="rc-num" data-l="Last amount"><b>{{ $money($item['last']['amount']) }}</b><small>{{ $item['last']['date']->format('d M Y') }}</small></td>
+                        <td class="rc-found">@include('finance.recurring._found_form')</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
     </section>
 @endif

@@ -31,73 +31,75 @@
             @php $isCounted = $rows->first()['mark']->timing()->isCounted(); @endphp
             <section class="rc-card" aria-labelledby="rc-group-{{ $loop->index }}">
                 <div class="rc-card-head"><h2 id="rc-group-{{ $loop->index }}">{{ $group }}</h2><p>{{ $isCounted ? 'Counted for the month, because single dates do not matter.' : 'Each amount is compared with the one before.' }}</p></div>
-                <table class="rc">
-                    <thead>
-                        <tr>
-                            <th>Name</th><th class="rc-w-timing">How often</th>
-                            @if($isCounted)
-                                <th class="rc-num rc-w-m">Times this month</th><th class="rc-num rc-w-m">This month</th><th class="rc-num rc-w-l">Last month, same days</th><th class="rc-num rc-w-m">Change</th>
-                            @else
-                                <th class="rc-num rc-w-m">Last amount</th><th class="rc-num rc-w-m">Change</th><th class="rc-w-s">Trend</th><th class="rc-w-next">Next</th>
-                            @endif
-                            <th class="rc-w-act"><span class="sr-only">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($rows as $row)
-                            @php $mark = $row['mark']; @endphp
-                            <tr id="recurring-{{ $mark->id }}">
-                                <td class="rc-name">
-                                    <a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a>
-                                    @if($mark->match === App\Models\RecurringMark::CATEGORY)
-                                        <small>Everything in this category</small>
-                                    @elseif($row['category'])
-                                        <small>{{ $row['category'] }}</small>
-                                    @endif
-                                    @if($row['times'] > 1)
-                                        <small>{{ $row['times'] }} times since {{ $row['first']['date']->format('d M Y') }} · {{ $money($row['total']) }} in all</small>
-                                    @endif
-                                </td>
-                                <td data-l="How often">
-                                    <form method="POST" action="{{ route('recurring.timing', $mark) }}">
-                                        @csrf
-                                        <x-recurring.timing-select :value="$mark->timing()->value()" :label="'How often: '.$mark->name" data-submit class="rc-timing" />
-                                    </form>
-                                </td>
+                <div class="rc-scroll">
+                    <table class="rc">
+                        <thead>
+                            <tr>
+                                <th>Name</th><th class="rc-w-timing">How often</th>
                                 @if($isCounted)
-                                    <td class="rc-num" data-l="Times this month"><span>{{ $row['month_times'] }}</span></td>
-                                    <td class="rc-num" data-l="This month"><b>{{ $money($row['month_total']) }}</b></td>
-                                    <td class="rc-num" data-l="Last month, same days"><span>{{ $money($row['last_month_total']) }}<small>{{ $row['last_month_times'] }} {{ Str::plural('time', $row['last_month_times']) }}</small></span></td>
-                                    <td class="rc-num" data-l="Change"><x-recurring.change :now="$row['month_total']" :before="$row['last_month_total']" :incoming="$incoming" /></td>
+                                    <th class="rc-num rc-w-m">Times this month</th><th class="rc-num rc-w-m">This month</th><th class="rc-num rc-w-l">Last month, same days</th><th class="rc-num rc-w-m">Change</th>
                                 @else
-                                    <td class="rc-num" data-l="Last amount">
-                                        @if($row['last'])
-                                            <span><b>{{ $money($row['last']['amount']) }}</b><small>{{ $row['last']['date']->format('d M Y') }}</small></span>
-                                        @else
-                                            <span class="text-slate-500">{{ $mark->usual_amount === null ? '–' : 'Usually '.$money((float) $mark->usual_amount) }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="rc-num" data-l="Change">
-                                        @if($row['previous'])
-                                            <span><x-recurring.change :now="$row['last']['amount']" :before="$row['previous']['amount']" :incoming="$incoming" />@if($row['last']['note'])<small title="{{ $row['last']['note'] }}">{{ Str::limit($row['last']['note'], 40) }}</small>@endif</span>
-                                        @else
-                                            <span class="text-slate-500">{{ $row['last'] ? 'First entry' : 'No entry yet' }}</span>
-                                        @endif
-                                    </td>
-                                    <td data-l="Trend"><x-recurring.trend :entries="$row['trend']" /></td>
-                                    <td data-l="Next">
-                                        @if($row['next'])
-                                            <x-recurring.due :date="$row['next']" />
-                                        @else
-                                            <span class="text-slate-500">Not enough entries yet</span>
-                                        @endif
-                                    </td>
+                                    <th class="rc-num rc-w-m">Last amount</th><th class="rc-num rc-w-m">Change</th><th class="rc-w-s">Trend</th><th class="rc-w-next">Next</th>
                                 @endif
-                                <td class="rc-act">@include('finance.recurring._actions')</td>
+                                <th class="rc-w-act"><span class="sr-only">Actions</span></th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            @foreach($rows as $row)
+                                @php $mark = $row['mark']; @endphp
+                                <tr id="recurring-{{ $mark->id }}">
+                                    <td class="rc-name">
+                                        <a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a>
+                                        @if($mark->match === App\Models\RecurringMark::CATEGORY)
+                                            <small>Everything in this category</small>
+                                        @elseif($row['category'])
+                                            <small>{{ $row['category'] }}</small>
+                                        @endif
+                                        @if($row['times'] > 1)
+                                            <small>{{ $row['times'] }} times since {{ $row['first']['date']->format('d M Y') }} · {{ $money($row['total']) }} in all</small>
+                                        @endif
+                                    </td>
+                                    <td data-l="How often">
+                                        <form method="POST" action="{{ route('recurring.timing', $mark) }}">
+                                            @csrf
+                                            <x-recurring.timing-select :value="$mark->timing()->value()" :label="'How often: '.$mark->name" data-submit class="rc-timing" />
+                                        </form>
+                                    </td>
+                                    @if($isCounted)
+                                        <td class="rc-num" data-l="Times this month"><span>{{ $row['month_times'] }}</span></td>
+                                        <td class="rc-num" data-l="This month"><b>{{ $money($row['month_total']) }}</b></td>
+                                        <td class="rc-num" data-l="Last month, same days"><span>{{ $money($row['last_month_total']) }}<small>{{ $row['last_month_times'] }} {{ Str::plural('time', $row['last_month_times']) }}</small></span></td>
+                                        <td class="rc-num" data-l="Change"><x-recurring.change :now="$row['month_total']" :before="$row['last_month_total']" :incoming="$incoming" /></td>
+                                    @else
+                                        <td class="rc-num" data-l="Last amount">
+                                            @if($row['last'])
+                                                <span><b>{{ $money($row['last']['amount']) }}</b><small>{{ $row['last']['date']->format('d M Y') }}</small></span>
+                                            @else
+                                                <span class="text-slate-500">{{ $mark->usual_amount === null ? '–' : 'Usually '.$money((float) $mark->usual_amount) }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="rc-num" data-l="Change">
+                                            @if($row['previous'])
+                                                <span><x-recurring.change :now="$row['last']['amount']" :before="$row['previous']['amount']" :incoming="$incoming" />@if($row['last']['note'])<small title="{{ $row['last']['note'] }}">{{ Str::limit($row['last']['note'], 40) }}</small>@endif</span>
+                                            @else
+                                                <span class="text-slate-500">{{ $row['last'] ? 'First entry' : 'No entry yet' }}</span>
+                                            @endif
+                                        </td>
+                                        <td data-l="Trend"><x-recurring.trend :entries="$row['trend']" /></td>
+                                        <td data-l="Next">
+                                            @if($row['next'])
+                                                <x-recurring.due :date="$row['next']" />
+                                            @else
+                                                <span class="text-slate-500">Not enough entries yet</span>
+                                            @endif
+                                        </td>
+                                    @endif
+                                    <td class="rc-act">@include('finance.recurring._actions')</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </section>
         @endforeach
 
@@ -110,49 +112,53 @@
         @if($paused->isNotEmpty())
             <section class="rc-card" aria-labelledby="rc-paused">
                 <div class="rc-card-head"><h2 id="rc-paused">Paused</h2><p>Not in the totals or Coming up.</p></div>
-                <table class="rc">
-                    <thead><tr><th>Name</th><th class="rc-w-m">Paused on</th><th class="rc-w-l">Runs again</th><th class="rc-num rc-w-m">Last amount</th><th class="rc-w-act"><span class="sr-only">Actions</span></th></tr></thead>
-                    <tbody>
-                        @foreach($paused as $row)
-                            @php $mark = $row['mark']; @endphp
-                            <tr id="recurring-{{ $mark->id }}">
-                                <td class="rc-name"><a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a><small>{{ $mark->timing()->label() }}</small></td>
-                                <td data-l="Paused on"><span>{{ $mark->paused_on->format('d M Y') }}</span></td>
-                                <td data-l="Runs again"><span>{{ $mark->paused_until?->format('d M Y') ?? 'When you resume it' }}</span></td>
-                                <td class="rc-num" data-l="Last amount"><span>{{ $row['last'] ? $money($row['last']['amount']) : '–' }}</span></td>
-                                <td class="rc-act">@include('finance.recurring._actions')</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                <div class="rc-scroll">
+                    <table class="rc">
+                        <thead><tr><th>Name</th><th class="rc-w-m">Paused on</th><th class="rc-w-l">Runs again</th><th class="rc-num rc-w-m">Last amount</th><th class="rc-w-act"><span class="sr-only">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach($paused as $row)
+                                @php $mark = $row['mark']; @endphp
+                                <tr id="recurring-{{ $mark->id }}">
+                                    <td class="rc-name"><a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a><small>{{ $mark->timing()->label() }}</small></td>
+                                    <td data-l="Paused on"><span>{{ $mark->paused_on->format('d M Y') }}</span></td>
+                                    <td data-l="Runs again"><span>{{ $mark->paused_until?->format('d M Y') ?? 'When you resume it' }}</span></td>
+                                    <td class="rc-num" data-l="Last amount"><span>{{ $row['last'] ? $money($row['last']['amount']) : '–' }}</span></td>
+                                    <td class="rc-act">@include('finance.recurring._actions')</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </section>
         @endif
 
         @if($stopped->isNotEmpty())
             <section class="rc-card" aria-labelledby="rc-stopped">
                 <div class="rc-card-head"><h2 id="rc-stopped">Stopped</h2><p>Kept for the history. Not in the totals or Coming up.</p></div>
-                <table class="rc">
-                    <thead><tr><th>Name</th><th class="rc-w-m">Stopped on</th><th>Reason</th><th class="rc-num rc-w-m">Last amount</th><th class="rc-w-act"><span class="sr-only">Actions</span></th></tr></thead>
-                    <tbody>
-                        @foreach($stopped as $row)
-                            @php
-                                $mark = $row['mark'];
-                                $isBack = $row['last'] && $mark->stopped_on && $row['last']['date']->gt($mark->stopped_on);
-                            @endphp
-                            <tr id="recurring-{{ $mark->id }}">
-                                <td class="rc-name">
-                                    <a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a>
-                                    <small>Was {{ lcfirst($mark->timing()->label()) }}</small>
-                                    @if($isBack)<span class="lg-pill bg-amber-100 text-amber-800">Entered again on {{ $row['last']['date']->format('d M Y') }}</span>@endif
-                                </td>
-                                <td data-l="Stopped on"><span>{{ $mark->stopped_on?->format('d M Y') ?? '–' }}</span></td>
-                                <td data-l="Reason" class="[overflow-wrap:anywhere]"><span>{{ $mark->stop_reason ?: '–' }}</span></td>
-                                <td class="rc-num" data-l="Last amount"><span>{{ $row['last'] ? $money($row['last']['amount']) : '–' }}</span></td>
-                                <td class="rc-act">@include('finance.recurring._actions')</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                <div class="rc-scroll">
+                    <table class="rc">
+                        <thead><tr><th>Name</th><th class="rc-w-m">Stopped on</th><th>Reason</th><th class="rc-num rc-w-m">Last amount</th><th class="rc-w-act"><span class="sr-only">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach($stopped as $row)
+                                @php
+                                    $mark = $row['mark'];
+                                    $isBack = $row['last'] && $mark->stopped_on && $row['last']['date']->gt($mark->stopped_on);
+                                @endphp
+                                <tr id="recurring-{{ $mark->id }}">
+                                    <td class="rc-name">
+                                        <a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a>
+                                        <small>Was {{ lcfirst($mark->timing()->label()) }}</small>
+                                        @if($isBack)<span class="lg-pill bg-amber-100 text-amber-800">Entered again on {{ $row['last']['date']->format('d M Y') }}</span>@endif
+                                    </td>
+                                    <td data-l="Stopped on"><span>{{ $mark->stopped_on?->format('d M Y') ?? '–' }}</span></td>
+                                    <td data-l="Reason" class="[overflow-wrap:anywhere]"><span>{{ $mark->stop_reason ?: '–' }}</span></td>
+                                    <td class="rc-num" data-l="Last amount"><span>{{ $row['last'] ? $money($row['last']['amount']) : '–' }}</span></td>
+                                    <td class="rc-act">@include('finance.recurring._actions')</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </section>
         @endif
 

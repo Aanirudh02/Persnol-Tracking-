@@ -85,6 +85,16 @@ class PhonePagesTest(unittest.TestCase):
         expect(menu).to_have_count(0)
 
 
+    def test_the_other_lists_are_tables_too(self) -> None:
+        for path in ('/finance/recurring', '/finance/coming-up', '/finance/family', '/finance/family?tab=moves'):
+            with self.subTest(path):
+                self.page.goto(path)
+                table = self.page.locator('.rc-scroll table.rc').first
+                self.assertEqual('table', table.evaluate('(table) => getComputedStyle(table).display'))
+                expect(table.locator('thead')).to_be_visible()
+                self.assertEqual(0, self.page.locator('table.rc:not(.rc-scroll table)').count())
+                self.assertEqual([], self.page.evaluate(OVERFLOW))
+
     def test_expense_rows_have_one_actions_menu(self) -> None:
         for path in ('/finance/expenses', '/finance/personal-expenses'):
             with self.subTest(path):

@@ -104,6 +104,41 @@ class MoneyChecks(hub.BrowserChecks):
         page.goto('/finance/expenses?search=Ananda')
         expect(page.locator('main')).to_contain_text('[Personal] Ananda Sweets')
 
+    def test_the_change_is_worked_out_from_what_was_given(self) -> None:
+        page = self.page
+        page.goto('/finance/personal-expenses/create')
+        page.locator('[data-xf="amount"]').fill('208')
+        self.press(page.get_by_role('button', name=re.compile('Change received')))
+        gave, change = page.locator('[data-xf="gave"]'), page.locator('[data-xf="change"]')
+        gave.fill('510')
+        expect(change).to_have_value('302')
+        expect(page.locator('[data-xf="change-calc"]')).to_contain_text('You gave ₹510.00, cost ₹208.00, change ₹302.00')
+        page.locator('[data-xf="amount"]').fill('210')
+        expect(change).to_have_value('300')
+        change.fill('302')
+        expect(gave).to_have_value('512')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            gave.scroll_into_view_if_needed()
+            self.shot(f'change-{width}')
+        self.resize(*self.sizes[0])
+        gave.fill('200')
+        self.save()
+        expect(page.locator('.fe-msg:visible').filter(has_text='This must be more than the amount')).to_have_count(1)
+
+        # Several people: the change goes to the one who gave most, until it is typed
+        page.locator('[data-xf="amount"]').fill('208')
+        self.press(page.get_by_role('button', name=re.compile('Several people paid')))
+        cards = page.locator('[data-xf="people"] .xf-pcard')
+        cards.nth(0).locator('[data-p="given"]').fill('500')
+        cards.nth(1).locator('[data-p="given"]').fill('10')
+        expect(cards.nth(0).locator('[data-p="change"]')).to_have_value('302')
+        expect(page.locator('[data-xf="people-sum"]')).to_contain_text('My part ₹10.00')
+        cards.nth(0).locator('[data-p="change"]').fill('300')
+        cards.nth(1).locator('[data-p="given"]').fill('8')
+        expect(cards.nth(0).locator('[data-p="change"]')).to_have_value('300')
+
     def test_the_choice_in_settings(self) -> None:
         page = self.page
         page.goto('/settings#choices')
@@ -154,6 +189,11 @@ class MoneyChecks(hub.BrowserChecks):
         page.wait_for_url(re.compile(r'/finance/approximations$'))
         row = page.get_by_role('row').filter(has_text='Vegetables')
         expect(row).to_contain_text('about ₹200')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            self.shot(f'approx-table-{width}')
+        self.resize(*self.sizes[0])
         page.goto('/finance/personal-expenses')
         expect(page.locator('main')).to_contain_text('Approx')
         self.assertEqual([], page.evaluate(OVERFLOW))

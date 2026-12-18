@@ -23,7 +23,8 @@ TABS = {'All': '/finance', 'Personal expenses': '/finance?view=personal', 'Norma
 # Text of a card that reaches outside it, also when the page itself is not too wide
 OUTSIDE_CARD = """() => [...document.querySelectorAll('main .rc-stat, main .rc-card, main .rounded-2xl, main .rounded-3xl')].flatMap((card) => {
     const edge = card.getBoundingClientRect();
-    return [...card.querySelectorAll('*')].filter((item) => item.getBoundingClientRect().right > edge.right + 1).map((item) => item.textContent.trim().slice(0, 40));
+    // A table scrolls sideways in its own box
+    return [...card.querySelectorAll('*')].filter((item) => !item.closest('.rc-scroll, .overflow-x-auto') && item.getBoundingClientRect().right > edge.right + 1).map((item) => item.textContent.trim().slice(0, 40));
 }).slice(0, 5)"""
 
 

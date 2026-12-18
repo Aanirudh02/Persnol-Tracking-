@@ -7,7 +7,7 @@
 //  5. GST on moves the cursor to the GST amount; bill = amount + GST.
 //  6. Change: the amount stays the real cost; "came back by" never lists Split.
 //  7. Changing the category resets the subcategory; a new subcategory is created only on save.
-//  8. People (personal): given less change adds up to the bill; it closes Change received and More than one method.
+//  8. People (personal): given less change adds up to the bill, an untyped change is worked out; it closes Change received and More than one method.
 //  Shortcuts avoid Alt+D, Alt+E and Alt+F (browser menus) and Alt+G (Chrome opens Gemini), so GST is Alt+X.
 
 import { initRecurringHint } from './recurring-hint.js';
@@ -15,6 +15,7 @@ import { initRecurringHint } from './recurring-hint.js';
 const num = (value) => Number(String(value ?? '').replace(/,/g, '')) || 0;
 const inr = (value) => `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fixed = (value) => (Math.round(value * 100) / 100).toFixed(2);
+const short = (value) => fixed(value).replace(/\.00$/, '');
 const isShown = (element) => !!element && element.getClientRects().length > 0;
 
 const KEYMAP = [
@@ -113,13 +114,14 @@ function initExpenseForm(form) {
         amount: el('amount'), gst: el('gst'), gstChip: el('gst-chip'), hasGst: el('has-gst'), gstRow: el('gst-row'),
         description: el('description'), category: el('category'), subWrap: el('sub-wrap'), subChips: el('sub-chips'),
         subAdd: el('sub-add'), subNew: el('sub-new'), newSub: el('new-sub'), payChips: el('pay-chips'), payment: el('payment-method'),
-        change: el('change'), changeMethod: el('change-method'), lines: el('lines'), payers: el('payers'),
+        change: el('change'), gave: el('gave'), changeMethod: el('change-method'), lines: el('lines'), payers: el('payers'),
         myShare: el('my-share'), myPaid: el('my-paid'), date: el('date'), time: el('time'), notes: el('notes'),
         msg: el('msg'), fuel: el('fuel'), logFuel: el('log-fuel'), people: el('people'), myPart: el('my-part'),
     };
     let lineCount = 0;
     let payerCount = 0;
     let personCount = 0;
+    let typedGave = false;
 
     const toast = (message) => window.showToast?.(message, 'info');
     const bill = () => num(fields.amount.value) + (fields.gstChip.classList.contains('on') ? num(fields.gst.value) : 0);
@@ -509,7 +511,11 @@ function initExpenseForm(form) {
         methods.forEach((item) => method.add(new Option(item, item)));
         setSelect(method, values.payment_method || methods.find((item) => item.toLowerCase() === 'cash') || methods[0]);
         card.querySelector('[data-p="given"]').value = values.given ?? '';
-        card.querySelector('[data-p="change"]').value = values.change ?? '';
+        const change = card.querySelector('[data-p="change"]');
+        change.value = values.change ?? '';
+        // Typed or saved change stays; an empty one is worked out (fillPeopleChange)
+        if (num(change.value) > 0) change.dataset.manual = '1';
+        change.addEventListener('input', () => { change.dataset.manual = '1'; });
         card.addEventListener('input', update);
         card.addEventListener('change', update);
         card.querySelector('.xf-pc-x').addEventListener('click', () => {
@@ -520,6 +526,17 @@ function initExpenseForm(form) {
         update();
     }
     el('add-person')?.addEventListener('click', () => addPerson(true));
+
+    // What was given above the bill is the change: it goes to the one who gave most, until a change is typed
+    function fillPeopleChange() {
+        const cards = people();
+        if (!isOn('people') || !bill() || cards.some(({ field }) => field('change').dataset.manual)) return;
+        const most = cards.reduce((best, card) => (num(card.field('given').value) > num(best.field('given').value) ? card : best), cards[0]);
+        const left = Math.round((cards.reduce((sum, card) => sum + num(card.field('given').value), 0) - bill()) * 100) / 100;
+        cards.forEach((card) => {
+            card.field('change').value = card === most && left > 0 && left <= num(card.field('given').value) ? short(left) : '';
+        });
+    }
 
     const people = () => [...(fields.people?.children || [])].map((card) => {
         const field = (key) => card.querySelector(`[data-p="${key}"]`);
@@ -565,12 +582,20 @@ function initExpenseForm(form) {
         const gst = fields.gstChip.classList.contains('on') ? num(fields.gst.value) : 0;
         el('gst-total').textContent = amount ? `Bill = ${inr(amount)} + ${inr(gst)} = ${inr(amount + gst)}` : '';
 
-        const change = num(fields.change?.value);
         const calc = el('change-calc');
         if (calc) {
-            calc.textContent = change && amount
-                ? `You gave ${inr(amount + gst + change)}, cost ${inr(amount + gst)}, change ${inr(change)}. Not an income.`
-                : 'The amount stays the real cost. You gave = amount + change. Not an income.';
+            // The one typed last stays, the other follows it and the amount
+            const cost = linesTarget();
+            if (typedGave) {
+                const back = num(fields.gave.value) - cost;
+                fields.change.value = cost && back > 0.004 ? short(back) : '';
+            } else {
+                fields.gave.value = cost && num(fields.change.value) > 0 ? short(cost + num(fields.change.value)) : '';
+            }
+            const change = num(fields.change.value);
+            calc.textContent = change && cost
+                ? `You gave ${inr(cost + change)}, cost ${inr(cost)}, change ${inr(change)}. Not an income.`
+                : 'The amount stays the real cost. Enter what you gave or the change, the other is worked out. Not an income.';
         }
 
         const lines = [...(fields.lines?.children || [])];
@@ -589,6 +614,7 @@ function initExpenseForm(form) {
         }
 
         if (fields.people) {
+            if (fields.people.children.length) fillPeopleChange();
             const list = people();
             el('done-by-wrap').classList.toggle('hidden', isOn('people'));
             list.forEach(({ card, name, paid }, index) => {
@@ -652,7 +678,9 @@ function initExpenseForm(form) {
     }
     fields.date.addEventListener('change', update);
     [el('voluntary'), el('parent'), fields.category].forEach((input) => input?.addEventListener('change', update));
-    [fields.amount, fields.gst, fields.change].forEach((input) => input?.addEventListener('input', update));
+    fields.gave?.addEventListener('input', () => { typedGave = true; });
+    fields.change?.addEventListener('input', () => { typedGave = false; });
+    [fields.amount, fields.gst, fields.change, fields.gave].forEach((input) => input?.addEventListener('input', update));
 
     /* ---------- checks before saving (the server checks again) ---------- */
     // Every problem at once, each shown under its own field by the shared validation (app.js window.formErrors)
@@ -662,7 +690,8 @@ function initExpenseForm(form) {
         if (num(fields.amount.value) <= 0) add(fields.amount, 'Enter the amount.');
         if (!isPersonal && !fields.description.value.trim()) add(fields.description, 'Enter a description.');
         if (!fields.category.value && !el('parent')?.value) add(fields.category, 'Pick a category.');
-        if (isOn('change') && num(fields.change.value) <= 0) add(fields.change, 'Enter the change you got back, or turn Change received off.');
+        if (isOn('change') && typedGave && bill() > 0 && num(fields.change.value) <= 0) add(fields.gave, 'This must be more than the amount, or turn Change received off.');
+        else if (isOn('change') && num(fields.change.value) <= 0) add(fields.change, 'Enter the change you got back, or turn Change received off.');
         if (isOn('split')) {
             const lines = [...fields.lines.children];
             const amountOf = (line) => line.querySelector('[data-l="amount"]');
@@ -792,6 +821,7 @@ function initExpenseForm(form) {
         fields.lines?.replaceChildren();
         fields.payers?.replaceChildren();
         fields.people?.replaceChildren();
+        typedGave = false;
         fields.amount.value = values.amount ?? '';
         fields.description.value = values.description ?? '';
         fields.notes.value = values.notes ?? '';

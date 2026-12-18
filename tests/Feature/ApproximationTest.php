@@ -271,4 +271,15 @@ class ApproximationTest extends TestCase
         $this->assertSame('receipts/bill.jpg', $real->receipt_image);
         $this->assertSame(1, $real->attachments()->count());
     }
+
+    public function test_the_tabs_show_one_kind(): void
+    {
+        $this->post(route('approximations.store'), $this->fields());
+        $this->post(route('approximations.store', ['book' => 'personal']), $this->personalFields(['description' => 'Sweets']));
+
+        $this->get(route('approximations.index'))->assertOk()->assertSee('Vegetables')->assertSee('Sweets');
+        $this->get(route('approximations.index', ['book' => 'personal']))->assertOk()->assertSee('Sweets')->assertDontSee('Vegetables');
+        $this->get(route('approximations.index', ['book' => 'normal']))->assertOk()->assertSee('Vegetables')->assertDontSee('Sweets');
+        $this->get(route('approximations.index', ['book' => 'else']))->assertOk()->assertSee('Vegetables')->assertSee('Sweets');
+    }
 }

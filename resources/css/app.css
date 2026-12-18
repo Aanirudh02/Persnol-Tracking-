@@ -658,7 +658,6 @@ input[type="checkbox"].fe-bad, input[type="radio"].fe-bad { outline: 2px solid #
 .bulk-btn.is-plain { border-color: transparent; color: #64748b; }
 .bulk-btn:disabled { opacity: .5; cursor: not-allowed; }
 tr.bulk-picked > td { background-color: #f0f9ff; }
-/* On a phone a row is a wrapped card (.xr), so the row itself takes the tint, not its cells */
 .bulk-result { margin: 12px 16px 0; padding: 12px 14px; border: 1px solid #a7f3d0; border-radius: 14px; background: #ecfdf5; color: #064e3b; font-size: 13px; }
 .bulk-result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .bulk-result-head strong { margin-right: auto; }
@@ -722,8 +721,6 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 .rc-sort a.is-on { border-color: #0f172a; background: #0f172a; color: #fff; }
 .rc-sort i { font-style: normal; }
 .rc-sort small { font-size: 12px; font-weight: 500; color: #cbd5e1; }
-.rc-hist { display: inline-flex; align-items: center; min-height: 32px; color: #4f46e5; font-size: 13px; font-weight: 700; }
-.rc-hist:hover { text-decoration: underline; text-underline-offset: 2px; }
 .rc-ask-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rc-timing { width: 150px; min-height: 36px; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font-size: 13px; font-weight: 600; }
 .rc { width: 100%; border-collapse: collapse; font-size: 14px; color: #334155; table-layout: fixed; }
@@ -742,27 +739,23 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 .rc-due { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
 .rc-w-timing { width: 170px; } .rc-w-s { width: 112px; } .rc-w-m { width: 118px; } .rc-w-l { width: 168px; } .rc-w-next { width: 210px; } .rc-w-date { width: 124px; } .rc-w-act { width: 122px; }
 .rc .rc-act { text-align: right; }
-/* Narrow: each row is a small card, with the column names beside the values */
-@media (max-width: 1179px) {
-    .rc, .rc tbody { display: block; }
-    .rc thead { display: none; }
-    .rc tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 14px 18px; }
-    .rc tbody td, .rc td:first-child, .rc td:last-child { padding: 0; }
-    .rc .rc-name { grid-column: 1 / -1; order: -1; padding-right: 108px; font-size: 15px; }
-    .rc .rc-num { text-align: left; }
-    .rc td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 600; color: #64748b; }
-    .rc .rc-act { grid-row: 1; grid-column: 2; justify-self: end; }
-    .rc .rc-name { grid-row: 1; }
-    .rc .rc-name-full { padding-right: 0; }
-    .rc .rc-timing { width: 100%; max-width: 220px; }
-}
-@media (min-width: 640px) and (max-width: 1179px) {
-    .rc tbody tr { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
-    .rc .rc-act { grid-column: -2 / -1; }
+/* The standard table (.ai/rules/resources.md): a real table on every screen. Where it does not fit, the columns
+   take the width they need and the table scrolls sideways in its own box. */
+/* relative: hidden (sr-only) text inside would otherwise widen the page */
+.rc-scroll { position: relative; overflow-x: auto; overflow-y: hidden; }
+.rc-w-found { width: 450px; }
+.rc .rc-found .rc-ask-do { flex-wrap: nowrap; }
+@media (max-width: 1365px) {
+    .rc { width: max-content; min-width: 100%; table-layout: auto; }
+    .rc th { width: auto; white-space: nowrap; }
+    .rc td { max-width: 15rem; }
+    .rc .rc-name { min-width: 11rem; max-width: 16rem; }
+    .rc .rc-act, .rc .rc-found { max-width: none; white-space: nowrap; }
+    .rc .rc-do { flex-wrap: nowrap; }
 }
 @media (max-width: 639px) {
     .rc-card-head, .rc-ask { padding-left: 14px; padding-right: 14px; }
-    .rc tbody tr { padding: 14px; }
+    .rc th:first-child, .rc td:first-child { padding-left: 14px; }
     .rc-ask .bulk-btn { min-height: 40px; }
     .rc-timing { min-height: 40px; }
 }
@@ -814,11 +807,6 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 .hub-bars u { display: block; height: 100%; border-radius: 99px; background: #334155; }
 .hub-bars u.is-near { background: #d97706; }
 .hub-bars u.is-over { background: #be123c; }
-@media (max-width: 1179px) {
-    .rc.rc-up .rc-act { grid-row: auto; grid-column: 1 / -1; justify-self: stretch; }
-    .rc.rc-up .rc-name { padding-right: 0; }
-    .rc.rc-up .rc-do { justify-content: flex-start; }
-}
 @media (max-width: 639px) {
     .hub-line, .hub-bars { padding-left: 14px; padding-right: 14px; }
     .hub-month { width: 100%; }

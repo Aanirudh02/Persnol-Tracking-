@@ -92,7 +92,7 @@ class FamilyMoneyTest extends TestCase
         $this->assertSame(['Father' => 26802.0, 'Mother' => 2550.0], $this->inHand());
         $this->get(route('family-money.index'))->assertOk()->assertSeeInOrder(['Father', '₹26,802', 'Mother', '₹2,550']);
         $this->get(route('family-money.show', $this->mother))->assertOk()->assertSeeInOrder(['Vegetables', '−₹450', '₹2,550', 'Taken from Father', '+₹3,000', '₹3,000']);
-        $this->get(route('family-money.index', ['tab' => 'who']))->assertOk()->assertSee('Father → Mother')->assertSee('Outside');
+        $this->get(route('family-money.index', ['tab' => 'who']))->assertOk()->assertSeeInOrder(['Given by', 'to Mother', 'Father', 'Outside']);
     }
 
     public function test_a_move_is_no_income_until_ticked(): void

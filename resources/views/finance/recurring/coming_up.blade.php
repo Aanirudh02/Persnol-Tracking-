@@ -38,56 +38,58 @@
                 @if($list->isEmpty())
                     <p class="p-8 text-center text-sm text-slate-500">Nothing is due in the next month. Items you track on the recurring pages and your predictions show here by date.</p>
                 @else
-                    <table class="rc rc-up">
-                        <thead><tr><th class="rc-w-next">Date</th><th>Name</th><th class="rc-w-l">Kind</th><th class="rc-num rc-w-m">Amount</th><th class="rc-w-act2"><span class="sr-only">Actions</span></th></tr></thead>
-                        <tbody>
-                            @foreach($list as $row)
-                                @php
-                                    $mark = $row['mark'];
-                                    $planned = $row['planned'];
-                                @endphp
-                                <tr>
-                                    <td data-l="Date"><x-recurring.due :date="$row['date']" /></td>
-                                    <td class="rc-name">
-                                        @if($row['url'])
-                                            <a href="{{ $row['url'] }}">{{ $row['name'] }}</a>
-                                        @else
-                                            <span>{{ $row['name'] }}</span>
-                                        @endif
-                                        @if($planned?->note)
-                                            <small>{{ $planned->note }}</small>
-                                        @endif
-                                    </td>
-                                    <td data-l="Kind"><span>{{ $row['kind'] }}@if($planned)<small>Predicted by you</small>@endif</span></td>
-                                    <td class="rc-num" data-l="Amount">
-                                        @if($row['amount'] === null)
-                                            <span class="text-slate-500">Not known yet</span>
-                                        @else
-                                            <b class="{{ $row['incoming'] ? 'text-emerald-700' : '' }}">{{ $row['about'] ? 'about ' : '' }}{{ $money($row['amount']) }}</b>
-                                        @endif
-                                    </td>
-                                    <td class="rc-act">
-                                        <div class="rc-do">
-                                            <a href="{{ $row['add_url'] }}" class="ra-btn" aria-label="{{ $row['add_label'] }}: {{ $row['name'] }}">{{ $row['add_label'] }}</a>
-                                            @if($planned)
-                                                <x-row-actions label="More" :title="$row['name']">
-                                                    <x-action-item data-rec-open="plan" :data-action="route('planned.update', $planned)" data-name="Edit prediction" :data-values="$planValues($planned)">Edit</x-action-item>
-                                                    <x-action-item :action="route('planned.destroy', $planned)" method="DELETE" danger :ask="$deleteAsk($row['name'])">Delete</x-action-item>
-                                                </x-row-actions>
-                                            @elseif($mark)
-                                                <x-row-actions label="More" :title="$row['name']">
-                                                    <x-action-item :action="route('recurring.skip', $mark)" :note="'Nothing on '.$row['date']->format('d M Y')">Skip this time</x-action-item>
-                                                    <x-action-item data-rec-open="pause" :data-action="route('recurring.pause', $mark)" :data-name="$mark->name" data-values="{}" note="Until a day you pick, or until you resume it">Pause</x-action-item>
-                                                    <x-action-item data-rec-open="stop" :data-action="route('recurring.stop', $mark)" :data-name="$mark->name" :data-values="json_encode(['stopped_on' => today()->toDateString()])" note="It moves to Stopped with its history">Stop</x-action-item>
-                                                    <x-action-item :href="route('recurring.edit', $mark)">Edit</x-action-item>
-                                                </x-row-actions>
+                    <div class="rc-scroll">
+                        <table class="rc">
+                            <thead><tr><th class="rc-w-next">Date</th><th>Name</th><th class="rc-w-l">Kind</th><th class="rc-num rc-w-m">Amount</th><th class="rc-w-act2"><span class="sr-only">Actions</span></th></tr></thead>
+                            <tbody>
+                                @foreach($list as $row)
+                                    @php
+                                        $mark = $row['mark'];
+                                        $planned = $row['planned'];
+                                    @endphp
+                                    <tr>
+                                        <td data-l="Date"><x-recurring.due :date="$row['date']" /></td>
+                                        <td class="rc-name">
+                                            @if($row['url'])
+                                                <a href="{{ $row['url'] }}">{{ $row['name'] }}</a>
+                                            @else
+                                                <span>{{ $row['name'] }}</span>
                                             @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                                            @if($planned?->note)
+                                                <small>{{ $planned->note }}</small>
+                                            @endif
+                                        </td>
+                                        <td data-l="Kind"><span>{{ $row['kind'] }}@if($planned)<small>Predicted by you</small>@endif</span></td>
+                                        <td class="rc-num" data-l="Amount">
+                                            @if($row['amount'] === null)
+                                                <span class="text-slate-500">Not known yet</span>
+                                            @else
+                                                <b class="{{ $row['incoming'] ? 'text-emerald-700' : '' }}">{{ $row['about'] ? 'about ' : '' }}{{ $money($row['amount']) }}</b>
+                                            @endif
+                                        </td>
+                                        <td class="rc-act">
+                                            <div class="rc-do">
+                                                <a href="{{ $row['add_url'] }}" class="ra-btn" aria-label="{{ $row['add_label'] }}: {{ $row['name'] }}">{{ $row['add_label'] }}</a>
+                                                @if($planned)
+                                                    <x-row-actions label="More" :title="$row['name']">
+                                                        <x-action-item data-rec-open="plan" :data-action="route('planned.update', $planned)" data-name="Edit prediction" :data-values="$planValues($planned)">Edit</x-action-item>
+                                                        <x-action-item :action="route('planned.destroy', $planned)" method="DELETE" danger :ask="$deleteAsk($row['name'])">Delete</x-action-item>
+                                                    </x-row-actions>
+                                                @elseif($mark)
+                                                    <x-row-actions label="More" :title="$row['name']">
+                                                        <x-action-item :action="route('recurring.skip', $mark)" :note="'Nothing on '.$row['date']->format('d M Y')">Skip this time</x-action-item>
+                                                        <x-action-item data-rec-open="pause" :data-action="route('recurring.pause', $mark)" :data-name="$mark->name" data-values="{}" note="Until a day you pick, or until you resume it">Pause</x-action-item>
+                                                        <x-action-item data-rec-open="stop" :data-action="route('recurring.stop', $mark)" :data-name="$mark->name" :data-values="json_encode(['stopped_on' => today()->toDateString()])" note="It moves to Stopped with its history">Stop</x-action-item>
+                                                        <x-action-item :href="route('recurring.edit', $mark)">Edit</x-action-item>
+                                                    </x-row-actions>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 @endif
             </section>
         @endforeach

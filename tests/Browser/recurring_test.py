@@ -66,7 +66,7 @@ class RecurringBrowserTest(unittest.TestCase):
         return self.page.locator('table.rc tbody tr').filter(has=self.page.get_by_role('link', name=name, exact=True))
 
     def found(self, name: str):
-        return self.section('Found by the app').locator('li.rc-ask').filter(has=self.page.locator(f'b:text-is("{name}")'))
+        return self.section('Found by the app').locator('tbody tr').filter(has=self.page.locator(f'.rc-hist:text-is("{name}")'))
 
     def choose(self, box, text: str) -> None:
         """Pick from the timing list: the searchable button when there is one, else the plain list."""
