@@ -29,6 +29,7 @@ use App\Services\ExpenseListQuery;
 use App\Services\FinanceLinkService;
 use App\Services\FinanceService;
 use App\Services\FriendBalanceService;
+use App\Services\KeptChangeService;
 use App\Services\MoneyBackService;
 use App\Services\OneTimePersonService;
 use App\Services\OptionsService;
@@ -334,6 +335,7 @@ class ExpenseController extends Controller
     {
         app(ApproximateExpenseService::class)->assertCanBeReplaced($request->user()->id, $request->input('approx'));
         $formInput->dropOffRows($request);
+        $formInput->takeOffFriendChange($request);
 
         $response = $oneTimePeople->during($request, fn (): RedirectResponse => $this->storeExpense($request, $linkService, $attachments, $formInput, $oneTimePeople));
         PlannedEntry::markReal($request->user()->id, 'normal', $request->input('planned_id'));
@@ -580,6 +582,7 @@ class ExpenseController extends Controller
         if ($splitData && $expenses->count() === 1) {
             $linkService->syncExpenseFriendLink($expenses->first(), $splitData);
             $oneTimePeople->recordAlreadyPaid($expenses->first(), (array) $request->input('splits', []));
+            app(KeptChangeService::class)->fromFriends($expenses->first(), (array) $request->input('splits', []));
         }
 
         if ($expenses->isNotEmpty()) {
@@ -832,6 +835,7 @@ class ExpenseController extends Controller
         }
 
         $formInput->dropOffRows($request);
+        $formInput->takeOffFriendChange($request);
 
         return $oneTimePeople->during($request, fn (): RedirectResponse => $this->updateExpense($request, $expense, $linkService, $creditLinkService, $attachments, $formInput));
     }

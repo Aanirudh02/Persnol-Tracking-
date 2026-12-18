@@ -883,3 +883,7 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
     .pm-save button { flex: 1 1 auto; }
     .pm-save p { flex-basis: 100%; }
 }
+
+/* ---------- Personal expense: who kept the change ---------- */
+.xf-kept { grid-column: 1 / -1; padding: 14px 16px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.xf-kept[hidden], .xf-kept [hidden], .xf-btn[hidden], .xf-pc-g label.hidden { display: none; }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PersonalExpense;
+use App\Models\PersonalExpensePayer;
 use App\Models\UserSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -23,9 +24,55 @@ class PersonalPayerService
      */
     public function dropOtherRows(Request $request): void
     {
+        $this->peopleFromChange($request);
         if ($request->boolean('has_people')) {
             $request->merge(['has_change' => 0, 'add_group_expense' => 0, 'change_received' => null, 'change_method' => null, 'payment_method' => null, 'group_expenses' => []]);
         }
+    }
+
+    /**
+     * Change received with "Somebody added": one person gave the money and got the change, another added a part.
+     * That is a bill paid by two people, so it is saved as one.
+     */
+    private function peopleFromChange(Request $request): void
+    {
+        if (! $request->boolean('has_change') || $request->boolean('has_people') || blank($request->input('change_added_amount'))) {
+            return;
+        }
+        $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'gst_amount' => ['nullable', 'numeric', 'min:0'],
+            'change_received' => ['required', 'numeric', 'gt:0'],
+            'change_added_amount' => ['numeric', 'min:0'],
+            'change_added_by' => ['required', 'string', 'max:100'],
+        ], [
+            'change_added_by.required' => 'Pick who added it.',
+            'change_received.required' => 'Enter the change you got back, or turn Change received off.',
+        ]);
+
+        $added = round((float) $request->input('change_added_amount'), 2);
+        if ($added === 0.0) {
+            return;
+        }
+        $giver = trim((string) $request->input('done_by')) ?: PersonalExpensePayer::ME;
+        $adder = trim((string) $request->input('change_added_by'));
+        $change = round((float) $request->input('change_received'), 2);
+        $given = round((float) $request->input('amount') + (float) $request->input('gst_amount', 0) + $change - $added, 2);
+        $error = match (true) {
+            $request->boolean('add_group_expense') => ['change_added_amount' => 'Use Several people paid, or turn More than one method off.'],
+            strcasecmp($giver, $adder) === 0 => ['change_added_by' => 'Pick somebody other than who gave the money.'],
+            $change > $given => ['change_received' => 'The change cannot be more than was given.'],
+            default => null,
+        };
+        if ($error !== null) {
+            throw ValidationException::withMessages($error);
+        }
+
+        $method = $request->input('payment_method') ?: 'Cash';
+        $request->merge(['has_people' => 1, 'people' => [
+            ['name' => $giver, 'given' => $given, 'change' => $change, 'payment_method' => $method],
+            ['name' => $adder, 'given' => $added, 'change' => '', 'payment_method' => $method],
+        ]]);
     }
 
     /**

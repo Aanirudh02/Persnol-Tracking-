@@ -20,6 +20,7 @@ use App\Services\ExpenseDeletionService;
 use App\Services\ExpenseFormInput;
 use App\Services\ExpenseGroupingService;
 use App\Services\ExpenseListQuery;
+use App\Services\KeptChangeService;
 use App\Services\MoneyBackService;
 use App\Services\OptionsService;
 use App\Services\PersonalPayerService;
@@ -185,7 +186,7 @@ class PersonalExpenseController extends Controller
         return view('finance.personal_expenses.show', ['expense' => $personalExpense]);
     }
 
-    public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments, ExpenseFormInput $formInput, PersonalPayerService $payers): RedirectResponse
+    public function store(Request $request, CloudinaryService $cloudinary, AttachmentService $attachments, ExpenseFormInput $formInput, PersonalPayerService $payers, KeptChangeService $keptChange): RedirectResponse
     {
         $user = $request->user();
         app(ApproximateExpenseService::class)->assertCanBeReplaced($user->id, $request->input('approx'));
@@ -225,6 +226,7 @@ class PersonalExpenseController extends Controller
             $validated['category_id'] = $formInput->subcategoryFor('personal', (int) $validated['category_id'], $validated['new_subcategory'], $user->id)->id;
         }
 
+        $keptBy = $keptChange->keeperFrom($request);
         $receiptImage = $request->hasFile('receipt_image')
             ? $cloudinary->upload($request->file('receipt_image'), 'receipts')
             : null;
@@ -253,11 +255,12 @@ class PersonalExpenseController extends Controller
         $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
         $payers->save($personalExpense, $people ?? collect());
         $myPart = $payers->applyMyPart($request, $personalExpense);
+        $kept = $keptChange->fromPersonal($personalExpense, $keptBy, $request->boolean('change_is_income'));
         PlannedEntry::markReal($user->id, 'personal', $request->input('planned_id'));
         $request->attributes->set('saved_expenses', collect([$personalExpense]));
         app(ApproximateExpenseService::class)->replace($user->id, $request->input('approx'), collect([$personalExpense]));
 
-        return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', trim('Personal expense recorded successfully! '.$myPart));
+        return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', trim('Personal expense recorded successfully! '.$myPart.' '.$kept));
     }
 
     public function update(Request $request, PersonalExpense $personalExpense, CloudinaryService $cloudinary, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput, PersonalPayerService $payers): RedirectResponse

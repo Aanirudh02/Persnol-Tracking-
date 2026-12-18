@@ -197,12 +197,12 @@
     <div class="xf-sec">
         <div class="xf-opts">
         <div class="xf-row" data-row="change">
-            <button type="button" class="xf-row-h" data-nav data-row-toggle title="Change received: e.g. gave ₹500, got ₹150 back (Alt+R)"><span class="xf-ic"><x-nav-icon name="rotate-ccw" /></span><b>Change received</b><kbd class="xf-alt">Alt+R</kbd><span class="xf-sw"></span></button>
+            <button type="button" class="xf-row-h" data-nav data-row-toggle title="Change received: you gave more than the cost and got the rest back (Alt+R)"><span class="xf-ic"><x-nav-icon name="rotate-ccw" /></span><b>Change received</b><kbd class="xf-alt">Alt+R</kbd><span class="xf-sw"></span></button>
             <input type="hidden" name="has_change" value="0" data-row-flag>
             <div class="xf-row-b">
                 <div class="xf-grid xf-g3">
-                    <div><div class="xf-l">You gave</div><input data-xf="gave" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="e.g. 500" aria-label="You gave"></div>
-                    <div><div class="xf-l">Change you got back</div><input name="change_received" data-xf="change" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="0.00"></div>
+                    <div><div class="xf-l" data-xf="gave-label">You gave</div><input data-xf="gave" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="0.00" aria-label="What was given"></div>
+                    <div><div class="xf-l">Change back</div><input name="change_received" data-xf="change" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="0.00"></div>
                     <div><div class="xf-l">Came back by</div>
                         <select name="change_method" data-xf="change-method" class="{{ $input }} xf-sm" aria-label="Came back by">
                             <option value="">Same way I paid</option>
@@ -212,6 +212,21 @@
                         </select>
                     </div>
                 </div>
+                @if($isPersonal)
+                    <div class="xf-grid xf-g3 mt-3">
+                        <div><div class="xf-l">Somebody added <span class="xf-opt">optional</span></div><input name="change_added_amount" data-xf="added" class="{{ $input }} xf-sm" type="text" inputmode="decimal" placeholder="0.00" aria-label="Amount added"></div>
+                        <div><div class="xf-l">Who added it</div>
+                            <select name="change_added_by" data-xf="added-by" class="{{ $input }} xf-sm" aria-label="Who added it">
+                                <option value="Me">Me</option>
+                                @foreach($familyMembers as $member)
+                                    <option value="{{ $member->name }}">{{ $member->name }}</option>
+                                @endforeach
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                @endif
+                <button type="button" class="xf-btn mt-3" data-xf="was-given" hidden></button>
                 <p class="xf-hint" data-xf="change-calc">The amount stays the real cost. Enter what you gave or the change, the other is worked out. Not an income.</p>
             </div>
         </div>
@@ -231,7 +246,7 @@
 
         @if($isPersonal)
             <div class="xf-row" data-row="people">
-                <button type="button" class="xf-row-h" data-nav data-row-toggle title="Several people paid, e.g. Father gave ₹500 and I gave ₹10 (Alt+P)"><span class="xf-ic"><x-nav-icon name="users" /></span><b>Several people paid</b><kbd class="xf-alt">Alt+P</kbd><span class="xf-sw"></span></button>
+                <button type="button" class="xf-row-h" data-nav data-row-toggle title="Several people paid: anyone, each any amount (Alt+P)"><span class="xf-ic"><x-nav-icon name="users" /></span><b>Several people paid</b><kbd class="xf-alt">Alt+P</kbd><span class="xf-sw"></span></button>
                 <input type="hidden" name="has_people" value="0" data-row-flag>
                 <div class="xf-row-b">
                     <div class="xf-lines" data-xf="people" data-fe-for="people" style="gap:8px"></div>
@@ -240,6 +255,24 @@
                         <span class="xf-hint" style="margin:0">For each person: what they gave. The change is worked out and goes to who gave most; correct it if it went to somebody else.</span>
                     </div>
                     <div class="xf-sum" data-xf="people-sum"></div>
+                </div>
+            </div>
+        @endif
+
+        @if($isPersonal && $mode === 'create')
+            {{-- Shown when there is change; saved as a money move in Family money (KeptChangeService) --}}
+            <div class="xf-kept" data-xf="kept" hidden>
+                <div class="xf-grid">
+                    <div><div class="xf-l">Who kept the change</div>
+                        <select name="change_kept_by" data-xf="kept-by" class="{{ $input }} xf-sm" aria-label="Who kept the change" disabled>
+                            <option value="">Who gave the money</option>
+                            <option value="Me">Me</option>
+                            @foreach($familyMembers as $member)
+                                <option value="{{ $member->name }}">{{ $member->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <label class="xf-check" data-xf="kept-income-wrap" hidden><input type="checkbox" name="change_is_income" value="1" data-xf="kept-income" data-nav disabled><span>Also my income<small>else it is only a money move, and can be given back</small></span></label>
                 </div>
             </div>
         @endif

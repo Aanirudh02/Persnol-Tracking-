@@ -114,17 +114,19 @@ function initExpenseForm(form) {
         amount: el('amount'), gst: el('gst'), gstChip: el('gst-chip'), hasGst: el('has-gst'), gstRow: el('gst-row'),
         description: el('description'), category: el('category'), subWrap: el('sub-wrap'), subChips: el('sub-chips'),
         subAdd: el('sub-add'), subNew: el('sub-new'), newSub: el('new-sub'), payChips: el('pay-chips'), payment: el('payment-method'),
-        change: el('change'), gave: el('gave'), changeMethod: el('change-method'), lines: el('lines'), payers: el('payers'),
+        change: el('change'), gave: el('gave'), added: el('added'), addedBy: el('added-by'), changeMethod: el('change-method'), lines: el('lines'), payers: el('payers'),
         myShare: el('my-share'), myPaid: el('my-paid'), date: el('date'), time: el('time'), notes: el('notes'),
         msg: el('msg'), fuel: el('fuel'), logFuel: el('log-fuel'), people: el('people'), myPart: el('my-part'),
     };
     let lineCount = 0;
     let payerCount = 0;
     let personCount = 0;
-    let typedGave = false;
+    // Change received: gave + added - change = cost. The one worked out from the others: gave, change or amount
+    let workedOut = 'gave';
 
     const toast = (message) => window.showToast?.(message, 'info');
     const bill = () => num(fields.amount.value) + (fields.gstChip.classList.contains('on') ? num(fields.gst.value) : 0);
+    const added = () => (isOn('change') ? num(fields.added?.value) : 0);
     const hasPayers = () => isOn('combo') && [...(fields.payers?.querySelectorAll('[data-p="friend"]') || [])].some((select) => select.value);
     const linesTarget = () => (hasPayers() ? (num(fields.myPaid.value) || bill()) : bill());
 
@@ -156,6 +158,7 @@ function initExpenseForm(form) {
             return;
         }
         box.classList.toggle('open', open);
+        if (key === 'change') workedOut = 'gave';
 
         if (key === 'split') {
             if (open && state.pay !== 'Split') { state.prevPay = state.pay; state.pay = 'Split'; }
@@ -460,6 +463,8 @@ function initExpenseForm(form) {
                 <label><span>Share (₹) <i>optional</i></span><input class="xf-inp xf-sm" data-p="share" name="splits[${index}][friend_share]" type="text" inputmode="decimal" placeholder="0.00"></label>
                 <label><span>Amount paid (₹)</span><input class="xf-inp xf-sm" data-p="paid" name="splits[${index}][paid_by_friend_amount]" type="text" inputmode="decimal" placeholder="0.00"></label>
                 <label><span>Payer method</span><select class="xf-inp xf-sm" data-p="method" name="splits[${index}][payment_method]" aria-label="Payer method"></select></label>
+                <label><span>Change back (₹) <i>optional</i></span><input class="xf-inp xf-sm" data-p="change" name="splits[${index}][change_back]" type="text" inputmode="decimal" placeholder="0.00"></label>
+                <label class="hidden" data-p="kept-wrap"><span>Who kept the change</span><select class="xf-inp xf-sm" data-p="kept" data-native name="splits[${index}][change_kept]" aria-label="Who kept the change" disabled><option value="">The payer</option><option value="owe">Me, I owe it back</option><option value="income">Me, as my income</option></select></label>
             </div>
             <label class="xf-pc-new hidden" data-p="new-wrap"><span>Name of the one-time person <i>balance is tracked, stays out of your friends list</i></span><input class="xf-inp xf-sm" data-p="new-name" name="splits[${index}][one_time_name]" type="text" maxlength="100" disabled></label>
             <label class="xf-check hidden" data-p="settled-wrap"><input type="checkbox" name="splits[${index}][settled]" value="1" data-p="settled" data-nav disabled><span>Already paid me<small data-p="settled-note"></small></span></label>`;
@@ -473,6 +478,8 @@ function initExpenseForm(form) {
         setSelect(method, values.payment_method || (state.pay !== 'Split' ? state.pay : methods[0]));
         card.querySelector('[data-p="share"]').value = values.friend_share ?? '';
         card.querySelector('[data-p="paid"]').value = values.paid_by_friend_amount ?? '';
+        card.querySelector('[data-p="change"]').value = values.change_back ?? '';
+        card.querySelector('[data-p="kept"]').value = values.change_kept ?? '';
         card.querySelector('[data-p="new-name"]').value = values.one_time_name ?? '';
         card.querySelector('[data-p="settled"]').checked = !!values.settled;
         friend.addEventListener('change', () => {
@@ -487,6 +494,8 @@ function initExpenseForm(form) {
         if (focus) setTimeout(() => (friend.ssButton || friend).focus());
         update();
     }
+    // What a friend really paid: given less the change back
+    const payerPaid = (card) => num(card.querySelector('[data-p="paid"]').value) - num(card.querySelector('[data-p="change"]').value);
     el('add-payer')?.addEventListener('click', () => addPayer(true));
 
     /* ---------- people (personal expense paid by more than one person) ---------- */
@@ -527,14 +536,16 @@ function initExpenseForm(form) {
     }
     el('add-person')?.addEventListener('click', () => addPerson(true));
 
-    // What was given above the bill is the change: it goes to the one who gave most, until a change is typed
+    // What was given above the bill is the change: it goes to the one who gave most, and what
+    // is more than they gave to the next one, until a change is typed
     function fillPeopleChange() {
         const cards = people();
         if (!isOn('people') || !bill() || cards.some(({ field }) => field('change').dataset.manual)) return;
-        const most = cards.reduce((best, card) => (num(card.field('given').value) > num(best.field('given').value) ? card : best), cards[0]);
-        const left = Math.round((cards.reduce((sum, card) => sum + num(card.field('given').value), 0) - bill()) * 100) / 100;
-        cards.forEach((card) => {
-            card.field('change').value = card === most && left > 0 && left <= num(card.field('given').value) ? short(left) : '';
+        let left = Math.round((cards.reduce((sum, card) => sum + num(card.field('given').value), 0) - bill()) * 100) / 100;
+        cards.sort((a, b) => num(b.field('given').value) - num(a.field('given').value)).forEach(({ field }) => {
+            const back = Math.max(0, Math.min(left, num(field('given').value)));
+            field('change').value = back > 0.004 ? short(back) : '';
+            left = Math.round((left - back) * 100) / 100;
         });
     }
 
@@ -543,9 +554,12 @@ function initExpenseForm(form) {
         return { card, field, name: field('name').value, paid: num(field('given').value) - num(field('change').value) };
     });
     // What left my own money: my lines when several people paid, else the whole bill when I did it
-    const myPart = () => (isOn('people')
-        ? people().filter((person) => person.name === 'Me').reduce((sum, person) => sum + person.paid, 0)
-        : (el('done-by')?.value === 'Me' ? bill() : 0));
+    const myPart = () => {
+        if (isOn('people')) return people().filter((person) => person.name === 'Me').reduce((sum, person) => sum + person.paid, 0);
+        const isMine = el('done-by')?.value === 'Me';
+        if (added() > 0) return fields.addedBy.value === 'Me' ? added() : (isMine ? bill() - added() : 0);
+        return isMine ? bill() : 0;
+    };
 
     el('quick')?.addEventListener('click', (event) => {
         const button = event.target.closest('[data-q]');
@@ -555,6 +569,7 @@ function initExpenseForm(form) {
         const count = cards.length;
         const set = (name, value) => cards.forEach((card) => { card.querySelector(`[data-p="${name}"]`).value = value; });
         const quick = button.dataset.q;
+        if (['ipaid', 'fpaid', 'own'].includes(quick)) set('change', '');
         if (quick === 'equal') {
             const each = Math.floor((total / (count + 1)) * 100) / 100;
             set('share', fixed(each));
@@ -569,7 +584,7 @@ function initExpenseForm(form) {
             fields.myPaid.value = fields.myShare.value;
         }
         if (quick === 'combo') {
-            cards.forEach((card) => { card.querySelector('[data-p="share"]').value = card.querySelector('[data-p="paid"]').value; });
+            cards.forEach((card) => { card.querySelector('[data-p="share"]').value = fixed(payerPaid(card)); });
             fields.myShare.value = fields.myPaid.value;
         }
         update();
@@ -577,26 +592,54 @@ function initExpenseForm(form) {
     [fields.myShare, fields.myPaid].forEach((input) => input?.addEventListener('input', update));
 
     /* ---------- live totals ---------- */
+    function updateChange() {
+        const doneBy = el('done-by')?.value || 'Me';
+        const giver = { Me: 'You', Other: 'They' }[doneBy] || doneBy;
+        el('gave-label').textContent = `${giver} gave`;
+        const given = num(fields.gave.value) + added();
+        if (workedOut === 'amount') {
+            const amount = given - num(fields.change.value) - (bill() - num(fields.amount.value));
+            fields.amount.value = amount > 0.004 ? short(amount) : '';
+        }
+        const cost = linesTarget();
+        if (workedOut === 'change') fields.change.value = cost && given - cost > 0.004 ? short(given - cost) : '';
+        if (workedOut === 'gave') fields.gave.value = cost && num(fields.change.value) > 0 ? short(cost + num(fields.change.value) - added()) : '';
+
+        const change = num(fields.change.value);
+        const adder = { Me: 'you', Other: 'they' }[fields.addedBy?.value] || fields.addedBy?.value;
+        const who = added() > 0 ? `${giver} paid ${inr(cost - added())}, ${adder} paid ${inr(added())}. ` : '';
+        el('change-calc').textContent = change && cost
+            ? `${giver} gave ${inr(num(fields.gave.value))}, ${added() > 0 ? `${adder} added ${inr(added())}, ` : ''}cost ${inr(cost)}, change ${inr(change)}. ${who}Not an income.`
+            : 'The amount stays the real cost. Enter what was given or the change, the other is worked out. Not an income.';
+        // The usual mix-up: what was given was typed as the cost
+        const swap = el('was-given');
+        swap.hidden = workedOut === 'amount' || hasPayers() || isOn('split') || bill() <= 0;
+        swap.textContent = `${inr(bill())} is what was given, not the cost`;
+    }
+    el('was-given').addEventListener('click', () => {
+        fields.gave.value = short(bill());
+        if (fields.gstChip.classList.contains('on')) setGst(false, false);
+        workedOut = 'amount';
+        update();
+        (num(fields.change.value) > 0 && fields.added ? fields.added : fields.change).focus();
+    });
+
+    function updateKept() {
+        const box = el('kept');
+        if (!box) return;
+        const on = (isOn('change') && num(fields.change.value) > 0) || (isOn('people') && people().some(({ field }) => num(field('change').value) > 0));
+        const isMine = on && el('kept-by').value === 'Me';
+        box.hidden = !on;
+        el('kept-by').disabled = !on;
+        el('kept-income-wrap').hidden = !isMine;
+        el('kept-income').disabled = !isMine;
+    }
+
     function update() {
+        if (isOn('change')) updateChange();
         const amount = num(fields.amount.value);
         const gst = fields.gstChip.classList.contains('on') ? num(fields.gst.value) : 0;
         el('gst-total').textContent = amount ? `Bill = ${inr(amount)} + ${inr(gst)} = ${inr(amount + gst)}` : '';
-
-        const calc = el('change-calc');
-        if (calc) {
-            // The one typed last stays, the other follows it and the amount
-            const cost = linesTarget();
-            if (typedGave) {
-                const back = num(fields.gave.value) - cost;
-                fields.change.value = cost && back > 0.004 ? short(back) : '';
-            } else {
-                fields.gave.value = cost && num(fields.change.value) > 0 ? short(cost + num(fields.change.value)) : '';
-            }
-            const change = num(fields.change.value);
-            calc.textContent = change && cost
-                ? `You gave ${inr(cost + change)}, cost ${inr(cost)}, change ${inr(change)}. Not an income.`
-                : 'The amount stays the real cost. Enter what you gave or the change, the other is worked out. Not an income.';
-        }
 
         const lines = [...(fields.lines?.children || [])];
         lines.forEach((line) => {
@@ -625,6 +668,8 @@ function initExpenseForm(form) {
             el('people-sum').innerHTML = `<span>Bill <b>${inr(bill())}</b></span><span>Paid <b class="${Math.abs(paid - bill()) < 0.005 ? 'xf-ok' : 'xf-warn'}">${inr(paid)}</b></span><span>My part <b>${inr(myPart())}</b></span>`;
         }
 
+        updateKept();
+
         const cards = [...(fields.payers?.children || [])];
         cards.forEach((card, index) => {
             card.querySelector('[data-p="number"]').textContent = `Payer #${index + 1}`;
@@ -638,7 +683,8 @@ function initExpenseForm(form) {
             };
             show('new', card.querySelector('[data-p="friend"]').value === NEW_PERSON);
             // Only while adding, and only when this payer owes me something
-            const owesMe = num(card.querySelector('[data-p="share"]').value) - num(card.querySelector('[data-p="paid"]').value);
+            const owesMe = num(card.querySelector('[data-p="share"]').value) - payerPaid(card);
+            show('kept', config.mode === 'create' && num(card.querySelector('[data-p="change"]').value) > 0);
             show('settled', config.mode === 'create' && !config.approximate && owesMe > 0.004);
             card.querySelector('[data-p="settled-note"]').textContent = `their ${inr(Math.max(0, owesMe))} is saved as paid, so nothing stays open`;
         });
@@ -646,7 +692,7 @@ function initExpenseForm(form) {
         const summary = el('combo-sum');
         if (summary) {
             const total = bill();
-            const friendsPaid = cards.reduce((sum, card) => sum + num(card.querySelector('[data-p="paid"]').value), 0);
+            const friendsPaid = cards.reduce((sum, card) => sum + payerPaid(card), 0);
             const shares = cards.reduce((sum, card) => sum + num(card.querySelector('[data-p="share"]').value), 0) + num(fields.myShare.value);
             const paid = friendsPaid + num(fields.myPaid.value);
             const ok = (value) => Math.abs(value - total) < 0.05;
@@ -678,9 +724,12 @@ function initExpenseForm(form) {
     }
     fields.date.addEventListener('change', update);
     [el('voluntary'), el('parent'), fields.category].forEach((input) => input?.addEventListener('change', update));
-    fields.gave?.addEventListener('input', () => { typedGave = true; });
-    fields.change?.addEventListener('input', () => { typedGave = false; });
-    [fields.amount, fields.gst, fields.change, fields.gave].forEach((input) => input?.addEventListener('input', update));
+    // The one typed last stays and the other follows; a cost typed by hand is never changed
+    fields.gave.addEventListener('input', () => { if (workedOut !== 'amount') workedOut = 'change'; });
+    fields.change.addEventListener('input', () => { if (workedOut !== 'amount') workedOut = 'gave'; });
+    fields.amount.addEventListener('input', () => { if (workedOut === 'amount') workedOut = 'change'; });
+    [fields.amount, fields.gst, fields.change, fields.gave, fields.added].forEach((input) => input?.addEventListener('input', update));
+    [el('done-by'), fields.addedBy, el('kept-by')].forEach((input) => input?.addEventListener('change', update));
 
     /* ---------- checks before saving (the server checks again) ---------- */
     // Every problem at once, each shown under its own field by the shared validation (app.js window.formErrors)
@@ -690,8 +739,13 @@ function initExpenseForm(form) {
         if (num(fields.amount.value) <= 0) add(fields.amount, 'Enter the amount.');
         if (!isPersonal && !fields.description.value.trim()) add(fields.description, 'Enter a description.');
         if (!fields.category.value && !el('parent')?.value) add(fields.category, 'Pick a category.');
-        if (isOn('change') && typedGave && bill() > 0 && num(fields.change.value) <= 0) add(fields.gave, 'This must be more than the amount, or turn Change received off.');
-        else if (isOn('change') && num(fields.change.value) <= 0) add(fields.change, 'Enter the change you got back, or turn Change received off.');
+        if (isOn('change')) {
+            if (workedOut === 'change' && bill() > 0 && num(fields.change.value) <= 0) add(fields.gave, 'This must be more than the amount, or turn Change received off.');
+            else if (num(fields.change.value) <= 0) add(fields.change, 'Enter the change you got back, or turn Change received off.');
+            else if (added() > 0 && num(fields.gave.value) < num(fields.change.value)) add(fields.change, 'The change cannot be more than was given.');
+            if (added() > 0 && isOn('split')) add(fields.added, 'Use Several people paid, or turn More than one method off.');
+            if (added() > 0 && fields.addedBy.value !== 'Other' && fields.addedBy.value === el('done-by').value) add(fields.addedBy, 'Pick somebody other than who gave the money.');
+        }
         if (isOn('split')) {
             const lines = [...fields.lines.children];
             const amountOf = (line) => line.querySelector('[data-l="amount"]');
@@ -724,7 +778,8 @@ function initExpenseForm(form) {
                 .forEach((select) => add(select, 'Pick each payer, or turn off Record as combination.'));
             cards.filter((card) => card.querySelector('[data-p="friend"]').value === NEW_PERSON).map((card) => card.querySelector('[data-p="new-name"]'))
                 .filter((input) => !input.value.trim()).forEach((input) => add(input, 'Enter the name of the person.'));
-            const paid = cards.reduce((sum, card) => sum + num(card.querySelector('[data-p="paid"]').value), 0) + num(fields.myPaid.value);
+            cards.filter((card) => payerPaid(card) < 0).forEach((card) => add(card.querySelector('[data-p="change"]'), 'The change cannot be more than this person gave.'));
+            const paid = cards.reduce((sum, card) => sum + payerPaid(card), 0) + num(fields.myPaid.value);
             if (Math.abs(paid - bill()) > 0.05) add(fields.myPaid, `Paid amounts add up to ${inr(paid)}, not the bill ${inr(bill())}.`);
         }
         if (fields.logFuel && !fields.logFuel.disabled && fields.logFuel.checked) {
@@ -821,7 +876,15 @@ function initExpenseForm(form) {
         fields.lines?.replaceChildren();
         fields.payers?.replaceChildren();
         fields.people?.replaceChildren();
-        typedGave = false;
+        workedOut = 'gave';
+        if (fields.added) {
+            fields.added.value = values.change_added_amount ?? '';
+            setSelect(fields.addedBy, values.change_added_by || 'Me');
+        }
+        if (el('kept')) {
+            setSelect(el('kept-by'), values.change_kept_by ?? '');
+            el('kept-income').checked = !!values.change_is_income;
+        }
         fields.amount.value = values.amount ?? '';
         fields.description.value = values.description ?? '';
         fields.notes.value = values.notes ?? '';

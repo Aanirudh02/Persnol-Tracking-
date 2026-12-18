@@ -4,6 +4,7 @@ Run: npm run build, then python -I tests/Browser/my_money_test.py
 Same throwaway SQLite setup as expense_forms_test.py. Set SHOTS=<folder> to keep screenshots.
 """
 
+import random
 import re
 import sys
 import unittest
@@ -138,6 +139,93 @@ class MoneyChecks(hub.BrowserChecks):
         cards.nth(0).locator('[data-p="change"]').fill('300')
         cards.nth(1).locator('[data-p="given"]').fill('8')
         expect(cards.nth(0).locator('[data-p="change"]')).to_have_value('300')
+
+    def test_what_was_given_typed_as_the_cost(self) -> None:
+        page = self.page
+        page.goto('/finance/personal-expenses/create')
+        field = lambda name: page.locator(f'[data-xf="{name}"]')  # noqa: E731
+        field('amount').fill('500')
+        field('description').fill('Snacks by Grandfather')
+        self.pick(field('category'), 'Family')
+        self.pick(field('done-by'), 'Grandfather')
+        self.press(page.get_by_role('button', name=re.compile('Change received')))
+        expect(field('gave-label')).to_have_text('Grandfather gave')
+        field('change').fill('302')
+        expect(field('gave')).to_have_value('802')
+        self.press(field('was-given'))
+        expect(field('gave')).to_have_value('500')
+        expect(field('amount')).to_have_value('198')
+        field('added').fill('10')
+        expect(field('amount')).to_have_value('208')
+        expect(field('change-calc')).to_contain_text('Grandfather gave ₹500.00, you added ₹10.00, cost ₹208.00, change ₹302.00. Grandfather paid ₹198.00, you paid ₹10.00.')
+        # Rarely somebody else keeps the change
+        expect(field('kept')).to_be_visible()
+        expect(field('kept-income-wrap')).to_be_hidden()
+        self.pick(field('kept-by'), 'Me')
+        expect(field('kept-income-wrap')).to_be_visible()
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            field('gave').scroll_into_view_if_needed()
+            self.shot(f'given-{width}', True)
+        self.resize(*self.sizes[0])
+        self.save()
+        ask = field('part-ask')
+        expect(ask.get_by_role('heading')).to_contain_text('You paid ₹10.00')
+        self.press(ask.get_by_role('button', name=re.compile('^Adjustment')))
+        page.wait_for_url(re.compile(r'/finance/personal-expenses(\?|$)'))
+        expect(page.locator('main')).to_contain_text('Adjustment ₹10.00')
+        page.goto('/finance/family?tab=moves')
+        expect(page.locator('table.rc')).to_contain_text('Change of Snacks by Grandfather')
+
+    def test_a_friend_gets_change_back(self) -> None:
+        page = self.page
+        page.goto('/finance/expenses/create')
+        page.locator('[data-xf="amount"]').fill('208')
+        self.press(page.get_by_role('button', name=re.compile('^Combination')))
+        card = page.locator('[data-xf="payers"] .xf-pcard').first
+        expect(card.locator('[data-p="kept-wrap"]')).to_be_hidden()
+        card.locator('[data-p="paid"]').fill('500')
+        card.locator('[data-p="change"]').fill('302')
+        page.locator('[data-xf="my-paid"]').fill('10')
+        expect(card.locator('[data-p="kept-wrap"]')).to_be_visible()
+        expect(page.locator('[data-xf="combo-sum"]')).to_contain_text('Paid ₹208.00')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            card.scroll_into_view_if_needed()
+            self.shot(f'friend-change-{width}')
+        self.resize(*self.sizes[0])
+
+    def test_any_amounts_and_any_giver(self) -> None:
+        page = self.page
+        page.goto('/finance/personal-expenses/create')
+        amount, gave, change = (page.locator(f'[data-xf="{name}"]') for name in ('amount', 'gave', 'change'))
+        short = lambda value: f'{value / 100:.2f}'.removesuffix('.00')  # noqa: E731
+        self.press(page.get_by_role('button', name=re.compile('Change received')))
+        for _ in range(8):
+            cost, back = random.randint(100, 900000), random.randint(1, 900000)
+            with self.subTest(cost=cost, back=back):
+                amount.fill(short(cost))
+                gave.fill(short(cost + back))
+                expect(change).to_have_value(short(back))
+        self.press(page.get_by_role('button', name=re.compile('Several people paid')))
+        cards = page.locator('[data-xf="people"] .xf-pcard')
+        self.pick(cards.nth(0).locator('[data-p="name"]'), 'Grandfather')
+        # What each gave and the bill, in paise: he gives 10 and I the rest, the other way round, both too much, then any
+        cases = [(1000, 50000, 20800), (50000, 1000, 20800), (10000, 10000, 5000)]
+        cases += [(a, b, random.randint(1, a + b)) for a, b in ((random.randint(1, 500000), random.randint(1, 500000)) for _ in range(8))]
+        for first, second, cost in cases:
+            with self.subTest(first=first, second=second, cost=cost):
+                amount.fill(short(cost))
+                cards.nth(0).locator('[data-p="given"]').fill(short(first))
+                cards.nth(1).locator('[data-p="given"]').fill(short(second))
+                expect(page.locator('[data-xf="people-sum"] .xf-ok')).to_have_count(1)
+                left = first + second - cost
+                most, other = (0, 1) if first >= second else (1, 0)
+                to_most = min(left, max(first, second))
+                for card, back in ((most, to_most), (other, left - to_most)):
+                    expect(cards.nth(card).locator('[data-p="change"]')).to_have_value(short(back) if back else '')
 
     def test_the_choice_in_settings(self) -> None:
         page = self.page

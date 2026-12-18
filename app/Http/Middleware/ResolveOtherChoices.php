@@ -108,7 +108,7 @@ class ResolveOtherChoices
 
         if ($shouldSave) {
             // The people who paid a personal expense are family members, like Done by
-            $this->saveAsChoice(str_starts_with($fieldPath, 'people.') && $fieldName === 'name' ? 'done_by' : $fieldName, $typedText, $request->user()->id);
+            $this->saveAsChoice($fieldName === 'change_added_by' || (str_starts_with($fieldPath, 'people.') && $fieldName === 'name') ? 'done_by' : $fieldName, $typedText, $request->user()->id);
         }
     }
 
