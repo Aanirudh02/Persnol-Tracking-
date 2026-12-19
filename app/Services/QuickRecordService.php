@@ -22,7 +22,7 @@ class QuickRecordService
         'Mistake' => ['mistakes.create', 'mistakes.create', [], 'alert-triangle'],
         'Lesson' => ['mistakes.create', 'lessons.create', [], 'alert-triangle'],
         'Note' => ['notes.create', 'notes.create', [], 'file-text'],
-        'To-do' => ['todos.create', 'todos.index', ['add' => 1], 'calendar'],
+        'To-do' => ['todos.create', 'todos.create', [], 'calendar'],
     ];
 
     public function __construct(private AccessService $access) {}

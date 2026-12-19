@@ -1,4 +1,4 @@
-"""Browser tests for the "+" menu and its way back, notes in sections and the to-do page, on a desktop and a phone.
+"""Browser tests for the "+" menu and its way back, and notes in sections, on a desktop and a phone.
 
 Run: npm run build, then python -I tests/Browser/quick_record_test.py
 Same throwaway SQLite setup as expense_forms_test.py. Set SHOTS=<folder> to keep screenshots.
@@ -29,7 +29,7 @@ class QuickChecks(hub.BrowserChecks):
         for width, height in self.sizes:
             self.resize(width, height)
             self.assertEqual([], self.page.evaluate(OVERFLOW), (name, width))
-            self.shot(f'{name}-{width}')
+            self.shot(f'{name}-{width}', full=True)
         self.resize(*self.sizes[0])
 
     def test_the_menu_opens_the_real_forms_and_comes_back(self) -> None:
@@ -97,25 +97,6 @@ class QuickChecks(hub.BrowserChecks):
         self.press(page.locator('.note-text summary').first)
         expect(page.locator('.note-text p').first).to_contain_text('Second line')
         self.fits('notes-ideas')
-
-    def test_todo(self) -> None:
-        page = self.page
-        page.goto('/dashboard')
-        self.plus('To-do')
-        expect(page.locator('main [name="title"]')).to_be_focused()
-        page.locator('main [name="title"]').fill('Pay college fees')
-        page.locator('main [name="priority"]').select_option('high')
-        self.press(page.locator('.todo-form button[type="submit"]'))
-        page.wait_for_url(re.compile(r'/dashboard$'))
-        page.goto('/todos')
-        row = page.locator('tr', has_text='Pay college fees').first
-        expect(row).to_contain_text('High')
-        self.fits('todo')
-        self.press(row.get_by_role('button', name='Done', exact=True))
-        page.wait_for_load_state()
-        expect(page.locator('tr', has_text='Pay college fees')).to_have_count(0)
-        page.goto('/todos?tab=done')
-        expect(page.locator('tr', has_text='Pay college fees').first).to_contain_text('Done')
 
 
 class DesktopQuick(QuickChecks, unittest.TestCase):

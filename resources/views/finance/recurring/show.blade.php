@@ -43,7 +43,7 @@
             <section class="rc-card" aria-label="Entries">
                 @include('finance.recurring._sort')
                 <div class="rc-scroll">
-                    <table class="rc">
+                    <table class="rc rc-entries">
                         <thead>
                             <tr>
                                 <th class="rc-w-date">Date</th><th>Description</th><th class="rc-num rc-w-m">Amount</th>

@@ -71,6 +71,7 @@
                             @if(count($item['names']) > 1)
                                 <small>{{ $isCategory ? 'Everything in this category' : 'Together' }}: {{ implode(', ', array_slice($item['names'], 0, 4)) }}{{ count($item['names']) > 4 ? ' and '.(count($item['names']) - 4).' more' : '' }}</small>
                             @endif
+                            <a href="{{ $historyUrl }}" class="rc-history" aria-label="History: {{ $name }}">History</a>
                         </td>
                         <td data-l="Seen"><span>{{ $item['guess']['times'] }} times, {{ $often }}</span><small>{{ $money($item['entries']->sum('amount')) }} in all</small></td>
                         <td class="rc-num" data-l="Last amount"><b>{{ $money($item['last']['amount']) }}</b><small>{{ $item['last']['date']->format('d M Y') }}</small></td>

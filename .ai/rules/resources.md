@@ -45,3 +45,9 @@ Run tests/Browser/phone_pages_test.py and screen_sizes_test.py after a change.
 
 ## Expense category tabs are one line that slides
 User decision 2026-12-19: x-category-tabs (Expenses, Personal expenses) never wraps into rows, on a computer too. It slides sideways with arrow buttons (resources/js/category-strip.js), and the chosen tab is in view on opening. A list beside the table was tried and turned down: do not add it, nor a setting for it. Covered by tests/Browser/bulk_actions_test.py.
+
+## Filter a list with the standard filter box (x-filter-box)
+User decision 2026-12-19: To-do, Income, Expenses and Personal expenses filter with x-filter-box + App\Support\DateFilter: the page's own filters, Period (All time, Today, This month, Last month, This year, Custom, plus the page's own like Late), Start date, End date; below them the search box, Reset, Search. Picking a Period searches at once (resources/js/filter-box.js), typing a date makes it Custom, and the open tab goes in `keep`. A new list uses the same box; do not build another filter bar. Covered by tests/Feature/TodoTest.php and tests/Browser/todo_test.py.
+
+## On phones a list needs its way in on the left
+Reported 2026-12-19: the recurring history was "not shown on mobile", because Actions is scrolled out of sight there and a bold name does not look like a link. Each name on the Recurring pages has its own History button below 1024px (.rc-history), and Amount comes right after Description in lists of entries (.rc-entries), so it is in view without sliding. Covered by tests/Browser/phone_pages_test.py.

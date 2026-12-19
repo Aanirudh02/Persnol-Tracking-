@@ -7,7 +7,6 @@ use App\Models\Note;
 use App\Models\NoteSection;
 use App\Models\Role;
 use App\Models\ScooterTrip;
-use App\Models\TodoTask;
 use App\Models\User;
 use App\Services\QuickRecordService;
 use Carbon\Carbon;
@@ -16,7 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * The "+" menu and its way back, notes in sections, and the to-do page.
+ * The "+" menu and its way back, and notes in sections.
  */
 class QuickRecordTest extends TestCase
 {
@@ -156,40 +155,5 @@ class QuickRecordTest extends TestCase
         $this->put(route('note-sections.update', $other), ['name' => 'Mine'])->assertForbidden();
         $this->delete(route('note-sections.destroy', $other))->assertForbidden();
         $this->post(route('notes.store'), ['note_section_id' => $other->id, 'title' => 'x', 'content' => 'x', 'date' => '2026-12-19'])->assertSessionHasErrors('note_section_id');
-    }
-
-    public function test_tasks_are_done_or_not_done(): void
-    {
-        $this->post(route('todos.store'), ['title' => '', 'priority' => 'urgent'])->assertSessionHasErrors(['title', 'priority']);
-        $this->post(route('todos.store'), ['title' => 'No date', 'priority' => 'high', 'due_on' => ''])->assertSessionHasNoErrors();
-        TodoTask::factory()->for($this->user)->create(['title' => 'Low today', 'due_on' => '2026-12-19']);
-        TodoTask::factory()->for($this->user)->create(['title' => 'High today', 'priority' => 'high', 'due_on' => '2026-12-19']);
-        $late = TodoTask::factory()->for($this->user)->create(['title' => 'Pay fees', 'due_on' => '2026-12-18']);
-        $this->get(route('todos.index'))->assertOk()->assertSeeInOrder(['Pay fees', 'Late', 'High today', 'Low today', 'No date']);
-
-        $this->put(route('todos.update', $late), ['title' => 'Pay college fees', 'priority' => 'high', 'due_on' => '2026-12-21'])->assertSessionHasNoErrors();
-        $this->post(route('todos.toggle', $late));
-        $this->assertNotNull($late->refresh()->done_at);
-        $this->get(route('todos.index'))->assertDontSee('Pay college fees');
-        $this->get(route('todos.index', ['tab' => 'done']))->assertOk()->assertSee('Pay college fees')->assertDontSee('High today');
-        $this->get(route('todos.index', ['tab' => 'all']))->assertOk()->assertSee('Pay college fees')->assertSee('High today');
-        $this->post(route('todos.toggle', $late));
-        $this->assertNull($late->refresh()->done_at);
-
-        $this->delete(route('todos.destroy', $late));
-        $this->assertModelMissing($late);
-        $this->get(route('dashboard'))->assertOk()->assertDontSee('High today');
-    }
-
-    public function test_another_persons_tasks_are_closed_and_a_viewer_only_looks(): void
-    {
-        $task = TodoTask::factory()->create();
-        $this->put(route('todos.update', $task), ['title' => 'x', 'priority' => 'low'])->assertForbidden();
-        $this->post(route('todos.toggle', $task))->assertForbidden();
-        $this->delete(route('todos.destroy', $task))->assertForbidden();
-
-        $this->actingAs($this->person('Viewer'));
-        $this->get(route('todos.index'))->assertOk();
-        $this->post(route('todos.store'), ['title' => 'x', 'priority' => 'low'])->assertForbidden();
     }
 }

@@ -17,7 +17,7 @@ PAGES = [
     '/finance/credits?type=credit', '/finance/credits?type=debt&add=1',
     '/finance/expenses', '/finance/expenses?search=tea', '/finance/expenses/create',
     '/finance/personal-expenses', '/finance/personal-expenses/create', '/finance/income',
-    '/notes', '/notes/create', '/todos', '/activities/create', '/scooter/create',
+    '/notes', '/notes/create', '/todos', '/todos/create', '/activities/create', '/scooter/create',
     '/finance', '/finance?view=personal', '/finance?view=normal',
     '/settings#income', '/finance/all-expenses', '/settings#choices', '/finance/bulk-entry', '/finance/family', '/finance/family?tab=moves', '/finance/family?tab=who', '/finance/family/members/1', '/finance/family/members/2',
     '/finance/recurring', '/finance/recurring/personal', '/finance/recurring/income', '/finance/coming-up',
@@ -85,6 +85,20 @@ class PhonePagesTest(unittest.TestCase):
         self.page.keyboard.press('Escape')
         expect(menu).to_have_count(0)
 
+
+    def test_each_recurring_item_has_a_history_button_in_view(self) -> None:
+        for name in ('Airtel recharge', 'Broadband bill', 'Gym membership'):
+            self.page.goto('/finance/recurring')
+            button = self.page.get_by_role('link', name=f'History: {name}').first
+            box = button.bounding_box()
+            self.assertLess(box['x'] + box['width'], 360)
+            button.click()
+            expect(self.page.locator('main h1')).to_have_text(name)
+        self.page.goto('/finance/recurring')
+        self.page.get_by_role('link', name='History: Airtel recharge').click()
+        # The amounts are in view without sliding the table
+        amount = self.page.locator('section[aria-label="Entries"] td[data-l="Amount"]').first.bounding_box()
+        self.assertLess(amount['x'] + amount['width'], 360)
 
     def test_the_other_lists_are_tables_too(self) -> None:
         for path in ('/finance/recurring', '/finance/coming-up', '/finance/family', '/finance/family?tab=moves'):

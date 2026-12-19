@@ -698,7 +698,7 @@ class RecurringTest extends TestCase
         $this->get(route('recurring.index', 'normal'))->assertOk()->assertSee('href="'.$url.'"', false)->assertSee('₹277 in all')->assertSee('In Bills');
 
         $this->get($url)->assertOk()->assertSee('data-rec-chart', false)->assertSee('All 3 are in Bills')->assertSee('Nothing else untracked is in this category.')
-            ->assertSeeInOrder(['12 Nov 2026', '31 days', '₹77', '12 Oct 2026', '30 days', '₹100', '12 Sep 2026', 'First'])
+            ->assertSeeInOrder(['12 Nov 2026', '₹77', '31 days', '12 Oct 2026', '₹100', '30 days', '12 Sep 2026', 'First'])
             ->assertSee('href="'.route('expenses.show', $last).'"', false);
 
         // Another entry of the category, and one of these moved to a category of its own

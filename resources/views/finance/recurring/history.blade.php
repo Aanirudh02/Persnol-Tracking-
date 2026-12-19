@@ -70,12 +70,12 @@
         <section class="rc-card" aria-label="Entries">
             @include('finance.recurring._sort')
             <div class="rc-scroll">
-                <table class="rc">
+                <table class="rc rc-entries">
                     <thead>
                         <tr>
                             <th class="rc-w-date">Date</th><th>Description</th>
+                            <th class="rc-num rc-w-m">Amount</th><th class="rc-num rc-w-m">Change</th><th class="rc-w-l">Days since the one before</th>
                             @unless($incoming)<th>Category</th>@endunless
-                            <th class="rc-w-l">Days since the one before</th><th class="rc-num rc-w-m">Amount</th><th class="rc-num rc-w-m">Change</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -87,8 +87,6 @@
                             <tr>
                                 <td data-l="Date"><span class="whitespace-nowrap">{{ $entry['date']->format('d M Y') }}</span></td>
                                 <td class="rc-name"><a href="{{ route($showRoute, $entry['id']) }}">{{ $entry['description'] ?: 'No description' }}</a></td>
-                                @unless($incoming)<td data-l="Category"><x-category-badge :category="$categories[$entry['category_id']] ?? null" /></td>@endunless
-                                <td data-l="Since the one before"><span>{{ match (true) { $days === null => 'First', $days === 0 => 'Same day', default => $days.' '.Str::plural('day', $days) } }}</span></td>
                                 <td class="rc-num" data-l="Amount"><b>{{ $money($entry['amount']) }}</b></td>
                                 <td class="rc-num" data-l="Change">
                                     @if($line['before'] === null)
@@ -97,6 +95,8 @@
                                         <x-recurring.change :now="$entry['amount']" :before="$line['before']['amount']" :incoming="$incoming" />
                                     @endif
                                 </td>
+                                <td data-l="Since the one before"><span>{{ match (true) { $days === null => 'First', $days === 0 => 'Same day', default => $days.' '.Str::plural('day', $days) } }}</span></td>
+                                @unless($incoming)<td data-l="Category"><x-category-badge :category="$categories[$entry['category_id']] ?? null" /></td>@endunless
                             </tr>
                         @endforeach
                     </tbody>

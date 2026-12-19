@@ -8,6 +8,8 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 - [x] **2. Fix Quick record** (the "+" window, with note sections and a minimal To-do) (1c31a33)
 - [ ] **3. The agreed demo, in the app** (plan below)
 - [ ] **4. Reports and exports in PDF** (plan below)
+- [ ] **Phone check of every page** (asked 2026-12-19, after items 3 and 4)
+  - Find what is there on a computer but hard to find or missing on a phone, like the recurring history was (fixed: History button under each name, amounts in view). Look at every list, its Actions column, and buttons that only show on hover.
 - [ ] **5. Odometer on or off for each client**
   - Today Vehicles and Odometer are one permission, so the odometer cannot be turned off alone.
   - To ask: is a client a person who logs in, and does the admin switch it or each person for themselves?
@@ -18,7 +20,7 @@ The owner approved the design in [`notes-todo-demo.html`](notes-todo-demo.html) 
 
 - [x] **A. Expense categories on one line** that slides right, on Expenses and Personal expenses. Nothing else in the list changes. No list on the right side, and no setting for it.
 - [x] **B. Notes: Diary / Cards switch** on the page, Diary first. The last look is remembered in the browser.
-- [ ] **C. To-do**
+- [x] **C. To-do** (tests: TodoTest, todo_test.py)
   - Pages: list, Add, Edit and view. Its own page, not on the Dashboard.
   - Fields: title, description, purpose, for whom (names suggested from family and friends), where, what to take, priority, end date, several optional photos (new Cloudinary folder `todos`).
   - Priority: High, Medium, Low, Other. Other works like everywhere else: a text box and "Add to list for next time".
@@ -39,8 +41,6 @@ The owner approved the design in [`notes-todo-demo.html`](notes-todo-demo.html) 
 - [ ] **G. Calendar**
   - Each day shows expenses, personal expenses, notes, to-dos, and trips, activities and food. Each kind can be switched off.
   - Pressing a day lists everything with totals and links. An expense in both lists counts once, under Personal. The week starts on Monday. Only what the person may see.
-
-Unfinished To-do code is on the owner's computer only, in `storage/app/todo-build/` (`wip.patch`, a migration that was never run, two classes, and the demo check `demo.py`). The code expects `App\Support\DateFilter` and the views `todos/form`, `todos/show` and a new `todos/index`, which are not written yet. Check it against today's code before using it.
 
 ## Plan for item 4: reports and exports in PDF
 

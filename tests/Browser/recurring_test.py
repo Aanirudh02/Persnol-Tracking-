@@ -137,9 +137,9 @@ class RecurringBrowserTest(unittest.TestCase):
         page = self.page
         page.goto('/finance/recurring')
         self.choose(self.row('Broadband bill'), 'Weekly')
-        expect(self.section('Weekly').get_by_role('link', name='Broadband bill')).to_be_visible()
+        expect(self.section('Weekly').get_by_role('link', name='Broadband bill', exact=True)).to_be_visible()
         self.choose(self.row('Broadband bill'), 'Monthly')
-        expect(self.section('Monthly').get_by_role('link', name='Broadband bill')).to_be_visible()
+        expect(self.section('Monthly').get_by_role('link', name='Broadband bill', exact=True)).to_be_visible()
 
         self.menu('Broadband bill', 'Stop')
         dialog = page.locator('#rec-stop')
@@ -154,7 +154,7 @@ class RecurringBrowserTest(unittest.TestCase):
         page.goto('/finance/recurring')
         self.menu('Broadband bill', 'Start again')
         page.locator('#rec-start').get_by_role('button', name='Start again').click()
-        expect(self.section('Monthly').get_by_role('link', name='Broadband bill')).to_be_visible()
+        expect(self.section('Monthly').get_by_role('link', name='Broadband bill', exact=True)).to_be_visible()
 
         self.menu('Broadband bill', 'Delete')
         page.locator('dialog[open], [role="dialog"]:visible').last.get_by_text('Delete', exact=True).last.click()
@@ -185,7 +185,7 @@ class RecurringBrowserTest(unittest.TestCase):
     def test_history_chart_and_reason(self) -> None:
         page = self.page
         page.goto('/finance/recurring')
-        self.row('Broadband bill').get_by_role('link', name='Broadband bill').click()
+        self.row('Broadband bill').get_by_role('link', name='Broadband bill', exact=True).click()
         self.assertTrue(page.locator('canvas[data-rec-chart]').evaluate(
             '(canvas) => canvas.width > 0 && canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value > 0)'
         ))

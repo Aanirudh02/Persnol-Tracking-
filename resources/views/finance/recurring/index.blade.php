@@ -58,6 +58,7 @@
                                         @if($row['times'] > 1)
                                             <small>{{ $row['times'] }} times since {{ $row['first']['date']->format('d M Y') }} · {{ $money($row['total']) }} in all</small>
                                         @endif
+                                        <a href="{{ route('recurring.show', $mark) }}" class="rc-history" aria-label="History: {{ $mark->name }}">History</a>
                                     </td>
                                     <td data-l="How often">
                                         <form method="POST" action="{{ route('recurring.timing', $mark) }}">
@@ -119,7 +120,7 @@
                             @foreach($paused as $row)
                                 @php $mark = $row['mark']; @endphp
                                 <tr id="recurring-{{ $mark->id }}">
-                                    <td class="rc-name"><a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a><small>{{ $mark->timing()->label() }}</small></td>
+                                    <td class="rc-name"><a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a><small>{{ $mark->timing()->label() }}</small><a href="{{ route('recurring.show', $mark) }}" class="rc-history" aria-label="History: {{ $mark->name }}">History</a></td>
                                     <td data-l="Paused on"><span>{{ $mark->paused_on->format('d M Y') }}</span></td>
                                     <td data-l="Runs again"><span>{{ $mark->paused_until?->format('d M Y') ?? 'When you resume it' }}</span></td>
                                     <td class="rc-num" data-l="Last amount"><span>{{ $row['last'] ? $money($row['last']['amount']) : '–' }}</span></td>
@@ -149,6 +150,7 @@
                                         <a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a>
                                         <small>Was {{ lcfirst($mark->timing()->label()) }}</small>
                                         @if($isBack)<span class="lg-pill bg-amber-100 text-amber-800">Entered again on {{ $row['last']['date']->format('d M Y') }}</span>@endif
+                                        <a href="{{ route('recurring.show', $mark) }}" class="rc-history" aria-label="History: {{ $mark->name }}">History</a>
                                     </td>
                                     <td data-l="Stopped on"><span>{{ $mark->stopped_on?->format('d M Y') ?? '–' }}</span></td>
                                     <td data-l="Reason" class="[overflow-wrap:anywhere]"><span>{{ $mark->stop_reason ?: '–' }}</span></td>

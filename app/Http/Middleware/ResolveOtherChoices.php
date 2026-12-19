@@ -202,6 +202,7 @@ class ResolveOtherChoices
         $optionType = match (true) {
             str_ends_with($fieldName, 'payment_method') => 'payment_method',
             $fieldName === 'source' => 'income_source',
+            $fieldName === 'priority' => 'todo_priority',
             default => null,
         };
 

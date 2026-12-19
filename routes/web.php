@@ -361,9 +361,12 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
     Route::post('/notes/{note}/pin', [NoteController::class, 'togglePin'])->name('notes.pin');
 
     Route::get('/todos', [TodoController::class, 'index'])->name('todos.index');
+    Route::get('/todos/create', [TodoController::class, 'create'])->name('todos.create');
     Route::post('/todos', [TodoController::class, 'store'])->name('todos.store');
+    Route::get('/todos/{task}', [TodoController::class, 'show'])->name('todos.show');
+    Route::get('/todos/{task}/edit', [TodoController::class, 'edit'])->name('todos.edit');
     Route::put('/todos/{task}', [TodoController::class, 'update'])->name('todos.update');
-    Route::post('/todos/{task}/toggle', [TodoController::class, 'toggle'])->name('todos.toggle');
+    Route::post('/todos/{task}/status', [TodoController::class, 'status'])->name('todos.status');
     Route::delete('/todos/{task}', [TodoController::class, 'destroy'])->name('todos.destroy');
 
     // Analytics
