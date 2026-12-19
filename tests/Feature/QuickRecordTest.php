@@ -130,6 +130,22 @@ class QuickRecordTest extends TestCase
         $this->assertSame(2, Note::whereNull('note_section_id')->count());
     }
 
+    public function test_notes_show_as_a_diary_or_as_cards_and_the_last_look_is_kept(): void
+    {
+        foreach (['Old one' => '2026-11-03', 'New one' => '2026-12-01', 'Pinned one' => '2026-10-05'] as $title => $date) {
+            Note::create(['user_id' => $this->user->id, 'title' => $title, 'content' => 'abc', 'date' => $date, 'is_pinned' => $title === 'Pinned one']);
+        }
+
+        $this->get(route('notes.index', ['tab' => 'normal']))->assertOk()
+            ->assertSee('class="note-day"', false)->assertDontSee('class="note-cards"', false)
+            ->assertSeeInOrder(['Pinned one', 'December 2026', 'New one', 'November 2026', 'Old one']);
+        $this->get(route('notes.index', ['tab' => 'normal', 'view' => 'cards']))->assertOk()->assertCookie('notes_view', 'cards')
+            ->assertSee('class="note-cards"', false)->assertDontSee('class="note-day"', false)
+            ->assertSeeInOrder(['Pinned one', 'December 2026', 'New one', 'November 2026', 'Old one']);
+        $this->withCookie('notes_view', 'cards')->get(route('notes.index', ['tab' => 'normal']))->assertSee('class="note-cards"', false);
+        $this->withCookie('notes_view', 'other')->get(route('notes.index', ['tab' => 'normal']))->assertSee('class="note-day"', false);
+    }
+
     public function test_sections_have_their_own_names_and_owner(): void
     {
         foreach (['', 'ideas', 'my day'] as $name) {

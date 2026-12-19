@@ -6,13 +6,55 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 
 - [x] **1. Limits for a chosen day, week or month, with follow-up** (534c3ae)
 - [x] **2. Fix Quick record** (the "+" window, with note sections and a minimal To-do) (1c31a33)
-- [ ] **3. Odometer on or off for each client**
+- [ ] **3. The agreed demo, in the app** (plan below)
+- [ ] **4. Reports and exports in PDF** (plan below)
+- [ ] **5. Odometer on or off for each client**
   - Today Vehicles and Odometer are one permission, so the odometer cannot be turned off alone.
   - To ask: is a client a person who logs in, and does the admin switch it or each person for themselves?
-- [ ] **4. Reports re-engineering**
-  - Waits for the owner's description. Don't start before that.
-- [ ] **5. Fix Calendar and Timeline**
-  - To ask: what goes wrong today.
+
+## Plan for item 3: the agreed demo
+
+The owner approved the design in [`notes-todo-demo.html`](notes-todo-demo.html) (open it in a browser). Build it one part at a time.
+
+- [x] **A. Expense categories on one line** that slides right, on Expenses and Personal expenses. Nothing else in the list changes. No list on the right side, and no setting for it.
+- [x] **B. Notes: Diary / Cards switch** on the page, Diary first. The last look is remembered in the browser.
+- [ ] **C. To-do**
+  - Pages: list, Add, Edit and view. Its own page, not on the Dashboard.
+  - Fields: title, description, purpose, for whom (names suggested from family and friends), where, what to take, priority, end date, several optional photos (new Cloudinary folder `todos`).
+  - Priority: High, Medium, Low, Other. Other works like everywhere else: a text box and "Add to list for next time".
+  - Status is changed in the list: Not done, Postponed, Done. Postponed asks for the new date, every move is kept, and it stays Postponed until Done.
+  - Tabs All, Not done, Postponed, Done, with the standard filter box.
+- [ ] **D. Rest of Notes**
+  - "Normal notes" becomes "My notes", opens first, and new notes go there.
+  - Pin limit: 3 at first, 1 to 10 in Settings. Above it: "Unpin a note first".
+  - The section can be changed on the note or in Edit (not for My Day). "+ Add section" sits beside the tabs.
+  - Search by title and text. Several optional photos, the old photo stays. A page to view one note.
+- [ ] **E. Standard filter box** on To-do, Income, Expenses and Personal expenses
+  - Own filters, Period (All time, Today, This month, Last month, This year, Custom; To-do also Late and No date), Start date, End date. Below: search box, Reset, Search.
+  - Picking a Period searches at once. Typing dates makes it Custom.
+  - Income keeps its page, "Show tabs by Payment method / Source" and its tabs. Its search covers description, source, method and notes.
+- [ ] **F. Limits in Settings, My choices**
+  - Added one by one as rows, with tabs Normal and Personal: every, or only one, month, week or day.
+  - The Limits page only shows what is left now and the history.
+- [ ] **G. Calendar**
+  - Each day shows expenses, personal expenses, notes, to-dos, and trips, activities and food. Each kind can be switched off.
+  - Pressing a day lists everything with totals and links. An expense in both lists counts once, under Personal. The week starts on Monday. Only what the person may see.
+
+Unfinished To-do code is on the owner's computer only, in `storage/app/todo-build/` (`wip.patch`, a migration that was never run, two classes, and the demo check `demo.py`). The code expects `App\Support\DateFilter` and the views `todos/form`, `todos/show` and a new `todos/index`, which are not written yet. Check it against today's code before using it.
+
+## Plan for item 4: reports and exports in PDF
+
+- Today: `/reports` shows reports and exports CSV only. Settings exports CSV and JSON. Statements, the Daily Cash Register, Classification and Petrol have print pages that the browser saves as PDF. No PDF package is installed.
+- First suggestion: one shared print layout for every report, saved as PDF from the browser, so no new package is needed. A real downloaded file needs a package and the owner's OK.
+- To fix on the way: L10 in [`mediumissue.md`](mediumissue.md) (the report's `module` and dates are not checked).
+- To ask before building:
+  1. Which reports: income, expenses, personal expenses, debts and credits, family money, petrol, limits, notes, to-do?
+  2. One PDF for each report, or one monthly report with everything?
+  3. Print page saved as PDF, or a file that downloads in one press?
+  4. What is on it: totals, tables, charts, photos, name and logo?
+  5. Should a list's PDF follow the filters chosen on that list?
+  6. Do CSV and JSON stay?
+  7. Who may export: everyone for their own records, or a permission?
 
 ## Still open from before
 
@@ -21,31 +63,3 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 - [ ] Sort order for statements and notes: questions in [`progress.md`](progress.md), "Pending request". Some lists got sorting later.
 
 Suspended by the owner, not counted as left: Accounts (3A), Personal money (3B), the rest of Daily To-Do (5: postponing, repeating, morning review) and Shop. Notes in sections (4) and a minimal To-do came with item 2. See [`progress.md`](progress.md).
-
-## Prompt for item 1
-
-```text
-Do a requirement analysis for limits on normal and personal expenses in this Laravel app. Do not write code yet.
-
-What I want, in my words: "Now the thing is that in limit for normal or personal expense. For that day, that week, that month and can be followed up."
-
-Read first: CLAUDE.md, .ai/rules/index.md and the rules it points to (above all "Limits warn and never block" in .ai/rules/app.md), todo.md, app/Services/SpendingLimitService.php, resources/views/settings/tabs/choices.blade.php, tests/Feature/SpendingLimitTest.php.
-
-How it works today:
-- Settings, My choices has tabs Normal expenses and Personal expenses. Each has limits in all (a month, a week from Monday, a day) and limits by category (a month only).
-- One amount repeats for every month, week or day. There is no limit for one particular day, week or month.
-- They are saved as JSON per person in user_settings: normal_limits, personal_limits, category_limits. Only today's amount is kept, so changing it changes how past periods would look.
-- What is left shows on the add and edit expense forms and in the Finance Hub, only for the current day, week and month. The Hub warns from 80%.
-- Limits only warn. Saving an expense is never refused. Keep that.
-
-Work out, and ask me with AskUserQuestion where it is my decision:
-1. A limit for one chosen day, week or month (for example only this December): does it replace the repeating one for that time?
-2. Follow-up: what do I see afterwards? For example a history of each day, week and month with limit, spent, and left or over.
-3. When a limit changes, do past periods keep the limit they had then?
-4. Is money left over carried to the next period, or does each one start fresh?
-5. Do category limits also need a day, a week and a chosen period?
-6. Where does the follow-up live: Finance Hub, a page of its own, or Settings? Is a reminder wanted?
-7. An expense added, edited or deleted later with an old date: the history should follow it.
-
-Then give me: the requirements in plain words, cases with sample amounts, the screens for computer and phone, the data changes (migrations only add, I run them on production myself), the tests, and the steps in order. Wait for my OK before building.
-```

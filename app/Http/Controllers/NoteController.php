@@ -10,6 +10,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -18,6 +19,9 @@ use Illuminate\View\View;
  */
 class NoteController extends Controller
 {
+    /** The first is the default; the last one used is remembered in the browser */
+    public const VIEWS = ['diary' => 'Diary', 'cards' => 'Cards'];
+
     public function index(Request $request): View
     {
         $userId = $request->user()->id;
@@ -30,6 +34,12 @@ class NoteController extends Controller
         $tab = array_key_exists((string) $request->string('tab'), $tabs) ? (string) $request->string('tab') : 'day';
         $search = trim((string) $request->string('search'));
         $day = $this->day((string) $request->string('date'));
+        $view = (string) $request->string('view');
+        if (isset(self::VIEWS[$view])) {
+            Cookie::queue(Cookie::forever('notes_view', $view));
+        } else {
+            $view = isset(self::VIEWS[(string) $request->cookie('notes_view')]) ? (string) $request->cookie('notes_view') : 'diary';
+        }
 
         $notes = $mine()
             ->with('section')
@@ -54,6 +64,7 @@ class NoteController extends Controller
             'search' => $search,
             'day' => $day,
             'dayNote' => $this->dayNote($userId, $day),
+            'view' => $view,
         ]);
     }
 

@@ -95,7 +95,7 @@ class QuickChecks(hub.BrowserChecks):
         page.wait_for_load_state()
         expect(page.locator('.ct-tab.is-on')).to_contain_text('Ideas')
         self.press(page.locator('.note-text summary').first)
-        expect(page.locator('.note-text details p').first).to_contain_text('Second line')
+        expect(page.locator('.note-text p').first).to_contain_text('Second line')
         self.fits('notes-ideas')
 
     def test_todo(self) -> None:

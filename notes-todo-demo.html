@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo: To-do, Notes, Calendar, Settings, Income, Expenses</title>
+<style>
+:root{--bg:#f7f7f8;--line:#e2e8f0;--line2:#eef2f6;--ink:#0f172a;--ink2:#334155;--mute:#64748b;--red:#be123c;--green:#047857;--amber:#b45309;--blue:#1d4ed8;--violet:#6d28d9}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#e5e7eb;color:var(--ink);font:15px/1.5 'Instrument Sans',system-ui,'Segoe UI',Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+h1{font-size:24px;line-height:1.3;margin:0}
+h2{font-size:16px;margin:0}
+p{margin:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--ink);color:#fff;padding:10px 16px}
+.bar button{border:0;border-radius:9px;background:#1e293b;color:#e2e8f0;padding:7px 13px;font-weight:600}
+.bar button.on{background:#fff;color:var(--ink)}
+.bar span{flex:1}
+.frame{max-width:1240px;margin:20px auto 60px;background:var(--bg);border-radius:18px;overflow:hidden;container:app/inline-size}
+.frame.phone{max-width:390px}
+.page{padding:26px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end}
+.mute{color:var(--mute);font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.card-h{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:13px 18px;border-bottom:1px solid var(--line2)}
+.card-b{padding:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;padding:7px 14px;font-weight:600;font-size:14px}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.red{color:var(--red)}
+.link{border:0;background:none;padding:0;font-weight:600;text-decoration:underline;text-align:left}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px}
+.tabs button{flex:none;min-height:40px;border:1px solid var(--line);border-radius:11px;background:#fff;padding:7px 14px;font-weight:600;font-size:14px}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs small{opacity:.7;margin-left:4px}
+.in{width:100%;min-height:42px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;padding:8px 12px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px}
+.form label>span,.lab{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+.wide{grid-column:1/-1}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th{text-align:left;font-size:13px;color:var(--mute);background:#f8fafc;padding:10px 16px;font-weight:600}
+td{padding:11px 16px;border-top:1px solid var(--line2);vertical-align:middle}
+td small{display:block;color:var(--mute);font-size:13px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.st{border-radius:10px;border:1px solid #cbd5e1;padding:6px 8px;font-weight:600;font-size:14px;background:#fff}
+.st.done{color:var(--green);background:#ecfdf5;border-color:#a7f3d0}
+.st.postponed{color:var(--amber);background:#fffbeb;border-color:#fde68a}
+.late{color:var(--red);font-weight:600}
+.photo{display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#cbd5e1,#e2e8f0);color:#475569;font-size:13px;font-weight:600;height:150px}
+.photo.sm{width:64px;height:48px;font-size:11px;flex:none}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.facts b{display:block}
+/* notes A */
+.day{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:16px 18px;border-top:1px solid var(--line2)}
+.day:first-child{border-top:0}
+.date b{display:block;font-size:26px;line-height:1.1}
+.date{color:var(--mute);font-size:13px}.date b{color:var(--ink)}
+.item{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;width:100%;border:0;background:none;text-align:left;padding:4px 0}
+.item+.item{border-top:1px dashed var(--line);margin-top:8px;padding-top:12px}
+.item:hover b{text-decoration:underline}
+.two{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink2);white-space:pre-line}
+.tag{display:inline-block;border-radius:99px;background:#f1f5f9;padding:1px 9px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+/* notes C */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.nc{border:1px solid var(--line);border-radius:16px;background:#fff;padding:16px;text-align:left;display:grid;gap:8px;align-content:start}
+.nc:hover{border-color:#94a3b8}
+.nc .two{-webkit-line-clamp:4}
+/* calendar */
+.cal{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.month i{font-style:normal;font-size:13px;color:var(--mute);font-weight:600;text-align:center;padding:8px 0}
+.cell{min-height:96px;border:0;border-top:1px solid var(--line2);border-left:1px solid var(--line2);background:#fff;text-align:left;padding:7px;display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.cell:hover{background:#f8fafc}.cell.on{box-shadow:inset 0 0 0 2px var(--ink)}
+.cell>b{font-size:13px}.cell.today>b{background:var(--ink);color:#fff;border-radius:99px;width:24px;height:24px;display:grid;place-items:center}
+.ev{font-size:12.5px;line-height:1.35;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.expense{color:var(--red)}.personal{color:var(--violet)}.note{color:var(--blue)}.todo{color:var(--amber)}.other{color:var(--green)}
+.filters{display:flex;flex-wrap:wrap;gap:8px}
+.filters label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:99px;background:#fff;padding:6px 12px;font-size:14px;font-weight:600}
+.dl{padding:12px 18px;border-top:1px solid var(--line2);display:flex;justify-content:space-between;gap:12px}
+.dl small{display:block;color:var(--mute)}
+.lim{display:grid;grid-template-columns:1.2fr 1fr 1.2fr 1fr auto;gap:10px;align-items:end;padding:12px 18px;border-top:1px solid var(--line2)}
+.lim label span{font-size:13px;color:var(--mute);font-weight:600}
+dialog{border:0;border-radius:18px;padding:20px;max-width:360px;width:calc(100% - 30px)}
+dialog::backdrop{background:rgba(15,23,42,.5)}
+/* filters */
+.flt{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:14px 18px}
+.flt label{flex:1 1 130px;min-width:0}.flt label.big{flex:3 1 240px}
+.flt span{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.flt-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 18px;border-top:1px solid var(--line2)}
+.flt-foot .in{flex:1 1 240px;max-width:430px;margin-right:auto}
+.seg{display:flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.seg button{border:0;background:none;border-radius:9px;min-height:34px;padding:4px 12px;font-weight:600;font-size:14px}.seg button.on{background:var(--ink);color:#fff}
+.warn{border:1px solid #fde68a;background:#fffbeb;color:#92400e;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px}
+/* category strip */
+.strip{display:flex;align-items:center;gap:8px}
+.strip .tabs{flex:1;min-width:0;scroll-behavior:smooth;scrollbar-width:thin}
+.strip .arrow{flex:none;width:40px;padding:0}
+.cdot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}
+@container app (max-width:820px){
+ .flt{padding:14px}.flt-foot{padding:12px 14px}.flt-foot .in{flex-basis:100%;max-width:none}.flt-foot .btn{flex:1}.flt label.big{flex-basis:100%}
+ .page{padding:14px}.form{grid-template-columns:minmax(0,1fr)}
+ .cal{grid-template-columns:minmax(0,1fr)}.cell{min-height:60px;padding:4px;align-items:center}.ev{width:7px;height:7px;border-radius:9px;background:currentColor;font-size:0;flex:none}
+ .day{grid-template-columns:54px minmax(0,1fr);gap:10px;padding:14px}.date b{font-size:21px}
+ .lim{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <button data-go="todo">1 To-do</button><button data-go="notes">2 Notes</button><button data-go="cal">3 Calendar</button><button data-go="limits">4 Settings</button><button data-go="income">5 Income</button><button data-go="exp">6 Expenses</button>
+  <span></span><button data-size="">Computer</button><button data-size="phone">Phone</button>
+</div>
+<div class="frame" id="frame"><main class="page" id="page"></main></div>
+
+<dialog id="newsec"><form method="dialog"><h2>Add a section</h2><label><span class="lab" style="margin-top:12px">Name</span><input class="in" id="secName" maxlength="40" placeholder="Study, Health, Travel"></label>
+  <div class="acts" style="margin-top:14px"><button class="btn dark" value="ok">Add</button><button class="btn" value="">Cancel</button></div></form></dialog>
+<dialog id="later"><form method="dialog"><h2>Postpone to which day?</h2><p class="mute" id="laterName"></p>
+  <input class="in" type="date" id="laterDate" aria-label="New date" style="margin:14px 0">
+  <div class="acts"><button class="btn dark" value="ok">Postpone</button><button class="btn" value="">Cancel</button></div></form></dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const D = (iso, o = {day:'numeric',month:'short',year:'numeric'}) => iso ? new Date(iso + 'T00:00').toLocaleDateString('en-GB', o) : 'No date';
+const TODAY = '2026-12-19';
+const STATUS = {open:'Not done', done:'Done', postponed:'Postponed'};
+const S = {page:'todo', sub:'list', id:null, tab:'all', view:'A', sec:'My notes', pins:3, warn:'', f:{}, q:'', inc:{}, itab:'All', iby:'Payment method', ef:{}, ebook:'Normal', cat:'All', day:TODAY, book:'Normal expenses', off:[]};
+let tasks = [
+  {id:1,title:'Pay college fees',details:'Take the receipt from the office.',purpose:'Last date for the semester',who:'Me',place:'College office',take:'ID card, bank card',priority:'High',due:'2026-12-19',status:'open',photo:true,moves:[]},
+  {id:2,title:'Book the train ticket',details:'Morning train, window seat.',purpose:'Family function',who:'Mother',place:'',take:'',priority:'High',due:'2026-12-17',status:'open',moves:[]},
+  {id:3,title:'Service the scooter',details:'Ask about the brake too.',purpose:'',who:'Me',place:'Service centre',take:'RC book',priority:'Low',due:'2026-12-24',status:'postponed',moves:[['2026-12-15','2026-12-20'],['2026-12-20','2026-12-24']]},
+  {id:4,title:'Return the library book',details:'',purpose:'Avoid the fine',who:'A friend',place:'Library',take:'',priority:'Low',due:'2026-12-16',status:'done',moves:[]},
+];
+const incomes = [
+  {d:'2026-12-15',s:'Pocket money',t:'From Father for the month',a:3000,m:'UPI'},{d:'2026-12-08',s:'Freelance',t:'Poster for the shop',a:1500,m:'UPI'},
+  {d:'2026-12-02',s:'Gift',t:'Birthday gift from Uncle',a:500,m:'Cash'},{d:'2026-11-20',s:'Pocket money',t:'Bus pass and books',a:2500,m:'Cash'},
+  {d:'2026-11-05',s:'Freelance',t:'Website changes',a:4000,m:'UPI'},{d:'2026-10-11',s:'Refund',t:'Returned shoes',a:899,m:'UPI'},
+];
+const COLORS = ['#3b82f6','#84cc16','#ec4899','#eab308','#14b8a6','#6366f1','#f97316','#a855f7','#0ea5e9','#be185d'];
+const cats = {Normal:['Food','Petrol','Travel','Study','Snacks','Recharge','Clothes','Gifts','Haircut','Medicine','Printing','Sports','Subscriptions'],
+  Personal:['Home','Temple','Shopping','Groceries','Car','Vegetables','Transfer','Family','Hotel food','Snacks','College fees','Medicine','Recharge','Doctor','Sweets','Birthday','Scooter','Juice']};
+const exps = Object.fromEntries(Object.entries(cats).map(([b, l]) => [b, l.flatMap((c, i) => Array.from({length: i % 3 + 1}, (_, n) => ({c, t: `${c} ${n + 1}`, m: (i + n) % 2 ? 'UPI' : 'Cash', a: (i * 137 + n * 65) % 900 + 40, d: `2026-12-${String(19 - (i + n * 3) % 18).padStart(2,'0')}`})))]));
+let notes = [
+  {id:1,title:'Things to keep in mind',text:'Listen fully before answering.\nSpend 30 minutes on one skill.\nWalk every day.',date:'2026-12-10',sec:'Lessons',pin:true},
+  {id:2,title:'Ration shop timing',text:'Open from 9 to 1, closed on Monday.',date:'2026-12-18',sec:'My notes',pin:true},
+  {id:3,title:'Temple visit',text:'Went with the family in the morning. The road was empty and we were back by lunch.',date:'2026-12-18',sec:'My notes',photo:true},
+  {id:4,title:'A calm day',text:'Finished the assignment and slept early.',date:'2026-12-18',sec:'My Day'},
+  {id:5,title:'Small shop website',text:'A page where a shop can show its stock for the day.',date:'2026-12-14',sec:'Ideas'},
+  {id:6,title:'Bus numbers',text:'Morning 12B, evening 7A.',date:'2026-12-14',sec:'My notes'},
+  {id:7,title:'Books to read',text:'Three from the college library.',date:'2026-11-27',sec:'My notes'},
+];
+const SECS = ['My notes','My Day','Lessons','Ideas'];
+const spend = {
+  '2026-12-19':[['expense','Tea and snacks','Food','₹45'],['personal','Medicine for Mother','Health','₹320'],['other','Trip to college','12 km','']],
+  '2026-12-18':[['expense','Petrol','Scooter','₹200'],['expense','Lunch','Food','₹90'],['personal','Vegetables','Home','₹260']],
+  '2026-12-14':[['expense','Notebook','Study','₹60']],'2026-12-10':[['personal','Electricity bill','Home','₹1,150']],
+  '2026-12-05':[['expense','Bus pass','Travel','₹400'],['other','Gym','45 min','']],'2026-12-24':[],
+};
+let limits = [{c:'All expenses',p:'Month',w:'Every month',a:6000},{c:'All expenses',p:'Day',w:'Every day',a:200},{c:'Food',p:'Month',w:'Only December 2026',a:2500}];
+
+const opts = (list, on) => list.map((x) => `<option ${x === on ? 'selected' : ''}>${esc(x)}</option>`).join('');
+const stSel = (t) => `<select class="st ${t.status}" data-status="${t.id}" aria-label="Status of ${esc(t.title)}">${Object.entries(STATUS).map(([k,v]) => `<option value="${k}" ${k===t.status?'selected':''}>${v}</option>`).join('')}</select>`;
+const isLate = (t) => t.status !== 'done' && t.due && t.due < TODAY;
+
+const PERIODS = {'All time':['',''],'Today':[TODAY,TODAY],'This month':['2026-12-01','2026-12-31'],'Last month':['2026-11-01','2026-11-30'],'This year':['2026-01-01','2026-12-31']};
+const periodOf = (f) => f.special || Object.keys(PERIODS).find((k) => PERIODS[k][0] === (f.from||'') && PERIODS[k][1] === (f.to||'')) || 'Custom';
+const inDates = (f, d) => (!f.from || (d && d >= f.from)) && (!f.to || (d && d <= f.to));
+/* key: where the filters are kept in S; fields: [label, key, any, options]; special: extra choices of Period */
+const filterBox = (key, fields, hint, special = []) => { const f = S[key]; return `<div class="card"><div class="flt">
+  ${fields.map(([l, k, any, list]) => `<label><span>${l}</span><select class="in" data-set="${key}.${k}"><option value="">${any}</option>${opts(list, f[k])}</select></label>`).join('')}
+  <label><span>Period</span><select class="in" data-period="${key}">${opts([...Object.keys(PERIODS), ...special, 'Custom'], periodOf(f))}</select></label>
+  <label><span>Start date</span><input class="in" type="date" data-set="${key}.from" value="${f.from||''}"></label><label><span>End date</span><input class="in" type="date" data-set="${key}.to" value="${f.to||''}"></label></div>
+  <div class="flt-foot"><input class="in" type="search" data-q="${key}.q" value="${esc(f.q)}" placeholder="${hint}" aria-label="${hint}"><button class="btn" data-reset="${key}">Reset</button><button class="btn dark">Search</button></div></div>`; };
+
+const todo = {
+  list() {
+    const n = (k) => k === 'all' ? tasks.filter(has).length : tasks.filter(has).filter((t) => t.status === k).length;
+    const f = S.f, has = (t) => (!f.q || [t.title,t.details,t.purpose,t.who,t.place,t.take].join(' ').toLowerCase().includes(f.q.toLowerCase())) && (!f.pr || t.priority === f.pr) && (!f.who || t.who === f.who)
+      && (f.special === 'Late' ? isLate(t) : f.special === 'No date' ? !t.due : inDates(f, t.due));
+    const all = tasks.filter(has), rows = all.filter((t) => S.tab === 'all' || t.status === S.tab);
+    return `<div class="head"><div><h1>To-do</h1><p class="mute">Change the status in the list. Press a task to see all of it.</p></div><button class="btn dark" data-sub="form">+ Add task</button></div>
+    ${filterBox('f', [['Priority','pr','Any',['High','Low']],['For whom','who','Anyone',[...new Set(tasks.map((t) => t.who).filter(Boolean))]]], 'Search title, description, purpose or place', ['Late','No date'])}
+    <div class="tabs">${['all','open','postponed','done'].map((k) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${k==='all'?'All':STATUS[k]}<small>${n(k)}</small></button>`).join('')}</div>
+    <div class="card"><div class="scroll"><table><thead><tr><th>Task</th><th>For whom</th><th>Priority</th><th>End date</th><th>Status</th><th></th></tr></thead><tbody>
+    ${rows.map((t) => `<tr><td><button class="link" data-sub="view" data-id="${t.id}">${esc(t.title)}</button>${t.purpose||t.photo?`<small>${[esc(t.purpose),t.photo?'1 photo':''].filter(Boolean).join(' · ')}</small>`:''}</td><td>${esc(t.who)||'—'}</td><td>${t.priority==='High'?'<b>High</b>':'Low'}</td>
+      <td><span class="${isLate(t)?'late':''}">${D(t.due)}</span>${isLate(t)?'<small>Late</small>':t.moves.length?`<small>Postponed ${t.moves.length} time${t.moves.length>1?'s':''}</small>`:''}</td>
+      <td>${stSel(t)}</td><td><div class="acts"><button class="btn" data-sub="form" data-id="${t.id}">Edit</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="mute">Nothing here.</td></tr>'}
+    </tbody></table></div></div>`;
+  },
+  form() {
+    const t = tasks.find((x) => x.id === S.id) || {title:'',details:'',purpose:'',who:'',place:'',take:'',priority:'Low',due:TODAY,status:'open'};
+    return `<div><button class="link" data-sub="list">&larr; To-do</button><h1>${S.id?'Edit task':'Add task'}</h1></div>
+    <form class="card form" data-save="todo"><label class="wide"><span>Title</span><input class="in" name="title" required value="${esc(t.title)}"></label>
+    <label class="wide"><span>Description (optional)</span><textarea class="in" name="details" rows="4">${esc(t.details)}</textarea></label>
+    <label><span>Purpose (optional)</span><input class="in" name="purpose" value="${esc(t.purpose)}" placeholder="Why it matters"></label>
+    <label><span>For whom (optional)</span><input class="in" name="who" list="people" value="${esc(t.who)}" placeholder="Me, family or a friend"><datalist id="people"><option>Me<option>Mother<option>Father<option>A friend</datalist></label>
+    <label><span>Where (optional)</span><input class="in" name="place" value="${esc(t.place)}"></label>
+    <label><span>What to take (optional)</span><input class="in" name="take" value="${esc(t.take)}" placeholder="ID card, money, bag"></label>
+    <label><span>Priority</span><select class="in" name="priority">${opts(['Low','High'],t.priority)}</select></label>
+    <label><span>End date (optional)</span><input class="in" type="date" name="due" value="${t.due||''}"></label>
+    <label class="wide"><span>Photos (optional)</span><input class="in" type="file" name="photo" accept="image/*" multiple></label>
+    <div class="acts wide"><button class="btn dark">Save</button><button type="button" class="btn" data-sub="list">Cancel</button></div></form>`;
+  },
+  view() {
+    const t = tasks.find((x) => x.id === S.id);
+    return `<div class="head"><div><button class="link" data-sub="list">&larr; To-do</button><h1>${esc(t.title)}</h1></div><div class="acts"><button class="btn" data-sub="form" data-id="${t.id}">Edit</button><button class="btn red" data-del="${t.id}">Delete</button></div></div>
+    <div class="card card-b" style="display:grid;gap:18px"><div class="facts"><div><span class="lab">Status</span>${stSel(t)}</div><div><span class="lab">Priority</span>${t.priority}</div><div><span class="lab">End date</span><span class="${isLate(t)?'late':''}">${D(t.due)}</span></div>
+    ${[['Purpose',t.purpose],['For whom',t.who],['Where',t.place],['What to take',t.take]].filter((x) => x[1]).map(([l,v]) => `<div><span class="lab">${l}</span>${esc(v)}</div>`).join('')}</div>
+    <div><span class="lab">Description</span><p>${esc(t.details)||'<span class="mute">None</span>'}</p></div>${t.photo?'<div style="max-width:260px"><span class="lab">Photos</span><div class="photo">Photo</div></div>':''}
+    ${t.moves.length?`<div><span class="lab">Postponed</span>${t.moves.map(([a,b]) => `<p>${D(a)} to ${D(b)}</p>`).join('')}</div>`:''}</div>`;
+  },
+};
+
+const inSec = () => notes.filter((n) => S.q ? (n.title + ' ' + n.text).toLowerCase().includes(S.q.toLowerCase()) : S.sec === 'All' || n.sec === S.sec).sort((a,b) => b.date.localeCompare(a.date));
+const line = (n) => `<button class="item" data-sub="view" data-id="${n.id}"><span><b>${esc(n.title)}</b>${S.sec==='All'||S.q?` <span class="tag">${n.sec}</span>`:''}<span class="two">${esc(n.text)}</span></span>${n.photo?'<span class="photo sm">Photo</span>':''}</button>`;
+const reading = (n) => `<div class="facts"><div><span class="lab">Date</span>${D(n.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div><div><label><span class="lab">Section</span><select class="in" data-move="${n.id}">${opts(SECS,n.sec)}</select></label></div></div>
+  <p class="text" style="white-space:pre-line;max-width:65ch">${esc(n.text)}</p>${n.photo?'<div class="photo" style="max-width:360px;height:200px">Photo</div>':''}`;
+const noteActs = (n) => `<div class="acts"><button class="btn" data-sub="form" data-id="${n.id}">Edit</button><button class="btn" data-pin="${n.id}">${n.pin?'Unpin':'Pin'}</button><button class="btn red" data-ndel="${n.id}">Delete</button></div>`;
+const note = {
+  list() {
+    const all = inSec(), pins = all.filter((n) => n.pin), rest = all.filter((n) => !n.pin);
+    const days = [...new Set(rest.map((n) => n.date))];
+    const A = `${pins.length?`<div class="card"><div class="card-h"><h2>Pinned</h2></div><div class="card-b">${pins.map(line).join('')}</div></div>`:''}
+      ${[...new Set(days.map((d) => d.slice(0,7)))].map((m) => `<div class="card"><div class="card-h"><h2>${D(m+'-01',{month:'long',year:'numeric'})}</h2></div>${days.filter((d) => d.startsWith(m)).map((d) => `<div class="day"><div class="date"><b>${+d.slice(8)}</b>${D(d,{weekday:'long'})}</div><div>${rest.filter((n) => n.date===d).map(line).join('')}</div></div>`).join('')}</div>`).join('')}`;
+    const nc = (n) => `<button class="nc" data-sub="view" data-id="${n.id}">${n.photo?'<span class="photo" style="height:110px">Photo</span>':''}<b>${esc(n.title)}</b><span class="two">${esc(n.text)}</span><span class="mute">${D(n.date)} · ${n.sec}</span></button>`;
+    const C = `${pins.length?`<h2>Pinned</h2><div class="grid">${pins.map(nc).join('')}</div>`:''}${[...new Set(rest.map((n) => n.date.slice(0,7)))].map((m) => `<h2>${D(m+'-01',{month:'long',year:'numeric'})}</h2><div class="grid">${rest.filter((n) => n.date.startsWith(m)).map(nc).join('')}</div>`).join('')}`;
+    return `<div class="head"><div><h1>Notes</h1><p class="mute">Pinned first, then by date.</p></div><button class="btn dark" data-sub="form">+ Add note</button></div>
+    <div class="head"><input class="in" type="search" data-q="q" value="${esc(S.q)}" placeholder="Search by title or text" aria-label="Search notes" style="max-width:420px">
+      <div class="seg">${[['A','Diary'],['C','Cards']].map(([k,l]) => `<button class="${S.view===k?'on':''}" data-look="${k}">${l}</button>`).join('')}</div></div>
+    ${S.warn?`<div class="warn" role="alert">${S.warn}</div>`:''}
+    <div class="tabs">${[...SECS,'All'].map((s) => `<button data-sec="${s}" class="${S.sec===s&&!S.q?'on':''}">${s}<small>${s==='All'?notes.length:notes.filter((n) => n.sec===s).length}</small></button>`).join('')}<button data-newsec style="border-style:dashed">+ Add section</button></div>
+    ${all.length ? {A,C}[S.view] : `<div class="card card-b mute">${S.q?'No note has this text.':'No notes here yet.'}</div>`}`;
+  },
+  view() { const n = notes.find((x) => x.id === S.id); return `<div class="head"><div><button class="link" data-sub="list">&larr; Notes</button><h1>${esc(n.title)}</h1></div>${noteActs(n)}</div>${S.warn?`<div class="warn" role="alert">${S.warn}</div>`:''}<div class="card card-b" style="display:grid;gap:18px">${reading(n)}</div>`; },
+  form() {
+    const n = notes.find((x) => x.id === S.id) || {title:'',text:'',date:TODAY,sec:'My notes'};
+    return `<div><button class="link" data-sub="list">&larr; Notes</button><h1>${S.id?'Edit note':'Add note'}</h1></div>
+    <form class="card form" data-save="note"><label class="wide"><span>Title</span><input class="in" name="title" required value="${esc(n.title)}"></label>
+    <label class="wide"><span>Text</span><textarea class="in" name="text" rows="7" required>${esc(n.text)}</textarea></label>
+    <label><span>Section</span><select class="in" name="sec">${opts(SECS,n.sec)}</select></label><label><span>Date</span><input class="in" type="date" name="date" value="${n.date}"></label>
+    <label class="wide"><span>Photos (optional)</span><input class="in" type="file" name="photo" accept="image/*" multiple></label>
+    <label class="wide"><input type="checkbox" name="pin" ${n.pin?'checked':''}> Pin to the top</label>
+    <div class="acts wide"><button class="btn dark">Save</button><button type="button" class="btn" data-sub="list">Cancel</button></div></form>`;
+  },
+};
+
+const KINDS = {expense:'Expenses',personal:'Personal expenses',note:'Notes',todo:'To-do',other:'Trips, activities, food'};
+const eventsOf = (d) => [...(spend[d]||[]).map(([k,t,s,a]) => ({k,t,s,a})), ...notes.filter((n) => n.date===d).map((n) => ({k:'note',t:n.title,s:n.sec})), ...tasks.filter((t) => t.due===d).map((t) => ({k:'todo',t:t.title,s:STATUS[t.status]}))].filter((e) => !S.off.includes(e.k));
+const sum = (ev, k) => ev.filter((e) => e.k===k).reduce((n,e) => n + Number((e.a||'').replace(/\D/g,'')), 0);
+const rupee = (n) => '₹' + n.toLocaleString('en-IN');
+function cal() {
+  let cells = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d) => `<i>${d}</i>`).join('') + '<div class="cell"></div>';
+  for (let i = 1; i <= 31; i++) {
+    const d = `2026-12-${String(i).padStart(2,'0')}`, ev = eventsOf(d), count = (k) => ev.filter((e) => e.k===k).length;
+    const chips = [sum(ev,'expense')&&['expense',rupee(sum(ev,'expense'))], sum(ev,'personal')&&['personal',rupee(sum(ev,'personal'))+' personal'], count('note')&&['note',count('note')+(count('note')>1?' notes':' note')], count('todo')&&['todo',count('todo')+' to-do'], count('other')&&['other',count('other')+' other']].filter(Boolean);
+    cells += `<button class="cell ${d===TODAY?'today':''} ${d===S.day?'on':''}" data-day="${d}" aria-label="${D(d)}"><b>${i}</b>${chips.map(([k,t]) => `<span class="ev ${k}">${t}</span>`).join('')}</button>`;
+  }
+  const ev = eventsOf(S.day);
+  return `<div class="head"><div><h1>Calendar</h1><p class="mute">Press a day to see everything on it.</p></div><div class="acts"><button class="btn">&lsaquo;</button><button class="btn">December 2026</button><button class="btn">&rsaquo;</button></div></div>
+  <div class="filters">${Object.entries(KINDS).map(([k,l]) => `<label class="${k}"><input type="checkbox" data-kind="${k}" ${S.off.includes(k)?'':'checked'}>${l}</label>`).join('')}</div>
+  <div class="cal"><div class="card"><div class="month">${cells}</div></div>
+  <div class="card"><div class="card-h"><h2>${D(S.day,{weekday:'long',day:'numeric',month:'long'})}</h2><button class="btn">+ Add</button></div>
+  ${Object.entries(KINDS).map(([k,l]) => { const r = ev.filter((e) => e.k===k); return r.length ? `<div class="dl ${k}" style="background:#f8fafc;padding-block:7px"><b>${l}</b><b>${sum(r,k)?rupee(sum(r,k)):''}</b></div>${r.map((e) => `<div class="dl"><span>${esc(e.t)}<small>${esc(e.s)}</small></span><b>${e.a||''}</b></div>`).join('')}` : ''; }).join('') || '<p class="card-b mute">Nothing on this day.</p>'}</div></div>`;
+}
+
+function limitsPage() {
+  const row = (l,i) => `<div class="lim"><label><span>For</span><select class="in" data-l="${i}.c">${opts(['All expenses','Food','Travel','Petrol','Study'],l.c)}</select></label>
+    <label><span>Time</span><select class="in" data-l="${i}.p">${opts(['Month','Week','Day'],l.p)}</select></label>
+    <label><span>Repeats</span><select class="in" data-l="${i}.w">${opts([`Every ${l.p.toLowerCase()}`,{Month:'Only December 2026',Week:'Only this week',Day:'Only today'}[l.p]],l.w)}</select></label>
+    <label><span>Limit (₹)</span><input class="in" type="number" data-l="${i}.a" value="${l.a}"></label><button class="btn red" data-lrm="${i}">Remove</button></div>`;
+  return `<div><h1>Settings</h1><p class="mute">My choices</p></div>
+  <div class="card card-b head"><div><h2>Pinned notes</h2><p class="mute">How many notes you can pin, up to 10.</p></div><select class="in" data-pins style="width:110px" aria-label="Pinned notes">${opts(Array.from({length:10},(_,i) => String(i+1)),String(S.pins))}</select></div>
+  <div class="card"><div class="card-h"><div><h2>My limits</h2><p class="mute">Add them one by one. Going over is only a warning.</p></div>
+  <div class="tabs">${['Normal expenses','Personal expenses'].map((b) => `<button data-book="${b}" class="${S.book===b?'on':''}">${b}</button>`).join('')}</div></div>
+  ${limits.map(row).join('') || '<p class="card-b mute">No limits yet.</p>'}
+  <div class="card-b acts" style="border-top:1px solid var(--line2)"><button class="btn" data-ladd>+ Add a limit</button><button class="btn dark">Save</button><button class="btn">See history</button></div></div>`;
+}
+
+function income() {
+  const f = S.inc, hit = incomes.filter((i) => (!f.q || [i.s,i.t,i.m].join(' ').toLowerCase().includes(f.q.toLowerCase())) && (!f.src || i.s === f.src) && (!f.m || i.m === f.m) && inDates(f, i.d));
+  const tabOf = (i) => S.iby === 'Source' ? i.s : i.m, sumOf = (l) => rupee(l.reduce((n,i) => n + i.a, 0)), rows = hit.filter((i) => S.itab === 'All' || tabOf(i) === S.itab);
+  return `<div class="head"><div><h1>Money Received</h1><p class="mute">Total recorded: <b class="other">${sumOf(rows)}</b></p></div>
+    <button class="btn dark">+ Record Income</button></div>
+  ${filterBox('inc', [['Source','src','All sources',[...new Set(incomes.map((i) => i.s))]],['Payment method','m','All methods',['Cash','UPI']]], 'Search description or source')}
+  <div class="head" style="justify-content:flex-start;align-items:center"><span class="mute"><b>Show tabs by</b></span><div class="seg">${['Payment method','Source'].map((b) => `<button data-iby="${b}" class="${S.iby===b?'on':''}">${b}</button>`).join('')}</div></div>
+  <div class="tabs">${['All',...new Set(incomes.map(tabOf))].map((m) => `<button data-mtab="${m}" class="${S.itab===m?'on':''}">${m}<small>${sumOf(hit.filter((i) => m === 'All' || tabOf(i) === m))}</small></button>`).join('')}</div>
+  <div class="card"><div class="scroll"><table><thead><tr><th>Date</th><th>Source</th><th>Description</th><th>Amount</th><th>Method</th><th></th></tr></thead><tbody>
+  ${rows.map((i) => `<tr><td>${D(i.d)}</td><td><b>${i.s}</b></td><td>${esc(i.t)}</td><td><b class="other">${rupee(i.a)}</b></td><td>${i.m}</td><td><button class="btn">Actions</button></td></tr>`).join('') || '<tr><td colspan="6" class="mute">No income found. Try another word or month.</td></tr>'}</tbody></table></div></div>`;
+}
+function expenses() {
+  const f = S.ef, all = exps[S.ebook].filter((e) => (!f.q || (e.t + ' ' + e.c).toLowerCase().includes(f.q.toLowerCase())) && (!f.m || e.m === f.m) && inDates(f, e.d)), total = (l) => rupee(l.reduce((n,e) => n + e.a, 0)), rows = all.filter((e) => S.cat === 'All' || e.c === S.cat).sort((a,b) => b.d.localeCompare(a.d));
+  const list = [['All',all,''], ...cats[S.ebook].map((c,i) => [c, all.filter((e) => e.c === c), COLORS[i % 10]]).sort((a,b) => b[1].reduce((n,e) => n + e.a,0) - a[1].reduce((n,e) => n + e.a,0))];
+  const chips = list.map(([c,l,k]) => `<button data-cat="${c}" class="${S.cat===c?'on':''}">${k?`<i class="cdot" style="background:${k}"></i>`:''}${c}<small>${l.length} · ${total(l)}</small></button>`).join('');
+  const table = `<div class="card"><div class="scroll"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">Amount</th></tr></thead><tbody>${rows.slice(0,12).map((e) => `<tr><td>${D(e.d)}</td><td>${e.t}</td><td>${e.c}</td><td class="num"><b>${rupee(e.a)}</b></td></tr>`).join('') || '<tr><td colspan="4" class="mute">No expense found.</td></tr>'}</tbody></table></div></div>`;
+  return `<div class="head"><h1>${S.ebook === 'Normal' ? 'Expenses' : 'Personal expenses'}</h1><div class="seg">${['Normal','Personal'].map((b) => `<button data-ebook="${b}" class="${S.ebook===b?'on':''}">${b}</button>`).join('')}</div></div>
+  ${filterBox('ef', [['Payment method','m','All methods',['Cash','UPI']]], 'Search a description')}
+  <div class="strip"><button class="btn arrow" data-slide="-1" aria-label="Scroll left">&lsaquo;</button><div class="tabs" id="strip">${chips}</div><button class="btn arrow" data-slide="1" aria-label="Scroll right">&rsaquo;</button></div>${table}`;
+}
+
+function paint() {
+  const at = $('#strip')?.scrollLeft || 0, active = document.activeElement?.dataset?.q, caret = active ? document.activeElement.selectionStart : 0;
+  $('#page').innerHTML = S.page === 'todo' ? todo[S.sub]() : S.page === 'notes' ? note[S.sub]() : ({cal, limits: limitsPage, income, exp: expenses})[S.page]();
+  if ($('#strip')) { $('#strip').style.scrollBehavior = 'auto'; $('#strip').scrollLeft = at; $('#strip').style.scrollBehavior = ''; }
+  if (active) { const box = document.querySelector(`[data-q="${active}"]`); box?.focus(); box?.setSelectionRange(caret, caret); }
+  document.querySelectorAll('[data-go]').forEach((b) => b.classList.toggle('on', b.dataset.go === S.page));
+  document.querySelectorAll('[data-size]').forEach((b) => b.classList.toggle('on', $('#frame').classList.contains('phone') === (b.dataset.size === 'phone')));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || b.closest('dialog')) return;
+  const d = b.dataset, has = (k) => k in d;
+  if (!has('pin')) S.warn = '';
+  if (has('newsec')) {
+    const box = $('#newsec'); $('#secName').value = ''; box.returnValue = ''; box.showModal();
+    box.onclose = () => { const name = $('#secName').value.trim(); if (box.returnValue === 'ok' && name) { if (!SECS.some((x) => x.toLowerCase() === name.toLowerCase())) SECS.push(name); Object.assign(S, {sec: SECS.find((x) => x.toLowerCase() === name.toLowerCase()), q:''}); } paint(); };
+    return;
+  }
+  if (has('slide')) { $('#strip').scrollBy({left: 320 * d.slide}); return; }
+  if (has('go')) Object.assign(S, {page:d.go, sub:'list', id:null});
+  else if (has('size')) $('#frame').classList.toggle('phone', d.size === 'phone');
+  else if (has('sub')) Object.assign(S, {sub:d.sub, id:d.id ? +d.id : null});
+  else if (has('tab')) S.tab = d.tab;
+  else if (has('look')) S.view = d.look;
+  else if (has('sec')) Object.assign(S, {sec:d.sec, q:''});
+  else if (has('reset')) S[d.reset] = {};
+  else if (has('iby')) Object.assign(S, {iby:d.iby, itab:'All'});
+  else if (has('mtab')) S.itab = d.mtab;
+  else if (has('cat')) S.cat = d.cat;
+  else if (has('ebook')) Object.assign(S, {ebook:d.ebook, cat:'All'});
+  else if (has('pin')) { const n = notes.find((x) => x.id === +d.pin); if (!n.pin && notes.filter((x) => x.pin).length >= S.pins) S.warn = `You already have ${S.pins} pinned. Unpin a note first, or allow more in Settings.`; else { n.pin = !n.pin; S.warn = ''; } }
+  else if (has('del')) { tasks = tasks.filter((t) => t.id !== +d.del); S.sub = 'list'; }
+  else if (has('ndel')) { notes = notes.filter((n) => n.id !== +d.ndel); Object.assign(S, {sub:'list', id:null}); }
+  else if (has('day')) S.day = d.day;
+  else if (has('book')) S.book = d.book;
+  else if (has('ladd')) limits.push({c:'All expenses',p:'Month',w:'Every month',a:''});
+  else if (has('lrm')) limits.splice(+d.lrm, 1);
+  else return;
+  paint();
+});
+document.addEventListener('change', (e) => {
+  const d = e.target.dataset;
+  if (d.status) {
+    const t = tasks.find((x) => x.id === +d.status);
+    if (e.target.value !== 'postponed') { t.status = e.target.value; return paint(); }
+    const box = $('#later'), next = new Date(TODAY + 'T12:00'); next.setDate(next.getDate() + 1);
+    $('#laterName').textContent = t.title; $('#laterDate').value = next.toISOString().slice(0, 10); box.returnValue = ''; box.showModal();
+    box.onclose = () => { const to = $('#laterDate').value; if (box.returnValue === 'ok' && to) { t.moves.push([t.due, to]); t.due = to; t.status = 'postponed'; } paint(); };
+  } else if (d.move) { notes.find((x) => x.id === +d.move).sec = e.target.value; paint(); }
+  else if (d.set) { const [a, k] = d.set.split('.'); S[a][k] = e.target.value; if (k === 'from' || k === 'to') S[a].special = ''; paint(); }
+  else if (d.period) { const f = S[d.period], v = e.target.value; f.special = ['Late','No date'].includes(v) ? v : ''; if (v !== 'Custom') [f.from, f.to] = PERIODS[v] || ['','']; paint(); if (v === 'Custom') document.querySelector(`[data-set="${d.period}.from"]`).focus(); }
+  else if ('pins' in d) { S.pins = +e.target.value; paint(); }
+  else if (d.kind) { S.off = e.target.checked ? S.off.filter((k) => k !== d.kind) : [...S.off, d.kind]; paint(); }
+  else if (d.l) { const [i, k] = d.l.split('.'); limits[i][k] = e.target.value; if (k === 'p') limits[i].w = `Every ${e.target.value.toLowerCase()}`; paint(); }
+});
+document.addEventListener('input', (e) => {
+  const q = e.target.dataset.q; if (!q) return;
+  if (q === 'q') S.q = e.target.value; else S[q.split('.')[0]].q = e.target.value;
+  paint();
+});
+document.addEventListener('submit', (e) => {
+  const kind = e.target.dataset.save; if (!kind) return;
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(e.target)), list = kind === 'todo' ? tasks : notes;
+  const photo = e.target.photo.files.length > 0; delete v.photo;
+  if (kind === 'note') v.pin = 'pin' in v;
+  let row = list.find((x) => x.id === S.id);
+  if (v.pin && !row?.pin && notes.filter((x) => x.pin).length >= S.pins) { v.pin = false; S.warn = `Saved, but not pinned: you already have ${S.pins} pinned. Unpin a note first.`; }
+  if (!row) { row = {id:Date.now(), status:'open', moves:[]}; list.push(row); }
+  Object.assign(row, v); if (photo) row.photo = true;
+  Object.assign(S, {sub:'list', id:null}); paint();
+});
+paint();
+</script>
+</body>
+</html>

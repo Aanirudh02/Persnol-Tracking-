@@ -126,6 +126,35 @@ class BulkActionsBrowserTest(unittest.TestCase):
         page.wait_for_load_state('networkidle')
         expect(page.locator('tbody').first).not_to_contain_text('Music apps')
 
+    def test_categories_are_one_line_that_slides(self) -> None:
+        more = """$u = App\\Models\\User::where("email", "%s")->first();
+foreach ([[App\\Models\\ExpenseCategory::class, App\\Models\\Expense::class], [App\\Models\\PersonalExpenseCategory::class, App\\Models\\PersonalExpense::class]] as [$category, $expense]) {
+foreach (range(1, 18) as $n) { $expense::create(["user_id" => $u->id, "gst_amount" => 0, "payment_method" => "UPI", "is_voluntary" => false, "date" => now()->toDateString(), "description" => "Slide $n", "amount" => 5 + $n, "category_id" => $category::firstOrCreate(["name" => "Slide category $n", "user_id" => $u->id, "parent_id" => null])->id]); } }""" % harness.EMAIL
+        harness.artisan(harness.state['env'], 'tinker', '--execute', more)
+        page = self.page
+        for name, path in (('normal', '/finance/expenses'), ('personal', '/finance/personal-expenses')):
+            for width, height in ((1371, 600), (1920, 900), (390, 844), (320, 640)):
+                with self.subTest(name, width=width):
+                    page.set_viewport_size({'width': width, 'height': height})
+                    page.goto(path)
+                    strip = page.locator('[data-strip]').first
+                    left, right = strip.locator('[data-slide="-1"]'), strip.locator('[data-slide="1"]')
+                    tops = strip.locator('.ct-tab').evaluate_all('tabs => new Set(tabs.map((tab) => Math.round(tab.getBoundingClientRect().top))).size')
+                    self.assertEqual(1, tops)
+                    self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth - window.innerWidth'), 0)
+                    expect(left).to_be_disabled()
+                    right.click()
+                    expect(left).to_be_enabled()
+                    if os.environ.get('SHOTS'):
+                        page.screenshot(path=str(Path(os.environ['SHOTS']) / f'strip-{name}-{width}.png'))
+            # The chosen category is in view after the page opens again
+            strip.locator('.ct-tab').last.click()
+            page.wait_for_url('**category_id=*')
+            # Only down the page: the line itself must already have slid to the tab
+            page.locator('[data-strip]').first.scroll_into_view_if_needed()
+            expect(page.locator('[data-strip]').first.locator('.is-on')).to_be_in_viewport(ratio=0.9)
+        self.assertEqual([], self.errors)
+
     def test_normal_change_category_and_undo(self) -> None:
         self.change_category_and_undo('/finance/expenses', 'Spotify', 'Spotify family', 'normal')
 

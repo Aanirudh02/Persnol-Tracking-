@@ -8,10 +8,17 @@
             <a href="{{ route('notes.create', $section ? ['section' => $section->id] : []) }}" class="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-slate-700 sm:w-auto">+ Add note</a>
         </div>
 
-        <form action="{{ route('notes.index') }}" method="GET" class="flex gap-2" data-no-fe>
-            <input type="search" name="search" value="{{ $search }}" placeholder="Search all notes" aria-label="Search all notes" class="mc-input min-w-0 flex-1 sm:max-w-md">
-            <button type="submit" class="bulk-btn">Search</button>
-        </form>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <form action="{{ route('notes.index') }}" method="GET" class="flex min-w-0 flex-1 gap-2" data-no-fe>
+                <input type="search" name="search" value="{{ $search }}" placeholder="Search all notes" aria-label="Search all notes" class="mc-input min-w-0 flex-1 sm:max-w-md">
+                <button type="submit" class="bulk-btn">Search</button>
+            </form>
+            <div class="note-views" role="group" aria-label="Look of the list">
+                @foreach(App\Http\Controllers\NoteController::VIEWS as $key => $label)
+                    <a href="{{ route('notes.index', [...request()->only(['tab', 'search', 'date']), 'view' => $key]) }}" @if($view === $key) aria-current="true" @endif>{{ $label }}</a>
+                @endforeach
+            </div>
+        </div>
 
         <nav class="scroll-tabs" aria-label="Sections">
             @foreach($tabs as $key => [$label, $count])
@@ -65,43 +72,34 @@
             </details>
         @endif
 
-        <section class="rc-card" aria-label="{{ $search !== '' ? 'Found notes' : $tabs[$tab][0] }}">
-            @if($notes->isEmpty())
-                <p class="p-8 text-center text-sm text-slate-500">{{ $search !== '' ? 'No note has this text.' : ($tab === 'day' ? 'No day written yet.' : 'No notes here yet.') }}</p>
-            @else
-                <div class="rc-scroll">
-                    <table class="rc note-list">
-                        <thead><tr><th class="rc-w-date">Date</th><th>Note</th><th class="rc-w-l">{{ $search !== '' ? 'Section' : 'Tags' }}</th><th class="rc-w-act"><span class="sr-only">Actions</span></th></tr></thead>
-                        <tbody>
-                            @foreach($notes as $note)
-                                <tr>
-                                    <td>{{ $note->date->format('d M Y') }}@if($note->is_pinned)<small>Pinned</small>@endif</td>
-                                    <td class="note-text">
-                                        <details>
-                                            <summary><b>{{ $note->is_my_day ? $note->date->format('l') : $note->title }}</b><small>{{ Str::limit($note->content, 90) }}</small></summary>
-                                            <p>{{ $note->content }}</p>
-                                            @if($note->imageUrl())<a href="{{ $note->imageUrl() }}" target="_blank" rel="noopener" class="hub-more">Open photo</a>@endif
-                                        </details>
-                                    </td>
-                                    <td>{{ $search !== '' ? $note->sectionName() : ($note->tags ?: '—') }}</td>
-                                    <td class="rc-act">
-                                        <x-row-actions label="More">
-                                            @if($note->is_my_day)
-                                                <x-action-item :href="route('notes.index', ['tab' => 'day', 'date' => $note->date->toDateString()])">Open this day</x-action-item>
-                                            @else
-                                                <x-action-item :href="route('notes.edit', $note)">Edit or move</x-action-item>
-                                                <x-action-item :action="route('notes.pin', $note)">{{ $note->is_pinned ? 'Unpin' : 'Pin' }}</x-action-item>
-                                            @endif
-                                            <x-action-item :action="route('notes.destroy', $note)" method="DELETE" danger>Delete</x-action-item>
-                                        </x-row-actions>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </section>
+        @if($notes->isEmpty())
+            <p class="rc-card p-8 text-center text-sm text-slate-500">{{ $search !== '' ? 'No note has this text.' : ($tab === 'day' ? 'No day written yet.' : 'No notes here yet.') }}</p>
+        @endif
+        {{-- Pinned first, then month by month --}}
+        @foreach($notes->getCollection()->groupBy(fn ($note) => $note->is_pinned ? 'Pinned' : $note->date->format('F Y')) as $heading => $group)
+            <section @class(['rc-card' => $view === 'diary']) aria-label="{{ $heading }}">
+                @if($view === 'cards')
+                    <h2 class="mb-3 text-base font-bold text-slate-900">{{ $heading }}</h2>
+                    <div class="note-cards">
+                        @foreach($group as $note)
+                            <article class="note-card"><x-note-entry :note="$note" :section="$search !== ''" with-date /></article>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="rc-card-head"><h2>{{ $heading }}</h2></div>
+                    @foreach($group->groupBy(fn ($note) => $note->date->toDateString()) as $sameDay)
+                        <div class="note-day">
+                            <p class="note-date"><b>{{ $sameDay->first()->date->format('j') }}</b>{{ $sameDay->first()->date->format($heading === 'Pinned' ? 'M Y' : 'l') }}</p>
+                            <div>
+                                @foreach($sameDay as $note)
+                                    <article class="note-item"><x-note-entry :note="$note" :section="$search !== ''" /></article>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endforeach
+                @endif
+            </section>
+        @endforeach
         {{ $notes->links() }}
 
         <details class="rc-card" @if($errors->has('name')) open @endif>

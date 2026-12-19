@@ -5,6 +5,7 @@ import './food-form.js';
 import './bulk-entry.js';
 import './row-actions.js';
 import './bulk-actions.js';
+import './category-strip.js';
 import './recurring.js';
 import './permissions.js';
 import './access.js';

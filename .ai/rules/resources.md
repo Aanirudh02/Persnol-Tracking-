@@ -42,3 +42,6 @@ The user found stacked cards on phones clumsy and wants every list to look like 
 - Name or date first, amounts right-aligned in .rc, Actions always last with x-row-actions. Extra facts go in a <small> under the value, not in another column. Categories use x-category-badge or a <small>.
 - Kinds of records are tabs above the list (nav.scroll-tabs with .ct-tab). No separate phone markup (no lg:hidden list beside a table). Only questions to the user (.rc-ask) are not tables.
 Run tests/Browser/phone_pages_test.py and screen_sizes_test.py after a change.
+
+## Expense category tabs are one line that slides
+User decision 2026-12-19: x-category-tabs (Expenses, Personal expenses) never wraps into rows, on a computer too. It slides sideways with arrow buttons (resources/js/category-strip.js), and the chosen tab is in view on opening. A list beside the table was tried and turned down: do not add it, nor a setting for it. Covered by tests/Browser/bulk_actions_test.py.
