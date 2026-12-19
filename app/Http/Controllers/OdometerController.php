@@ -130,10 +130,10 @@ class OdometerController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $readingsQuery->where(function ($q) use ($search) {
-                $q->where('trip_name', 'like', "%{$search}%")
-                    ->orWhere('source_location', 'like', "%{$search}%")
-                    ->orWhere('destination', 'like', "%{$search}%")
-                    ->orWhere('notes', 'like', "%{$search}%");
+                $q->whereLike('trip_name', "%{$search}%")
+                    ->orWhereLike('source_location', "%{$search}%")
+                    ->orWhereLike('destination', "%{$search}%")
+                    ->orWhereLike('notes', "%{$search}%");
             });
         }
 

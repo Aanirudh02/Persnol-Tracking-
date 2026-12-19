@@ -20,10 +20,10 @@ class FamilyMemberController extends Controller
         if ($request->filled('search')) {
             $search = $request->string('search');
             $query->where(function ($q) use ($search): void {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('relationship', 'like', "%{$search}%")
-                    ->orWhere('details', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%");
+                $q->whereLike('name', "%{$search}%")
+                    ->orWhereLike('relationship', "%{$search}%")
+                    ->orWhereLike('details', "%{$search}%")
+                    ->orWhereLike('phone', "%{$search}%");
             });
         }
 

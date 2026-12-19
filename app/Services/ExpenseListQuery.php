@@ -64,13 +64,13 @@ class ExpenseListQuery
             $doneBy = (string) $request->string('done_by')->trim();
             if (strcasecmp($doneBy, 'me') === 0) {
                 $query->where(function ($q) use ($doneBy) {
-                    $q->where('done_by', 'like', "%{$doneBy}%")
+                    $q->whereLike('done_by', "%{$doneBy}%")
                         ->orWhereNull('done_by')
                         ->orWhere('done_by', '')
                         ->orWhereHas('payers', fn ($payer) => $payer->where('name', PersonalExpensePayer::ME));
                 });
             } else {
-                $query->where(fn ($q) => $q->where('done_by', 'like', "%{$doneBy}%")->orWhereHas('payers', fn ($payer) => $payer->where('name', 'like', "%{$doneBy}%")));
+                $query->where(fn ($q) => $q->whereLike('done_by', "%{$doneBy}%")->orWhereHas('payers', fn ($payer) => $payer->whereLike('name', "%{$doneBy}%")));
             }
         }
 
@@ -78,13 +78,13 @@ class ExpenseListQuery
             $doneTo = (string) $request->string('done_to')->trim();
             if (strcasecmp($doneTo, 'me') === 0 || strcasecmp($doneTo, 'self') === 0) {
                 $query->where(function ($q) use ($doneTo) {
-                    $q->where('done_to', 'like', "%{$doneTo}%")
-                        ->orWhere('done_to', 'like', '%Self%')
+                    $q->whereLike('done_to', "%{$doneTo}%")
+                        ->orWhereLike('done_to', '%Self%')
                         ->orWhereNull('done_to')
                         ->orWhere('done_to', '');
                 });
             } else {
-                $query->where('done_to', 'like', "%{$doneTo}%");
+                $query->whereLike('done_to', "%{$doneTo}%");
             }
         }
 

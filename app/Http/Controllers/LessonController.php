@@ -29,7 +29,7 @@ class LessonController extends Controller
         }
         if ($request->filled('q')) {
             $term = (string) $request->string('q');
-            $query->where(fn ($q) => $q->where('title', 'like', "%{$term}%")->orWhere('lesson', 'like', "%{$term}%")->orWhere('tags', 'like', "%{$term}%"));
+            $query->where(fn ($q) => $q->whereLike('title', "%{$term}%")->orWhereLike('lesson', "%{$term}%")->orWhereLike('tags', "%{$term}%"));
         }
 
         $lessons = $query->orderByDesc('date')->orderByDesc('created_at')->paginate(20)->withQueryString();

@@ -30,42 +30,42 @@ class SearchController extends Controller
 
         $results = [
             'expenses' => Expense::where('user_id', $user->id)
-                ->where(fn ($query) => $query->where('description', 'like', "%{$q}%")->orWhere('notes', 'like', "%{$q}%")->orWhere('friend_person', 'like', "%{$q}%"))
+                ->where(fn ($query) => $query->whereLike('description', "%{$q}%")->orWhereLike('notes', "%{$q}%")->orWhereLike('friend_person', "%{$q}%"))
                 ->take(10)->get(),
 
             'income' => Income::where('user_id', $user->id)
-                ->where(fn ($query) => $query->where('source', 'like', "%{$q}%")->orWhere('description', 'like', "%{$q}%")->orWhere('notes', 'like', "%{$q}%"))
+                ->where(fn ($query) => $query->whereLike('source', "%{$q}%")->orWhereLike('description', "%{$q}%")->orWhereLike('notes', "%{$q}%"))
                 ->take(10)->get(),
 
             'friend_transactions' => FriendTransaction::where('user_id', $user->id)
                 ->where(fn ($query) => $query
-                    ->whereHas('friend', fn ($friendQuery) => $friendQuery->where('name', 'like', "%{$q}%"))
-                    ->orWhere('description', 'like', "%{$q}%"))
+                    ->whereHas('friend', fn ($friendQuery) => $friendQuery->whereLike('name', "%{$q}%"))
+                    ->orWhereLike('description', "%{$q}%"))
                 ->with('friend')
                 ->take(10)->get(),
 
             'activities' => Activity::where('user_id', $user->id)
-                ->where(fn ($query) => $query->where('title', 'like', "%{$q}%")->orWhere('description', 'like', "%{$q}%")->orWhere('location', 'like', "%{$q}%"))
+                ->where(fn ($query) => $query->whereLike('title', "%{$q}%")->orWhereLike('description', "%{$q}%")->orWhereLike('location', "%{$q}%"))
                 ->take(10)->get(),
 
             'food' => FoodEntry::where('user_id', $user->id)
-                ->where(fn ($query) => $query->where('item_name', 'like', "%{$q}%")->orWhere('location', 'like', "%{$q}%")->orWhere('notes', 'like', "%{$q}%"))
+                ->where(fn ($query) => $query->whereLike('item_name', "%{$q}%")->orWhereLike('location', "%{$q}%")->orWhereLike('notes', "%{$q}%"))
                 ->take(10)->get(),
 
             'scooter' => ScooterTrip::where('user_id', $user->id)
-                ->where(fn ($query) => $query->where('title', 'like', "%{$q}%")->orWhere('start_address', 'like', "%{$q}%")->orWhere('end_address', 'like', "%{$q}%")->orWhere('notes', 'like', "%{$q}%"))
+                ->where(fn ($query) => $query->whereLike('title', "%{$q}%")->orWhereLike('start_address', "%{$q}%")->orWhereLike('end_address', "%{$q}%")->orWhereLike('notes', "%{$q}%"))
                 ->take(10)->get(),
 
             'petrol' => FuelEntry::where('user_id', $user->id)
-                ->where(fn ($query) => $query->where('petrol_station', 'like', "%{$q}%")->orWhere('notes', 'like', "%{$q}%"))
+                ->where(fn ($query) => $query->whereLike('petrol_station', "%{$q}%")->orWhereLike('notes', "%{$q}%"))
                 ->take(10)->get(),
 
             'mistakes' => Mistake::where('user_id', $user->id)
-                ->where(fn ($query) => $query->where('title', 'like', "%{$q}%")->orWhere('what_happened', 'like', "%{$q}%")->orWhere('lesson_learned', 'like', "%{$q}%")->orWhere('tags', 'like', "%{$q}%"))
+                ->where(fn ($query) => $query->whereLike('title', "%{$q}%")->orWhereLike('what_happened', "%{$q}%")->orWhereLike('lesson_learned', "%{$q}%")->orWhereLike('tags', "%{$q}%"))
                 ->take(10)->get(),
 
             'notes' => Note::where('user_id', $user->id)
-                ->where(fn ($query) => $query->where('title', 'like', "%{$q}%")->orWhere('content', 'like', "%{$q}%")->orWhere('tags', 'like', "%{$q}%"))
+                ->where(fn ($query) => $query->whereLike('title', "%{$q}%")->orWhereLike('content', "%{$q}%")->orWhereLike('tags', "%{$q}%"))
                 ->take(10)->get(),
         ];
 

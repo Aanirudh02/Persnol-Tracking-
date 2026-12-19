@@ -67,3 +67,6 @@ User decision 2026-12-19. Notes tabs: My notes (note_section_id empty, opens fir
 
 ## Reports as PDF: a print page, totals like the Finance Hub
 User decision 2026-12-19: "Make a PDF" (reports.make) opens a sheet (reports.pdf) that the browser saves as PDF; no PDF package. ReportService takes expenses from FinanceHubService::entries() and counts income like getMonthlyStats (whole amount, no archived category), so totals equal the Hub. An expense in both lists counts once, under Personal, only when both are in the report; alone, Expenses is the Normal total, and the page says what moved. Whoever may open a list may make its report, also without the Reports tick; ReportService::parts() and exportCsv check each list. Limits come from SpendingLimitService::between(). What has data-live on the page follows every choice (resources/js/report-form.js). Covered by tests/Feature/ReportPdfTest.php and tests/Browser/reports_test.py, which saves a real PDF.
+
+## Search typed words with whereLike, never with a plain like
+The live site is Postgres, where where('x', 'like', ...) keeps small and capital letters apart, so "lunch" misses "Lunch". MySQL and SQLite hide this. Use whereLike / orWhereLike for everything a person types. tests/Feature/SearchTest.php writes the Postgres SQL without a server and checks for ilike.

@@ -384,12 +384,12 @@ class PersonalExpenseController extends Controller
 
         if ($q !== '') {
             $query->where(function ($sub) use ($q): void {
-                $sub->where('description', 'like', "%{$q}%")
-                    ->orWhere('amount', 'like', "%{$q}%")
-                    ->orWhere('done_by', 'like', "%{$q}%")
-                    ->orWhere('done_to', 'like', "%{$q}%")
-                    ->orWhere('payment_method', 'like', "%{$q}%")
-                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$q}%")->orWhereHas('parent', fn ($p) => $p->where('name', 'like', "%{$q}%")));
+                $sub->whereLike('description', "%{$q}%")
+                    ->orWhereLike('amount', "%{$q}%")
+                    ->orWhereLike('done_by', "%{$q}%")
+                    ->orWhereLike('done_to', "%{$q}%")
+                    ->orWhereLike('payment_method', "%{$q}%")
+                    ->orWhereHas('category', fn ($c) => $c->whereLike('name', "%{$q}%")->orWhereHas('parent', fn ($p) => $p->whereLike('name', "%{$q}%")));
             });
         }
 
