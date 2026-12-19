@@ -191,7 +191,7 @@ These change stored money values, so they need you to confirm the intended behav
 | L7 | `SavingsController.php:21` | `$request->string('status') !== 'all'` compares an object with a string → `?status=all` returns nothing | `->toString()` |
 | L8 | `MistakeController.php:176` | `$validated['category_id']` undefined when omitted | `?? null` |
 | L9 | Income/Payment/Mistake/PersonalExpense validation | `'time' => 'nullable'` with no format | `date_format:H:i` |
-| L10 | `ReportController.php:98-106,146-157` | `module` and custom dates unvalidated; raw value in `Content-Disposition` filename | Validate / whitelist |
+| L10 | `ReportController.php` | ✅ FIXED (2026-12-19) `module` and custom dates unvalidated; raw value in `Content-Disposition` filename | Done: known lists only, else 404; only real dates (ReportDatesTest) |
 | L11 | `SettingController.php:403` | `env('CLOUDINARY_URL')` is null once config is cached | Read from `config()` |
 | L12 | `IncomeController.php:225` | Tally can be over-allocated by ₹0.01, no row lock | Exact max + `lockForUpdate` |
 | L13 | `FinanceService::reconcilePayment` (49) | Already-reconciled payments can be reconciled again | Guard |

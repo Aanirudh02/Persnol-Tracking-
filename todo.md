@@ -7,7 +7,7 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 - [x] **1. Limits for a chosen day, week or month, with follow-up** (534c3ae)
 - [x] **2. Fix Quick record** (the "+" window, with note sections and a minimal To-do) (1c31a33)
 - [x] **3. The agreed demo, in the app** (parts A to G, plan below) (5734661, c959e46, b53a412)
-- [ ] **4. Reports and exports in PDF** (plan below)
+- [x] **4. Reports and exports in PDF** (plan below) (0b903e6, 32172d5, 6f1002a)
 - [ ] **Phone check of every page** (asked 2026-12-19, after items 3 and 4)
   - Find what is there on a computer but hard to find or missing on a phone, like the recurring history was (fixed: History button under each name, amounts in view). Look at every list, its Actions column, and buttons that only show on hover.
 - [ ] **5. Odometer on or off for each client**
@@ -56,12 +56,12 @@ Built one part at a time:
 - [x] **1. "Make a PDF" page** (tests: ReportPdfTest, reports_test.py): dates, tick boxes, CSV beside each list, a button on Reports. The sheet it opens has the name, logo, totals, tallies, every entry and limits.
 - [x] **2. The charts on the sheet**, as in the demo, in each category's own colour.
 - [x] **3. PDF button on Income, Expenses and Personal expenses** (tests: ReportListPdfTest), with the filters of the list. The sheet names them, and says what the list shows but the Finance Hub does not count.
-- [ ] **4. L10**: check the report's module and dates. Also: "This Year" on the Reports page shows only this month.
-- [ ] **5. Search at the top** (below).
+- [x] **4. L10**: the report's module and dates are checked (tests: ReportDatesTest). "This Year" on the Reports page shows the whole year, and "Last Month" is right on the 31st.
+- [x] **5. Search at the top** (below).
 
 ## Still open from before
 
-- [ ] Search at the top: on the live site (Postgres) capital and small letters are treated as different, so "lunch" does not find "Lunch". `SearchController` uses plain `like`; use `whereLike`.
+- [x] Search at the top: "lunch" also finds "Lunch" on the live site (Postgres). The same for the other search boxes: family, lessons, odometer, done by / done to, and finding an expense to link (tests: SearchTest).
 - [ ] Security: M1 to M7 in [`mediumissue.md`](mediumissue.md) are marked open (status of 2026-10-07). Check each against today's code first, because the permissions work came later and may have fixed some.
 - [ ] Money and data: M14, M16 and M20, the rest of M13 and M19, and the Low list in the same file. Check these the same way.
 - [ ] Sort order for statements and notes: questions in [`progress.md`](progress.md), "Pending request". Some lists got sorting later.

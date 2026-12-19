@@ -12,7 +12,6 @@ use App\Services\AccessService;
 use App\Services\ReportCharts;
 use App\Services\ReportService;
 use App\Support\DateFilter;
-use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,16 +19,18 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
+    /** What can be exported as CSV => the page whose view tick is enough */
+    private const CSV_PAGES = ['expenses' => 'expenses', 'personal_expenses' => 'personal-expenses', 'income' => 'income', 'petrol' => 'reports'];
+
     public function index(Request $request)
     {
         $user = $request->user();
-        $filter = $request->get('preset', 'this_month');
         $expenseType = $request->get('expense_type', 'normal');
         if (! in_array($expenseType, ['normal', 'personal'], true)) {
             $expenseType = 'normal';
         }
 
-        [$startDate, $endDate] = $this->resolveDateRange($filter, $request->from_date, $request->to_date);
+        [$filter, $startDate, $endDate] = $this->daysOf($request);
 
         if ($expenseType === 'personal') {
             $expenses = PersonalExpense::where('user_id', $user->id)
@@ -195,10 +196,10 @@ class ReportController extends Controller
             $module = 'personal_expenses';
         }
         // Without the Reports page a person gets only the lists they may open
-        $page = ['expenses' => 'expenses', 'personal_expenses' => 'personal-expenses', 'income' => 'income'][$module] ?? 'reports';
+        abort_unless(is_string($module) && isset(self::CSV_PAGES[$module]), 404);
+        $page = self::CSV_PAGES[$module];
         abort_unless($access->allowsHere('reports.view') || $access->allowsHere($page.'.view'), 403);
-        $filter = $request->get('preset', 'this_month');
-        [$startDate, $endDate] = $this->resolveDateRange($filter, $request->from_date, $request->to_date);
+        [, $startDate, $endDate] = $this->daysOf($request);
 
         $filename = "{$module}_report_{$startDate}_to_{$endDate}.csv";
 
@@ -261,19 +262,31 @@ class ReportController extends Controller
         ];
     }
 
-    private function resolveDateRange(string $preset, ?string $customFrom = null, ?string $customTo = null): array
+    /**
+     * The days of the Reports page and its CSV. Anything that is not a known choice or a real date is this month, or today.
+     *
+     * @return array{0: string, 1: string, 2: string} the choice, the first and the last day
+     */
+    private function daysOf(Request $request): array
     {
-        $today = Carbon::today();
+        $preset = $request->input('preset');
+        if ($preset === 'custom') {
+            [$from, $to] = array_map(fn (string $name): string => DateFilter::day($request->input($name)) ?? today()->toDateString(), ['from_date', 'to_date']);
 
-        return match ($preset) {
-            'today' => [$today->toDateString(), $today->toDateString()],
-            'yesterday' => [Carbon::yesterday()->toDateString(), Carbon::yesterday()->toDateString()],
-            'this_week' => [$today->copy()->startOfWeek()->toDateString(), $today->copy()->endOfWeek()->toDateString()],
-            'last_week' => [$today->copy()->subWeek()->startOfWeek()->toDateString(), $today->copy()->subWeek()->endOfWeek()->toDateString()],
-            'this_month' => [$today->copy()->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()],
-            'last_month' => [$today->copy()->subMonth()->startOfMonth()->toDateString(), $today->copy()->subMonth()->endOfMonth()->toDateString()],
-            'custom' => [$customFrom ?? $today->toDateString(), $customTo ?? $today->toDateString()],
-            default => [$today->copy()->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()],
-        };
+            return ['custom', min($from, $to), max($from, $to)];
+        }
+        $ranges = DateFilter::ranges();
+        $days = [
+            'today' => $ranges['today'],
+            'yesterday' => array_fill(0, 2, today()->subDay()->toDateString()),
+            'this_week' => [today()->startOfWeek()->toDateString(), today()->endOfWeek()->toDateString()],
+            'last_week' => [today()->subWeek()->startOfWeek()->toDateString(), today()->subWeek()->endOfWeek()->toDateString()],
+            'this_month' => $ranges['month'],
+            'last_month' => $ranges['last_month'],
+            'this_year' => $ranges['year'],
+        ];
+        $preset = is_string($preset) && isset($days[$preset]) ? $preset : 'this_month';
+
+        return [$preset, ...$days[$preset]];
     }
 }
