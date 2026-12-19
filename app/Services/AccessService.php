@@ -68,7 +68,6 @@ class AccessService
         'all-expenses.index' => 'expenses.view&personal-expenses.view',
         'limits.index' => 'expenses.view|personal-expenses.view',
         'limits.store' => 'expenses.edit|personal-expenses.edit',
-        'limits.destroy' => 'expenses.edit|personal-expenses.edit',
         'limits.seen' => 'expenses.edit|personal-expenses.edit',
         'classification.index' => 'expenses.view&personal-expenses.view',
         'classification.print' => 'expenses.view&personal-expenses.view',

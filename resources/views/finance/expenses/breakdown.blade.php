@@ -234,7 +234,7 @@
                                     <span class="text-[10px] uppercase font-bold text-slate-400 block">Month Spend</span>
                                     <span class="text-xl font-black text-rose-600 dark:text-rose-400">₹{{ number_format($mData['total'], 2) }}</span>
                                 </div>
-                                <a href="{{ route('expenses.index', ['period' => 'month', 'from_date' => \Carbon\Carbon::parse($mData['month'])->startOfMonth()->toDateString(), 'to_date' => \Carbon\Carbon::parse($mData['month'])->endOfMonth()->toDateString()]) }}" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 transition">
+                                <a href="{{ route('expenses.index', ['from_date' => \Carbon\Carbon::parse($mData['month'])->startOfMonth()->toDateString(), 'to_date' => \Carbon\Carbon::parse($mData['month'])->endOfMonth()->toDateString()]) }}" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 transition">
                                     View Month Table &rarr;
                                 </a>
                             </div>

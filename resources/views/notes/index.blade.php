@@ -1,16 +1,16 @@
 <x-app-layout title="Notes">
-    <div class="space-y-5">
+    <div class="space-y-5" data-recurring>
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h1 class="text-2xl font-bold text-slate-900">Notes</h1>
-                <p class="text-sm text-slate-500">One page for each day, and your other notes in sections.</p>
+                <p class="text-sm text-slate-500">Pinned first, then by date. One page for each day is in My Day.</p>
             </div>
             <a href="{{ route('notes.create', $section ? ['section' => $section->id] : []) }}" class="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-slate-700 sm:w-auto">+ Add note</a>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <form action="{{ route('notes.index') }}" method="GET" class="flex min-w-0 flex-1 gap-2" data-no-fe>
-                <input type="search" name="search" value="{{ $search }}" placeholder="Search all notes" aria-label="Search all notes" class="mc-input min-w-0 flex-1 sm:max-w-md">
+            <form action="{{ route('notes.index') }}" method="GET" class="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-1" data-no-fe>
+                <input type="search" name="search" value="{{ $search }}" placeholder="Search by title or text" aria-label="Search all notes" class="mc-input min-w-0 flex-1 sm:max-w-md">
                 <button type="submit" class="bulk-btn">Search</button>
             </form>
             <div class="note-views" role="group" aria-label="Look of the list">
@@ -24,6 +24,7 @@
             @foreach($tabs as $key => [$label, $count])
                 <a href="{{ route('notes.index', ['tab' => $key]) }}" @class(['ct-tab', 'is-on' => $search === '' && $tab === (string) $key]) @if($search === '' && $tab === (string) $key) aria-current="page" @endif>{{ $label }} <small>{{ $count }}</small></a>
             @endforeach
+            <button type="button" class="ct-tab is-add" data-rec-open="section" data-action="{{ route('note-sections.store') }}" data-name="">+ Add section</button>
         </nav>
 
         @if($search === '' && $tab === 'day')
@@ -82,7 +83,7 @@
                     <h2 class="mb-3 text-base font-bold text-slate-900">{{ $heading }}</h2>
                     <div class="note-cards">
                         @foreach($group as $note)
-                            <article class="note-card"><x-note-entry :note="$note" :section="$search !== ''" with-date /></article>
+                            <article class="note-card"><x-note-entry :note="$note" :section="$search !== '' || $tab === 'all'" with-date with-photo /></article>
                         @endforeach
                     </div>
                 @else
@@ -92,7 +93,7 @@
                             <p class="note-date"><b>{{ $sameDay->first()->date->format('j') }}</b>{{ $sameDay->first()->date->format($heading === 'Pinned' ? 'M Y' : 'l') }}</p>
                             <div>
                                 @foreach($sameDay as $note)
-                                    <article class="note-item"><x-note-entry :note="$note" :section="$search !== ''" /></article>
+                                    <article class="note-item"><x-note-entry :note="$note" :section="$search !== '' || $tab === 'all'" /></article>
                                 @endforeach
                             </div>
                         </div>
@@ -102,13 +103,21 @@
         @endforeach
         {{ $notes->links() }}
 
-        <details class="rc-card" @if($errors->has('name')) open @endif>
-            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">+ Add a section</summary>
-            <form method="POST" action="{{ route('note-sections.store') }}" class="flex max-w-md items-end gap-2 border-t border-slate-100 p-4">
+        <dialog id="rec-section" class="bulk-dialog" aria-labelledby="rec-section-title">
+            <form method="POST" action="{{ route('note-sections.store') }}" novalidate>
                 @csrf
-                <input type="text" name="name" required maxlength="40" placeholder="Name" aria-label="Name of the new section" class="mc-input min-w-0 flex-1">
-                <button type="submit" class="bulk-btn">Add</button>
+                <div class="bulk-dialog-head">
+                    <h2 id="rec-section-title">Add a section</h2>
+                    <button type="button" class="bulk-x" data-rec-close aria-label="Close">&times;</button>
+                </div>
+                <label><span class="bulk-label">Name</span>
+                    <input type="text" name="name" required maxlength="40" class="bulk-field mt-1">
+                </label>
+                <div class="bulk-dialog-foot">
+                    <button type="button" class="bulk-btn" data-rec-close>Cancel</button>
+                    <button type="submit" class="bulk-btn rec-dark">Add</button>
+                </div>
             </form>
-        </details>
+        </dialog>
     </div>
 </x-app-layout>

@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\Expense;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpensePayer;
-use Carbon\Carbon;
+use App\Support\DateFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -32,7 +32,7 @@ class ExpenseListQuery
     {
         $query = Expense::query()->where('user_id', $userId);
         $this->inTab($query, (string) $request->input('status', 'active'));
-        $this->inPeriod($query, 'normal', $request);
+        DateFilter::fromRequest($request)->apply($query);
 
         if ($request->filled('payment_method')) {
             $query->where('payment_method', $request->string('payment_method'));
@@ -53,7 +53,7 @@ class ExpenseListQuery
     {
         $query = PersonalExpense::query()->where('user_id', $userId);
         $this->inTab($query, (string) $request->input('status', 'active'));
-        $this->inPeriod($query, 'personal', $request);
+        DateFilter::fromRequest($request)->apply($query);
         $query->describedAs($request->input('search'));
 
         if ($request->filled('payment_method')) {
@@ -127,65 +127,5 @@ class ExpenseListQuery
             'closed' => $query->where('is_closed', true),
             default => null,
         };
-    }
-
-    /**
-     * The first and last day of the chosen period; null where it is open.
-     *
-     * @return array{0: ?string, 1: ?string}
-     */
-    public function dates(string $type, Request $request): array
-    {
-        $period = $this->period($type, $request);
-        $start = $request->input('from_date');
-        $end = $request->input('to_date');
-        $month = $request->input('month');
-        $today = Carbon::today();
-
-        if ($month) {
-            $m = Carbon::parse($month.'-01');
-
-            return [$m->copy()->startOfMonth()->toDateString(), $m->copy()->endOfMonth()->toDateString()];
-        }
-
-        return match (true) {
-            $period === 'day', $period === 'today' && $type === 'normal' => [$today->toDateString(), $today->toDateString()],
-            $period === 'week' => [$today->copy()->startOfWeek()->toDateString(), $today->copy()->endOfWeek()->toDateString()],
-            $period === 'month' => [$today->copy()->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()],
-            $period === 'year' => [$today->copy()->startOfYear()->toDateString(), $today->copy()->endOfYear()->toDateString()],
-            $period === 'custom' && $type === 'normal' => [$start ?: $today->copy()->startOfMonth()->toDateString(), $end ?: $today->toDateString()],
-            default => [$start ?: null, $end ?: null],
-        };
-    }
-
-    public function period(string $type, Request $request): string
-    {
-        $period = (string) $request->input('period', 'all');
-
-        if ($request->input('month') && ($period === 'all' || $period === 'month')) {
-            return 'month';
-        }
-
-        if ($type === 'personal' && $period === 'all' && ($request->input('from_date') || $request->input('to_date'))) {
-            return 'custom';
-        }
-
-        return $period;
-    }
-
-    /**
-     * @param  Builder<Expense>|Builder<PersonalExpense>  $query
-     */
-    private function inPeriod(Builder $query, string $type, Request $request): void
-    {
-        [$start, $end] = $this->dates($type, $request);
-
-        if ($start && $end) {
-            $query->whereBetween('date', [$start, $end]);
-        } elseif ($start) {
-            $query->where('date', '>=', $start);
-        } elseif ($end) {
-            $query->where('date', '<=', $end);
-        }
     }
 }

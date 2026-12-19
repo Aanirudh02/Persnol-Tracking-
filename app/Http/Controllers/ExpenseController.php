@@ -34,6 +34,7 @@ use App\Services\MoneyBackService;
 use App\Services\OneTimePersonService;
 use App\Services\OptionsService;
 use App\Services\RecurringEntries;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -79,11 +80,7 @@ class ExpenseController extends Controller
             ->whereNull('parent_id')
             ->count();
 
-        $period = $listQuery->period('normal', $request);
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
-        $customMonth = $request->get('month');
-        [$startDate, $endDate] = $listQuery->dates('normal', $request);
+        $dates = DateFilter::fromRequest($request);
 
         // Counted before the category is applied, so every category keeps its tab
         $countsByCategory = (clone $query)->toBase()->selectRaw('category_id, COUNT(*) as entries')->groupBy('category_id')->pluck('entries', 'category_id')->all();
@@ -110,13 +107,7 @@ class ExpenseController extends Controller
             $baseQuery->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false));
         }
 
-        if ($startDate && $endDate) {
-            $baseQuery->whereBetween('date', [$startDate, $endDate]);
-        } elseif ($request->filled('from_date')) {
-            $baseQuery->where('date', '>=', $request->string('from_date'));
-        } elseif ($request->filled('to_date')) {
-            $baseQuery->where('date', '<=', $request->string('to_date'));
-        }
+        $dates->apply($baseQuery);
 
         if ($request->filled('payment_method')) {
             $baseQuery->where('payment_method', $request->string('payment_method'));
@@ -271,10 +262,7 @@ class ExpenseController extends Controller
             'status',
             'activeCount',
             'archivedCount',
-            'period',
-            'fromDate',
-            'toDate',
-            'customMonth',
+            'dates',
             'unloggedCount',
             'closedCount',
             'unloggedTotal',

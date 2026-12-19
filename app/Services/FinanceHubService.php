@@ -65,6 +65,16 @@ class FinanceHubService
     }
 
     /**
+     * The entries behind the totals of a view, for a few days.
+     *
+     * @return Collection<int, HubRow>
+     */
+    public function entries(int $userId, string $view, CarbonInterface $from, CarbonInterface $to): Collection
+    {
+        return $this->rows($userId, $view, $from, $to)[0];
+    }
+
+    /**
      * The next items of Coming up for this tab, and what the user's balance is after the ones they pay
      * or receive. Family items are listed but not taken from the balance.
      *

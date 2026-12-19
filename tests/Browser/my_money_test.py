@@ -238,8 +238,8 @@ class MoneyChecks(hub.BrowserChecks):
         page.locator('select[name="my_part"]').select_option('off', force=True)
         self.shot('choices')
         self.assertEqual([], page.evaluate(OVERFLOW))
-        self.press(page.locator('[data-tab-panel="choices"] button[type="submit"]'))
-        page.wait_for_load_state()
+        self.press(page.locator('form[action$="/choices"] button[type="submit"]'))
+        expect(page.get_by_text('Your choices are saved.').first).to_be_visible()
         expect(page.locator('select[name="my_part"]')).to_have_value('off')
         page.goto('/finance/personal-expenses/create')
         page.locator('[data-xf="amount"]').fill('50')
@@ -361,49 +361,90 @@ class MoneyChecks(hub.BrowserChecks):
         expect(page.locator('main')).to_contain_text('Grandfather')
 
 
-    def set_limit(self, book: str, amount: str, period: str = 'month', repeats: str = 'one', category: str = '') -> None:
-        page = self.page
-        page.goto(f'/finance/limits?book={book}')
-        form = page.locator('[data-limit-form]')
-        form.locator('[name="category_id"]').evaluate("(select, value) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }", category)
-        form.locator('[name="period"]').select_option(period)
-        form.locator('[name="repeats"]').select_option(repeats)
-        form.locator('[name="amount"]').fill(amount)
-        self.press(form.locator('button[type="submit"]'))
-        expect(page.locator('#toast-container')).to_contain_text('saved for')
+    def no_limits(self) -> None:
+        harness.artisan(harness.state['env'], 'tinker', '--execute', 'App\\Models\\SpendingLimit::query()->delete();')
 
-    def test_the_limits_page(self) -> None:
+    def open_limits(self, book: str = 'normal'):
+        """Settings, My choices, the rows of this book."""
         page = self.page
+        page.goto('/settings#choices')
+        form = page.locator('#limits-form')
+        tab = form.locator(f'[data-limit-tab="{book}"]')
+        self.press(tab)
+        return form.locator(f'[data-limit-book="{book}"]')
+
+    def save_limits(self) -> None:
+        page = self.page
+        self.press(page.locator('#limits-form button[type="submit"]'))
+        expect(page.locator('#toast-container')).to_contain_text('Your limits are saved.')
+
+    def add_limit(self, panel, amount: str, period: str = 'month', repeats: str = 'every', category: str = ''):
+        self.press(panel.get_by_role('button', name='+ Add a limit'))
+        row = panel.locator('[data-limit-row]').last
+        row.locator('[data-l="category"]').select_option(category)
+        row.locator('[data-l="period"]').select_option(period)
+        row.locator('[data-l="repeats"]').select_option(repeats)
+        row.locator('[data-l="amount"]').fill(amount)
+        return row
+
+    def test_limits_in_settings(self) -> None:
+        page = self.page
+        self.no_limits()
+        panel = self.open_limits()
+        expect(panel).to_contain_text('No limits yet.')
+        row = self.add_limit(panel, '')
+        expect(panel.locator('[data-limit-none]')).to_be_hidden()
+        expect(row.locator('[data-l="month"]')).to_be_hidden()
+        row.locator('[data-l="repeats"]').select_option('one')
+        expect(row.locator('[data-l="month"]')).to_be_visible()
+        row.locator('[data-l="period"]').select_option('week')
+        expect(row.locator('[data-l="month"]')).to_be_hidden()
+        expect(row).to_contain_text('Any day of that week')
+        expect(row.locator('[data-l="repeats"] option')).to_have_text(['Every week', 'Only one week'])
+        row.locator('[data-l="repeats"]').select_option('every')
+
+        # Missing in this tab while the other one is open: Save goes back to it
+        self.press(page.locator('[data-limit-tab="personal"]'))
+        expect(panel).to_be_hidden()
+        self.press(page.locator('#limits-form button[type="submit"]'))
+        expect(panel).to_be_visible()
+        expect(panel.locator('.fe-msg:visible')).to_have_count(1)
+        row.locator('[data-l="amount"]').fill('900')
+        self.add_limit(panel, '5000')
+        one = self.add_limit(panel, '8000', repeats='one')
+        one.locator('[data-l="month"]').fill('2099-01')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            panel.scroll_into_view_if_needed()
+            self.shot(f'limits-settings-{width}')
+        self.resize(*self.sizes[0])
+        self.save_limits()
+
+        # The same one twice is refused, and both stay as typed
+        panel = self.open_limits()
+        self.assertEqual(3, panel.locator('[data-limit-row]').count())
+        self.add_limit(panel, '7000')
+        self.press(page.locator('#limits-form button[type="submit"]'))
+        expect(page.locator('#limits-form .fe-msg:visible')).to_have_text('This limit is already above.')
+        self.assertEqual(4, panel.locator('[data-limit-row]').count())
+        self.press(panel.get_by_role('button', name='Remove').last)
+        self.press(panel.get_by_role('button', name='Remove').last)
+        self.save_limits()
+
         page.goto('/finance/limits')
-        form = page.locator('[data-limit-form]')
-        expect(form.locator('[name="month"]')).to_be_visible()
-        expect(form.locator('[name="date"]')).to_be_hidden()
-        form.locator('[name="period"]').select_option('week')
-        expect(form.locator('[name="month"]')).to_be_hidden()
-        expect(form).to_contain_text('Any day of that week')
-        form.locator('[name="repeats"]').select_option('every')
-        expect(form.locator('[name="date"]')).to_be_hidden()
-        self.press(form.locator('button[type="submit"]'))
-        expect(form.locator('.fe-msg:visible')).to_have_count(1)
-
-        self.set_limit('normal', '5000', repeats='every')
-        coming = page.get_by_role('region', name='Next month and other chosen times')
-        self.press(coming.get_by_role('button', name='No limit'))
-        expect(coming).to_contain_text('Usually ₹5,000')
-        self.press(coming.get_by_role('button', name='Change'))
-        expect(form.locator('[name="amount"]')).to_be_focused()
-        expect(form.locator('[name="month"]')).to_be_visible()
-        form.locator('[name="amount"]').fill('8000')
-        self.press(form.locator('button[type="submit"]'))
-        expect(coming).to_contain_text('₹8,000')
+        now = page.get_by_role('region', name='Left now')
+        expect(now).to_contain_text('₹5,000')
+        # The last row, the week, was removed
+        expect(now).to_contain_text('Every month')
+        expect(now).not_to_contain_text('Every week')
         for width, height in self.sizes:
             self.resize(width, height)
             self.assertEqual([], page.evaluate(OVERFLOW), width)
             self.shot(f'limits-page-{width}')
         self.resize(*self.sizes[0])
-        self.press(coming.get_by_role('button', name='Usual limit'))
-        expect(coming).to_contain_text('₹5,000')
-        expect(coming).not_to_contain_text('Usually')
+        self.press(page.get_by_role('link', name='Set limits'))
+        expect(page.locator('#limits-form')).to_be_visible()
         page.goto('/dashboard')
         expect(page.locator('[data-limits-line="normal"]')).to_contain_text('This month')
         self.assertEqual([], page.evaluate(OVERFLOW))
@@ -443,9 +484,12 @@ class MoneyChecks(hub.BrowserChecks):
         page = self.page
         page.goto('/finance/expenses/create')
         expect(page.locator('[data-xf="limits"]')).to_be_hidden()
+        self.no_limits()
         for book in ('normal', 'personal'):
-            self.set_limit(book, '100000', repeats='every')
-            self.set_limit(book, '50000', period='day', repeats='every')
+            panel = self.open_limits(book)
+            self.add_limit(panel, '100000')
+            self.add_limit(panel, '50000', period='day')
+            self.save_limits()
 
         page.goto('/finance/personal-expenses/create')
         page.locator('[data-xf="amount"]').fill('60000')
@@ -480,12 +524,15 @@ class MoneyChecks(hub.BrowserChecks):
 
     def test_category_limits(self) -> None:
         page = self.page
+        self.no_limits()
         picked = {}
         for book, amount in (('normal', '100'), ('personal', '200')):
-            page.goto(f'/finance/limits?book={book}')
-            picked[book] = page.locator('[data-limit-form] [name="category_id"]').evaluate(
+            panel = self.open_limits(book)
+            row = self.add_limit(panel, amount)
+            picked[book] = row.locator('[data-l="category"]').evaluate(
                 "select => { const option = [...select.options].find((item) => item.value && !item.dataset.parentId); return [option.value, option.dataset.name]; }")
-            self.set_limit(book, amount, repeats='every', category=picked[book][0])
+            row.locator('[data-l="category"]').select_option(picked[book][0])
+            self.save_limits()
 
         for book, path in (('normal', '/finance/expenses/create'), ('personal', '/finance/personal-expenses/create')):
             page.goto(path)

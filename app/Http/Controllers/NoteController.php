@@ -4,18 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Models\Note;
 use App\Models\NoteSection;
-use App\Services\CloudinaryService;
+use App\Models\UserSetting;
+use App\Services\AccessService;
+use App\Services\AttachmentService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Notes in tabs: My Day (one page per day), Normal notes (no section) and the person's own sections.
+ * Notes in tabs: My notes (no section), My Day (one page per day), the person's own sections and All.
  */
 class NoteController extends Controller
 {
@@ -28,10 +31,10 @@ class NoteController extends Controller
         $mine = fn () => Note::query()->where('user_id', $userId);
         $sections = NoteSection::query()->where('user_id', $userId)->withCount('notes')->orderBy('id')->get()->keyBy('id');
         $tabs = [
+            'normal' => [Note::MINE, $mine()->where('is_my_day', false)->whereNull('note_section_id')->count()],
             'day' => ['My Day', $mine()->where('is_my_day', true)->count()],
-            'normal' => ['Normal notes', $mine()->where('is_my_day', false)->whereNull('note_section_id')->count()],
-        ] + $sections->map(fn (NoteSection $section): array => [$section->name, $section->notes_count])->all();
-        $tab = array_key_exists((string) $request->string('tab'), $tabs) ? (string) $request->string('tab') : 'day';
+        ] + $sections->map(fn (NoteSection $section): array => [$section->name, $section->notes_count])->all() + ['all' => ['All', $mine()->count()]];
+        $tab = array_key_exists((string) $request->string('tab'), $tabs) ? (string) $request->string('tab') : 'normal';
         $search = trim((string) $request->string('search'));
         $day = $this->day((string) $request->string('date'));
         $view = (string) $request->string('view');
@@ -43,10 +46,11 @@ class NoteController extends Controller
 
         $notes = $mine()
             ->with('section')
+            ->with('attachments')
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
-                ->where('title', 'like', "%{$search}%")
-                ->orWhere('content', 'like', "%{$search}%")
-                ->orWhere('tags', 'like', "%{$search}%")))
+                ->whereLike('title', "%{$search}%")
+                ->orWhereLike('content', "%{$search}%")
+                ->orWhereLike('tags', "%{$search}%")))
             ->when($search === '' && $tab === 'day', fn ($query) => $query->where('is_my_day', true))
             ->when($search === '' && $tab === 'normal', fn ($query) => $query->where('is_my_day', false)->whereNull('note_section_id'))
             ->when($search === '' && $sections->has($tab), fn ($query) => $query->where('note_section_id', $tab))
@@ -78,6 +82,17 @@ class NoteController extends Controller
         ]);
     }
 
+    public function show(Request $request, Note $note): View
+    {
+        abort_if($note->user_id !== $request->user()->id, 403);
+
+        return view('notes.show', [
+            'note' => $note->load('attachments', 'section'),
+            'sections' => $this->sections($request),
+            'canEdit' => app(AccessService::class)->allowsHere('notes.edit'),
+        ]);
+    }
+
     public function edit(Request $request, Note $note): View|RedirectResponse
     {
         abort_if($note->user_id !== $request->user()->id, 403);
@@ -85,10 +100,10 @@ class NoteController extends Controller
             return redirect()->route('notes.index', ['tab' => 'day', 'date' => $note->date->toDateString()]);
         }
 
-        return view('notes.form', ['note' => $note, 'sections' => $this->sections($request)]);
+        return view('notes.form', ['note' => $note->load('attachments'), 'sections' => $this->sections($request)]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, AttachmentService $attachments): RedirectResponse
     {
         if ($request->input('note_section_id') === 'day') {
             $validated = $request->validate(['date' => ['required', 'date', 'before_or_equal:today'], 'content' => ['required', 'string']], ['date.before_or_equal' => 'My Day is for today or an earlier day.']);
@@ -99,9 +114,12 @@ class NoteController extends Controller
             return redirect()->route('notes.index', ['tab' => 'day', 'date' => $day->toDateString()])->with('success', 'Added to My Day.');
         }
 
-        $note = Note::create([...$this->validated($request), 'user_id' => $request->user()->id]);
+        $validated = $this->validated($request);
+        $isFull = $validated['is_pinned'] && $this->pinsAreFull($request);
+        $note = Note::create([...$validated, 'is_pinned' => $validated['is_pinned'] && ! $isFull, 'user_id' => $request->user()->id]);
+        $attachments->syncFromRequest($request, $note, 'photo', 'notes');
 
-        return redirect()->route('notes.index', ['tab' => $note->note_section_id ?? 'normal'])->with('success', 'Note saved.');
+        return redirect()->route('notes.index', ['tab' => $note->tab()])->with('success', $isFull ? 'Saved, but not pinned. '.$this->pinsMessage($request) : 'Note saved.');
     }
 
     /**
@@ -119,26 +137,42 @@ class NoteController extends Controller
     public function togglePin(Request $request, Note $note): RedirectResponse
     {
         abort_if($note->user_id !== $request->user()->id, 403);
+        if (! $note->is_pinned && $this->pinsAreFull($request)) {
+            return back()->with('error', $this->pinsMessage($request));
+        }
         $note->update(['is_pinned' => ! $note->is_pinned]);
 
         return back()->with('success', $note->is_pinned ? 'Note pinned!' : 'Note unpinned.');
     }
 
-    public function update(Request $request, Note $note): RedirectResponse
+    /**
+     * To another section, from the page of the note. A page of My Day stays there.
+     */
+    public function move(Request $request, Note $note): RedirectResponse
     {
-        abort_if($note->user_id !== $request->user()->id, 403);
-        $note->update($this->validated($request));
+        abort_if($note->user_id !== $request->user()->id || $note->is_my_day, 403);
+        $note->update($request->validate(['note_section_id' => $this->sectionRules($request)], ['note_section_id.exists' => 'Pick a section from the list.']));
 
-        return redirect()->route('notes.index', ['tab' => $note->is_my_day ? 'day' : ($note->note_section_id ?? 'normal')])->with('success', 'Note updated!');
+        return back()->with('success', 'Moved to '.$note->load('section')->sectionName().'.');
+    }
+
+    public function update(Request $request, Note $note, AttachmentService $attachments): RedirectResponse
+    {
+        abort_if($note->user_id !== $request->user()->id || $note->is_my_day, 403);
+        $validated = $this->validated($request);
+        $isFull = $validated['is_pinned'] && ! $note->is_pinned && $this->pinsAreFull($request);
+        $note->update([...$validated, 'is_pinned' => $validated['is_pinned'] && ! $isFull]);
+        $attachments->syncFromRequest($request, $note, 'photo', 'notes');
+
+        return redirect()->route('notes.show', $note)->with('success', $isFull ? 'Saved, but not pinned. '.$this->pinsMessage($request) : 'Note saved.');
     }
 
     public function destroy(Request $request, Note $note): RedirectResponse
     {
         abort_if($note->user_id !== $request->user()->id, 403);
-        $tab = $note->is_my_day ? 'day' : ($note->note_section_id ?? 'normal');
         $note->delete();
 
-        return redirect()->route('notes.index', ['tab' => $tab])->with('success', 'Note deleted.');
+        return redirect()->route('notes.index', ['tab' => $note->tab()])->with('success', 'Note deleted.');
     }
 
     /**
@@ -152,15 +186,34 @@ class NoteController extends Controller
             'date' => 'required|date',
             'tags' => 'nullable|string|max:200',
             'is_pinned' => 'nullable|boolean',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
-            'note_section_id' => ['sometimes', 'nullable', 'integer', Rule::exists('note_sections', 'id')->where('user_id', $request->user()->id)],
-        ], ['note_section_id.exists' => 'Pick a section from the list.']);
-        unset($validated['image']);
-        if ($request->hasFile('image')) {
-            $validated['image_path'] = app(CloudinaryService::class)->upload($request->file('image'), 'notes');
-        }
+            'note_section_id' => ['sometimes', ...$this->sectionRules($request)],
+            ...AttachmentService::rules(),
+        ], ['note_section_id.exists' => 'Pick a section from the list.', 'images.*.image' => 'Pick a photo.', 'images.*.max' => 'A photo can be 5 MB at most.']);
 
-        return [...$validated, 'is_pinned' => $request->boolean('is_pinned')];
+        return [...Arr::except($validated, ['images', 'remove_attachment_ids']), 'is_pinned' => $request->boolean('is_pinned')];
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    private function sectionRules(Request $request): array
+    {
+        return ['present', 'nullable', 'integer', Rule::exists('note_sections', 'id')->where('user_id', $request->user()->id)];
+    }
+
+    private function mostPins(Request $request): int
+    {
+        return UserSetting::getFor($request->user()->id, UserSetting::NOTE_PINS, UserSetting::NOTE_PINS_DEFAULT);
+    }
+
+    private function pinsAreFull(Request $request): bool
+    {
+        return Note::query()->where(['user_id' => $request->user()->id, 'is_pinned' => true])->count() >= $this->mostPins($request);
+    }
+
+    private function pinsMessage(Request $request): string
+    {
+        return 'You already have '.$this->mostPins($request).' pinned. Unpin a note first, or allow more in Settings.';
     }
 
     /**

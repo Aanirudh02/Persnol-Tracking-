@@ -68,7 +68,10 @@ class SpendingLimitTest extends TestCase
      */
     private function postLimit(array $limit): TestResponse
     {
-        return $this->post(route('limits.store'), ['book' => 'normal', 'period' => 'month', 'repeats' => 'every', ...$limit]);
+        $book = $limit['book'] ?? 'normal';
+        unset($limit['book']);
+
+        return $this->post(route('limits.store'), ['limits' => [$book => [['period' => 'month', 'repeats' => 'every', ...$limit]]]]);
     }
 
     public function test_each_limit_counts_its_own_days(): void
@@ -117,16 +120,16 @@ class SpendingLimitTest extends TestCase
     public function test_limits_belong_to_one_person_and_must_be_numbers(): void
     {
         $this->setLimits(['month' => 5000]);
-        $this->postLimit(['period' => 'week', 'amount' => -5])->assertSessionHasErrors('amount');
-        $this->postLimit(['period' => 'year', 'amount' => 5])->assertSessionHasErrors('period');
-        $this->postLimit(['period' => 'week', 'amount' => ''])->assertSessionHasErrors(['amount' => 'Enter the limit.']);
+        $this->postLimit(['period' => 'week', 'amount' => -5])->assertSessionHasErrors('limits.normal.0.amount');
+        $this->postLimit(['period' => 'year', 'amount' => 5])->assertSessionHasErrors('limits.normal.0.period');
+        $this->postLimit(['period' => 'week', 'amount' => ''])->assertSessionHasErrors(['limits.normal.0.amount' => 'Enter the limit.']);
         $limits = app(SpendingLimitService::class);
         $this->assertSame(['month' => 5000.0], $limits->status($this->user->id)->pluck('limit', 'period')->all());
         $mine = SpendingLimit::query()->sole();
 
         $this->actingAs($this->newUser());
         $this->assertCount(0, $limits->status(auth()->id()));
-        $this->delete(route('limits.destroy', $mine))->assertForbidden();
+        $this->post(route('limits.store'), ['known' => [$mine->id]])->assertSessionHasNoErrors();
         $this->assertModelExists($mine);
     }
 
@@ -164,13 +167,13 @@ class SpendingLimitTest extends TestCase
         $this->get(route('finance.index', ['month' => '2026-11']))->assertOk()->assertDontSee('My limits');
         $this->get(route('personal-expenses.create'))->assertOk()->assertSee('data-xf="limits"', false)->assertSee('in Medicines this month');
         $this->get(route('expenses.create'))->assertOk()->assertSee('in Eating out this month')->assertDontSee('in Medicines this month');
-        $this->get(route('settings.index'))->assertOk()->assertSee('Open Limits');
+        $this->get(route('settings.index'))->assertOk()->assertSee('My limits');
     }
 
     public function test_category_limits_are_checked_and_can_be_removed(): void
     {
         $other = ExpenseCategory::create(['name' => 'Not mine', 'user_id' => $this->newUser()->id]);
-        $this->postLimit(['category_id' => $other->id, 'amount' => 5])->assertSessionHasErrors(['category_id' => 'Pick a category from the list.']);
+        $this->postLimit(['category_id' => $other->id, 'amount' => 5])->assertSessionHasErrors(['limits.normal.0.category_id' => 'Pick a category from the list.']);
         $this->postLimit(['category_id' => $this->food->id, 'amount' => 900]);
         $this->postLimit(['category_id' => $this->food->id, 'amount' => 1000]);
         $this->postLimit(['category_id' => $this->food->id, 'period' => 'week', 'amount' => 300]);
@@ -187,7 +190,7 @@ class SpendingLimitTest extends TestCase
         $this->get(route('limits.index'))->assertOk();
         $this->food->update(['is_archived' => false]);
 
-        $this->delete(route('limits.destroy', $status->firstWhere('period', 'week')['id']))->assertSessionHasNoErrors();
+        $this->post(route('limits.store'), ['limits' => ['normal' => [['category_id' => $this->food->id, 'period' => 'month', 'repeats' => 'every', 'amount' => 1000]]], 'known' => $status->pluck('id')->all()])->assertSessionHasNoErrors();
         $this->assertSame(['month'], $limits->categoryStatus($this->user->id, 'normal')->pluck('period')->all());
     }
 

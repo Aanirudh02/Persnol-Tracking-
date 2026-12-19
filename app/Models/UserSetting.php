@@ -20,6 +20,13 @@ class UserSetting extends Model
         'off' => 'Off, save only the personal expense',
     ];
 
+    /** How many notes can be pinned at once, 1 to 10. */
+    public const NOTE_PINS = 'note_pins';
+
+    public const NOTE_PINS_DEFAULT = 3;
+
+    public const NOTE_PINS_MOST = 10;
+
     /** Ended weeks and months whose limit result was closed, e.g. ["normal-week-2026-12-07"] (SpendingLimitService). */
     public const LIMIT_RESULTS_SEEN = 'limit_results_seen';
 

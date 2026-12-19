@@ -75,76 +75,34 @@
             @endif
         </div>
 
-        <!-- Filter Bar with Explicit Search & Reset -->
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
-            <form action="{{ route('personal-expenses.index') }}" method="GET" class="space-y-3 text-xs">
-                <input type="hidden" name="status" value="{{ $status ?? 'active' }}">
-                <input type="hidden" name="period" value="custom">
-                <div class="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-6 gap-3">
-                    <div>
-                        <label class="block text-slate-400 mb-1">Category</label>
-                        <select name="category_id" aria-label="Category" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                            <option value="">All Categories</option>
-                            <x-category-options :categories="$categories" :selected="request('category_id')" />
-                            <option value="none" @selected(request('category_id') === 'none')>No category</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-slate-400 mb-1">Payment Method</label>
-                        <select name="payment_method" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                            <option value="">All Methods</option>
-                            @foreach($paymentMethods as $pm)
-                                <option value="{{ $pm }}" {{ request('payment_method') == $pm ? 'selected' : '' }}>{{ $pm }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-slate-400 mb-1">Done By</label>
-                        <select name="done_by" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                            <option value="">All Payers</option>
-                            <option value="Me" {{ request('done_by') == 'Me' ? 'selected' : '' }}>Me</option>
-                            @foreach($familyMembers as $fm)
-                                <option value="{{ $fm->name }}" {{ request('done_by') == $fm->name ? 'selected' : '' }}>{{ $fm->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-slate-400 mb-1">Done To</label>
-                        <select name="done_to" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                            <option value="">All Recipients</option>
-                            <option value="Me" {{ request('done_to') == 'Me' ? 'selected' : '' }}>Me</option>
-                            <option value="Family (all)" {{ request('done_to') == 'Family (all)' ? 'selected' : '' }}>Family (all)</option>
-                            @foreach($familyMembers as $fm)
-                                <option value="{{ $fm->name }}" {{ request('done_to') == $fm->name ? 'selected' : '' }}>{{ $fm->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-slate-400 mb-1">From Date</label>
-                        <input type="date" name="from_date" value="{{ request('from_date') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                    </div>
-
-                    <div>
-                        <label class="block text-slate-400 mb-1">To Date</label>
-                        <input type="date" name="to_date" value="{{ request('to_date') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <input type="search" name="search" value="{{ request('search') }}" maxlength="255" placeholder="Search a description" aria-label="Search a description" class="min-w-0 basis-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 sm:mr-auto sm:basis-72">
-                    <a href="{{ route('personal-expenses.index', ['status' => $status ?? 'active']) }}" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition">
-                        🔄 Reset
-                    </a>
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-bold transition shadow-sm cursor-pointer">
-                        🔍 Search / Filter
-                    </button>
-                </div>
-            </form>
-        </div>
+        <x-filter-box :action="route('personal-expenses.index')" :dates="$dates" :search="(string) request('search')" hint="Search a description"
+            :keep="['status' => $status === 'archived' ? 'archived' : null, ...request()->only(['voluntary_only'])]">
+            <label><span>Category</span>
+                <select name="category_id" data-native class="mc-input">
+                    <option value="">All categories</option>
+                    <x-category-options :categories="$categories" :selected="request('category_id')" />
+                    <option value="none" @selected(request('category_id') === 'none')>No category</option>
+                </select>
+            </label>
+            <label><span>Payment method</span>
+                <select name="payment_method" data-native class="mc-input">
+                    <option value="">All methods</option>
+                    @foreach($paymentMethods as $method)
+                        <option value="{{ $method }}" @selected(request('payment_method') === $method)>{{ $method }}</option>
+                    @endforeach
+                </select>
+            </label>
+            @foreach(['done_by' => ['Done by', ['Me']], 'done_to' => ['Done to', ['Me', 'Family (all)']]] as $name => [$label, $first])
+                <label><span>{{ $label }}</span>
+                    <select name="{{ $name }}" data-native class="mc-input">
+                        <option value="">Anyone</option>
+                        @foreach([...$first, ...$familyMembers->pluck('name')] as $person)
+                            <option value="{{ $person }}" @selected(request($name) === $person)>{{ $person }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endforeach
+        </x-filter-box>
 
         <x-category-tabs :tabs="$tabs" route="personal-expenses.index" />
 

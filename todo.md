@@ -6,7 +6,7 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 
 - [x] **1. Limits for a chosen day, week or month, with follow-up** (534c3ae)
 - [x] **2. Fix Quick record** (the "+" window, with note sections and a minimal To-do) (1c31a33)
-- [ ] **3. The agreed demo, in the app** (plan below)
+- [x] **3. The agreed demo, in the app** (parts A to G, plan below)
 - [ ] **4. Reports and exports in PDF** (plan below)
 - [ ] **Phone check of every page** (asked 2026-12-19, after items 3 and 4)
   - Find what is there on a computer but hard to find or missing on a phone, like the recurring history was (fixed: History button under each name, amounts in view). Look at every list, its Actions column, and buttons that only show on hover.
@@ -26,19 +26,19 @@ The owner approved the design in [`notes-todo-demo.html`](notes-todo-demo.html) 
   - Priority: High, Medium, Low, Other. Other works like everywhere else: a text box and "Add to list for next time".
   - Status is changed in the list: Not done, Postponed, Done. Postponed asks for the new date, every move is kept, and it stays Postponed until Done.
   - Tabs All, Not done, Postponed, Done, with the standard filter box.
-- [ ] **D. Rest of Notes**
+- [x] **D. Rest of Notes** (tests: NoteTest, notes_test.py)
   - "Normal notes" becomes "My notes", opens first, and new notes go there.
   - Pin limit: 3 at first, 1 to 10 in Settings. Above it: "Unpin a note first".
   - The section can be changed on the note or in Edit (not for My Day). "+ Add section" sits beside the tabs.
   - Search by title and text. Several optional photos, the old photo stays. A page to view one note.
-- [ ] **E. Standard filter box** on To-do, Income, Expenses and Personal expenses
+- [x] **E. Standard filter box** on To-do, Income, Expenses and Personal expenses
   - Own filters, Period (All time, Today, This month, Last month, This year, Custom; To-do also Late and No date), Start date, End date. Below: search box, Reset, Search.
   - Picking a Period searches at once. Typing dates makes it Custom.
   - Income keeps its page, "Show tabs by Payment method / Source" and its tabs. Its search covers description, source, method and notes.
-- [ ] **F. Limits in Settings, My choices**
+- [x] **F. Limits in Settings, My choices**
   - Added one by one as rows, with tabs Normal and Personal: every, or only one, month, week or day.
   - The Limits page only shows what is left now and the history.
-- [ ] **G. Calendar**
+- [x] **G. Calendar** (tests: CalendarTest, calendar_test.py)
   - Each day shows expenses, personal expenses, notes, to-dos, and trips, activities and food. Each kind can be switched off.
   - Pressing a day lists everything with totals and links. An expense in both lists counts once, under Personal. The week starts on Monday. Only what the person may see.
 

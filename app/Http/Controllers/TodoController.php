@@ -150,7 +150,7 @@ class TodoController extends Controller
      */
     private function filtered(Builder $query, array $filters, DateFilter $dates): Builder
     {
-        return $query
+        return $dates->apply($query, 'due_on')
             ->when($filters['search'], fn (Builder $query, string $text) => $query->where(function (Builder $query) use ($text): void {
                 foreach (self::SEARCHED as $column) {
                     $query->orWhereLike($column, "%{$text}%");
@@ -159,9 +159,7 @@ class TodoController extends Controller
             ->when($filters['priority'], fn (Builder $query, string $priority) => $query->where('priority', $priority))
             ->when($filters['for'], fn (Builder $query, string $name) => $query->where('for_whom', $name))
             ->when($dates->period === 'late', fn (Builder $query) => $query->whereNull('done_at')->whereDate('due_on', '<', today()->toDateString()))
-            ->when($dates->period === 'none', fn (Builder $query) => $query->whereNull('due_on'))
-            ->when($dates->from, fn (Builder $query, string $date) => $query->whereDate('due_on', '>=', $date))
-            ->when($dates->to, fn (Builder $query, string $date) => $query->whereDate('due_on', '<=', $date));
+            ->when($dates->period === 'none', fn (Builder $query) => $query->whereNull('due_on'));
     }
 
     /**

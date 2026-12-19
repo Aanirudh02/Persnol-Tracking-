@@ -8,23 +8,28 @@
                 <p class="text-xs text-slate-500">Total recorded: <span class="font-bold text-emerald-600">₹{{ number_format($totalAmount, 2) }}</span></p>
             </div>
             <div class="flex items-center gap-2">
-                <form method="GET" action="{{ route('income.index') }}" class="flex items-center gap-2 text-xs">
-                    <input type="month" name="month" value="{{ $month ?? '' }}" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-white shadow-2xs cursor-pointer" title="Filter by month">
-                    @foreach(array_filter(['by' => $tabsBy === 'source' ? 'source' : null, 'tab' => $tab, 'status' => $status]) as $keep => $keepValue)
-                        <input type="hidden" name="{{ $keep }}" value="{{ $keepValue }}">
-                    @endforeach
-                    @if(request('month') || request('source'))
-                        <a href="{{ route('income.index') }}" class="p-1.5 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="Clear Filter">&times; Clear</a>
-                    @endif
-                </form>
                 <a href="{{ route('income.create') }}" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 self-start transition active:scale-95 cursor-pointer">
                     <span>+</span> Record Income
                 </a>
             </div>
         </div>
 
+        <x-filter-box :action="route('income.index')" :dates="$dates" :search="$filters['search']" hint="Search description, source, method or notes"
+            :keep="['by' => $tabsBy === 'source' ? 'source' : null, 'tab' => $tab, 'status' => $status]">
+            @foreach(['source' => ['Source', 'All sources'], 'payment_method' => ['Payment method', 'All methods']] as $name => [$label, $any])
+                <label><span>{{ $label }}</span>
+                    <select name="{{ $name }}" data-native class="mc-input">
+                        <option value="">{{ $any }}</option>
+                        @foreach($choices[$name] as $choice)
+                            <option value="{{ $choice }}" @selected(mb_strtolower($choice) === mb_strtolower($filters[$name]))>{{ $choice }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endforeach
+        </x-filter-box>
+
         @php
-            $tabUrl = fn (array $changes): string => route('income.index', array_filter([...request()->only(['month', 'source', 'from_date', 'to_date', 'status', 'by', 'tab']), ...$changes], fn ($value): bool => filled($value)));
+            $tabUrl = fn (array $changes): string => route('income.index', array_filter([...request()->only(['search', 'source', 'payment_method', 'period', 'month', 'from_date', 'to_date', 'status', 'by', 'tab']), ...$changes], fn ($value): bool => filled($value)));
         @endphp
         <div class="space-y-3">
             <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -57,7 +62,7 @@
             @if($incomes->isEmpty())
                 <div class="text-center py-16 text-slate-400 text-xs">
                     <span class="text-3xl block mb-2">💵</span>
-                    No income records found.
+                    {{ request()->hasAny(['search', 'source', 'payment_method', 'period', 'month', 'from_date', 'to_date']) ? 'No income records found. Try another word or period.' : 'No income records found.' }}
                 </div>
             @else
                 <div class="overflow-x-auto">

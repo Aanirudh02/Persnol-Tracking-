@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A person's own tab in Notes. My Day (notes.is_my_day) and Normal notes (no section) are always there.
+ * A person's own tab in Notes. My notes (no section) and My Day (notes.is_my_day) are always there.
  */
 class NoteSection extends Model
 {

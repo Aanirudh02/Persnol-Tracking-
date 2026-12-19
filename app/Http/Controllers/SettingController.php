@@ -13,11 +13,14 @@ use App\Models\IncomeCategory;
 use App\Models\PersonalExpenseCategory;
 use App\Models\Role;
 use App\Models\Setting;
+use App\Models\SpendingLimit;
 use App\Models\User;
 use App\Models\UserSetting;
+use App\Services\AccessService;
 use App\Services\CloudinaryService;
 use App\Services\IncomeCloseOutService;
 use App\Services\OptionsService;
+use App\Services\SpendingLimitService;
 use App\Services\WalletService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -171,13 +174,48 @@ class SettingController extends Controller
         $incomeCloseAfterDays = app(IncomeCloseOutService::class)->periodDays();
         $incomeSources = $this->incomeSources($user->id, $options);
         $myPart = UserSetting::getFor($user->id, UserSetting::MY_PART, 'ask');
+        $notePins = UserSetting::getFor($user->id, UserSetting::NOTE_PINS, UserSetting::NOTE_PINS_DEFAULT);
+
+        $limitBooks = $this->limitBooks($user->id);
 
         return view('settings.index', compact(
             'user', 'settings', 'customQuestions', 'auditLogs', 'users', 'roles',
             'expenseCategories', 'personalExpenseCategories', 'archivedIncomeCategories', 'foodCategories', 'activityCategories', 'wallets', 'friendRoles',
             'paymentMethods', 'expenseClassifications', 'financeDashboardSections', 'foodDefaultExpenseCategoryId', 'snackDefaultExpenseCategoryId',
-            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays', 'myPart', 'incomeSources'
+            'friendsResyncedAt', 'showPersonalInDashboard', 'allowStatementDeletion', 'incomeCloseAfterDays', 'myPart', 'notePins', 'limitBooks', 'incomeSources'
         ));
+    }
+
+    /**
+     * The limits as rows, what was typed before when the server refused it.
+     *
+     * @return array<string, array{label: string, categories: Collection<int, mixed>, rows: array<int|string, array<string, mixed>>, known: list<int>}>
+     */
+    private function limitBooks(int $userId): array
+    {
+        $limits = app(SpendingLimitService::class);
+        $books = [];
+        foreach (['normal' => ['Normal expenses', 'expenses.edit'], 'personal' => ['Personal expenses', 'personal-expenses.edit']] as $book => [$label, $permission]) {
+            if (! app(AccessService::class)->allowsHere($permission)) {
+                continue;
+            }
+            $saved = $limits->rows($userId, $book);
+            $books[$book] = [
+                'label' => $label,
+                'categories' => $limits->choices($userId, $book),
+                'known' => $saved->pluck('id')->all(),
+                'rows' => old('known') !== null || old('limits') !== null ? (array) old("limits.{$book}", []) : $saved->map(fn (SpendingLimit $limit): array => [
+                    'category_id' => $limit->category_id ?: null,
+                    'period' => $limit->period,
+                    'repeats' => $limit->is_single ? 'one' : 'every',
+                    'month' => $limit->is_single ? $limit->starts_on->format('Y-m') : null,
+                    'date' => $limit->is_single ? $limit->starts_on->toDateString() : null,
+                    'amount' => $limit->amount,
+                ])->all(),
+            ];
+        }
+
+        return $books;
     }
 
     public function updateProfile(Request $request)
@@ -308,8 +346,12 @@ class SettingController extends Controller
     {
         $validated = $request->validate([
             'my_part' => ['required', 'in:'.implode(',', array_keys(UserSetting::MY_PART_CHOICES))],
+            'note_pins' => ['sometimes', 'required', 'integer', 'between:1,'.UserSetting::NOTE_PINS_MOST],
         ]);
         UserSetting::setFor($request->user()->id, UserSetting::MY_PART, $validated['my_part']);
+        if (isset($validated['note_pins'])) {
+            UserSetting::setFor($request->user()->id, UserSetting::NOTE_PINS, (int) $validated['note_pins']);
+        }
 
         return redirect()->to(route('settings.index').'#choices')->with('success', 'Your choices are saved.');
     }

@@ -40,7 +40,7 @@ class DayTimelineService
             ];
         }
 
-        foreach (Activity::where('user_id', $userId)->where('date', $date)->get() as $a) {
+        foreach (Activity::where('user_id', $userId)->whereDate('date', $date)->get() as $a) {
             $items[] = [
                 'time' => $a->start_time ? Carbon::parse($a->start_time)->format('h:i A') : '--:--',
                 'raw_time' => $a->start_time ?? '00:00:00',
@@ -57,7 +57,7 @@ class DayTimelineService
 
         $linkedFoodIds = [];
         $parentExpenses = Expense::where('user_id', $userId)
-            ->where('date', $date)
+            ->whereDate('date', $date)
             ->whereNull('parent_id')
             ->with(['subItems', 'foodEntries.category'])
             ->orderBy('time')
@@ -94,7 +94,7 @@ class DayTimelineService
             ];
         }
 
-        foreach (FoodEntry::where('user_id', $userId)->where('date', $date)->with('category')->orderBy('time')->get() as $f) {
+        foreach (FoodEntry::where('user_id', $userId)->whereDate('date', $date)->with('category')->orderBy('time')->get() as $f) {
             if (in_array($f->id, $linkedFoodIds, true)) {
                 continue;
             }
@@ -112,7 +112,7 @@ class DayTimelineService
             ];
         }
 
-        foreach (ScooterTrip::where('user_id', $userId)->where('date', $date)->get() as $t) {
+        foreach (ScooterTrip::where('user_id', $userId)->whereDate('date', $date)->get() as $t) {
             $items[] = [
                 'time' => $t->start_time ? Carbon::parse($t->start_time)->format('h:i A') : '--:--',
                 'raw_time' => $t->start_time ?? '00:00:00',
@@ -127,7 +127,7 @@ class DayTimelineService
             ];
         }
 
-        foreach (FuelEntry::where('user_id', $userId)->where('date', $date)->get() as $fuel) {
+        foreach (FuelEntry::where('user_id', $userId)->whereDate('date', $date)->get() as $fuel) {
             $items[] = [
                 'time' => $fuel->time ? Carbon::parse($fuel->time)->format('h:i A') : '--:--',
                 'raw_time' => $fuel->time ?? '00:00:00',
@@ -142,7 +142,7 @@ class DayTimelineService
             ];
         }
 
-        foreach (Mistake::where('user_id', $userId)->where('date', $date)->get() as $m) {
+        foreach (Mistake::where('user_id', $userId)->whereDate('date', $date)->get() as $m) {
             $items[] = [
                 'time' => $m->time ? Carbon::parse($m->time)->format('h:i A') : '--:--',
                 'raw_time' => $m->time ?? '00:00:00',
@@ -182,11 +182,11 @@ class DayTimelineService
      */
     public function dayWorkings(int $userId, string $date): array
     {
-        $income = (float) Income::where('user_id', $userId)->where('date', $date)->sum('amount');
-        $expenses = (float) Expense::where('user_id', $userId)->where('date', $date)->whereNull('parent_id')->where('is_voluntary', false)->sum(DB::raw('amount + gst_amount'));
-        $fuel = (float) FuelEntry::where('user_id', $userId)->where('date', $date)->sum('amount');
-        $snackSpend = (float) FoodEntry::where('user_id', $userId)->where('date', $date)->where('is_snack', true)->sum(DB::raw('amount + gst_amount'));
-        $snackCount = (int) FoodEntry::where('user_id', $userId)->where('date', $date)->where('is_snack', true)->count();
+        $income = (float) Income::where('user_id', $userId)->whereDate('date', $date)->sum('amount');
+        $expenses = (float) Expense::where('user_id', $userId)->whereDate('date', $date)->whereNull('parent_id')->where('is_voluntary', false)->sum(DB::raw('amount + gst_amount'));
+        $fuel = (float) FuelEntry::where('user_id', $userId)->whereDate('date', $date)->sum('amount');
+        $snackSpend = (float) FoodEntry::where('user_id', $userId)->whereDate('date', $date)->where('is_snack', true)->sum(DB::raw('amount + gst_amount'));
+        $snackCount = (int) FoodEntry::where('user_id', $userId)->whereDate('date', $date)->where('is_snack', true)->count();
 
         return [
             'income' => $income,

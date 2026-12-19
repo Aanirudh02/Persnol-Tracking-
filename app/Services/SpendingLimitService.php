@@ -11,6 +11,7 @@ use App\Models\UserSetting;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One person's limits, apart for normal and personal expenses: for all expenses or a category, for every month,
@@ -120,39 +121,66 @@ class SpendingLimitService
     }
 
     /**
-     * Next month's limits, every other chosen time still to come, and a running time that has no limit by choice.
+     * The limits as they are changed in Settings: the "every" that counts now, and each "only one" that is not over.
      *
-     * @return Collection<int, array{limit: SpendingLimit, start: CarbonInterface, usual: ?float, label: string, name: string}>
+     * @return Collection<int, SpendingLimit>
      */
-    public function coming(int $userId, string $book): Collection
+    public function rows(int $userId, string $book): Collection
     {
-        $next = today()->startOfMonth()->addMonthNoOverflow();
         $slots = $this->slots($userId, $book);
-        $names = $this->categories($userId, $book, $slots->flatten(1)->pluck('category_id')->filter()->unique()->all());
+        $categories = $this->categories($userId, $book, $slots->flatten(1)->pluck('category_id')->filter()->unique()->all());
 
         return $slots
-            ->flatMap(function (Collection $rows) use ($next): array {
-                $period = $rows->first()->period;
-                $now = self::range($period, today())[0]->toDateString();
-                $list = $rows
-                    ->filter(fn (SpendingLimit $limit): bool => $limit->is_single
-                        && ($limit->starts_on->toDateString() > $now || ($limit->amount === null && $limit->starts_on->toDateString() === $now)))
-                    ->map(fn (SpendingLimit $limit): array => ['limit' => $limit, 'start' => $limit->starts_on])
-                    ->values();
-                $nextMonth = $period === 'month' ? $this->pick($rows, $next->toDateString()) : null;
-                if ($nextMonth?->amount !== null && ! $nextMonth->is_single) {
-                    $list->push(['limit' => $nextMonth, 'start' => $next]);
-                }
-
-                return $list->map(fn (array $item): array => [...$item, 'usual' => $this->pick($rows->where('is_single', false), $item['start']->toDateString())?->amount])->all();
-            })
-            ->filter(fn (array $item): bool => $item['limit']->category_id === 0 || $names->has($item['limit']->category_id))
-            ->map(fn (array $item): array => [
-                ...$item,
-                'label' => $item['limit']->category_id === 0 ? 'All expenses' : $names[$item['limit']->category_id]->label,
-                'name' => self::nameOf($item['limit']->period, $item['start']),
+            ->flatMap(fn (Collection $rows): Collection => $rows
+                ->filter(fn (SpendingLimit $limit): bool => $limit->is_single && ! self::isOver($limit->period, $limit->starts_on))
+                ->prepend($this->usual($rows))
+                ->filter())
+            ->filter(fn (SpendingLimit $limit): bool => $limit->category_id === 0 || $categories->has($limit->category_id))
+            ->sortBy(fn (SpendingLimit $limit): array => [
+                $limit->category_id === 0 ? '' : $categories[$limit->category_id]->label,
+                array_search($limit->period, array_keys(self::PERIODS), true), $limit->is_single, $limit->starts_on->toDateString(),
             ])
-            ->sortBy(fn (array $item): string => $item['start']->toDateString().'|'.($item['limit']->category_id === 0 ? '' : $item['label']))
+            ->values();
+    }
+
+    /**
+     * Save the rows of Settings. A known limit that is no longer among them is removed; one that did not change is left alone.
+     *
+     * @param  list<array{category_id: int, period: string, is_single: bool, date: CarbonInterface, amount: ?float}>  $rows
+     * @param  array<int, int>  $known  what the person saw when the page was opened
+     */
+    public function save(int $userId, string $book, array $rows, array $known): void
+    {
+        $keyOf = fn (int $categoryId, string $period, bool $isSingle, CarbonInterface $date): string => implode('|', [
+            $categoryId, $period, $isSingle ? self::range($period, $date)[0]->toDateString() : 'every',
+        ]);
+        $saved = $this->rows($userId, $book)->keyBy(fn (SpendingLimit $limit): string => $keyOf($limit->category_id, $limit->period, $limit->is_single, $limit->starts_on));
+        $rows = collect($rows)->keyBy(fn (array $row): string => $keyOf($row['category_id'], $row['period'], $row['is_single'], $row['date']));
+
+        DB::transaction(function () use ($userId, $book, $saved, $rows, $known): void {
+            $saved->diffKeys($rows)->whereIn('id', $known)->each(fn (SpendingLimit $limit) => $this->remove($limit));
+            foreach ($rows as $key => $row) {
+                if (! $saved->has($key) || $saved[$key]->amount !== $row['amount']) {
+                    $this->set($userId, $book, $row['category_id'], $row['period'], $row['is_single'], $row['date'], $row['amount']);
+                }
+            }
+        });
+    }
+
+    public static function isOver(string $period, CarbonInterface $date): bool
+    {
+        return self::range($period, $date)[1]->lt(today());
+    }
+
+    /**
+     * What a limit can be set for. Voluntary spending is in no total, so a limit would never count anything.
+     *
+     * @return Collection<int, ExpenseCategory|PersonalExpenseCategory>
+     */
+    public function choices(int $userId, string $book): Collection
+    {
+        return self::BOOKS[$book]::query()->selectableFor($userId)->with('parent')->get()->toBase()
+            ->reject(fn (ExpenseCategory|PersonalExpenseCategory $category): bool => (bool) $category->is_voluntary)
             ->values();
     }
 
@@ -257,6 +285,18 @@ class SpendingLimitService
             ->get()
             ->toBase()
             ->groupBy(fn (SpendingLimit $limit): string => "{$limit->category_id}|{$limit->period}");
+    }
+
+    /**
+     * The "every" that counts now, unless it was stopped.
+     *
+     * @param  Collection<int, SpendingLimit>  $rows  of one category and period, the earliest first
+     */
+    private function usual(Collection $rows): ?SpendingLimit
+    {
+        $limit = $this->pick($rows->where('is_single', false), self::range($rows->first()->period, today())[0]->toDateString());
+
+        return $limit?->amount === null ? null : $limit;
     }
 
     /**

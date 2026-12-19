@@ -142,14 +142,14 @@ class PermissionChecks(hub.BrowserChecks):
         expect(viewer.locator('main a[href*="/notes/create"]').first).to_be_hidden()
 
         # A day's page can still be read when its form is hidden
-        viewer.goto('/notes')
+        viewer.goto('/notes?tab=day')
         expect(viewer.locator('main textarea')).to_be_hidden()
         expect(viewer.get_by_text('A quiet day', exact=True).locator('visible=true').first).to_be_visible()
 
         bar = viewer.get_by_role('region', name='Whose records')
         bar.locator('select').select_option(label='Mother Lakshmi')
         expect(bar).to_contain_text("You are working with Mother Lakshmi's records")
-        self.assertEqual(viewer.locator('meta[name="records-of"]').get_attribute('content'), viewer.locator('form[action$="/notes/day"] input[name="_person"]').first.get_attribute('value'))
+        self.assertEqual(viewer.locator('meta[name="records-of"]').get_attribute('content'), viewer.locator('main form input[name="_person"]').first.get_attribute('value'))
         viewer.goto('/notes?tab=normal')
         expect(viewer.locator('main')).to_contain_text('Note of Mother Lakshmi')
         expect(viewer.locator('main')).not_to_contain_text('Note of Vimal Viewer')

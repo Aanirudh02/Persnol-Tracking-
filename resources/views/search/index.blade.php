@@ -211,7 +211,7 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                 @foreach($results['notes'] ?? [] as $item)
                                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                                        <div class="font-semibold text-sm text-slate-900">{{ $item->title }}</div>
+                                        <a href="{{ route('notes.show', $item) }}" class="font-semibold text-sm text-slate-900 hover:underline">{{ $item->title }}</a>
                                         <p class="text-xs text-slate-500 mt-1 line-clamp-2">{{ $item->content }}</p>
                                     </div>
                                 @endforeach

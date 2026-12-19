@@ -2,15 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ExpenseCategory;
-use App\Models\PersonalExpenseCategory;
-use App\Models\SpendingLimit;
 use App\Services\AccessService;
 use App\Services\SpendingLimitService;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -31,7 +28,7 @@ class SpendingLimitController extends Controller
         );
         $book = array_key_exists((string) $request->string('book'), $books) ? (string) $request->string('book') : (string) array_key_first($books);
         $period = array_key_exists((string) $request->string('period'), SpendingLimitService::PERIODS) ? (string) $request->string('period') : 'month';
-        $categories = $this->categories($userId, $book);
+        $categories = $this->limits->choices($userId, $book);
         $categoryId = $categories->contains('id', $request->integer('category')) ? $request->integer('category') : 0;
 
         return view('finance.limits.index', [
@@ -41,59 +38,97 @@ class SpendingLimitController extends Controller
             'categories' => $categories,
             'categoryId' => $categoryId,
             'now' => $this->limits->status($userId, [], $book)->concat($this->limits->categoryStatus($userId, $book)),
-            'coming' => $this->limits->coming($userId, $book),
             'history' => $this->limits->history($userId, $book, $categoryId, $period),
-            'canEdit' => $this->access->allowsHere(self::PAGES[$book].'.edit'),
+            // They are set in Settings, which is only ever a person's own
+            'canSet' => $this->access->owner() === null && $this->access->allowsHere(self::PAGES[$book].'.edit'),
         ]);
     }
 
+    /**
+     * All the rows of Settings → My choices → My limits at once.
+     */
     public function store(Request $request): RedirectResponse
     {
-        $book = $request->validate(['book' => ['required', Rule::in(array_keys(SpendingLimitService::BOOKS))]])['book'];
-        $this->checkBook($book);
-        $isSingle = $request->input('repeats') === 'one';
-        $isMonth = $request->input('period') === 'month';
-        $isOff = $request->boolean('is_off');
-        $validated = $request->validate([
-            'category_id' => ['nullable', 'integer', Rule::in($this->categories($request->user()->id, $book)->pluck('id'))],
-            'period' => ['required', Rule::in(array_keys(SpendingLimitService::PERIODS))],
-            'repeats' => ['required', 'in:one,every'],
-            'month' => [Rule::requiredIf($isSingle && $isMonth), 'nullable', 'date_format:Y-m'],
-            'date' => [Rule::requiredIf($isSingle && ! $isMonth), 'nullable', 'date_format:Y-m-d'],
-            'is_off' => ['sometimes', 'boolean'],
-            'amount' => [Rule::requiredIf(! $isOff), 'nullable', 'numeric', 'min:1', 'max:9999999999'],
-        ], [
-            'category_id.in' => 'Pick a category from the list.',
-            'month.required' => 'Pick the month.',
-            'date.required' => 'Pick a date.',
-            'amount.required' => 'Enter the limit.',
-            'amount.min' => 'Enter 1 or more.',
+        $sent = $request->validate([
+            'limits' => ['nullable', 'array:'.implode(',', array_keys(self::PAGES))],
+            'limits.*' => ['array', 'max:100'],
+            'limits.*.*' => ['array'],
+            'known' => ['nullable', 'array'],
+            'known.*' => ['integer'],
         ]);
-        $date = match (true) {
-            ! $isSingle => today(),
-            $isMonth => Carbon::createFromFormat('!Y-m', $validated['month']),
-            default => Carbon::createFromFormat('!Y-m-d', $validated['date']),
-        };
-        if (SpendingLimitService::range($validated['period'], $date)[1]->lt(today())) {
-            throw ValidationException::withMessages([$isMonth ? 'month' : 'date' => 'This is over. Pick one that is running or still to come.']);
+        $userId = $request->user()->id;
+        $books = array_filter(self::PAGES, fn (string $page): bool => $this->access->allowsHere($page.'.edit'));
+        abort_if(array_diff_key($sent['limits'] ?? [], $books) !== [], 403);
+
+        $rules = [];
+        foreach ($sent['limits'] ?? [] as $book => $rows) {
+            $categories = $this->limits->choices($userId, $book)->pluck('id');
+            foreach ($rows as $index => $row) {
+                $isSingle = ($row['repeats'] ?? null) === 'one';
+                $isMonth = ($row['period'] ?? null) === 'month';
+                $rules += collect([
+                    'category_id' => ['nullable', 'integer', Rule::in($categories)],
+                    'period' => ['required', Rule::in(array_keys(SpendingLimitService::PERIODS))],
+                    'repeats' => ['required', 'in:one,every'],
+                    'month' => [Rule::requiredIf($isSingle && $isMonth), 'nullable', 'date_format:Y-m'],
+                    'date' => [Rule::requiredIf($isSingle && ! $isMonth), 'nullable', 'date_format:Y-m-d'],
+                    'amount' => [Rule::requiredIf(! $isSingle), 'nullable', 'numeric', 'min:1', 'max:9999999999'],
+                ])->mapWithKeys(fn (array $rule, string $field): array => ["limits.{$book}.{$index}.{$field}" => $rule])->all();
+            }
+        }
+        $checked = $rules === [] ? [] : $request->validate($rules, [
+            'limits.*.*.category_id.in' => 'Pick a category from the list.',
+            'limits.*.*.month.required' => 'Pick the month.',
+            'limits.*.*.date.required' => 'Pick a date.',
+            'limits.*.*.amount.required' => 'Enter the limit.',
+            'limits.*.*.amount.min' => 'Enter 1 or more.',
+        ])['limits'];
+
+        $byBook = $this->rowsByBook($checked);
+        foreach (array_keys($books) as $book) {
+            $this->limits->save($userId, $book, $byBook[$book] ?? [], array_map(intval(...), $sent['known'] ?? []));
         }
 
-        $limit = $this->limits->set(
-            $request->user()->id, $book, (int) ($validated['category_id'] ?? 0), $validated['period'], $isSingle, $date,
-            $isOff ? null : (float) $validated['amount'],
-        );
-        $when = $isSingle ? SpendingLimitService::nameOf($limit->period, $limit->starts_on) : "every {$limit->period}";
-
-        return $this->backTo($book)->with('success', $isOff ? "No limit for {$when}." : 'Limit of ₹'.number_format($limit->amount, 2)." saved for {$when}.");
+        return redirect()->to(route('settings.index').'#choices')->with('success', 'Your limits are saved.');
     }
 
-    public function destroy(Request $request, SpendingLimit $limit): RedirectResponse
+    /**
+     * @param  array<string, array<int|string, array<string, mixed>>>  $limits
+     * @return array<string, list<array{category_id: int, period: string, is_single: bool, date: CarbonInterface, amount: ?float}>>
+     */
+    private function rowsByBook(array $limits): array
     {
-        abort_if($limit->user_id !== $request->user()->id, 403);
-        $this->checkBook($limit->book);
-        $this->limits->remove($limit);
+        $byBook = [];
+        $problems = [];
+        foreach ($limits as $book => $rows) {
+            $seen = [];
+            foreach ($rows as $index => $row) {
+                $isSingle = $row['repeats'] === 'one';
+                $field = $row['period'] === 'month' ? 'month' : 'date';
+                $date = match (true) {
+                    ! $isSingle => today(),
+                    $field === 'month' => Carbon::createFromFormat('!Y-m', $row['month']),
+                    default => Carbon::createFromFormat('!Y-m-d', $row['date']),
+                };
+                $start = SpendingLimitService::range($row['period'], $date)[0]->toDateString();
+                $key = implode('|', [(int) ($row['category_id'] ?? 0), $row['period'], $isSingle ? $start : 'every']);
+                if ($isSingle && SpendingLimitService::isOver($row['period'], $date)) {
+                    $problems["limits.{$book}.{$index}.{$field}"] = 'This is over. Pick one that is running or still to come.';
+                } elseif (isset($seen[$key])) {
+                    $problems["limits.{$book}.{$index}.period"] = 'This limit is already above.';
+                }
+                $seen[$key] = true;
+                $byBook[$book][] = [
+                    'category_id' => (int) ($row['category_id'] ?? 0), 'period' => $row['period'], 'is_single' => $isSingle, 'date' => $date,
+                    'amount' => isset($row['amount']) ? round((float) $row['amount'], 2) : null,
+                ];
+            }
+        }
+        if ($problems !== []) {
+            throw ValidationException::withMessages($problems);
+        }
 
-        return $this->backTo($limit->book)->with('success', $limit->is_single ? 'Back to the usual limit, if there is one.' : 'Limit removed. Earlier times keep theirs.');
+        return $byBook;
     }
 
     /**
@@ -108,25 +143,8 @@ class SpendingLimitController extends Controller
         return back();
     }
 
-    private function backTo(string $book): RedirectResponse
-    {
-        return redirect()->route('limits.index', $book === 'normal' ? [] : ['book' => $book]);
-    }
-
     private function checkBook(string $book): void
     {
         abort_unless($this->access->allowsHere(self::PAGES[$book].'.edit'), 403);
-    }
-
-    /**
-     * Voluntary spending is in no total, so a limit would never count anything.
-     *
-     * @return Collection<int, ExpenseCategory|PersonalExpenseCategory>
-     */
-    private function categories(int $userId, string $book): Collection
-    {
-        return SpendingLimitService::BOOKS[$book]::query()->selectableFor($userId)->with('parent')->get()->toBase()
-            ->reject(fn (ExpenseCategory|PersonalExpenseCategory $category): bool => (bool) $category->is_voluntary)
-            ->values();
     }
 }

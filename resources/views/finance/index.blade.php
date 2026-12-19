@@ -111,7 +111,7 @@
                     $limitGroups = $limits->flatMap(fn (array $of, string $book): array => [ucfirst($book).' expenses' => $of['all'], ucfirst($book).' categories' => $of['categories']])->filter->isNotEmpty();
                 @endphp
                 <section class="rc-card" aria-labelledby="hub-limits">
-                    <div class="rc-card-head justify-between"><h2 id="hub-limits">My limits</h2><a href="{{ route('limits.index', $view === 'personal' ? ['book' => 'personal'] : []) }}" class="hub-more">{{ $limitGroups->isEmpty() ? 'Set' : 'Change or see history' }}</a></div>
+                    <div class="rc-card-head justify-between"><h2 id="hub-limits">My limits</h2><a href="{{ route('limits.index', $view === 'personal' ? ['book' => 'personal'] : []) }}" class="hub-more">{{ $limitGroups->isEmpty() ? 'Open Limits' : 'See history' }}</a></div>
                     @foreach($limitResults as $result)
                         <form method="POST" action="{{ route('limits.seen') }}" class="rc-ask border-b border-slate-100" data-no-fe>
                             @csrf
@@ -130,7 +130,7 @@
                                 </div>
                             @endforeach
                         @empty
-                            <p class="text-sm text-slate-500">No limits yet. Set one for a month, week, day or category.</p>
+                            <p class="text-sm text-slate-500">No limits yet. Set them in Settings, My choices.</p>
                         @endforelse
                     </div>
                 </section>

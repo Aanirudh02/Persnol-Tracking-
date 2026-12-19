@@ -25,6 +25,7 @@ use App\Services\MoneyBackService;
 use App\Services\OptionsService;
 use App\Services\PersonalPayerService;
 use App\Services\RecurringEntries;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -62,10 +63,7 @@ class PersonalExpenseController extends Controller
                 'paymentLines',
             ]);
 
-        $period = $listQuery->period('personal', $request);
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
-        $customMonth = $request->get('month');
+        $dates = DateFilter::fromRequest($request);
 
         // Counted before the category is applied, so every category keeps its tab
         $countsByCategory = (clone $query)->toBase()->selectRaw('category_id, COUNT(*) as entries')->groupBy('category_id')->pluck('entries', 'category_id')->all();
@@ -119,10 +117,7 @@ class PersonalExpenseController extends Controller
             'totalAmount',
             'monthAmount',
             'voluntaryAmount',
-            'period',
-            'fromDate',
-            'toDate',
-            'customMonth',
+            'dates',
             'status',
             'activeCount',
             'archivedCount'

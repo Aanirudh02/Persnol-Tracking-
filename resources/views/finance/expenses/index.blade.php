@@ -34,27 +34,13 @@
                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-600 text-xs">💰</span>
                             Total Expense
                         </span>
-                        <!-- In-Card Time Preset Selector -->
-                        <div class="relative">
-                            @php
-                                $curPeriod = $period ?? request('period', 'all');
-                            @endphp
-                            <select onchange="window.location.href = this.value" class="text-[10px] font-bold py-1 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 focus:ring-1 focus:ring-rose-500 cursor-pointer">
-                                <option value="{{ route('expenses.index', array_merge(request()->except(['period', 'from_date', 'to_date', 'page']), ['period' => 'all'])) }}" @selected($curPeriod === 'all' && !request('from_date'))>All Time</option>
-                                <option value="{{ route('expenses.index', array_merge(request()->except(['period', 'from_date', 'to_date', 'page']), ['period' => 'year'])) }}" @selected($curPeriod === 'year')>This Year</option>
-                                <option value="{{ route('expenses.index', array_merge(request()->except(['period', 'from_date', 'to_date', 'page']), ['period' => 'month'])) }}" @selected($curPeriod === 'month')>This Month</option>
-                                <option value="{{ route('expenses.index', array_merge(request()->except(['period', 'from_date', 'to_date', 'page']), ['period' => 'week'])) }}" @selected($curPeriod === 'week')>This Week</option>
-                                <option value="{{ route('expenses.index', array_merge(request()->except(['period', 'from_date', 'to_date', 'page']), ['period' => 'day'])) }}" @selected($curPeriod === 'day' || $curPeriod === 'today')>Today</option>
-                                <option value="{{ route('expenses.index', array_merge(request()->except(['period', 'page']), ['period' => 'custom'])) }}" @selected($curPeriod === 'custom' || (request('from_date') && !in_array($curPeriod, ['year', 'month', 'week', 'day', 'all'])))>Custom Range</option>
-                            </select>
-                        </div>
+                        <span class="text-[11px] font-semibold text-slate-500">{{ $dates->label() }}</span>
                     </div>
                     <div class="mt-2 text-2xl font-black tracking-tight text-rose-600 dark:text-rose-400">
                         ₹{{ number_format($ownedTotalAmount ?? $totalAmount, 2) }}
                     </div>
                     <div class="mt-1 flex items-center justify-between text-[11px] text-slate-400">
                         <span>Personal Out-of-Pocket</span>
-                        <span class="font-semibold text-rose-500 capitalize">{{ $curPeriod === 'all' ? 'All Records' : $curPeriod }} scope</span>
                     </div>
                     @if($closedInScopeCount > 0 && request('closure') !== 'closed')
                         <div class="mt-1.5 flex flex-wrap items-center gap-x-1.5 rounded-lg bg-slate-50 px-2 py-1 text-[11px] text-slate-500 dark:bg-slate-800/60">
@@ -228,54 +214,24 @@
             @endif
         </div>
 
-        <!-- Filter Bar with Explicit Search & Reset -->
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-100 dark:border-slate-800 shadow-sm">
-            <form action="{{ route('expenses.index') }}" method="GET" class="space-y-3 text-xs">
-                <input type="hidden" name="status" value="{{ $status ?? 'active' }}">
-                @if(request()->boolean('unlogged_only'))
-                    <input type="hidden" name="unlogged_only" value="1">
-                @endif
-                @if(request('closure'))
-                    <input type="hidden" name="closure" value="{{ request('closure') }}">
-                @endif
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                    <div>
-                        <label class="block text-slate-400 mb-1">Category</label>
-                        <select name="category_id" aria-label="Category" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                            <option value="">All Categories</option>
-                            <x-category-options :categories="$categories" :selected="request('category_id')" />
-                            <option value="none" @selected(request('category_id') === 'none')>No category</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-slate-400 mb-1">Method</label>
-                        <select name="payment_method" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                            <option value="">All Methods</option>
-                            @foreach($paymentMethods as $m)
-                                <option value="{{ $m }}" {{ request('payment_method') == $m ? 'selected' : '' }}>{{ $m }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-slate-400 mb-1">From Date</label>
-                        <input type="date" name="from_date" value="{{ request('from_date') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                        <label class="block text-slate-400 mb-1">To Date</label>
-                        <input type="date" name="to_date" value="{{ request('to_date') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
-                    </div>
-                </div>
-                <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <input type="search" name="search" value="{{ request('search') }}" maxlength="255" placeholder="Search a description" aria-label="Search a description" class="min-w-0 basis-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 sm:mr-auto sm:basis-72">
-                    <a href="{{ route('expenses.index', ['status' => $status ?? 'active']) }}" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold transition">
-                        🔄 Reset
-                    </a>
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold transition shadow-sm cursor-pointer">
-                        🔍 Search / Filter
-                    </button>
-                </div>
-            </form>
-        </div>
+        <x-filter-box :action="route('expenses.index')" :dates="$dates" :search="(string) request('search')" hint="Search a description"
+            :keep="['status' => $status === 'archived' ? 'archived' : null, ...request()->only(['unlogged_only', 'closure', 'include_closed', 'voluntary_only'])]">
+            <label><span>Category</span>
+                <select name="category_id" data-native class="mc-input">
+                    <option value="">All categories</option>
+                    <x-category-options :categories="$categories" :selected="request('category_id')" />
+                    <option value="none" @selected(request('category_id') === 'none')>No category</option>
+                </select>
+            </label>
+            <label><span>Payment method</span>
+                <select name="payment_method" data-native class="mc-input">
+                    <option value="">All methods</option>
+                    @foreach($paymentMethods as $method)
+                        <option value="{{ $method }}" @selected(request('payment_method') === $method)>{{ $method }}</option>
+                    @endforeach
+                </select>
+            </label>
+        </x-filter-box>
 
         <x-category-tabs :tabs="$tabs" route="expenses.index" />
 

@@ -12,6 +12,7 @@ use App\Services\SpendingLimitService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -50,7 +51,29 @@ class LimitsPageTest extends TestCase
      */
     private function setLimit(array $limit): void
     {
-        $this->post(route('limits.store'), ['book' => 'normal', 'period' => 'month', 'repeats' => 'every', ...$limit])->assertSessionHasNoErrors();
+        $this->save([$limit])->assertSessionHasNoErrors();
+    }
+
+    /**
+     * Rows as Settings sends them. A known limit that is not among them is removed.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array<int, int>  $known
+     */
+    private function save(array $rows, array $known = []): TestResponse
+    {
+        return $this->post(route('limits.store'), [
+            'limits' => ['normal' => array_map(fn (array $row): array => ['period' => 'month', 'repeats' => 'every', ...$row], $rows)],
+            'known' => $known,
+        ]);
+    }
+
+    /**
+     * @return list<array{0: string, 1: bool, 2: ?float}>
+     */
+    private function rows(): array
+    {
+        return $this->limits->rows($this->user->id, 'normal')->map(fn (SpendingLimit $limit): array => [$limit->starts_on->toDateString(), $limit->is_single, $limit->amount])->all();
     }
 
     private function limitNow(string $period = 'month'): ?float
@@ -83,26 +106,53 @@ class LimitsPageTest extends TestCase
         $this->assertSame(300.0, $this->limitNow('day'));
     }
 
-    public function test_next_month_can_be_changed_cancelled_and_put_back(): void
+    public function test_another_month_has_its_own_row_and_can_be_without_a_limit(): void
     {
         $this->setLimit(['amount' => 5000]);
-        $this->get(route('limits.index'))->assertOk()->assertSeeInOrder(['January 2027', '₹5,000', 'No limit', 'Rules']);
-
-        $this->setLimit(['repeats' => 'one', 'month' => '2027-01', 'is_off' => 1]);
-        $next = $this->limits->coming($this->user->id, 'normal')->sole();
-        $this->assertSame([null, 5000.0, 'January 2027'], [$next['limit']->amount, $next['usual'], $next['name']]);
         $this->setLimit(['repeats' => 'one', 'month' => '2027-01', 'amount' => 8000]);
-        $this->assertSame(8000.0, $this->limits->coming($this->user->id, 'normal')->sole()['limit']->amount);
+        $this->assertSame([['2026-12-01', false, 5000.0], ['2027-01-01', true, 8000.0]], $this->rows());
         $this->assertSame(5000.0, $this->limitNow());
 
-        $this->delete(route('limits.destroy', $this->limits->coming($this->user->id, 'normal')->sole()['limit']))->assertSessionHasNoErrors();
-        $this->assertSame(5000.0, $this->limits->coming($this->user->id, 'normal')->sole()['limit']->amount);
-
-        $this->setLimit(['repeats' => 'one', 'month' => '2027-01', 'is_off' => 1]);
+        // No amount for only one month: no limit then
+        $this->setLimit(['repeats' => 'one', 'month' => '2027-01', 'amount' => '']);
+        $this->assertSame([['2026-12-01', false, 5000.0], ['2027-01-01', true, null]], $this->rows());
         Carbon::setTestNow('2027-01-03 10:00:00');
         $this->assertNull($this->limitNow());
-        $this->get(route('limits.index'))->assertOk()->assertSee('Usual limit');
         Carbon::setTestNow('2027-02-03 10:00:00');
+        $this->assertSame([5000.0, 1], [$this->limitNow(), count($this->rows())]);
+    }
+
+    public function test_all_rows_are_saved_at_once_and_only_changes_count(): void
+    {
+        $this->setLimit(['amount' => 5000]);
+        $this->setLimit(['period' => 'day', 'amount' => 300]);
+        $this->setLimit(['period' => 'week', 'repeats' => 'one', 'date' => '2026-12-18', 'amount' => 900]);
+        Carbon::setTestNow('2026-12-18 09:00:00');
+        $known = SpendingLimit::pluck('id')->all();
+
+        // The month stays, the day changes, the week goes and a new one comes
+        $this->save([['amount' => 5000], ['period' => 'day', 'amount' => 350], ['period' => 'week', 'amount' => 1000]], $known)
+            ->assertSessionHasNoErrors()->assertRedirect(route('settings.index').'#choices');
+        $this->assertSame([['2026-12-01', false, 5000.0], ['2026-12-14', false, 1000.0], ['2026-12-18', false, 350.0]], $this->rows());
+        $this->assertSame([350.0, 300.0], $this->limits->history($this->user->id, 'normal', 0, 'day')->pluck('limit')->take(2)->all());
+
+        // One added in another window since then is not lost
+        $this->save([], $known)->assertSessionHasNoErrors();
+        $this->assertSame([['2026-12-14', false, 1000.0], ['2026-12-18', false, 350.0]], $this->rows());
+    }
+
+    public function test_settings_show_the_rows_and_the_limits_page_only_what_is_left_and_the_history(): void
+    {
+        $this->setLimit(['amount' => 5000]);
+        $this->setLimit(['repeats' => 'one', 'month' => '2027-01', 'amount' => 8000]);
+        $this->get(route('settings.index'))->assertOk()
+            ->assertSee('name="limits[normal][0][amount]"', false)->assertSee('name="limits[normal][1][month]"', false)->assertSee('name="known[]"', false)
+            ->assertSee('name="limits[personal][__row__][amount]"', false);
+        $this->get(route('limits.index'))->assertOk()->assertSeeInOrder(['Set limits', 'Left now', '₹5,000', 'History'])->assertDontSee('limits[normal]', false)->assertDontSee('₹8,000');
+
+        // Refused: what was typed is still there
+        $this->from(route('settings.index'))->save([['amount' => 4321], ['amount' => 1]], SpendingLimit::pluck('id')->all())->assertSessionHasErrors(['limits.normal.1.period' => 'This limit is already above.']);
+        $this->get(route('settings.index'))->assertSee('value="4321"', false);
         $this->assertSame(5000.0, $this->limitNow());
     }
 
@@ -112,7 +162,7 @@ class LimitsPageTest extends TestCase
         Carbon::setTestNow('2027-01-10 10:00:00');
         $this->setLimit(['amount' => 6000]);
         Carbon::setTestNow('2027-02-10 10:00:00');
-        $this->delete(route('limits.destroy', SpendingLimit::query()->latest('starts_on')->first()))->assertSessionHasNoErrors();
+        $this->save([], SpendingLimit::pluck('id')->all())->assertSessionHasNoErrors();
 
         $this->assertNull($this->limitNow());
         $history = fn (): array => $this->limits->history($this->user->id, 'normal', 0, 'month')->pluck('limit', 'name')->all();
@@ -120,7 +170,7 @@ class LimitsPageTest extends TestCase
 
         // Removed in the month it was changed: the old amount does not come back
         $this->setLimit(['amount' => 7000]);
-        $this->delete(route('limits.destroy', SpendingLimit::query()->where('amount', 7000)->sole()));
+        $this->save([], SpendingLimit::pluck('id')->all());
         $this->assertNull($history()['February 2027']);
     }
 
@@ -142,11 +192,11 @@ class LimitsPageTest extends TestCase
 
     public function test_a_time_that_is_over_cannot_be_picked(): void
     {
-        $limit = ['book' => 'normal', 'period' => 'month', 'repeats' => 'one', 'amount' => 5];
-        $this->post(route('limits.store'), [...$limit, 'month' => '2026-11'])->assertSessionHasErrors('month');
-        $this->post(route('limits.store'), $limit)->assertSessionHasErrors(['month' => 'Pick the month.']);
-        $this->post(route('limits.store'), [...$limit, 'period' => 'week', 'date' => '2026-12-13'])->assertSessionHasErrors('date');
-        $this->post(route('limits.store'), [...$limit, 'period' => 'week', 'date' => '2026-12-14'])->assertSessionHasNoErrors();
+        $limit = ['repeats' => 'one', 'amount' => 5];
+        $this->save([[...$limit, 'month' => '2026-11']])->assertSessionHasErrors('limits.normal.0.month');
+        $this->save([$limit])->assertSessionHasErrors(['limits.normal.0.month' => 'Pick the month.']);
+        $this->save([[...$limit, 'period' => 'week', 'date' => '2026-12-13']])->assertSessionHasErrors('limits.normal.0.date');
+        $this->save([[...$limit, 'period' => 'week', 'date' => '2026-12-14']])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('spending_limits', 1);
     }
 

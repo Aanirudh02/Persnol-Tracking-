@@ -74,7 +74,7 @@ class QuickChecks(hub.BrowserChecks):
 
     def test_notes(self) -> None:
         page = self.page
-        page.goto('/notes')
+        page.goto('/notes?tab=day')
         page.locator('main textarea').fill('A calm day')
         self.press(page.locator('main form:has(textarea) button[type="submit"]'))
         page.wait_for_load_state()
@@ -94,9 +94,9 @@ class QuickChecks(hub.BrowserChecks):
         self.press(page.locator('main form button[type="submit"]'))
         page.wait_for_load_state()
         expect(page.locator('.ct-tab.is-on')).to_contain_text('Ideas')
-        self.press(page.locator('.note-text summary').first)
-        expect(page.locator('.note-text p').first).to_contain_text('Second line')
         self.fits('notes-ideas')
+        self.press(page.locator('.note-text').first)
+        expect(page.locator('.note-full')).to_contain_text('Second line')
 
 
 class DesktopQuick(QuickChecks, unittest.TestCase):

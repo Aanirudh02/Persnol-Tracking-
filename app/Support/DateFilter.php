@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 /**
@@ -27,12 +29,41 @@ final readonly class DateFilter
             return new self($period, null, null);
         }
 
-        [$from, $to] = self::ranges()[$period] ?? [self::day($request->input('from_date')), self::day($request->input('to_date'))];
+        [$from, $to] = self::ranges()[$period] ?? self::olderLink($period, $request) ?? [self::day($request->input('from_date')), self::day($request->input('to_date'))];
         if ($from !== null && $to !== null && $from > $to) {
             [$from, $to] = [$to, $from];
         }
 
         return new self(self::periodOf($from, $to), $from, $to);
+    }
+
+    /**
+     * @param  Builder<*>  $query
+     * @return Builder<*>
+     */
+    public function apply(Builder $query, string $column = 'date'): Builder
+    {
+        return $query
+            ->when($this->from, fn (Builder $query, string $day) => $query->whereDate($column, '>=', $day))
+            ->when($this->to, fn (Builder $query, string $day) => $query->whereDate($column, '<=', $day));
+    }
+
+    /**
+     * "This month", or the dates when they are the person's own.
+     */
+    public function label(): string
+    {
+        if ($this->period !== 'custom') {
+            return self::PERIODS[$this->period] ?? '';
+        }
+        $show = fn (?string $day): ?string => $day === null ? null : CarbonImmutable::parse($day)->format('d M Y');
+
+        return match (true) {
+            $this->from === null => 'Until '.$show($this->to),
+            $this->to === null => 'From '.$show($this->from),
+            $this->from === $this->to => $show($this->from),
+            default => $show($this->from).' to '.$show($this->to),
+        };
     }
 
     /**
@@ -59,6 +90,24 @@ final readonly class DateFilter
     public static function day(mixed $date): ?string
     {
         return is_string($date) && preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $date, $part) === 1 && checkdate((int) $part[2], (int) $part[3], (int) $part[1]) ? $date : null;
+    }
+
+    /**
+     * Saved links from before the filter box: ?month=2026-11, ?period=day and ?period=week.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private static function olderLink(string $period, Request $request): ?array
+    {
+        $month = $request->input('month');
+        $month = is_string($month) && ! $request->filled('from_date') && ! $request->filled('to_date') ? self::day($month.'-01') : null;
+
+        return match (true) {
+            $month !== null => [$month, CarbonImmutable::parse($month)->endOfMonth()->toDateString()],
+            $period === 'day' => self::ranges()['today'],
+            $period === 'week' => [today()->startOfWeek()->toDateString(), today()->endOfWeek()->toDateString()],
+            default => null,
+        };
     }
 
     private static function periodOf(?string $from, ?string $to): string

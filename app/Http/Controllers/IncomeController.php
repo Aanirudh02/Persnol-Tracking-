@@ -19,6 +19,7 @@ use App\Services\MoneyBackService;
 use App\Services\MonthFilter;
 use App\Services\OptionsService;
 use App\Services\RecurringEntries;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -37,21 +38,22 @@ class IncomeController extends Controller
         $user = $request->user();
         $query = Income::where('user_id', $user->id)->with(['moneyBacks', 'attachments']);
 
-        if ($request->filled('source')) {
-            $query->where('source', 'like', "%{$request->source}%");
+        $dates = DateFilter::fromRequest($request);
+        $dates->apply($query);
+        $filters = array_map(fn (string $name): string => trim((string) $request->string($name)), ['search' => 'search', 'source' => 'source', 'payment_method' => 'payment_method']);
+        if ($filters['search'] !== '') {
+            $query->where(fn (Builder $query) => $query
+                ->whereLike('description', "%{$filters['search']}%")
+                ->orWhereLike('source', "%{$filters['search']}%")
+                ->orWhereLike('payment_method', "%{$filters['search']}%")
+                ->orWhereLike('notes', "%{$filters['search']}%"));
         }
-        if ($request->filled('from_date')) {
-            $query->where('date', '>=', $request->from_date);
-        }
-        if ($request->filled('to_date')) {
-            $query->where('date', '<=', $request->to_date);
-        }
-        if ($request->filled('month')) {
-            $m = Carbon::parse($request->get('month').'-01');
-            $query->whereBetween('date', [$m->copy()->startOfMonth()->toDateString(), $m->copy()->endOfMonth()->toDateString()]);
+        foreach (['source', 'payment_method'] as $column) {
+            if ($filters[$column] !== '') {
+                $query->whereRaw("LOWER(TRIM({$column})) = ?", [mb_strtolower($filters[$column])]);
+            }
         }
 
-        $month = $request->get('month');
         $periodDays = $closeOut->periodDays();
         $status = in_array($request->get('status'), [IncomeCloseOutService::STATE_OPEN, IncomeCloseOutService::STATE_CLOSED], true) ? $request->get('status') : null;
 
@@ -93,7 +95,12 @@ class IncomeController extends Controller
 
         $recurringLinks = $recurringEntries->menuLinks($user->id, 'income', $incomes->getCollection());
 
-        return view('finance.income.index', compact('recurringLinks', 'incomes', 'totalAmount', 'month', 'status', 'statusCounts', 'closeStates', 'periodDays', 'tabs', 'tabsBy', 'tab'));
+        // What was used, whatever the letter case
+        $choices = collect(['source', 'payment_method'])->mapWithKeys(fn (string $column): array => [$column => Income::query()->where('user_id', $user->id)
+            ->whereNotNull($column)->distinct()->orderBy($column)->pluck($column)->map(fn (string $name): string => trim($name))->filter()
+            ->unique(fn (string $name): string => mb_strtolower($name))->values()]);
+
+        return view('finance.income.index', compact('recurringLinks', 'incomes', 'totalAmount', 'dates', 'filters', 'choices', 'status', 'statusCounts', 'closeStates', 'periodDays', 'tabs', 'tabsBy', 'tab'));
     }
 
     /**

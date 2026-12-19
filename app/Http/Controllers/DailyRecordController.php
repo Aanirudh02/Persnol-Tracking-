@@ -3,16 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\DailyRecord;
-use App\Models\Expense;
-use App\Models\FoodEntry;
-use App\Models\Mistake;
-use App\Models\ScooterTrip;
 use App\Models\Setting;
+use App\Services\AccessService;
+use App\Services\CalendarService;
 use App\Services\DailyPromptService;
 use App\Services\DayTimelineService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\View\View;
 
 class DailyRecordController extends Controller
 {
@@ -96,73 +95,39 @@ class DailyRecordController extends Controller
         return back()->with('info', 'Prompt dismissed.');
     }
 
-    public function calendar(Request $request, DayTimelineService $timelineService)
+    /**
+     * ?date= opens the month of that day, ?month=2026-12 a month. Older links had the year and the month apart.
+     */
+    public function calendar(Request $request, CalendarService $calendar): View
     {
-        $user = $request->user();
-        $year = (int) $request->get('year', Carbon::today()->year);
-        $month = (int) $request->get('month', Carbon::today()->month);
+        $day = $this->dayOf($request->input('date'));
+        $asked = is_numeric($request->input('year')) && is_numeric($request->input('month')) ? sprintf('%04d-%02d', $request->input('year'), $request->input('month')) : $request->input('month');
+        $month = ($day ?? $this->dayOf(is_string($asked) ? $asked.'-01' : null) ?? today())->copy()->startOfMonth();
+        $day ??= $month->isSameMonth(today()) ? today() : $month->copy();
 
-        $currentMonth = Carbon::createFromDate($year, $month, 1);
-        $daysInMonth = $currentMonth->daysInMonth;
-        $startDayOfWeek = $currentMonth->copy()->startOfMonth()->dayOfWeek;
-
-        $monthStart = $currentMonth->copy()->startOfMonth()->toDateString();
-        $monthEnd = $currentMonth->copy()->endOfMonth()->toDateString();
-
-        $expensesByDate = Expense::where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->whereBetween('date', [$monthStart, $monthEnd])
-            ->selectRaw('date, sum(amount + gst_amount) as total')
-            ->groupBy('date')
-            ->pluck('total', 'date')
-            ->toArray();
-
-        $snacksByDate = FoodEntry::where('user_id', $user->id)
-            ->where('is_snack', true)
-            ->whereBetween('date', [$monthStart, $monthEnd])
-            ->selectRaw('date, count(*) as total')
-            ->groupBy('date')
-            ->pluck('total', 'date')
-            ->toArray();
-
-        $tripsByDate = ScooterTrip::where('user_id', $user->id)
-            ->whereBetween('date', [$monthStart, $monthEnd])
-            ->selectRaw('date, count(*) as total')
-            ->groupBy('date')
-            ->pluck('total', 'date')
-            ->toArray();
-
-        $mistakesByDate = Mistake::where('user_id', $user->id)
-            ->whereBetween('date', [$monthStart, $monthEnd])
-            ->selectRaw('date, count(*) as total')
-            ->groupBy('date')
-            ->pluck('total', 'date')
-            ->toArray();
-
-        $selectedDate = $request->get('date', Carbon::today()->toDateString());
-        $timeline = $timelineService->forDate($user->id, $selectedDate);
-
-        return view('calendar.index', compact(
-            'year',
-            'month',
-            'currentMonth',
-            'daysInMonth',
-            'startDayOfWeek',
-            'expensesByDate',
-            'snacksByDate',
-            'tripsByDate',
-            'mistakesByDate',
-            'selectedDate',
-            'timeline'
-        ));
+        return view('calendar.index', [
+            'month' => $month,
+            'day' => $day,
+            'kinds' => $calendar->kinds(),
+            'days' => $calendar->days($request->user()->id, $month, $month->copy()->endOfMonth()),
+        ]);
     }
 
-    public function timeline(Request $request, DayTimelineService $timelineService, ?string $date = null)
+    public function timeline(Request $request, DayTimelineService $timelineService, AccessService $access, ?string $date = null): View
     {
-        $user = $request->user();
-        $date = $date ?? $request->get('date', Carbon::today()->toDateString());
-        $timeline = $timelineService->forDate($user->id, $date);
+        $date = ($this->dayOf($date ?? $request->input('date')) ?? today())->toDateString();
+        // Only what this person may see on the pages themselves
+        $pages = ['expense' => 'expenses', 'food' => 'food', 'scooter' => 'scooter', 'fuel' => 'petrol', 'mistake' => 'mistakes', 'activity' => 'activities', 'wakeup' => 'sleep', 'sleep' => 'sleep', 'income' => 'income'];
+        $timeline = array_values(array_filter(
+            $timelineService->forDate($request->user()->id, $date),
+            fn (array $item): bool => $access->allowsHere(($pages[$item['type']] ?? $item['type']).'.view'),
+        ));
 
         return view('calendar.timeline', compact('date', 'timeline'));
+    }
+
+    private function dayOf(mixed $date): ?Carbon
+    {
+        return is_string($date) && preg_match('/^(20\d\d)-(\d\d)-(\d\d)$/D', $date, $part) === 1 && checkdate((int) $part[2], (int) $part[3], (int) $part[1]) ? Carbon::parse($date) : null;
     }
 }

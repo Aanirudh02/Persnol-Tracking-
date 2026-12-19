@@ -110,7 +110,7 @@ class QuickRecordTest extends TestCase
         $this->assertDatabaseCount('notes', 0);
     }
 
-    public function test_notes_are_in_sections_and_old_ones_in_normal_notes(): void
+    public function test_notes_are_in_sections_and_old_ones_in_my_notes(): void
     {
         $this->assertSame(['Lessons', 'Ideas'], NoteSection::where('user_id', $this->user->id)->pluck('name')->all());
         $ideas = NoteSection::where(['user_id' => $this->user->id, 'name' => 'Ideas'])->sole();
@@ -147,7 +147,7 @@ class QuickRecordTest extends TestCase
 
     public function test_sections_have_their_own_names_and_owner(): void
     {
-        foreach (['', 'ideas', 'my day'] as $name) {
+        foreach (['', 'ideas', 'my day', 'my notes', 'All'] as $name) {
             $this->post(route('note-sections.store'), ['name' => $name])->assertSessionHasErrors('name');
         }
         $this->post(route('note-sections.store'), ['name' => 'Study'])->assertSessionHasNoErrors();

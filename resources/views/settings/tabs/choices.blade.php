@@ -21,12 +21,21 @@
 
         <section class="mc-part">
             <div class="mc-text">
-                <h3>My limits</h3>
-                <p>For a month, a week or a day, for all expenses or a category.</p>
+                <label for="note-pins">Pinned notes</label>
+                <p>How many notes you can pin, up to {{ App\Models\UserSetting::NOTE_PINS_MOST }}.</p>
             </div>
-            <div class="mc-control"><a href="{{ route('limits.index') }}" class="hub-more">Open Limits</a></div>
+            <div class="mc-control">
+                <select id="note-pins" name="note_pins" required class="mc-input">
+                    @foreach(range(1, App\Models\UserSetting::NOTE_PINS_MOST) as $number)
+                        <option value="{{ $number }}" @selected((int) old('note_pins', $notePins) === $number)>{{ $number }}</option>
+                    @endforeach
+                </select>
+            </div>
         </section>
 
         <footer class="mc-foot"><button type="submit" class="mc-save">Save</button></footer>
     </form>
 </div>
+@if($limitBooks !== [])
+    @include('settings._limits')
+@endif

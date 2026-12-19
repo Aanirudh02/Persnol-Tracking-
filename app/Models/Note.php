@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
-use App\Services\CloudinaryService;
+use App\Models\Concerns\HasAttachments;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Note extends Model
 {
+    use HasAttachments;
+
+    /** The notes of no section */
+    public const MINE = 'My notes';
+
     protected $fillable = [
         'user_id',
         'title',
@@ -26,6 +31,11 @@ class Note extends Model
         'is_my_day' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::deleting(fn (Note $note) => $note->attachments()->delete());
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -38,11 +48,22 @@ class Note extends Model
 
     public function sectionName(): string
     {
-        return $this->is_my_day ? 'My Day' : ($this->section?->name ?? 'Normal notes');
+        return $this->is_my_day ? 'My Day' : ($this->section?->name ?? self::MINE);
     }
 
-    public function imageUrl(): ?string
+    /**
+     * The one photo a note could have before; more photos are attachments.
+     */
+    public function legacyImageColumn(): string
     {
-        return CloudinaryService::url($this->image_path);
+        return 'image_path';
+    }
+
+    /**
+     * The tab of the Notes page this note is in.
+     */
+    public function tab(): string
+    {
+        return $this->is_my_day ? 'day' : (string) ($this->note_section_id ?? 'normal');
     }
 }

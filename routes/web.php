@@ -193,7 +193,6 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
         Route::get('/limits', [SpendingLimitController::class, 'index'])->name('limits.index');
         Route::post('/limits', [SpendingLimitController::class, 'store'])->name('limits.store');
         Route::post('/limits/seen', [SpendingLimitController::class, 'seen'])->name('limits.seen');
-        Route::delete('/limits/{limit}', [SpendingLimitController::class, 'destroy'])->name('limits.destroy');
         Route::get('/coming-up', [RecurringController::class, 'comingUp'])->name('coming-up.index');
         Route::post('/coming-up/planned', [PlannedEntryController::class, 'store'])->name('planned.store');
         Route::post('/coming-up/planned/{planned}', [PlannedEntryController::class, 'update'])->name('planned.update');
@@ -355,6 +354,8 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
     Route::put('/notes/sections/{section}', [NoteSectionController::class, 'update'])->name('note-sections.update');
     Route::delete('/notes/sections/{section}', [NoteSectionController::class, 'destroy'])->name('note-sections.destroy');
     Route::get('/notes/{note}/edit', [NoteController::class, 'edit'])->name('notes.edit');
+    Route::get('/notes/{note}', [NoteController::class, 'show'])->whereNumber('note')->name('notes.show');
+    Route::post('/notes/{note}/move', [NoteController::class, 'move'])->name('notes.move');
     Route::post('/notes', [NoteController::class, 'store'])->name('notes.store');
     Route::put('/notes/{note}', [NoteController::class, 'update'])->name('notes.update');
     Route::delete('/notes/{note}', [NoteController::class, 'destroy'])->name('notes.destroy');

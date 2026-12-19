@@ -1,7 +1,7 @@
 <x-app-layout :title="$note->exists ? 'Edit note' : 'Add note'">
     <div class="mx-auto max-w-2xl space-y-5">
         <div>
-            <a href="{{ route('notes.index') }}" class="hub-more">&larr; Notes</a>
+            <a href="{{ $note->exists ? route('notes.show', $note) : route('notes.index') }}" class="hub-more">&larr; {{ $note->exists ? 'Back' : 'Notes' }}</a>
             <h1 class="mt-2 text-2xl font-bold text-slate-900">{{ $note->exists ? 'Edit note' : 'Add note' }}</h1>
         </div>
         <section class="rc-card">
@@ -10,8 +10,8 @@
                 @if($note->exists) @method('PUT') @endif
                 <label><span>Section</span>
                     <select name="note_section_id" data-native class="mc-input">
+                        <option value="" @selected(blank(old('note_section_id', $note->note_section_id)))>{{ App\Models\Note::MINE }}</option>
                         @unless($note->exists)<option value="day" @selected(old('note_section_id') === 'day')>My Day (added to that day's page)</option>@endunless
-                        <option value="" @selected(blank(old('note_section_id', $note->note_section_id)))>Normal notes</option>
                         @foreach($sections as $section)
                             <option value="{{ $section->id }}" @selected((string) old('note_section_id', $note->note_section_id) === (string) $section->id)>{{ $section->name }}</option>
                         @endforeach
@@ -26,12 +26,13 @@
                 <label class="is-wide"><span>Text</span>
                     <textarea name="content" required rows="7" class="mc-input">{{ old('content', $note->content) }}</textarea>
                 </label>
-                <label data-not-day><span>Tags (optional)</span>
+                <label class="is-wide" data-not-day><span>Tags (optional)</span>
                     <input type="text" name="tags" maxlength="200" value="{{ old('tags', $note->tags) }}" class="mc-input">
                 </label>
-                <label data-not-day><span>{{ $note->image_path ? 'Another photo instead' : 'Photo' }} (optional)</span>
-                    <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="mc-input">
-                </label>
+                <div class="is-wide" data-not-day>
+                    <x-attachments-field :record="$note" label="Photos (optional)" />
+                    @if($note->image_path)<p class="mt-2 text-xs text-slate-500">The photo this note had before stays.</p>@endif
+                </div>
                 <label class="is-check is-wide" data-not-day><input type="checkbox" name="is_pinned" value="1" @checked(old('is_pinned', $note->is_pinned))> <span>Pin to the top</span></label>
                 <button type="submit" class="mc-save is-wide">Save</button>
             </form>
@@ -42,7 +43,7 @@
             const section = document.querySelector('[name="note_section_id"]');
             const paint = () => document.querySelectorAll('[data-not-day]').forEach((label) => {
                 label.hidden = section.value === 'day';
-                label.querySelector('input').disabled = label.hidden;
+                label.querySelectorAll('input').forEach((input) => { input.disabled = label.hidden; });
             });
             section.addEventListener('change', paint);
             paint();
