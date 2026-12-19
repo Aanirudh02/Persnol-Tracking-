@@ -88,7 +88,7 @@
             ],
             'Life' => [
                 'icon' => 'activity',
-                'active' => request()->routeIs('food.*', 'sleep.*', 'activities.*', 'scooter.*', 'vehicles.*', 'petrol.*', 'odometer.*', 'mistakes.*', 'lessons.*', 'notes.*'),
+                'active' => request()->routeIs('food.*', 'sleep.*', 'activities.*', 'scooter.*', 'vehicles.*', 'petrol.*', 'odometer.*', 'mistakes.*', 'lessons.*', 'notes.*', 'todos.*'),
                 'sections' => [
                     'Daily life' => [
                         ['food.index', [], 'Food', request()->routeIs('food.*') && ! request()->boolean('is_snack'), 'coffee'],
@@ -97,9 +97,10 @@
                         ['activities.index', [], 'Activities', request()->routeIs('activities.*'), 'activity'],
                         ['mistakes.index', [], 'Mistakes & Lessons', request()->routeIs('mistakes.*', 'lessons.*'), 'alert-triangle'],
                         ['notes.index', [], 'Notes', request()->routeIs('notes.*'), 'file-text'],
+                        ['todos.index', [], 'To-do', request()->routeIs('todos.*'), 'calendar'],
                     ],
                     'Travel' => [
-                        ['scooter.index', [], 'Trips', request()->routeIs('scooter.index', 'scooter.start', 'scooter.end', 'scooter.edit'), 'navigation'],
+                        ['scooter.index', [], 'Trips', request()->routeIs('scooter.index', 'scooter.create', 'scooter.start', 'scooter.end', 'scooter.edit'), 'navigation'],
                         ['scooter.plan', [], 'Trip Planner', request()->routeIs('scooter.plan*'), 'navigation'],
                         ['vehicles.index', [], 'Vehicles', request()->routeIs('vehicles.*'), 'navigation'],
                         ['petrol.index', [], 'Petrol / Fuel', request()->routeIs('petrol.*'), 'fuel'],
@@ -363,6 +364,7 @@
                 ['activities.index', [], 'Activities', 'bg-emerald-100 text-emerald-700', 'M3 12h4l3 8 4-16 3 8h4'],
                 ['mistakes.index', [], 'Mistakes & Lessons', 'bg-rose-100 text-rose-700', 'M12 9v3m0 4h.01M10.3 4l-8 14a2 2 0 001.7 3h16a2 2 0 001.7-3l-8-14a2 2 0 00-3.4 0z'],
                 ['notes.index', [], 'Notes', 'bg-sky-100 text-sky-700', 'M9 12h6m-6 4h6M7 4h7l5 5v11a1 1 0 01-1 1H7a1 1 0 01-1-1V5a1 1 0 011-1z'],
+                ['todos.index', [], 'To-do', 'bg-lime-100 text-lime-700', 'M9 12l2 2 4-5M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z'],
             ],
             'Travel' => [
                 ['scooter.index', [], 'Trips', 'bg-blue-100 text-blue-700', 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zm0-8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z'],

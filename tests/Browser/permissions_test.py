@@ -25,6 +25,7 @@ foreach ([["Mother Lakshmi", "mother@test.local", "User"], ["Vimal Viewer", "vie
     $user->roles()->sync([App\Models\Role::where("name", $role)->sole()->id]);
     App\Models\Note::where("user_id", $user->id)->forceDelete();
     App\Models\Note::create(["user_id" => $user->id, "title" => "Note of ".$name, "content" => "Ration shop on Monday", "date" => today()]);
+    App\Models\Note::create(["user_id" => $user->id, "title" => "My Day", "content" => "A quiet day", "date" => today(), "is_my_day" => true]);
 }
 '''
 
@@ -128,24 +129,30 @@ class PermissionChecks(hub.BrowserChecks):
         self.save()
 
         viewer = self.log_in('viewer@test.local')
-        viewer.goto('/notes')
+        viewer.goto('/notes?tab=normal')
         expect(viewer.locator('main')).to_contain_text('Note of Vimal Viewer')
         # Own notes: look only, so nothing that changes them is shown
-        for selector in ('main form[method="POST" i][action$="/notes"]', 'main form:has(input[value="DELETE"])'):
+        for selector in ('main form[method="POST" i]', 'main form:has(input[value="DELETE"])'):
             for form in viewer.locator(selector).all():
                 expect(form).to_be_hidden()
         for text in ('Expenses', 'Food'):
             self.assertGreater(viewer.locator('a').filter(has_text=text).count(), 0)
 
         expect(viewer.get_by_role('button', name='Sign Out')).to_be_visible()
-        expect(viewer.locator('main').get_by_text('New Note')).to_be_hidden()
+        expect(viewer.locator('main a[href*="/notes/create"]').first).to_be_hidden()
+
+        # A day's page can still be read when its form is hidden
+        viewer.goto('/notes')
+        expect(viewer.locator('main textarea')).to_be_hidden()
+        expect(viewer.get_by_text('A quiet day', exact=True).locator('visible=true').first).to_be_visible()
 
         bar = viewer.get_by_role('region', name='Whose records')
         bar.locator('select').select_option(label='Mother Lakshmi')
         expect(bar).to_contain_text("You are working with Mother Lakshmi's records")
+        self.assertEqual(viewer.locator('meta[name="records-of"]').get_attribute('content'), viewer.locator('form[action$="/notes/day"] input[name="_person"]').first.get_attribute('value'))
+        viewer.goto('/notes?tab=normal')
         expect(viewer.locator('main')).to_contain_text('Note of Mother Lakshmi')
         expect(viewer.locator('main')).not_to_contain_text('Note of Vimal Viewer')
-        self.assertEqual(viewer.locator('meta[name="records-of"]').get_attribute('content'), viewer.locator('form[action$="/notes"] input[name="_person"]').first.get_attribute('value'))
         self.assertEqual([], viewer.evaluate(OVERFLOW))
         expect(viewer.get_by_role('button', name='Sign Out')).to_be_visible()
         self.assertIsNone(viewer.locator('aside a[href$="/finance/income"]').get_attribute('data-no-access'))
@@ -159,8 +166,10 @@ class PermissionChecks(hub.BrowserChecks):
             viewer.screenshot(path=str(Path(hub.os.environ['SHOTS']) / f'{self.name}-viewer.png'))
         viewer.goto('/finance/expenses/create')
         expect(viewer.locator('main')).to_contain_text('You cannot open this')
-        viewer.goto('/notes')
+        viewer.goto('/notes?tab=normal')
         self.press_on(viewer, viewer.get_by_role('link', name='Back to mine'))
+        expect(viewer.get_by_role('link', name='Back to mine')).to_have_count(0)
+        viewer.goto('/notes?tab=normal')
         expect(viewer.locator('main')).to_contain_text('Note of Vimal Viewer')
 
     def press_on(self, page, target) -> None:

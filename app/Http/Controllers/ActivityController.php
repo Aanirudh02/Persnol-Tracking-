@@ -7,6 +7,7 @@ use App\Models\ActivityCategory;
 use App\Models\DailyRecord;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class ActivityController extends Controller
 {
@@ -26,6 +27,11 @@ class ActivityController extends Controller
         $categories = ActivityCategory::all();
 
         return view('activities.index', compact('activities', 'categories'));
+    }
+
+    public function create(): View
+    {
+        return view('activities.create', ['categories' => ActivityCategory::query()->orderBy('name')->get()]);
     }
 
     public function store(Request $request)
@@ -48,10 +54,7 @@ class ActivityController extends Controller
             $imagePath = $request->file('image')->store('activities', 'public');
         }
 
-        $dailyRecord = DailyRecord::firstOrCreate([
-            'user_id' => $request->user()->id,
-            'record_date' => $validated['date'],
-        ]);
+        $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $validated['date']);
 
         // Auto calculate duration if start and end provided
         $duration = $validated['duration_minutes'] ?? null;
@@ -67,7 +70,7 @@ class ActivityController extends Controller
         Activity::create([
             'user_id' => $request->user()->id,
             'daily_record_id' => $dailyRecord->id,
-            'category_id' => $validated['category_id'],
+            'category_id' => $validated['category_id'] ?? null,
             'title' => $validated['title'],
             'date' => $validated['date'],
             'start_time' => $validated['start_time'] ?? null,

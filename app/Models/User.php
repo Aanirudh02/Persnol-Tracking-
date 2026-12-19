@@ -21,6 +21,9 @@ class User extends Authenticatable
         static::created(function (User $user): void {
             PersonalExpenseCategory::ensureDefaultsFor($user->id);
             app(OptionsService::class)->ensureClassifications($user->id);
+            foreach (NoteSection::STARTING as $name) {
+                NoteSection::create(['user_id' => $user->id, 'name' => $name]);
+            }
         });
     }
 

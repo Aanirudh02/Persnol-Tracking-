@@ -21,7 +21,7 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 - [ ] Money and data: M14, M16 and M20, the rest of M13 and M19, and the Low list in the same file. Check these the same way.
 - [ ] Sort order for statements and notes: questions in [`progress.md`](progress.md), "Pending request". Some lists got sorting later.
 
-Suspended by the owner, not counted as left: Accounts (3A), Personal money (3B), Notes in sections (4), Daily To-Do (5) and Shop. See [`progress.md`](progress.md).
+Suspended by the owner, not counted as left: Accounts (3A), Personal money (3B), the rest of Daily To-Do (5: postponing, repeating, morning review) and Shop. Notes in sections (4) and a minimal To-do came with item 2. See [`progress.md`](progress.md).
 
 ## Prompt for item 1
 

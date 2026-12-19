@@ -15,18 +15,18 @@
 
             <!-- Quick Action Buttons -->
             <div class="flex items-center gap-2 flex-wrap">
-                <button onclick="window.openQuickAdd(); window.switchQuickTab('expense');" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                <a href="{{ App\Services\QuickRecordService::url('expenses.create') }}" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
                     <span>+</span> Expense
-                </button>
-                <button onclick="window.openQuickAdd(); window.switchQuickTab('food');" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-sky-100 dark:border-slate-700 hover:bg-sky-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer">
+                </a>
+                <a href="{{ App\Services\QuickRecordService::url('food.index', ['add' => 1]) }}" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-sky-100 dark:border-slate-700 hover:bg-sky-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer">
                     🍔 Food
-                </button>
-                <button onclick="window.openQuickAdd(); window.switchQuickTab('scooter');" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-sky-100 dark:border-slate-700 hover:bg-sky-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer">
+                </a>
+                <a href="{{ App\Services\QuickRecordService::url('scooter.create') }}" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-sky-100 dark:border-slate-700 hover:bg-sky-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer">
                     🛵 Trip
-                </button>
-                <button onclick="window.openQuickAdd(); window.switchQuickTab('mistake');" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-sky-100 dark:border-slate-700 hover:bg-sky-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer">
+                </a>
+                <a href="{{ App\Services\QuickRecordService::url('mistakes.create') }}" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-sky-100 dark:border-slate-700 hover:bg-sky-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-sm transition active:scale-95 cursor-pointer">
                     ⚠️ Mistake
-                </button>
+                </a>
             </div>
         </div>
 

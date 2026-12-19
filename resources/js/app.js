@@ -1476,7 +1476,7 @@ window.closePhotoModal = window.closeImageModal;
         if (!form) {
             let best = 0;
             forms.forEach((item) => {
-                const score = keys.filter((key) => locate(item, key).field || locate(item, key).control).length - (item.closest('#quick-add-modal') ? 0.5 : 0);
+                const score = keys.filter((key) => locate(item, key).field || locate(item, key).control).length;
                 if (score > best) { best = score; form = item; }
             });
         }

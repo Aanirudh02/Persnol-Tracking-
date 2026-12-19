@@ -5,9 +5,9 @@
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Daily Activities</h1>
                 <p class="text-xs text-slate-500">Track gym, study sessions, college lectures, projects, and outings.</p>
             </div>
-            <button onclick="window.openQuickAdd(); window.switchQuickTab('activity');" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs shadow-md shadow-sky-600/20 self-start transition active:scale-95">
+            <a href="{{ route('activities.create') }}" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs shadow-md shadow-sky-600/20 self-start transition active:scale-95">
                 + Log Activity
-            </button>
+            </a>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">

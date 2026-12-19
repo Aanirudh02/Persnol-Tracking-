@@ -14,8 +14,8 @@ Last updated: 2026-12-12 (Phases 3–5 suspended)
 | 2.5b | Money back: change received, given back, refund, paid back (with a pending list) | ✅ Done (not deployed) | `d7b1bbb` |
 | 3A | Accounts (main + personal), UPI apps, credit cards, Cards & Dues, "By account" register | ⏸ Suspended | — |
 | 3B | Personal income and tally, family transfers, personal register per person, People Ledger | ⏸ Suspended | — |
-| 4 | Notes in sections as tabs (My Day diary, Normal notes, your own); text in the database, JSON download | ⏸ Suspended | — |
-| 5 | Daily To-Do: Done / Postponed / Left out, morning review, repeating tasks | ⏸ Suspended | — |
+| 4 | Notes in sections as tabs (My Day diary, Normal notes, your own); text in the database, JSON download | ✅ Built 2026-12-19 in a simple form (no JSON download) | — |
+| 5 | Daily To-Do: Done / Postponed / Left out, morning review, repeating tasks | ✅ Built 2026-12-19 in a minimal form: High/Low, end date, done or not done. The rest stays suspended | — |
 | Shop | Shop page: lists → tick while buying → bill now or on the shop's tab (replaces Bills) | ⏸ Suspended | — |
 | — | Statement and Daily Cash PDF fixes (totals match the pages, print layout, Edit items) | ✅ Done | `9c4be23`, `a498e81` |
 | — | Sort order for statements and lists | 💬 To discuss | — |

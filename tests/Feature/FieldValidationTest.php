@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Expense;
-use App\Models\ExpenseCategory;
 use App\Models\FoodEntry;
 use App\Models\Friend;
 use App\Models\Income;
@@ -49,16 +48,6 @@ class FieldValidationTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame($parent->category_id, Expense::query()->where('description', 'Soap')->sole()->category_id);
-    }
-
-    public function test_quick_add_expense_category_is_required_and_never_picked_by_itself(): void
-    {
-        $user = User::factory()->create();
-        ExpenseCategory::create(['name' => 'Bills']);
-
-        $html = $this->actingAs($user)->get(route('expenses.index'))->assertOk()->getContent();
-
-        $this->assertMatchesRegularExpression('/<form id="qtab-expense".*?<select name="category_id"[^>]*required[^>]*>\s*<option value="">Choose a category<\/option>/s', $html);
     }
 
     public function test_change_received_that_is_switched_on_needs_an_amount(): void

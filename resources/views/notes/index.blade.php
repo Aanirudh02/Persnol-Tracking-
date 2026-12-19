@@ -1,61 +1,116 @@
 <x-app-layout title="Notes">
-    <div class="space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Personal Notes</h1>
-                <p class="text-xs text-slate-500">Capture thoughts, project architectures, personal reflections, and ideas.</p>
+                <h1 class="text-2xl font-bold text-slate-900">Notes</h1>
+                <p class="text-sm text-slate-500">One page for each day, and your other notes in sections.</p>
             </div>
-            <button onclick="window.openQuickAdd(); window.switchQuickTab('note');" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs shadow-md shadow-sky-600/20 self-start transition active:scale-95">
-                + New Note
-            </button>
+            <a href="{{ route('notes.create', $section ? ['section' => $section->id] : []) }}" class="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-slate-700 sm:w-auto">+ Add note</a>
         </div>
 
-        <!-- Search Bar -->
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-100 dark:border-slate-800 shadow-sm">
-            <form action="{{ route('notes.index') }}" method="GET" class="flex gap-2 text-xs">
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search by title, content, or tag..." class="flex-1 px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500">
-                <button type="submit" class="px-4 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold border border-sky-200 transition">Search</button>
-            </form>
-        </div>
+        <form action="{{ route('notes.index') }}" method="GET" class="flex gap-2" data-no-fe>
+            <input type="search" name="search" value="{{ $search }}" placeholder="Search all notes" aria-label="Search all notes" class="mc-input min-w-0 flex-1 sm:max-w-md">
+            <button type="submit" class="bulk-btn">Search</button>
+        </form>
 
-        <!-- Notes Masonry Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            @forelse($notes as $note)
-                <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-sky-100 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-3 relative group {{ $note->is_pinned ? 'ring-2 ring-sky-400/50' : '' }}">
-                    <div>
-                        <div class="flex items-start justify-between gap-2">
-                            <h3 class="font-bold text-base text-slate-900 dark:text-white">{{ $note->title }}</h3>
-                            <form action="{{ route('notes.pin', $note) }}" method="POST">
-                                @csrf
-                                <button type="submit" class="text-base cursor-pointer" title="{{ $note->is_pinned ? 'Unpin' : 'Pin' }}">
-                                    {{ $note->is_pinned ? '📌' : '📍' }}
-                                </button>
-                            </form>
-                        </div>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-2 whitespace-pre-line leading-relaxed">{{ $note->content }}</p>
-                    </div>
+        <nav class="scroll-tabs" aria-label="Sections">
+            @foreach($tabs as $key => [$label, $count])
+                <a href="{{ route('notes.index', ['tab' => $key]) }}" @class(['ct-tab', 'is-on' => $search === '' && $tab === (string) $key]) @if($search === '' && $tab === (string) $key) aria-current="page" @endif>{{ $label }} <small>{{ $count }}</small></a>
+            @endforeach
+        </nav>
 
-                    <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
-                        <span>{{ $note->date->format('d M Y') }}</span>
-                        <div class="flex items-center gap-2">
-                            @if($note->tags)
-                                <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] text-indigo-500 font-medium">#{{ $note->tags }}</span>
-                            @endif
-                            <form action="{{ route('notes.destroy', $note) }}" method="POST" onsubmit="return confirm('Delete this note?');">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="text-rose-500 hover:underline cursor-pointer">Delete</button>
-                            </form>
-                        </div>
-                    </div>
+        @if($search === '' && $tab === 'day')
+            <section class="rc-card" aria-labelledby="my-day">
+                <div class="rc-card-head items-center justify-between">
+                    <h2 id="my-day">{{ $day->isToday() ? 'Today, ' : '' }}{{ $day->format('D, d M Y') }}</h2>
+                    <form method="GET" action="{{ route('notes.index') }}" class="hub-month" data-no-fe>
+                        <input type="hidden" name="tab" value="day">
+                        <a href="{{ route('notes.index', ['tab' => 'day', 'date' => $day->copy()->subDay()->toDateString()]) }}" class="bulk-btn" aria-label="The day before">&lsaquo;</a>
+                        <input type="date" name="date" value="{{ $day->toDateString() }}" max="{{ today()->toDateString() }}" aria-label="Day" onchange="this.value && this.form.submit()">
+                        @if($day->isToday())
+                            <span class="bulk-btn opacity-40" aria-hidden="true">&rsaquo;</span>
+                        @else
+                            <a href="{{ route('notes.index', ['tab' => 'day', 'date' => $day->copy()->addDay()->toDateString()]) }}" class="bulk-btn" aria-label="The day after">&rsaquo;</a>
+                            <a href="{{ route('notes.index', ['tab' => 'day']) }}" class="bulk-btn">Today</a>
+                        @endif
+                    </form>
                 </div>
-            @empty
-                <div class="col-span-3 text-center py-16 text-slate-400 text-xs">No notes found. Create your first note!</div>
-            @endforelse
-        </div>
+                <form method="POST" action="{{ route('notes.day') }}" class="space-y-3 p-4 sm:p-5">
+                    @csrf
+                    <input type="hidden" name="date" value="{{ $day->toDateString() }}">
+                    <label class="block text-sm font-semibold text-slate-700"><span class="mb-1.5 block">How was the day?</span>
+                        <textarea name="content" rows="8" maxlength="20000" class="mc-input">{{ old('content', $dayNote?->content) }}</textarea>
+                    </label>
+                    <button type="submit" class="mc-save">Save</button>
+                </form>
+            </section>
+        @endif
 
-        <div class="pt-2">
-            {{ $notes->links() }}
-        </div>
+        @if($section && $search === '')
+            <details class="rc-card">
+                <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">Rename or delete this section</summary>
+                <div class="flex flex-wrap items-end gap-3 border-t border-slate-100 p-4">
+                    <form method="POST" action="{{ route('note-sections.update', $section) }}" class="flex min-w-0 flex-1 basis-64 items-end gap-2">
+                        @csrf
+                        @method('PUT')
+                        <input type="text" name="name" required maxlength="40" value="{{ $section->name }}" aria-label="Section name" class="mc-input min-w-0 flex-1">
+                        <button type="submit" class="bulk-btn">Rename</button>
+                    </form>
+                    <form method="POST" action="{{ route('note-sections.destroy', $section) }}">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="bulk-btn text-rose-700">Delete, keep its notes</button>
+                    </form>
+                </div>
+            </details>
+        @endif
+
+        <section class="rc-card" aria-label="{{ $search !== '' ? 'Found notes' : $tabs[$tab][0] }}">
+            @if($notes->isEmpty())
+                <p class="p-8 text-center text-sm text-slate-500">{{ $search !== '' ? 'No note has this text.' : ($tab === 'day' ? 'No day written yet.' : 'No notes here yet.') }}</p>
+            @else
+                <div class="rc-scroll">
+                    <table class="rc note-list">
+                        <thead><tr><th class="rc-w-date">Date</th><th>Note</th><th class="rc-w-l">{{ $search !== '' ? 'Section' : 'Tags' }}</th><th class="rc-w-act"><span class="sr-only">Actions</span></th></tr></thead>
+                        <tbody>
+                            @foreach($notes as $note)
+                                <tr>
+                                    <td>{{ $note->date->format('d M Y') }}@if($note->is_pinned)<small>Pinned</small>@endif</td>
+                                    <td class="note-text">
+                                        <details>
+                                            <summary><b>{{ $note->is_my_day ? $note->date->format('l') : $note->title }}</b><small>{{ Str::limit($note->content, 90) }}</small></summary>
+                                            <p>{{ $note->content }}</p>
+                                            @if($note->imageUrl())<a href="{{ $note->imageUrl() }}" target="_blank" rel="noopener" class="hub-more">Open photo</a>@endif
+                                        </details>
+                                    </td>
+                                    <td>{{ $search !== '' ? $note->sectionName() : ($note->tags ?: '—') }}</td>
+                                    <td class="rc-act">
+                                        <x-row-actions label="More">
+                                            @if($note->is_my_day)
+                                                <x-action-item :href="route('notes.index', ['tab' => 'day', 'date' => $note->date->toDateString()])">Open this day</x-action-item>
+                                            @else
+                                                <x-action-item :href="route('notes.edit', $note)">Edit or move</x-action-item>
+                                                <x-action-item :action="route('notes.pin', $note)">{{ $note->is_pinned ? 'Unpin' : 'Pin' }}</x-action-item>
+                                            @endif
+                                            <x-action-item :action="route('notes.destroy', $note)" method="DELETE" danger>Delete</x-action-item>
+                                        </x-row-actions>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+        {{ $notes->links() }}
+
+        <details class="rc-card" @if($errors->has('name')) open @endif>
+            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">+ Add a section</summary>
+            <form method="POST" action="{{ route('note-sections.store') }}" class="flex max-w-md items-end gap-2 border-t border-slate-100 p-4">
+                @csrf
+                <input type="text" name="name" required maxlength="40" placeholder="Name" aria-label="Name of the new section" class="mc-input min-w-0 flex-1">
+                <button type="submit" class="bulk-btn">Add</button>
+            </form>
+        </details>
     </div>
 </x-app-layout>

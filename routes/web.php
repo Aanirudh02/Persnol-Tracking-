@@ -29,6 +29,7 @@ use App\Http\Controllers\MediaUploadController;
 use App\Http\Controllers\MistakeController;
 use App\Http\Controllers\MoneyBackController;
 use App\Http\Controllers\NoteController;
+use App\Http\Controllers\NoteSectionController;
 use App\Http\Controllers\OdometerController;
 use App\Http\Controllers\OldEntryFixController;
 use App\Http\Controllers\OptionController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SleepController;
 use App\Http\Controllers\SpendingLimitController;
 use App\Http\Controllers\StatementController;
+use App\Http\Controllers\TodoController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\WalletController;
 use App\Http\Middleware\CheckAccess;
@@ -313,11 +315,13 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
 
     // Activities
     Route::get('/activities', [ActivityController::class, 'index'])->name('activities.index');
+    Route::get('/activities/create', [ActivityController::class, 'create'])->name('activities.create');
     Route::post('/activities', [ActivityController::class, 'store'])->name('activities.store');
     Route::delete('/activities/{activity}', [ActivityController::class, 'destroy'])->name('activities.destroy');
 
     // Scooter & Geolocation
     Route::get('/scooter', [ScooterController::class, 'index'])->name('scooter.index');
+    Route::get('/scooter/create', [ScooterController::class, 'create'])->name('scooter.create');
     Route::get('/scooter/plan', [ScooterController::class, 'plan'])->name('scooter.plan');
     Route::post('/scooter/plan', [ScooterController::class, 'storePlanned'])->name('scooter.plan.store');
     Route::get('/scooter/{trip}/edit', [ScooterController::class, 'edit'])->name('scooter.edit');
@@ -345,10 +349,22 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
 
     // Notes
     Route::get('/notes', [NoteController::class, 'index'])->name('notes.index');
+    Route::get('/notes/create', [NoteController::class, 'create'])->name('notes.create');
+    Route::post('/notes/day', [NoteController::class, 'saveMyDay'])->name('notes.day');
+    Route::post('/notes/sections', [NoteSectionController::class, 'store'])->name('note-sections.store');
+    Route::put('/notes/sections/{section}', [NoteSectionController::class, 'update'])->name('note-sections.update');
+    Route::delete('/notes/sections/{section}', [NoteSectionController::class, 'destroy'])->name('note-sections.destroy');
+    Route::get('/notes/{note}/edit', [NoteController::class, 'edit'])->name('notes.edit');
     Route::post('/notes', [NoteController::class, 'store'])->name('notes.store');
     Route::put('/notes/{note}', [NoteController::class, 'update'])->name('notes.update');
     Route::delete('/notes/{note}', [NoteController::class, 'destroy'])->name('notes.destroy');
     Route::post('/notes/{note}/pin', [NoteController::class, 'togglePin'])->name('notes.pin');
+
+    Route::get('/todos', [TodoController::class, 'index'])->name('todos.index');
+    Route::post('/todos', [TodoController::class, 'store'])->name('todos.store');
+    Route::put('/todos/{task}', [TodoController::class, 'update'])->name('todos.update');
+    Route::post('/todos/{task}/toggle', [TodoController::class, 'toggle'])->name('todos.toggle');
+    Route::delete('/todos/{task}', [TodoController::class, 'destroy'])->name('todos.destroy');
 
     // Analytics
     Route::get('/analytics', [AnalyticsController::class, 'index'])->name('analytics.index');

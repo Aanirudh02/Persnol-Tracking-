@@ -58,3 +58,9 @@ gave + somebody added - change = cost, for any person and any amount (a bill of 
 
 ## The app clock is India time
 config app.timezone is Asia/Kolkata (it was UTC until 2026-12-19, so a day began at 5:30 in the morning). Use now() and today() as they are. created_at and updated_at from before that date were stored in UTC.
+
+## The + menu only links to real Add forms
+QuickRecordService::ITEMS lists the shortcuts; never put a form inside the + window again (the copies went out of step). Each link carries ?back=, and ReturnToQuickRecord sends a successful *.store (or scooter.start) back there; only local paths are allowed. A new shortcut needs an Add page of its own and a row in ITEMS. Covered by tests/Feature/QuickRecordTest.php and tests/Browser/quick_record_test.py.
+
+## Notes sections and To-do stay minimal
+User decision 2026-12-19. Notes tabs: My Day (is_my_day, one note per person and day), Normal notes (note_section_id empty) and the person's own note_sections, starting with Lessons and Ideas. Deleting a section keeps its notes in Normal notes. To-do (todo_tasks) has a title, High or Low, an optional end date and done or not done, on its own page only: not on the Dashboard, no repeating, postponing or reminders unless the user asks.

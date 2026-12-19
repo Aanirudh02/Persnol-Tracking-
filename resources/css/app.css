@@ -925,3 +925,34 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 /* ---------- Daily Cash Register: rows by payment type under each day ---------- */
 .reg-type, .is-by-type .reg-flow { display: none; }
 .is-by-type .reg-type { display: table-row; background: #f8fafc; color: #475569; }
+
+/* ---------- Quick Record menu ---------- */
+.qr-menu { width: min(30rem, calc(100% - 2rem)); margin: auto; padding: 0; border: 1px solid #e2e8f0; border-radius: 1.25rem; background: #fff; color: #0f172a; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, .25); }
+.qr-menu::backdrop { background: rgba(15, 23, 42, .5); }
+.qr-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #f1f5f9; }
+.qr-head h2 { font-size: 16px; font-weight: 750; }
+.qr-head button { width: 40px; height: 40px; border-radius: 10px; color: #64748b; font-size: 22px; line-height: 1; cursor: pointer; }
+.qr-head button:hover { background: #f1f5f9; }
+.qr-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 16px; }
+.qr-list a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 12px; font-size: 14px; font-weight: 650; }
+.qr-list a:hover { border-color: #94a3b8; background: #f8fafc; }
+.qr-menu :is(a, button):focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+.qr-list svg { width: 18px; height: 18px; flex: none; color: #64748b; }
+
+/* ---------- Short Add forms: note, activity, trip; and To-do ---------- */
+.add-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 16px; padding: 20px; }
+.add-form label:not(.is-check) { display: block; min-width: 0; color: #334155; font-size: 13px; font-weight: 650; }
+.add-form label > span { display: block; margin-bottom: 6px; }
+.add-form label[hidden] { display: none; }
+.add-form .is-wide { grid-column: 1 / -1; }
+.add-form .is-check { display: flex; align-items: center; gap: 9px; min-height: 40px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.add-form .is-check[hidden] { display: none; }
+.add-form .is-check > span { margin: 0; }
+.add-form .bulk-btn { min-height: 44px; }
+.todo-form { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
+@media (max-width: 639px) { .add-form, .todo-form { grid-template-columns: minmax(0, 1fr); padding: 14px; } }
+.note-list .note-text { min-width: 15rem; max-width: 34rem; overflow-wrap: anywhere; }
+.note-text summary { cursor: pointer; list-style: none; }
+.note-text summary::-webkit-details-marker { display: none; }
+.note-text details[open] summary small { display: none; }
+.note-text details p { margin-top: 6px; white-space: pre-wrap; }

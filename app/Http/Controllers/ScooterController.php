@@ -251,6 +251,11 @@ class ScooterController extends Controller
         return redirect()->route('scooter.index')->with('success', $msg);
     }
 
+    public function create(): View
+    {
+        return view('scooter.trips.create');
+    }
+
     public function startTrip(Request $request)
     {
         $validated = $request->validate([
@@ -268,10 +273,7 @@ class ScooterController extends Controller
         ]);
 
         $today = Carbon::today()->toDateString();
-        $dailyRecord = DailyRecord::firstOrCreate([
-            'user_id' => $request->user()->id,
-            'record_date' => $today,
-        ]);
+        $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $today);
 
         $vehicleId = $validated['vehicle_id'] ?? Vehicle::defaultFor($request->user()->id)?->id;
 

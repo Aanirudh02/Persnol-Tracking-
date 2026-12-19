@@ -3,6 +3,7 @@
 use App\Http\Middleware\CheckAccess;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\ResolveOtherChoices;
+use App\Http\Middleware\ReturnToQuickRecord;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             ResolveOtherChoices::class,
+            ReturnToQuickRecord::class,
         ]);
 
         // Before the records in the address are looked up, so a page without a tick is refused first

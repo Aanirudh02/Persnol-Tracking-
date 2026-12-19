@@ -17,6 +17,7 @@ PAGES = [
     '/finance/credits?type=credit', '/finance/credits?type=debt&add=1',
     '/finance/expenses', '/finance/expenses?search=tea', '/finance/expenses/create',
     '/finance/personal-expenses', '/finance/personal-expenses/create', '/finance/income',
+    '/notes', '/notes/create', '/todos', '/activities/create', '/scooter/create',
     '/finance', '/finance?view=personal', '/finance?view=normal',
     '/settings#income', '/finance/all-expenses', '/settings#choices', '/finance/bulk-entry', '/finance/family', '/finance/family?tab=moves', '/finance/family?tab=who', '/finance/family/members/1', '/finance/family/members/2',
     '/finance/recurring', '/finance/recurring/personal', '/finance/recurring/income', '/finance/coming-up',

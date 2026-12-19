@@ -2,13 +2,11 @@
 
 namespace App\Providers;
 
-use App\Models\ActivityCategory;
-use App\Models\ExpenseCategory;
 use App\Services\AccessService;
 use App\Services\DailyPromptService;
 use App\Services\Maps\MapProviderInterface;
 use App\Services\Maps\OsmMapProvider;
-use App\Services\OptionsService;
+use App\Services\QuickRecordService;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\URL;
@@ -37,32 +35,12 @@ class AppServiceProvider extends ServiceProvider
         // Every form also carries whose records it was opened for
         Blade::directive('csrf', fn (): string => '<?php echo csrf_field().app(\\App\\Services\\AccessService::class)->formField(); ?>');
 
-        View::composer(['components.app-layout', 'components.quick-add-modal'], function ($view): void {
-            $prompts = [];
-            $quickAddOptions = [
-                'expenseCategories' => collect(),
-                'activityCategories' => collect(),
-                'paymentMethods' => [],
-                'incomeSources' => [],
-            ];
-
-            if (auth()->check()) {
-                // Reminders are for the person themselves, not for who looks at their records
-                $prompts = app(AccessService::class)->owner() === null ? app(DailyPromptService::class)->getActivePrompts(auth()->id()) : [];
-                $options = app(OptionsService::class);
-                $quickAddOptions = [
-                    'expenseCategories' => ExpenseCategory::query()->whereNull('merged_into_id')->orderBy('name')->get(),
-                    'activityCategories' => ActivityCategory::query()->orderBy('name')->get(),
-                    'paymentMethods' => $options->names('payment_method'),
-                    'incomeSources' => $options->names('income_source'),
-                ];
-            }
-
-            $view->with([
-                'globalPrompts' => $prompts,
-                'quickAddOptions' => $quickAddOptions,
-            ]);
+        View::composer('components.app-layout', function ($view): void {
+            // Reminders are for the person themselves, not for who looks at their records
+            $isOwn = auth()->check() && app(AccessService::class)->owner() === null;
+            $view->with('globalPrompts', $isOwn ? app(DailyPromptService::class)->getActivePrompts(auth()->id()) : []);
         });
+        View::composer('components.quick-add-modal', fn ($view) => $view->with('shortcuts', app(QuickRecordService::class)->items()));
     }
 
     /**

@@ -194,19 +194,6 @@ class FieldValidationCases:
         self.assert_message('#food-log-form [name="items[0][amount]"]', 'Enter a valid amount.', focused=True)
         self.assert_message('#food-log-form [name="parent_expense_id"]', 'Pick the expense')
 
-    # ---------- quick add ----------
-    def test_quick_add_expense_empty_and_negative(self) -> None:
-        page = self.page
-        page.goto('/finance/expenses')
-        page.evaluate('window.openQuickAdd()')
-        self.submit('#qtab-expense')
-        self.assert_message('#qtab-expense [name="amount"]', 'Enter the amount.', focused=True)
-        self.assert_message('#qtab-expense [name="description"]', 'Enter the description.')
-        page.locator('#qtab-expense [name="amount"]').fill('-5')
-        self.submit('#qtab-expense')
-        self.assert_message('#qtab-expense [name="amount"]', 'more than 0')
-        expect(page.locator('#qtab-expense [name="category_id"]')).to_have_value('')
-
     # ---------- money back ----------
     def test_money_back_amount(self) -> None:
         page = self.page

@@ -25,11 +25,6 @@ if (listElement) {
         ids.forEach((id) => {
             document.querySelectorAll(`[form="${CSS.escape(id)}"], [onclick*="'${CSS.escape(id)}'"], [data-open="${CSS.escape(id)}"]`).forEach((opener) => { if (!form.contains(opener) && !box?.contains(opener)) hide(opener); });
         });
-        const tab = form.id.startsWith('qtab-') && document.getElementById(`qtab-btn-${form.id.slice(5)}`);
-        if (tab) {
-            hide(tab);
-            document.querySelectorAll(`[onclick*="switchQuickTab('${form.id.slice(5)}')"]`).forEach(hide);
-        }
     };
 
     const check = (root) => {
@@ -49,9 +44,8 @@ if (listElement) {
 
     document.addEventListener('DOMContentLoaded', () => {
         check(document.body);
-        const firstTab = document.querySelector('.qtab-btn:not([data-no-access])');
-        if (!firstTab) document.querySelectorAll('[onclick*="openQuickAdd()"]').forEach(hide);
-        else if (document.getElementById('qtab-btn-expense')?.hasAttribute('data-no-access')) window.switchQuickTab?.(firstTab.id.replace('qtab-btn-', ''));
+        // "+" with nothing in its menu
+        if (!document.querySelector('#quick-add-modal a')) document.querySelectorAll('[onclick*="openQuickAdd()"]').forEach(hide);
         new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => { if (node.nodeType === 1) check(node); }))).observe(document.body, { childList: true, subtree: true });
     });
 }
