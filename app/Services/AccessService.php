@@ -69,6 +69,10 @@ class AccessService
         'limits.index' => 'expenses.view|personal-expenses.view',
         'limits.store' => 'expenses.edit|personal-expenses.edit',
         'limits.seen' => 'expenses.edit|personal-expenses.edit',
+        // Whoever may open a list of money may make its report; ReportService checks each one
+        'reports.make' => 'income.view|expenses.view|personal-expenses.view',
+        'reports.pdf' => 'income.view|expenses.view|personal-expenses.view',
+        'reports.export' => 'reports.view|income.view|expenses.view|personal-expenses.view',
         'classification.index' => 'expenses.view&personal-expenses.view',
         'classification.print' => 'expenses.view&personal-expenses.view',
         'classification.save' => 'expenses.edit&personal-expenses.edit',

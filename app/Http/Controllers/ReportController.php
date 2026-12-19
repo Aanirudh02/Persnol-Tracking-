@@ -8,8 +8,13 @@ use App\Models\Income;
 use App\Models\Mistake;
 use App\Models\PersonalExpense;
 use App\Models\ScooterTrip;
+use App\Services\AccessService;
+use App\Services\ReportService;
+use App\Support\DateFilter;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
@@ -85,7 +90,47 @@ class ReportController extends Controller
         ));
     }
 
-    public function exportCsv(Request $request): StreamedResponse
+    /**
+     * "Make a PDF": the dates, what goes in, and what it comes to now.
+     */
+    public function make(Request $request, ReportService $reports): View
+    {
+        [$dates, $put, $show] = $this->choices($request, $reports);
+        $userId = $request->user()->id;
+        $parts = $reports->parts();
+
+        return view('reports.make', [
+            'dates' => $dates,
+            'parts' => $parts,
+            'put' => $put,
+            'show' => $show,
+            'money' => $reports->money($userId, $dates, array_keys($parts), in_array('personal', $put, true)),
+            'limitCount' => isset($parts[ReportService::LIMITS]) ? $reports->limits($userId, $dates)->unique(fn (array $row): string => $row['book'].'|'.$row['label'])->count() : 0,
+        ]);
+    }
+
+    /**
+     * The sheet the browser saves as PDF.
+     */
+    public function pdf(Request $request, ReportService $reports): View|RedirectResponse
+    {
+        [$dates, $put, $show] = $this->choices($request, $reports);
+        if ($put === []) {
+            return redirect()->route('reports.make', $request->query())->with('error', 'Tick at least one report.');
+        }
+        $userId = $request->user()->id;
+
+        return view('reports.pdf', [
+            'dates' => $dates,
+            'parts' => $reports->parts(),
+            'put' => $put,
+            'show' => $show,
+            'money' => $reports->money($userId, $dates, $put, in_array('personal', $put, true)),
+            'limits' => in_array(ReportService::LIMITS, $put, true) ? $reports->limits($userId, $dates) : null,
+        ]);
+    }
+
+    public function exportCsv(Request $request, AccessService $access): StreamedResponse
     {
         $user = $request->user();
         $module = $request->get('module', 'expenses');
@@ -93,6 +138,9 @@ class ReportController extends Controller
         if ($module === 'expenses' && $expenseType === 'personal') {
             $module = 'personal_expenses';
         }
+        // Without the Reports page a person gets only the lists they may open
+        $page = ['expenses' => 'expenses', 'personal_expenses' => 'personal-expenses', 'income' => 'income'][$module] ?? 'reports';
+        abort_unless($access->allowsHere('reports.view') || $access->allowsHere($page.'.view'), 403);
         $filter = $request->get('preset', 'this_month');
         [$startDate, $endDate] = $this->resolveDateRange($filter, $request->from_date, $request->to_date);
 
@@ -134,6 +182,27 @@ class ReportController extends Controller
         $response->headers->set('Content-Disposition', "attachment; filename=\"{$filename}\"");
 
         return $response;
+    }
+
+    /**
+     * Opened without choices it is this month, with everything but the limits.
+     *
+     * @return array{0: DateFilter, 1: list<string>, 2: list<string>}
+     */
+    private function choices(Request $request, ReportService $reports): array
+    {
+        $isFirst = ! $request->hasAny(['put', 'show']);
+        $picked = fn (string $name, array $known): array => array_values(array_intersect(array_keys($known), array_filter((array) $request->input($name), is_string(...))));
+        $parts = $reports->parts();
+        if (! $request->hasAny(['period', 'from_date', 'to_date'])) {
+            $request->merge(['period' => 'month']);
+        }
+
+        return [
+            DateFilter::fromRequest($request),
+            $isFirst ? array_keys(array_diff_key($parts, [ReportService::LIMITS => ''])) : $picked('put', $parts),
+            $isFirst ? array_keys(ReportService::SHOWS) : $picked('show', ReportService::SHOWS),
+        ];
     }
 
     private function resolveDateRange(string $preset, ?string $customFrom = null, ?string $customTo = null): array

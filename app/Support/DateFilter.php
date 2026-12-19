@@ -67,6 +67,41 @@ final readonly class DateFilter
     }
 
     /**
+     * The days in full: "1 to 31 December 2026".
+     */
+    public function days(): string
+    {
+        [$from, $to] = array_map(fn (?string $day): ?CarbonImmutable => $day === null ? null : CarbonImmutable::parse($day), [$this->from, $this->to]);
+
+        return match (true) {
+            $from === null && $to === null => self::PERIODS['all'],
+            $from === null => 'Until '.$to->format('j F Y'),
+            $to === null => 'From '.$from->format('j F Y'),
+            $from->equalTo($to) => $from->format('j F Y'),
+            $from->isSameMonth($to) => $from->format('j').' to '.$to->format('j F Y'),
+            $from->isSameYear($to) => $from->format('j F').' to '.$to->format('j F Y'),
+            default => $from->format('j F Y').' to '.$to->format('j F Y'),
+        };
+    }
+
+    /**
+     * For a heading: "December 2026" or "2026" when it is all of it, else the days.
+     */
+    public function title(): string
+    {
+        if ($this->from !== null && $this->to !== null) {
+            $from = CarbonImmutable::parse($this->from);
+            foreach (['F Y' => [$from->startOfMonth(), $from->endOfMonth()], 'Y' => [$from->startOfYear(), $from->endOfYear()]] as $format => [$first, $last]) {
+                if ($this->from === $first->toDateString() && $this->to === $last->toDateString()) {
+                    return $from->format($format);
+                }
+            }
+        }
+
+        return $this->days();
+    }
+
+    /**
      * The first and last day of each period that has them.
      *
      * @return array<string, array{0: string, 1: string}>

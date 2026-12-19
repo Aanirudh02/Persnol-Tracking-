@@ -376,6 +376,8 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
 
     // Reports
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/make', [ReportController::class, 'make'])->name('reports.make');
+    Route::get('/reports/pdf', [ReportController::class, 'pdf'])->name('reports.pdf');
     Route::get('/reports/export', [ReportController::class, 'exportCsv'])->name('reports.export');
 
     // Global Media Upload (Cloudinary)

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo: Reports in PDF</title>
+<style>
+:root{--bg:#f7f7f8;--line:#e2e8f0;--line2:#eef2f6;--ink:#0f172a;--ink2:#334155;--mute:#64748b;--red:#be123c;--green:#047857;--blue:#1d4ed8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#e5e7eb;color:var(--ink);font:15px/1.5 'Instrument Sans',system-ui,'Segoe UI',Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+h1{font-size:24px;line-height:1.3;margin:0}h2{font-size:16px;margin:0}h3{font-size:14px;margin:0}p{margin:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--ink);color:#fff;padding:10px 16px}
+.bar button{border:0;border-radius:9px;background:#1e293b;color:#e2e8f0;padding:7px 13px;font-weight:600}
+.bar button.on{background:#fff;color:var(--ink)}
+.bar span{flex:1}
+.frame{max-width:1000px;margin:20px auto 60px;background:var(--bg);border-radius:18px;overflow:hidden;container:app/inline-size}
+.frame.phone{max-width:390px}
+.page{padding:26px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end}
+.mute{color:var(--mute);font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.card-h{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:13px 18px;border-bottom:1px solid var(--line2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;padding:7px 14px;font-weight:600;font-size:14px;white-space:nowrap}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.in{width:100%;min-height:42px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;padding:8px 12px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:18px}
+.row3 label>span{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+.pick{display:flex;align-items:center;gap:14px;padding:13px 18px;border-top:1px solid var(--line2)}
+.pick:first-of-type{border-top:0}
+.pick label{flex:1;min-width:0;display:flex;gap:12px;align-items:center;cursor:pointer}
+.pick input,.opts input{width:18px;height:18px;accent-color:var(--ink);flex:none}
+.pick b{display:block;font-size:15px}.pick small{color:var(--mute);font-size:13px}
+.pick strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.opts{display:flex;flex-wrap:wrap;gap:10px 22px;padding:14px 18px;border-top:1px solid var(--line2)}
+.opts label{display:flex;gap:9px;align-items:center;font-weight:600;font-size:14px;cursor:pointer}
+.foot{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:14px 18px;border-top:1px solid var(--line2)}
+.foot .btn{margin-left:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:13px;color:var(--mute);text-align:left;font-weight:600}
+th,td{padding:10px 18px;border-top:1px solid var(--line2);vertical-align:top}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+/* Charts */
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;background:var(--c);flex:none}
+.duo{display:grid;grid-template-columns:170px minmax(0,1fr);gap:26px;align-items:center;margin-top:12px}
+.duo+.duo{margin-top:18px}
+.donut{width:170px;display:block}
+.donut text{text-anchor:middle;font-weight:700;font-size:17px;fill:var(--ink)}.donut .s{font-weight:400;font-size:12px;fill:var(--mute)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
+.cols{display:flex;gap:14px;align-items:flex-end;border-bottom:1px solid #94a3b8;margin-top:8px}
+.cols>div{flex:1;min-width:0;text-align:center;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.stack{display:flex;flex-direction:column-reverse;gap:2px;width:34px;margin:4px auto 0}
+.stack i{display:block;background:var(--c)}.stack i:last-child{border-radius:4px 4px 0 0}
+.pair{display:flex;justify-content:center;align-items:flex-end;gap:2px}
+.pair span{display:block;font-size:11.5px;font-weight:600}.pair i{display:block;width:26px;margin:3px auto 0;border-radius:4px 4px 0 0;background:var(--c)}
+.pair>div{flex:0 1 36px;min-width:0}
+.ticks{display:flex;gap:14px;margin-top:5px;color:var(--mute);font-size:12.5px}.ticks span{flex:1;min-width:0;text-align:center}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:9px;font-size:12.5px;color:var(--ink2)}.key span{display:inline-flex;align-items:center}
+.went{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:8px 10px;align-items:center;margin-top:10px;font-size:13.5px}
+.went .l{display:flex;gap:2px}.went .l i{height:28px;background:var(--c);min-width:2px}.went .l i:first-child{border-radius:4px 0 0 4px}.went .l i:last-child{border-radius:0 4px 4px 0}.went .l i:only-child{border-radius:4px}
+.line{display:block;width:100%;margin-top:6px}.line text{font-size:11.5px;fill:var(--mute)}.line .v{fill:var(--ink);font-weight:700;font-size:12.5px}
+.meter{display:block;height:8px;border-radius:99px;background:#d1fae5;overflow:hidden;min-width:60px}.meter i{display:block;height:100%;background:#059669;border-radius:99px}
+.note{color:var(--mute);font-size:12.5px;margin-top:6px}
+.keep{break-inside:avoid}
+.sub{padding:10px 18px;background:#fffbeb;border-bottom:1px solid #fde68a;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* The sheet: what is saved as PDF */
+.paper{background:#fff;border:1px solid var(--line);border-radius:6px;padding:34px 38px}
+.p-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:16px;border-bottom:2px solid var(--ink)}
+.logo{display:flex;gap:11px;align-items:center}
+.logo i{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--ink);color:#fff;font-weight:800;font-style:normal;font-size:15px}
+.logo b{display:block;line-height:1.25}.logo small{color:var(--mute);font-size:13px}
+.p-top .r{text-align:right;font-size:13px;color:var(--mute)}.p-top .r b{display:block;color:var(--ink);font-size:15px}
+.paper h1{font-size:22px;margin-top:18px}
+.used{margin-top:4px;color:var(--mute);font-size:13.5px}
+.sums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+.sums div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.sums small{display:block;color:var(--mute);font-size:12.5px}.sums b{font-size:17px;font-variant-numeric:tabular-nums}
+.sec{margin-top:28px}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-bottom:7px;border-bottom:1px solid var(--ink)}
+.sec-h h2{font-size:18px}.sec-h b{font-size:18px;font-variant-numeric:tabular-nums}
+.sec h3{margin:16px 0 6px}
+.cats td{border:0;padding:4px 0;font-size:13.5px;vertical-align:middle}
+.cats td:first-child{width:30%;padding-right:12px}.cats .b{width:40%}
+.cats .b i{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--c);min-width:2px}
+.cats .n{padding-left:12px}.cats .pc{color:var(--mute);width:3.6rem}
+.paper .list th,.paper .list td{padding:6px 8px 6px 0;font-size:13px}
+.paper .list :is(th,td):last-child{padding-right:0}
+.paper .list th{border-top:0;border-bottom:1px solid #cbd5e1}
+.paper .list tfoot td{border-top:1px solid var(--ink);font-weight:700}
+.p-foot{margin-top:26px;padding-top:10px;border-top:1px solid var(--line);color:var(--mute);font-size:12.5px;display:flex;justify-content:space-between;gap:10px}
+.over{color:var(--red);font-weight:700}
+@container app (max-width:640px){
+ .page{padding:18px 14px}.row3{grid-template-columns:1fr 1fr}.row3 label:first-child{grid-column:1/-1}
+ .paper{padding:20px 16px}.sums{grid-template-columns:1fr 1fr}
+ .foot .btn{width:100%;margin:0}.p-top{flex-direction:column}.p-top .r{text-align:left}
+ .cats td:first-child{width:34%}.cats .b{width:26%}
+ .paper .list .opt{display:none}
+ .line text{font-size:19px}.line .v{font-size:20px}.line{overflow:visible}
+ .duo,.two{grid-template-columns:1fr;gap:12px}.donut{margin:0 auto}.cols,.ticks{gap:6px}.stack{width:24px}.pair>div{flex-basis:40px}.pair i{width:16px}.pair span{font-size:10px}.cols>div{font-size:11px}.ticks{font-size:11px}
+}
+@page{size:A4;margin:12mm}
+@media print{
+ body,.frame{background:#fff}.bar,.no-print{display:none!important}
+ .frame,.frame.phone{max-width:none;margin:0;border-radius:0;overflow:visible;container-type:normal}.page{padding:0;display:block}
+ .paper{border:0;padding:0}.sub{display:none}
+ tr,.sums{break-inside:avoid}.sec-h,h3{break-after:avoid}thead{display:table-header-group}tfoot{display:table-row-group}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+ <button data-go="reports">1. Make a PDF</button><button data-go="list">2. PDF from a list</button><button data-go="pdf">3. The PDF</button>
+ <span></span>
+ <button data-size="pc">Computer</button><button data-size="phone">Phone</button>
+</div>
+<div class="frame" id="frame">
+
+<div class="page" data-page="reports">
+ <div class="head"><div><h1>Make a PDF</h1><p class="mute">Choose the dates and tick what you want in it.</p></div><button class="btn" onclick="alert('Goes back to your Reports page, which stays exactly as it is now.')">&larr; Reports</button></div>
+ <div class="card">
+  <div class="row3">
+   <label><span>Period</span><select class="in"><option>This month</option><option>Last month</option><option>This year</option><option>Today</option><option>All time</option><option>Custom</option></select></label>
+   <label><span>Start date</span><input type="date" class="in" value="2026-12-01"></label>
+   <label><span>End date</span><input type="date" class="in" value="2026-12-31"></label>
+  </div>
+ </div>
+ <div class="card">
+  <div class="card-h"><h2>What to put in</h2><span class="mute">1 to 31 December 2026</span></div>
+  <div id="picks"></div>
+  <div class="opts">
+   <label><input type="checkbox" id="o-cats" checked> Charts and totals</label>
+   <label><input type="checkbox" id="o-tally" checked> Tallies</label>
+   <label><input type="checkbox" id="o-list" checked> Every entry</label>
+  </div>
+  <div class="foot"><span class="mute" id="say"></span><button class="btn dark" id="make">Open the PDF page</button></div>
+ </div>
+</div>
+
+<div class="page" data-page="list" hidden>
+ <div class="head"><div><h1>Expenses</h1><p class="mute">A PDF button sits beside the list's other buttons, on Income, Expenses and Personal expenses.</p></div></div>
+ <div class="card">
+  <div class="row3">
+   <label><span>Category</span><select class="in" id="f-cat"></select></label>
+   <label><span>Start date</span><input type="date" class="in" value="2026-12-01"></label>
+   <label><span>End date</span><input type="date" class="in" value="2026-12-31"></label>
+  </div>
+ </div>
+ <div class="card">
+  <div class="card-h"><h2 id="l-sum"></h2><button class="btn" id="l-pdf">PDF</button></div>
+  <div class="scroll"><table><thead><tr><th>Date</th><th>Details</th><th class="n">Amount</th></tr></thead><tbody id="l-rows"></tbody></table></div>
+ </div>
+</div>
+
+<div class="page" data-page="pdf" hidden>
+ <div class="head no-print"><button class="btn" id="back">&larr; Back</button><button class="btn dark" onclick="print()">Save as PDF or print</button></div>
+ <div class="sub card" id="choose"><b>Choose for Income:</b><button class="btn" data-inc="donut">Donut and payment</button><button class="btn" data-inc="line">Money left, day by day</button><button class="btn" data-inc="both">Both</button></div>
+ <div class="paper" id="paper"></div>
+</div>
+</div>
+<script>
+const $=q=>document.querySelector(q),all=q=>[...document.querySelectorAll(q)];
+const rs=n=>'₹'+n.toLocaleString('en-IN',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const E=(d,name,cat,pay,amt)=>({d,name,cat,pay,amt});
+const books={
+ income:{name:'Income',by:'Totals by source',col:'Source',rows:[E(1,'December salary','Salary','Bank',32000),E(6,'Website work','Freelance','UPI',6500),E(14,'Old phone sold','Other','Cash',2800)]},
+ expenses:{name:'Expenses',by:'Totals by category',col:'Category',rows:[E(1,'Lunch','Food','UPI',120),E(2,'Bus pass','Transport','UPI',900),E(3,'Petrol','Petrol','UPI',500),E(4,'Tea and snacks','Food','Cash',45),E(6,'Notebook and pens','Education','Cash',230),E(8,'Dinner with friends','Food','UPI',640),E(9,'Exam fee','Education','Bank',1800),E(11,'Petrol','Petrol','Cash',450),E(12,'Medicine','Health','UPI',385.5),E(15,'Lunch','Food','UPI',140),E(17,'Auto','Transport','Cash',80),E(18,'Headphones','Shopping','UPI',1299)]},
+ personal:{name:'Personal expenses',by:'Totals by category',col:'Category',rows:[E(1,'Milk for the month','Groceries','UPI',1400),E(3,'Electricity bill','Bills','UPI',1150),E(7,'Ration shop','Groceries','Cash',860),E(10,'Gas cylinder','Bills','Cash',930),E(13,'Vegetables','Groceries','Cash',420),E(16,'Temple visit','Family','Cash',600)]}
+};
+const limits=[['Normal, all expenses','Every month',8000,6589.5],['Normal, Food','Every month',900,945],['Personal, all expenses','Every month',6000,5360]];
+const sum=r=>r.reduce((t,e)=>t+e.amt,0), day=d=>String(d).padStart(2,'0')+' Dec';
+const on={income:1,expenses:1,personal:1,limits:0};
+let from='reports', only=null;
+const about={income:'3 entries',expenses:'12 entries',personal:'6 entries',limits:'What was spent against each limit'};
+$('#picks').innerHTML=Object.keys(on).map(k=>`<div class="pick"><label><input type="checkbox" data-pick="${k}" ${on[k]?'checked':''}><span><b>${k==='limits'?'Limits':books[k].name}</b><small>${about[k]}</small></span></label>${k==='limits'?'':`<strong>${rs(sum(books[k].rows))}</strong><button class="btn" onclick="alert('Downloads the same CSV file as today.')">CSV</button>`}</div>`).join('');
+function say(){const n=Object.values(on).filter(Boolean).length;$('#make').disabled=!n;$('#say').textContent=n?`${n} ${n===1?'report':'reports'} in one PDF`:'Tick at least one'}
+all('[data-pick]').forEach(b=>b.onchange=()=>{on[b.dataset.pick]=b.checked;say()});say();
+
+// The colours come from the categories; money methods and Left have their own
+const C={Food:'#f97316',Transport:'#3b82f6',Petrol:'#eab308',Education:'#8b5cf6',Health:'#ef4444',Shopping:'#ec4899',Groceries:'#10b981',Bills:'#06b6d4',Family:'#8b5cf6',Salary:'#10b981',Freelance:'#3b82f6',Other:'#94a3b8',Cash:'#f47230',UPI:'#257de0',Bank:'#00b894',Left:'#cbd5e1'};
+const months=[['Jul',33500,7210],['Aug',32000,9840],['Sep',38200,6905],['Oct',32000,11320],['Nov',35400,8150],['Dec',41300,6589.5]];
+const tallied={'December salary':4200,'Website work':2389.5,'Old phone sold':0};
+const weeks=[[1,6],[7,13],[14,20],[21,27],[28,31]];
+let inc='both';
+const sw=n=>`<i class="sw" style="--c:${C[n]}"></i>`;
+const by=(r,f)=>Object.entries(r.reduce((m,e)=>(m[e[f]]=(m[e[f]]||0)+e.amt,m),{})).sort((a,b)=>b[1]-a[1]);
+const key=l=>`<div class="key">${l.map(([n,c])=>`<span><i class="sw" style="--c:${c}"></i>${n}</span>`).join('')}</div>`;
+function donut(list,word){const t=list.reduce((x,[,a])=>x+a,0),R=62,L=2*Math.PI*R;let at=0;
+ return `<svg class="donut" viewBox="0 0 170 170" role="img" aria-label="${word}: ${list.map(([n,a])=>n+' '+rs(a)).join(', ')}"><g transform="rotate(-90 85 85)" fill="none" stroke-width="24">${list.map(([n,a])=>{const w=a/t*L,x=`<circle cx="85" cy="85" r="${R}" stroke="${C[n]}" stroke-dasharray="${Math.max(w-(list.length>1?2:0),1)} ${L}" stroke-dashoffset="${-at}"/>`;at+=w;return x}).join('')}</g><text x="85" y="86">${rs(t)}</text><text class="s" x="85" y="103">${word}</text></svg>`}
+function bars(list){const t=list.reduce((x,[,a])=>x+a,0),m=list[0][1];
+ return `<table class="cats">${list.map(([n,a])=>`<tr><td>${sw(n)}${n}</td><td class="b"><i style="--c:${C[n]};width:${a/m*100}%"></i></td><td class="n">${rs(a)}</td><td class="n pc">${Math.round(a/t*100)}%</td></tr>`).join('')}</table>`}
+function stacks(rows){const order=by(rows,'cat').map(x=>x[0]),w=weeks.map(([f,l])=>rows.filter(e=>e.d>=f&&e.d<=l)),m=Math.max(...w.map(sum));
+ return `<div class="keep"><h3>Week by week</h3><div class="cols">${w.map(r=>{const c=Object.fromEntries(by(r,'cat'));return `<div>${r.length?rs(sum(r)):'₹0'}<div class="stack">${order.filter(n=>c[n]).map(n=>`<i style="--c:${C[n]};height:${Math.max(c[n]/m*120,2)}px"></i>`).join('')}</div></div>`}).join('')}</div><div class="ticks">${weeks.map(([f,l])=>`<span>${f} to ${l}</span>`).join('')}</div>${key(order.map(n=>[n,C[n]]))}</div>`}
+function line(){const X=d=>46+(d-1)/30*626,days=[...Array(31)].map((_,i)=>i+1);let v=0;
+ const pts=days.map(d=>(v+=sum(books.income.rows.filter(e=>e.d===d))-sum(books.expenses.rows.filter(e=>e.d===d)),[d,v])),top=40000,Y=a=>150-a/top*130;
+ const path=pts.map(([d,a],i)=>i?`H${X(d)}V${Y(a)}`:`M${X(d)} ${Y(0)}V${Y(a)}`).join('');
+ return `<div class="keep"><h3>Money left, day by day</h3><svg class="line" viewBox="0 0 700 176" role="img" aria-label="Money left after expenses, ${rs(v)} at the end"><g stroke="#e2e8f0">${[0,10000,20000,30000,40000].map(a=>`<path d="M46 ${Y(a)}H672"/>`).join('')}</g>${[0,20000,40000].map(a=>`<text x="38" y="${Y(a)+4}" text-anchor="end">${a?a/1000+'K':0}</text>`).join('')}<path d="${path}V${Y(0)}H46Z" fill="#0d9488" opacity=".12"/><path d="${path}" fill="none" stroke="#0d9488" stroke-width="2" stroke-linejoin="round"/>${books.income.rows.map(e=>{const a=pts[e.d-1][1];return `<circle cx="${X(e.d)}" cy="${Y(a)}" r="4.5" fill="#0d9488" stroke="#fff" stroke-width="2"/><text class="v" x="${X(e.d)+(e.d===1?8:0)}" y="${e.d===1?Y(a)+22:Y(a)-9}" text-anchor="${e.d===1?'start':'middle'}">+${rs(e.amt)}</text>`}).join('')}<text class="v" x="672" y="${Y(v)+18}" text-anchor="end">${rs(v)} left</text>${[1,8,15,22,31].map(d=>`<text x="${X(d)}" y="168" text-anchor="middle">${d} Dec</text>`).join('')}</svg><p class="note">Goes up when income comes and down with each normal expense. Starts at ₹0 on the first day.</p></div>`}
+function against(){const i=sum(books.income.rows),list=by(books.expenses.rows,'cat'),e=sum(books.expenses.rows),m=Math.max(...months.map(x=>x[1]));
+ const parts=[...list,['Left',i-e]];
+ return `<section class="sec"><div class="sec-h"><h2>Expenses against income</h2><b>${rs(i-e)} left</b></div><div class="keep"><h3>Where the income went</h3><div class="went"><span>Income</span><span class="l"><i style="--c:#0f766e;flex:1"></i></span><span>Went to</span><span class="l">${parts.map(([n,a])=>`<i style="--c:${C[n]};flex:${a} 1 0"></i>`).join('')}</span></div><div class="key">${parts.map(([n,a])=>`<span>${sw(n)}${n}&nbsp;<b>${Math.round(a/i*100)}%</b></span>`).join('')}</div></div>
+ <div class="keep"><h3>Month by month</h3><div class="cols">${months.map(([,a,b])=>`<div class="pair"><div><span>${(a/1000).toFixed(1)}K</span><i style="--c:#0f766e;height:${a/m*110}px"></i></div><div><span>${(b/1000).toFixed(1)}K</span><i style="--c:#fb7185;height:${b/m*110}px"></i></div></div>`).join('')}</div><div class="ticks">${months.map(x=>`<span>${x[0]}</span>`).join('')}</div>${key([['Income','#0f766e'],['Expenses','#fb7185']])}<p class="note">Normal expenses only. For one month it shows the last 6 months, so there is something to compare.</p></div></section>`}
+function tally(){return `<div class="keep"><h3>Tallied with expenses</h3><table class="list"><thead><tr><th>Income</th><th class="n">Amount</th><th class="n">Tallied</th><th class="opt" style="width:24%;padding-left:16px"></th><th class="n">Left</th></tr></thead><tbody>${books.income.rows.map(e=>`<tr><td>${e.name}</td><td class="n">${rs(e.amt)}</td><td class="n">${rs(tallied[e.name])}</td><td class="opt" style="padding-left:16px;vertical-align:middle"><span class="meter"><i style="width:${tallied[e.name]/e.amt*100}%"></i></span></td><td class="n">${rs(e.amt-tallied[e.name])}</td></tr>`).join('')}</tbody></table></div>`}
+function section(k,rows){const b=books[k],t=sum(rows),list=by(rows,'cat'),on=$('#o-cats').checked;let x=`<section class="sec"><div class="sec-h"><h2>${b.name}</h2><b>${rs(t)}</b></div>`;
+ if(on&&k==='income'){if(inc!=='line')x+=`<div class="two keep"><div><h3>By source</h3><div class="duo" style="grid-template-columns:1fr;gap:10px">${donut(list,'income')}${bars(list)}</div></div><div><h3>By payment method</h3><div class="duo" style="grid-template-columns:1fr;gap:10px">${donut(by(rows,'pay'),'received')}${bars(by(rows,'pay'))}</div></div></div>`;if(inc!=='donut')x+=line()}
+ else if(on)x+=`<div class="keep"><h3>${b.by}</h3><div class="duo">${donut(list,'spent')}${bars(list)}</div></div>${stacks(rows)}`;
+ if(k==='income'&&$('#o-tally').checked)x+=tally();
+ if($('#o-list').checked)x+=`<h3>Every entry</h3><table class="list"><thead><tr><th>Date</th><th>Details</th><th>${b.col}</th><th class="opt">Paid with</th><th class="n">Amount</th></tr></thead><tbody>${rows.map(e=>`<tr><td style="white-space:nowrap">${day(e.d)}</td><td>${e.name}</td><td>${sw(e.cat)}${e.cat}</td><td class="opt">${e.pay}</td><td class="n">${rs(e.amt)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3">Total, ${rows.length} ${rows.length===1?'entry':'entries'}</td><td class="opt"></td><td class="n">${rs(t)}</td></tr></tfoot></table>`;
+ return x+'</section>'}
+function paper(){
+ const keys=only?['expenses']:Object.keys(on).filter(k=>on[k]);
+ $('#choose').hidden=!keys.includes('income')||!$('#o-cats').checked;
+ all('[data-inc]').forEach(b=>b.classList.toggle('dark',b.dataset.inc===inc));
+ const top=`<div class="p-top"><div class="logo"><i>LT</i><span><b>LifeTracker</b><small>Personal OS</small></span></div><div class="r"><b>Your Name</b>Made on 19 December 2026</div></div>`;
+ const title=keys.length>1?'Report':keys[0]==='limits'?'Limits':books[keys[0]].name+' report';
+ let body=`<h1>${title}, December 2026</h1><p class="used">1 to 31 December 2026${only&&only!=='All'?` &middot; Category: ${only}`:''}</p>`;
+ if(keys.length>1){const i=sum(books.income.rows),e=sum(books.expenses.rows),p=sum(books.personal.rows),box=[];
+  if(on.income)box.push(['Income',i]);if(on.expenses)box.push(['Expenses',e]);if(on.personal)box.push(['Personal expenses',p]);if(on.income&&on.expenses&&on.personal)box.push(['Left after both',i-e-p]);
+  body+=`<div class="sums">${box.map(([n,a])=>`<div><small>${n}</small><b>${rs(a)}</b></div>`).join('')}</div>`;if(on.expenses&&on.personal)body+='<p class="note">An expense that is in both lists is counted once, under Personal.</p>'}
+ if(!only&&on.income&&on.expenses&&$('#o-cats').checked)body+=against();
+ keys.forEach(k=>{
+  if(k!=='limits'){body+=section(k,only&&only!=='All'?books.expenses.rows.filter(r=>r.cat===only):books[k].rows);return}
+  body+=`<section class="sec keep"><div class="sec-h"><h2>Limits</h2></div><table class="list"><thead><tr><th>Limit</th><th class="opt">Repeats</th><th class="n">Limit</th><th class="n">Spent</th><th class="n">Left</th></tr></thead><tbody>${limits.map(([n,r,l,s])=>`<tr><td>${n}</td><td class="opt">${r}</td><td class="n">${rs(l)}</td><td class="n">${rs(s)}</td><td class="n ${s>l?'over':''}">${s>l?rs(s-l)+' over':rs(l-s)}</td></tr>`).join('')}</tbody></table></section>`});
+ $('#paper').innerHTML=top+body}
+all('[data-inc]').forEach(b=>b.onclick=()=>{inc=b.dataset.inc;paper()});
+function go(p){if(p==='pdf')paper();all('[data-page]').forEach(x=>x.hidden=x.dataset.page!==p);all('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===p));scrollTo(0,0)}
+all('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='pdf'){only=null;from='reports'}go(b.dataset.go)});
+all('[data-size]').forEach(b=>b.onclick=()=>{$('#frame').classList.toggle('phone',b.dataset.size==='phone');all('[data-size]').forEach(x=>x.classList.toggle('on',x===b))});
+$('#make').onclick=()=>{only=null;from='reports';go('pdf')};
+$('#f-cat').innerHTML=['All',...new Set(books.expenses.rows.map(r=>r.cat))].map(c=>`<option>${c}</option>`).join('');
+function list(){const c=$('#f-cat').value,r=books.expenses.rows.filter(e=>c==='All'||e.cat===c);$('#l-sum').textContent=`${rs(sum(r))} in ${r.length} ${r.length===1?'entry':'entries'}`;$('#l-rows').innerHTML=r.map(e=>`<tr><td style="white-space:nowrap">${day(e.d)}</td><td><b>${e.name}</b><br><span class="mute">${e.cat} · ${e.pay}</span></td><td class="n"><b>${rs(e.amt)}</b></td></tr>`).join('')}
+$('#f-cat').onchange=list;list();
+$('#l-pdf').onclick=()=>{only=$('#f-cat').value;from='list';go('pdf')};$('#back').onclick=()=>go(from);
+go('reports');all('[data-size]')[0].classList.add('on');
+</script>
+</body>
+</html>

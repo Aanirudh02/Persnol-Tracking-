@@ -6,7 +6,7 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 
 - [x] **1. Limits for a chosen day, week or month, with follow-up** (534c3ae)
 - [x] **2. Fix Quick record** (the "+" window, with note sections and a minimal To-do) (1c31a33)
-- [x] **3. The agreed demo, in the app** (parts A to G, plan below)
+- [x] **3. The agreed demo, in the app** (parts A to G, plan below) (5734661, c959e46, b53a412)
 - [ ] **4. Reports and exports in PDF** (plan below)
 - [ ] **Phone check of every page** (asked 2026-12-19, after items 3 and 4)
   - Find what is there on a computer but hard to find or missing on a phone, like the recurring history was (fixed: History button under each name, amounts in view). Look at every list, its Actions column, and buttons that only show on hover.
@@ -47,17 +47,21 @@ The owner approved the design in [`notes-todo-demo.html`](notes-todo-demo.html) 
 - Today: `/reports` shows reports and exports CSV only. Settings exports CSV and JSON. Statements, the Daily Cash Register, Classification and Petrol have print pages that the browser saves as PDF. No PDF package is installed.
 - First suggestion: one shared print layout for every report, saved as PDF from the browser, so no new package is needed. A real downloaded file needs a package and the owner's OK.
 - To fix on the way: L10 in [`mediumissue.md`](mediumissue.md) (the report's `module` and dates are not checked).
-- To ask before building:
-  1. Which reports: income, expenses, personal expenses, debts and credits, family money, petrol, limits, notes, to-do?
-  2. One PDF for each report, or one monthly report with everything?
-  3. Print page saved as PDF, or a file that downloads in one press?
-  4. What is on it: totals, tables, charts, photos, name and logo?
-  5. Should a list's PDF follow the filters chosen on that list?
-  6. Do CSV and JSON stay?
-  7. Who may export: everyone for their own records, or a permission?
+- Decided 2026-12-19: money reports only (income, expenses, personal expenses, limits), one alone or several together in one PDF; a print page saved as PDF, no new package; on it: name and logo, totals, totals by category with a bar chart, every entry, no photos; the PDF button on a list follows its filters; CSV and JSON stay; whoever may open a page may make its report.
+- The Reports page stays as it is and only gets a PDF button. Charts in the categories' own colours. Expenses and Personal expenses: donut, bars by category, stacked bars by week or month. Income: donuts by source and by payment method, and money left day by day (the owner chose both). Normal expenses against income: where the income went, and month by month. Tallies: a small table.
+- Demo: [`reports-demo.html`](reports-demo.html). The owner approved it on 2026-12-19: build it. The yellow strip "Choose for Income" is only in the demo.
+
+Built one part at a time:
+
+- [x] **1. "Make a PDF" page** (tests: ReportPdfTest, reports_test.py): dates, tick boxes, CSV beside each list, a button on Reports. The sheet it opens has the name, logo, totals, tallies, every entry and limits.
+- [ ] **2. The charts on the sheet**, as in the demo. Until then "Charts and totals" changes nothing.
+- [ ] **3. PDF button on Income, Expenses and Personal expenses**, with the filters of the list.
+- [ ] **4. L10**: check the report's module and dates. Also: "This Year" on the Reports page shows only this month.
+- [ ] **5. Search at the top** (below).
 
 ## Still open from before
 
+- [ ] Search at the top: on the live site (Postgres) capital and small letters are treated as different, so "lunch" does not find "Lunch". `SearchController` uses plain `like`; use `whereLike`.
 - [ ] Security: M1 to M7 in [`mediumissue.md`](mediumissue.md) are marked open (status of 2026-10-07). Check each against today's code first, because the permissions work came later and may have fixed some.
 - [ ] Money and data: M14, M16 and M20, the rest of M13 and M19, and the Low list in the same file. Check these the same way.
 - [ ] Sort order for statements and notes: questions in [`progress.md`](progress.md), "Pending request". Some lists got sorting later.

@@ -7,6 +7,7 @@ import './row-actions.js';
 import './bulk-actions.js';
 import './category-strip.js';
 import './filter-box.js';
+import './report-form.js';
 import './todos.js';
 import './limits.js';
 import './calendar.js';

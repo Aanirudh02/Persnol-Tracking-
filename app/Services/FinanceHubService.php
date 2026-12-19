@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
  * Normal is the same total as the Expenses page, so it includes the normal copies of personal expenses.
  * All counts such an expense once, as the personal one. Voluntary and archived entries are left out.
  *
- * @phpstan-type HubRow array{date: CarbonInterface, name: string, amount: float, category: string, method: string, by: ?string, payers: array<int, array{by: string, amount: float}>, book: string, approx: bool, url: string}
+ * @phpstan-type HubRow array{date: CarbonInterface, name: string, amount: float, category: string, color: ?string, method: string, by: ?string, payers: array<int, array{by: string, amount: float}>, book: string, approx: bool, url: string}
  */
 class FinanceHubService
 {
@@ -224,6 +224,7 @@ class FinanceHubService
             'name' => $expense->description ?: $category,
             'amount' => $expense->totalAmount(),
             'category' => $category,
+            'color' => $expense->category?->mainCategory()->color,
             'method' => $expense->payment_method ?: 'Cash',
             'by' => $book === 'personal' ? $expense->paidByLabel() : null,
             'payers' => $book === 'personal' ? $expense->payers->map(fn (PersonalExpensePayer $payer): array => ['by' => $payer->name, 'amount' => $payer->paid()])->all() : [],

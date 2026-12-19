@@ -8,6 +8,7 @@ use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\SpendingLimit;
 use App\Models\UserSetting;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -29,6 +30,9 @@ class SpendingLimitService
 
     /** How many months, weeks and days the history goes back */
     private const HISTORY = ['month' => 12, 'week' => 12, 'day' => 31];
+
+    /** More months, weeks or days of one limit than this are one line in a report */
+    private const MANY = 12;
 
     /** @var array<string, class-string<ExpenseCategory|PersonalExpenseCategory>> */
     public const BOOKS = ['normal' => ExpenseCategory::class, 'personal' => PersonalExpenseCategory::class];
@@ -218,6 +222,55 @@ class SpendingLimitService
         $last = $rows->keys()->filter(fn (int $key): bool => $key === 0 || $rows[$key]['limit'] !== null || $rows[$key]['spent'] > 0)->max();
 
         return $rows->take($last + 1);
+    }
+
+    /**
+     * The limits that counted in these days, up to today. A month or week that is only partly in them counts whole.
+     * Above MANY of one limit they are one line, with how many of them went over.
+     *
+     * @return Collection<int, array{book: string, label: string, name: string, limit: ?float, spent: float, left: ?float, over: int}>
+     */
+    public function between(int $userId, string $book, ?string $from, ?string $to): Collection
+    {
+        $slots = $this->slots($userId, $book);
+        $categories = $this->categories($userId, $book, $slots->flatten(1)->pluck('category_id')->filter()->unique()->all());
+        $slots = $slots->filter(fn (Collection $rows): bool => $rows->first()->category_id === 0 || $categories->has($rows->first()->category_id));
+        $first = max($from ?? '', (string) $slots->flatten(1)->min(fn (SpendingLimit $limit): string => $limit->starts_on->toDateString()));
+        $last = min($to ?? today()->toDateString(), today()->toDateString());
+        if ($slots->isEmpty() || $first > $last) {
+            return collect();
+        }
+        $spent = $this->spent($userId, $book, Carbon::parse($first)->subMonth()->toDateString(), Carbon::parse($last)->addMonth()->toDateString());
+
+        return $slots
+            ->sortBy(fn (Collection $rows): array => [$categories->get($rows->first()->category_id)->label ?? '', array_search($rows->first()->period, array_keys(self::PERIODS), true)])
+            ->flatMap(function (Collection $rows) use ($categories, $spent, $book, $first, $last): array {
+                $period = $rows->first()->period;
+                $category = $categories->get($rows->first()->category_id);
+                $ids = $this->idsOf($category);
+                $found = [];
+                for ($start = self::range($period, Carbon::parse($first))[0]; $start->toDateString() <= $last; $start = $start->copy()->add(1, $period)) {
+                    $limit = $this->pick($rows, $start->toDateString())?->amount;
+                    if ($limit === null) {
+                        continue;
+                    }
+                    $sum = $this->sum($spent, $start->toDateString(), self::range($period, $start)[1]->toDateString(), $ids);
+                    $found[] = [
+                        'book' => $book, 'label' => $category->label ?? 'All expenses', 'name' => self::nameOf($period, $start),
+                        'limit' => $limit, 'spent' => $sum, 'left' => round($limit - $sum, 2), 'over' => (int) ($sum > $limit),
+                    ];
+                }
+                if (count($found) <= self::MANY) {
+                    return $found;
+                }
+
+                return [[
+                    ...$found[0], 'name' => count($found)." {$period}s",
+                    'limit' => count(array_unique(array_column($found, 'limit'))) === 1 ? $found[0]['limit'] : null,
+                    'spent' => round(array_sum(array_column($found, 'spent')), 2), 'left' => null, 'over' => array_sum(array_column($found, 'over')),
+                ]];
+            })
+            ->values();
     }
 
     /**
