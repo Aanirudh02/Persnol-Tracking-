@@ -4,7 +4,7 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 
 ## Next, in this order
 
-- [ ] **1. Limits for a chosen day, week or month, with follow-up** (requirement analysis first, prompt below)
+- [x] **1. Limits for a chosen day, week or month, with follow-up** (534c3ae)
 - [ ] **2. Fix Quick record** (the "+" window: Expense, Income, Food, Scooter, Activity, Mistake, Note)
   - To ask: what goes wrong today, and which tabs to keep.
 - [ ] **3. Odometer on or off for each client**
