@@ -102,6 +102,29 @@ class ReportChecks(quick.QuickChecks):
         for wanted in ('#f97316', '#ef4444', '#8b5cf6', '#257de0', '#00b894', '#0f766e', '#fb7185'):
             self.assertIn(wanted, colours)
 
+    def test_the_pdf_button_of_each_list(self) -> None:
+        page = self.page
+        lists = {
+            '/finance/income': ('source=Freelance', 'Income report', 'Source: Freelance', '₹6,500.50'),
+            '/finance/expenses': ('search=number+1', 'Expenses report', 'Search: number 1', '₹1,246'),
+            '/finance/personal-expenses': ('done_by=Me', 'Personal expenses report', 'Done by: Me', '₹1,150'),
+        }
+        for address, (query, title, filters, total) in lists.items():
+            with self.subTest(address):
+                page.goto(f'{address}?period=last_month&{query}')
+                button = page.get_by_role('link', name='PDF of this list')
+                button.scroll_into_view_if_needed()
+                self.fits('list' + address.replace('/', '-'))
+                self.press(button)
+                expect(page.locator('.rp-sheet h1')).to_contain_text(title)
+                expect(page.locator('.rp-sheet')).to_contain_text(f'Filters used: {filters}')
+                expect(page.locator('.rp-sec-h b')).to_have_text(total)
+                self.fits('listed' + address.replace('/', '-'))
+                self.assertIn('Filters used', self.save_pdf('listed' + address.replace('/', '-'))[0])
+                self.press(page.get_by_role('link', name='Back'))
+                page.wait_for_url(re.compile(re.escape(address) + r'\?.*' + re.escape(query.split('=')[0])))
+                expect(page.locator('select[name="period"]')).to_have_value('last_month')
+
     def total(self, part: str):
         return self.page.locator(f'[data-live="{part}-total"]')
 

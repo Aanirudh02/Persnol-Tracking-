@@ -148,6 +148,41 @@ class ReportController extends Controller
             'left' => $left,
             'narrow' => $narrow,
             'limits' => in_array(ReportService::LIMITS, $put, true) ? $reports->limits($userId, $dates) : null,
+            'back' => route('reports.make', [...$dates->query(), 'put' => $put, 'show' => $show]),
+            'filters' => null,
+        ]);
+    }
+
+    /**
+     * The sheet of one list, with the filters that list has now.
+     */
+    public function list(Request $request, string $list, ReportService $reports, ReportCharts $charts): View
+    {
+        $parts = $reports->parts();
+        abort_unless(isset($parts[$list]), 403);
+        $userId = $request->user()->id;
+        $dates = DateFilter::fromRequest($request);
+        $filters = $reports->filtersOf($list, $userId, $request);
+        $section = $reports->listed($list, $userId, $request);
+        $left = $narrow = null;
+        // With only some of the income "Money left" would say nothing
+        if ($list === 'income' && $filters === [] && isset($parts['expenses'])) {
+            $expenses = $reports->money($userId, $dates, ['expenses'], false)['expenses']['rows'];
+            [$left, $narrow] = [$charts->left($section['rows'], $expenses, $dates), $charts->left($section['rows'], $expenses, $dates, 320)];
+        }
+
+        return view('reports.pdf', [
+            'dates' => $dates,
+            'parts' => $parts,
+            'put' => [$list],
+            'show' => array_keys(ReportService::SHOWS),
+            'money' => [$list => $section],
+            'against' => null,
+            'left' => $left,
+            'narrow' => $narrow,
+            'limits' => null,
+            'back' => route(ReportService::PAGES[$list], $request->query()),
+            'filters' => $filters,
         ]);
     }
 

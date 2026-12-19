@@ -2,11 +2,17 @@
 
 namespace App\Services;
 
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
 use App\Models\Income;
+use App\Models\PersonalExpense;
+use App\Models\PersonalExpenseCategory;
 use App\Support\DateFilter;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The money reports that are saved as PDF. Totals are those of the Finance Hub: an expense in both lists counts
@@ -24,6 +30,9 @@ class ReportService
         'personal' => ['Personal expenses', 'personal-expenses'],
     ];
 
+    /** The lists that have their own PDF button */
+    public const PAGES = ['income' => 'income.index', 'expenses' => 'expenses.index', 'personal' => 'personal-expenses.index'];
+
     public const LIMITS = 'limits';
 
     /** For sources and payment methods, which have no colour of their own; in the order they were first used */
@@ -33,7 +42,7 @@ class ReportService
 
     public const SHOWS = ['charts' => 'Charts and totals', 'tallies' => 'Tallies', 'list' => 'Every entry'];
 
-    public function __construct(private AccessService $access, private FinanceHubService $hub, private SpendingLimitService $limits) {}
+    public function __construct(private AccessService $access, private FinanceHubService $hub, private SpendingLimitService $limits, private ExpenseListQuery $expenses, private IncomeListQuery $incomes) {}
 
     /**
      * The reports the signed-in person may make, by name.
@@ -81,6 +90,76 @@ class ReportService
     }
 
     /**
+     * The entries of the Income, Expenses or Personal expenses list as it is filtered. What the Finance Hub does not
+     * count is left out and named in the note, unless the list shows only that: the Archived tab, or voluntary ones.
+     *
+     * @param  string  $list  a key of PARTS
+     * @return Section
+     */
+    public function listed(string $list, int $userId, Request $request): array
+    {
+        if ($list === 'income') {
+            $found = $this->incomes->shown($userId, $request);
+            $counted = $found->reject(fn (Income $income): bool => (bool) $income->category?->is_archived);
+
+            return $this->incomeSection($userId, $counted, $this->leftOut($found->count() - $counted->count(), $found->sum('amount') - $counted->sum('amount'), ['in an archived category']));
+        }
+
+        $isPersonal = $list === 'personal';
+        $query = $this->expenses->for($isPersonal ? 'personal' : 'normal', $userId, $request);
+        $query->inCategory($request->input('category_id'));
+        $found = $query->with($isPersonal ? ['category.parent', 'payers'] : ['category.parent'])->orderBy('date')->orderBy('id')->get()->toBase();
+        [$isArchive, $isVoluntary] = [$request->input('status') === 'archived', $request->boolean('voluntary_only')];
+        $reason = fn (Expense|PersonalExpense $expense): ?string => match (true) {
+            ! $isPersonal && $expense->parent_id !== null => 'part of another expense',
+            $isArchive => null,
+            ! $isVoluntary && $expense->is_voluntary => 'voluntary',
+            ! $isPersonal && $expense->category?->is_archived => 'in an archived category',
+            default => null,
+        };
+        [$counted, $others] = $found->partition(fn (Expense|PersonalExpense $expense): bool => $reason($expense) === null);
+
+        return $this->section($this->hub->rowsOf($counted, $isPersonal ? 'personal' : 'normal'), $this->leftOut(
+            $others->count(), (float) $others->sum(fn (Expense|PersonalExpense $expense): float => $expense->totalAmount()), $others->map($reason)->unique()->values()->all(),
+        ));
+    }
+
+    /**
+     * The filters of a list in words, without its dates: "Category: Food", "Search: lunch".
+     *
+     * @return list<string>
+     */
+    public function filtersOf(string $list, int $userId, Request $request): array
+    {
+        $words = [];
+        if ($list === 'income') {
+            ['by' => $by, 'tab' => $tab] = $this->incomes->tab($request);
+            $words = ['Source' => $request->input('source'), 'Payment method' => $request->input('payment_method'), ($by === 'source' ? 'Source ' : 'Payment method ') => $tab === null ? null : Str::title($tab), 'Only' => $this->incomes->status($request)];
+        } else {
+            $categories = $list === 'personal' ? PersonalExpenseCategory::class : ExpenseCategory::class;
+            $categoryId = $request->input('category_id');
+            $words = [
+                'Only' => implode(', ', array_filter([
+                    $request->input('status') === 'archived' ? 'archived' : null,
+                    $request->boolean('voluntary_only') ? 'voluntary' : null,
+                    $list === 'expenses' && $request->boolean('unlogged_only') ? 'unlogged' : null,
+                    $list === 'expenses' ? ['open' => 'open', 'closed' => 'settled'][(string) $request->string('closure')] ?? null : null,
+                ])),
+                'Category' => match (true) {
+                    blank($categoryId) => null,
+                    $categoryId === CategoryTabsService::NO_CATEGORY => 'No category',
+                    default => $categories::query()->with('parent')->where(fn (Builder $query): Builder => $query->whereNull('user_id')->orWhere('user_id', $userId))->find((int) $categoryId)?->label ?? 'Unknown',
+                },
+                'Payment method' => $request->input('payment_method'),
+                ...($list === 'personal' ? ['Done by' => $request->input('done_by'), 'Done to' => $request->input('done_to')] : []),
+            ];
+        }
+        $words['Search'] = $request->input('search');
+
+        return collect($words)->filter(fn (mixed $value): bool => is_string($value) && trim($value) !== '')->map(fn (string $value, string $name): string => trim($name).': '.trim($value))->values()->all();
+    }
+
+    /**
      * @return Collection<int, array{book: string, label: string, name: string, limit: ?float, spent: float, left: ?float, over: int}>
      */
     public function limits(int $userId, DateFilter $dates): Collection
@@ -124,8 +203,19 @@ class ReportService
             ->withSum('tallies as tallied_sum', 'allocated_amount')
             ->get()
             ->toBase();
+
+        return $this->incomeSection($userId, $incomes);
+    }
+
+    /**
+     * @param  Collection<int, Income>  $incomes
+     * @return Section
+     */
+    private function incomeSection(int $userId, Collection $incomes, ?string $note = null): array
+    {
         [$sourceColors, $methodColors] = [$this->colors($userId, 'source', []), $this->colors($userId, 'payment_method', self::METHOD_COLORS)];
         $givenBack = (float) $incomes->sum(fn (Income $income): float => $income->givenBackTotal());
+        $notes = array_filter([$note, $givenBack > 0 ? self::rupees($givenBack).' of it was given back. It is not taken off here.' : null]);
 
         return $this->section($incomes->map(fn (Income $income): array => [
             'date' => $income->date,
@@ -137,7 +227,15 @@ class ReportService
             'amount' => (float) $income->amount,
             'tallied' => round($income->talliedAmount(), 2),
             'left' => round($income->untalliedAmount(), 2),
-        ]), $givenBack > 0 ? self::rupees($givenBack).' of it was given back. It is not taken off here.' : null);
+        ]), $notes === [] ? null : implode(' ', $notes));
+    }
+
+    /**
+     * @param  list<string>  $reasons
+     */
+    private function leftOut(int $count, float $amount, array $reasons): ?string
+    {
+        return $count === 0 ? null : self::entries($count).' of '.self::rupees($amount).' in the list '.($count === 1 ? 'is' : 'are').' not counted: '.implode(', or ', $reasons).'.';
     }
 
     /**

@@ -75,7 +75,7 @@
             @endif
         </div>
 
-        <x-filter-box :action="route('personal-expenses.index')" :dates="$dates" :search="(string) request('search')" hint="Search a description"
+        <x-filter-box pdf="personal" :action="route('personal-expenses.index')" :dates="$dates" :search="(string) request('search')" hint="Search a description"
             :keep="['status' => $status === 'archived' ? 'archived' : null, ...request()->only(['voluntary_only'])]">
             <label><span>Category</span>
                 <select name="category_id" data-native class="mc-input">

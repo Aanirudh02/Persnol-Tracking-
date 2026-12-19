@@ -11,13 +11,12 @@
         $rest = round($money['income']['total'] - $money['expenses']['total'] - $money['personal']['total'], 2);
         $boxes->push([$rest < 0 ? 'Spent more than came in' : 'Left after both', abs($rest)]);
     }
-    $back = ['period' => $dates->period, ...($dates->period === 'custom' ? array_filter(['from_date' => $dates->from, 'to_date' => $dates->to]) : []), 'put' => $put, 'show' => $show];
 @endphp
 <x-app-layout :title="$title">
     <style>@page { size: A4; margin: 12mm; }</style>
     <div class="space-y-5">
         <div class="no-print flex flex-wrap items-center justify-between gap-3">
-            <a href="{{ route('reports.make', $back) }}" class="bulk-btn">&larr; Back</a>
+            <a href="{{ $back }}" class="bulk-btn">&larr; Back</a>
             <button type="button" onclick="window.print()" class="bulk-btn rec-dark">Save as PDF or print</button>
         </div>
 
@@ -31,6 +30,8 @@
             </div>
             <h1>{{ $title }}</h1>
             @if($dates->days() !== $dates->title())<p class="rp-note">{{ $dates->days() }}</p>@endif
+
+            @if($filters !== null)<p class="rp-note">{{ $filters === [] ? 'No filter, only the dates.' : 'Filters used: '.implode(' · ', $filters) }}</p>@endif
 
             @if($boxes->count() > 1)
                 <div class="rp-sums">
@@ -49,7 +50,7 @@
                     <div class="rp-sec-h"><h2>{{ $parts[$key] }}</h2><b>{{ $rupees($section['total']) }}</b></div>
                     @if($section['note'])<p class="rp-note">{{ $section['note'] }}</p>@endif
                     @if($section['rows']->isEmpty())
-                        <p class="rp-note">Nothing in these dates.</p>
+                        <p class="rp-note">{{ $filters === null ? 'Nothing in these dates.' : 'Nothing was found with these filters.' }}</p>
                     @endif
                     @if($hasCharts && $section['rows']->isNotEmpty())
                         @if($key === 'income')

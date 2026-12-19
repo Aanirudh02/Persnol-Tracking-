@@ -213,6 +213,17 @@ class FinanceHubService
     }
 
     /**
+     * The same rows from expenses that were found another way, like the filters of a list. Load category.parent, and payers for personal ones.
+     *
+     * @param  Collection<int, Expense>|Collection<int, PersonalExpense>  $expenses
+     * @return Collection<int, HubRow>
+     */
+    public function rowsOf(Collection $expenses, string $book): Collection
+    {
+        return $expenses->toBase()->map(fn (Expense|PersonalExpense $expense): array => $this->row($expense, $book))->values();
+    }
+
+    /**
      * @return HubRow
      */
     private function row(Expense|PersonalExpense $expense, string $book): array

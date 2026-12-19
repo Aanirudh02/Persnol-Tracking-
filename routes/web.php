@@ -53,6 +53,7 @@ use App\Http\Controllers\WalletController;
 use App\Http\Middleware\CheckAccess;
 use App\Http\Middleware\KeepApproximateInItsSection;
 use App\Models\RecurringMark;
+use App\Services\ReportService;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok']))->name('health');
@@ -378,6 +379,7 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/make', [ReportController::class, 'make'])->name('reports.make');
     Route::get('/reports/pdf', [ReportController::class, 'pdf'])->name('reports.pdf');
+    Route::get('/reports/pdf/{list}', [ReportController::class, 'list'])->whereIn('list', array_keys(ReportService::PAGES))->name('reports.list');
     Route::get('/reports/export', [ReportController::class, 'exportCsv'])->name('reports.export');
 
     // Global Media Upload (Cloudinary)

@@ -15,6 +15,7 @@ use App\Services\CreditDebtUnlinkService;
 use App\Services\EntryCopyService;
 use App\Services\FinanceService;
 use App\Services\IncomeCloseOutService;
+use App\Services\IncomeListQuery;
 use App\Services\MoneyBackService;
 use App\Services\MonthFilter;
 use App\Services\OptionsService;
@@ -33,29 +34,15 @@ use Illuminate\View\View;
 
 class IncomeController extends Controller
 {
-    public function index(Request $request, IncomeCloseOutService $closeOut, RecurringEntries $recurringEntries)
+    public function index(Request $request, IncomeCloseOutService $closeOut, RecurringEntries $recurringEntries, IncomeListQuery $listing)
     {
         $user = $request->user();
-        $query = Income::where('user_id', $user->id)->with(['moneyBacks', 'attachments']);
-
+        $query = $listing->boxed($user->id, $request)->with(['moneyBacks', 'attachments']);
         $dates = DateFilter::fromRequest($request);
-        $dates->apply($query);
-        $filters = array_map(fn (string $name): string => trim((string) $request->string($name)), ['search' => 'search', 'source' => 'source', 'payment_method' => 'payment_method']);
-        if ($filters['search'] !== '') {
-            $query->where(fn (Builder $query) => $query
-                ->whereLike('description', "%{$filters['search']}%")
-                ->orWhereLike('source', "%{$filters['search']}%")
-                ->orWhereLike('payment_method', "%{$filters['search']}%")
-                ->orWhereLike('notes', "%{$filters['search']}%"));
-        }
-        foreach (['source', 'payment_method'] as $column) {
-            if ($filters[$column] !== '') {
-                $query->whereRaw("LOWER(TRIM({$column})) = ?", [mb_strtolower($filters[$column])]);
-            }
-        }
+        $filters = $listing->filters($request);
 
         $periodDays = $closeOut->periodDays();
-        $status = in_array($request->get('status'), [IncomeCloseOutService::STATE_OPEN, IncomeCloseOutService::STATE_CLOSED], true) ? $request->get('status') : null;
+        $status = $listing->status($request);
 
         // Open / Closed depend on tallies and the close-out period, so they are worked out per income
         $listQuery = (clone $query)->withSum('tallies as tallied_sum', 'allocated_amount');
@@ -63,11 +50,10 @@ class IncomeController extends Controller
         $closeStates = $all->mapWithKeys(fn (Income $income): array => [$income->id => $closeOut->stateOf($income, $periodDays)]);
 
         // Tabs by payment method or by source; All is the default. The tabs follow the status, the status counts follow the tab
-        $tabsBy = $request->get('by') === 'source' ? 'source' : 'method';
-        $tab = is_string($request->get('tab')) && $request->get('tab') !== '' ? $request->get('tab') : null;
-        $tabs = $this->incomeTabs($status === null ? $all : $all->filter(fn (Income $income): bool => $closeStates[$income->id]['state'] === $status), $tabsBy, $tab);
+        ['by' => $tabsBy, 'tab' => $tab] = $listing->tab($request);
+        $tabs = $this->incomeTabs($listing, $status === null ? $all : $all->filter(fn (Income $income): bool => $closeStates[$income->id]['state'] === $status), $tabsBy, $tab);
         if ($tab !== null) {
-            $inTab = $all->filter(fn (Income $income): bool => $this->tabKeyOf($income, $tabsBy) === $tab)->pluck('id')->all();
+            $inTab = $all->filter(fn (Income $income): bool => $listing->tabKeyOf($income, $tabsBy) === $tab)->pluck('id')->all();
             $query->whereKey($inTab);
             $listQuery->whereKey($inTab);
         }
@@ -109,7 +95,7 @@ class IncomeController extends Controller
      * @param  Collection<int, Income>  $incomes
      * @return Collection<int, array{key: ?string, label: string, count: int, total: float}>
      */
-    private function incomeTabs(Collection $incomes, string $by, ?string $current): Collection
+    private function incomeTabs(IncomeListQuery $listing, Collection $incomes, string $by, ?string $current): Collection
     {
         $row = fn (?string $key, string $label, Collection $group): array => [
             'key' => $key,
@@ -119,7 +105,7 @@ class IncomeController extends Controller
         ];
         $first = $by === 'method' ? ['cash' => 0, 'upi' => 1] : [];
         $tabs = $incomes->toBase()
-            ->groupBy(fn (Income $income): string => $this->tabKeyOf($income, $by))
+            ->groupBy(fn (Income $income): string => $listing->tabKeyOf($income, $by))
             ->map(fn (Collection $group, string|int $key): array => $row((string) $key, trim((string) ($by === 'source' ? $group->first()->source : $group->first()->payment_method)) ?: 'Not set', $group))
             ->values();
         // The open tab stays, also in a month without any
@@ -130,14 +116,6 @@ class IncomeController extends Controller
         return $tabs->sort(fn (array $a, array $b): int => [$first[$a['key']] ?? 9, $b['total'], $a['label']] <=> [$first[$b['key']] ?? 9, $a['total'], $b['label']])
             ->prepend($row(null, 'All', $incomes->toBase()))
             ->values();
-    }
-
-    /**
-     * "Cash" and "cash " are the same tab.
-     */
-    private function tabKeyOf(Income $income, string $by): string
-    {
-        return mb_strtolower(trim((string) ($by === 'source' ? $income->source : $income->payment_method))) ?: 'not set';
     }
 
     public function create(Request $request, OptionsService $options, EntryCopyService $copies)

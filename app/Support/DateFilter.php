@@ -72,6 +72,16 @@ final readonly class DateFilter
     }
 
     /**
+     * What a link needs to open a page with these dates.
+     *
+     * @return array<string, string>
+     */
+    public function query(): array
+    {
+        return ['period' => $this->period, ...($this->period === 'custom' ? array_filter(['from_date' => $this->from, 'to_date' => $this->to]) : [])];
+    }
+
+    /**
      * The days in full: "1 to 31 December 2026".
      */
     public function days(): string

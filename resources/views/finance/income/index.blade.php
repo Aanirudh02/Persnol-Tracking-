@@ -14,7 +14,7 @@
             </div>
         </div>
 
-        <x-filter-box :action="route('income.index')" :dates="$dates" :search="$filters['search']" hint="Search description, source, method or notes"
+        <x-filter-box pdf="income" :action="route('income.index')" :dates="$dates" :search="$filters['search']" hint="Search description, source, method or notes"
             :keep="['by' => $tabsBy === 'source' ? 'source' : null, 'tab' => $tab, 'status' => $status]">
             @foreach(['source' => ['Source', 'All sources'], 'payment_method' => ['Payment method', 'All methods']] as $name => [$label, $any])
                 <label><span>{{ $label }}</span>

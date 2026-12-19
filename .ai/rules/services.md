@@ -3,6 +3,7 @@ paths:
   - app/Services/DailyRegisterService.php
   - app/Services/CalendarService.php
   - app/Services/ReportCharts.php
+  - app/Services/ReportService.php
 ---
 
 # Services
@@ -15,3 +16,6 @@ Calendar (/calendar) shows expenses, personal expenses, notes, to-dos (on their 
 
 ## Charts on the PDF sheet are drawn on the server
 ReportCharts works out the numbers and the SVG, components/report only draws them, so the browser has nothing to load before it saves the PDF. Colours are the categories' own (grey when there is none); only a hex colour gets into the page. Above 8 categories the donut and the columns put the smallest together as "N more", the list of bars keeps them all. "Money left" is drawn twice, wide for paper and narrow for a phone. Covered by tests/Feature/ReportChartsTest.php and tests/Browser/reports_test.py, which looks for the colours in the saved PDF.
+
+## The PDF button of a list uses that list's own query
+reports.list/{income|expenses|personal} takes the list's address parameters and reads them with ExpenseListQuery or IncomeListQuery, the same classes the pages use. A new filter goes into that class, and its words into ReportService::filtersOf(), so the sheet names it. Entries the Finance Hub does not count (voluntary, part of another expense, archived category) are left out and named in a note, except in the Archived tab and with voluntary only. "Money left" shows only when all income is in. The button comes from the pdf attribute of x-filter-box. Covered by tests/Feature/ReportListPdfTest.php.
