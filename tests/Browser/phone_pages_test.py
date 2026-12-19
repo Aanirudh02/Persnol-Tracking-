@@ -18,7 +18,7 @@ PAGES = [
     '/finance/expenses', '/finance/expenses?search=tea', '/finance/expenses/create',
     '/finance/personal-expenses', '/finance/personal-expenses/create', '/finance/income',
     '/calendar', '/finance/limits', '/notes', '/notes/create', '/todos', '/todos/create', '/activities/create', '/scooter/create',
-    '/reports', '/reports/make?period=all', '/reports/pdf?period=all&put[]=income&put[]=expenses&put[]=personal&put[]=limits&show[]=tallies&show[]=list', '/finance', '/finance?view=personal', '/finance?view=normal',
+    '/reports', '/reports/make?period=all', '/reports/pdf?period=all&put[]=income&put[]=expenses&put[]=personal&put[]=limits&show[]=charts&show[]=tallies&show[]=list', '/finance', '/finance?view=personal', '/finance?view=normal',
     '/settings#income', '/finance/all-expenses', '/settings#choices', '/finance/bulk-entry', '/finance/family', '/finance/family?tab=moves', '/finance/family?tab=who', '/finance/family/members/1', '/finance/family/members/2',
     '/finance/recurring', '/finance/recurring/personal', '/finance/recurring/income', '/finance/coming-up',
     '/finance/recurring/normal/add', '/finance/recurring/items/1', '/finance/recurring/items/2', '/finance/recurring/items/1/edit',

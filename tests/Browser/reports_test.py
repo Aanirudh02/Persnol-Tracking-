@@ -32,6 +32,23 @@ App\\Models\\PersonalExpense::create([...$row(12), "description" => "Electricity
 app(App\\Services\\SpendingLimitService::class)->set($u->id, "normal", 0, "month", false, $month, 5000);
 '''
 
+# Two full years ago: an income and a few expenses each month, 22 categories, one name without a space in it
+YEAR = '''
+$u = App\\Models\\User::where("email", "%s")->first();
+$start = today()->startOfYear()->subYears(2);
+$names = ["Food", "Petrol", "A category with a really long name for the bars", "Averyveryverylongsinglewordwithoutanyspaceinit"];
+$colors = ["#f97316", "#ef4444", "#8b5cf6", "#10b981", "#3b82f6", "#ec4899"];
+$made = collect(range(0, 21))->map(fn (int $i) => App\\Models\\ExpenseCategory::create(["user_id" => $u->id, "name" => $names[$i] ?? "Category ".$i, "color" => $colors[$i %% 6]]));
+foreach (range(0, 11) as $m) {
+    $month = $start->copy()->addMonths($m);
+    App\\Models\\Income::create(["user_id" => $u->id, "date" => $month->copy()->addDay(), "description" => "Salary", "source" => "Salary", "payment_method" => "Bank", "amount" => 41250.75]);
+    foreach (range(0, 11) as $i) {
+        $category = $made[($m * 5 + $i) %% 22];
+        App\\Models\\Expense::create(["user_id" => $u->id, "category_id" => $category->id, "date" => $month->copy()->addDays(2 + $i * 2), "description" => $i === 3 ? "Averyveryverylongdescriptionwithoutanyspaceinitatall and more words after it" : "Bought something", "payment_method" => "UPI", "amount" => ($m === 6 ? 9000 : 1500) + $i * 250.5]);
+    }
+}
+'''
+
 
 class ReportChecks(quick.QuickChecks):
     def setUp(self) -> None:
@@ -48,6 +65,42 @@ class ReportChecks(quick.QuickChecks):
         for sheet in document:
             self.assertEqual((595, 842), (round(sheet.rect.width), round(sheet.rect.height)), 'A4')
         return [sheet.get_text() for sheet in document]
+
+    def colours(self, data: bytes) -> set[str]:
+        """The colours drawn in a PDF, as #rrggbb."""
+        import fitz
+        found = set()
+        for sheet in fitz.open(stream=data, filetype='pdf'):
+            for drawing in sheet.get_drawings():
+                for colour in (drawing.get('fill'), drawing.get('color')):
+                    if colour:
+                        found.add('#' + ''.join(f'{round(part * 255):02x}' for part in colour))
+        return found
+
+    def test_a_full_year_with_charts(self) -> None:
+        page = self.page
+        harness.artisan(harness.state['env'], 'tinker', '--execute', YEAR % harness.EMAIL)
+        year = page.evaluate('new Date().getFullYear()') - 2
+        page.goto(f'/reports/pdf?period=custom&from_date={year}-01-01&to_date={year}-12-31&put[]=income&put[]=expenses&show[]=charts&show[]=tallies&show[]=list')
+        expect(page.locator('.rp-sheet h1')).to_have_text(f'Report, {year}')
+        expect(page.locator('.rp-sheet')).to_contain_text('15 more')
+        self.assertEqual(12, page.locator('.is-pairs > div').count())
+        self.fits('year')
+        # Nothing on the sheet is drawn over its edge, apart from what slides in its own box
+        for width, height in self.sizes:
+            self.resize(width, height)
+            over = page.evaluate("""() => { const sheet = document.querySelector('.rp-sheet').getBoundingClientRect();
+                return [...document.querySelectorAll('.rp-sheet *')].filter(item => !item.closest('.rp-slide') && item.getBoundingClientRect().right > sheet.right).map(item => item.className.baseVal ?? item.className ?? item.tagName); }""")
+            self.assertEqual([], over, width)
+        self.resize(*self.sizes[0])
+        pages = self.save_pdf('year')
+        text = '\n'.join(pages)
+        for wanted in ('Expenses against income', 'Month by month', 'Money left, day by day', 'Totals by category', 'Total, 144 entries'):
+            self.assertIn(wanted, text)
+        # The charts keep their colours in the saved file
+        colours = self.colours(page.pdf(prefer_css_page_size=True))
+        for wanted in ('#f97316', '#ef4444', '#8b5cf6', '#257de0', '#00b894', '#0f766e', '#fb7185'):
+            self.assertIn(wanted, colours)
 
     def total(self, part: str):
         return self.page.locator(f'[data-live="{part}-total"]')
@@ -105,8 +158,8 @@ class ReportChecks(quick.QuickChecks):
         wide = page.evaluate("() => [...document.querySelectorAll('.rp-list')].filter(table => table.getBoundingClientRect().right > table.parentElement.getBoundingClientRect().right + 1).length")
         self.assertEqual(0, wide, 'a table is wider than the sheet')
         for word in ('Salary', 'Freelance', 'Source'):
-            cell = page.locator('.rp-list :is(td, th)', has_text=re.compile(f'^{word}$')).first
-            lines = cell.evaluate("cell => { const range = document.createRange(); range.selectNodeContents(cell); return range.getClientRects().length; }")
+            cell = page.locator('.rp-list :is(td, th)', has_text=re.compile(rf'^\s*{word}\s*$')).first
+            lines = cell.evaluate("cell => { const range = document.createRange(); range.selectNodeContents([...cell.childNodes].find(node => node.nodeType === 3 && node.data.trim())); return range.getClientRects().length; }")
             self.assertEqual(1, lines, word)
         self.resize(*self.sizes[0])
 

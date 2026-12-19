@@ -37,6 +37,11 @@ final readonly class DateFilter
         return new self(self::periodOf($from, $to), $from, $to);
     }
 
+    public static function between(string $from, string $to): self
+    {
+        return new self(self::periodOf($from, $to), $from, $to);
+    }
+
     /**
      * @param  Builder<*>  $query
      * @return Builder<*>

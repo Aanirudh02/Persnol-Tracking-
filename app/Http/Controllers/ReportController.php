@@ -9,6 +9,7 @@ use App\Models\Mistake;
 use App\Models\PersonalExpense;
 use App\Models\ScooterTrip;
 use App\Services\AccessService;
+use App\Services\ReportCharts;
 use App\Services\ReportService;
 use App\Support\DateFilter;
 use Carbon\Carbon;
@@ -112,20 +113,40 @@ class ReportController extends Controller
     /**
      * The sheet the browser saves as PDF.
      */
-    public function pdf(Request $request, ReportService $reports): View|RedirectResponse
+    public function pdf(Request $request, ReportService $reports, ReportCharts $charts): View|RedirectResponse
     {
         [$dates, $put, $show] = $this->choices($request, $reports);
         if ($put === []) {
             return redirect()->route('reports.make', $request->query())->with('error', 'Tick at least one report.');
         }
         $userId = $request->user()->id;
+        $parts = $reports->parts();
+        $withPersonal = in_array('personal', $put, true);
+        $money = $reports->money($userId, $dates, $put, $withPersonal);
+        $against = $left = $narrow = null;
+        if (in_array('charts', $show, true) && isset($money['income'], $parts['expenses'])) {
+            $expenses = $money['expenses']['rows'] ?? $reports->money($userId, $dates, ['expenses'], false)['expenses']['rows'];
+            [$left, $narrow] = [$charts->left($money['income']['rows'], $expenses, $dates), $charts->left($money['income']['rows'], $expenses, $dates, 320)];
+            if (isset($money['expenses'])) {
+                $compared = $charts->comparedDates($dates);
+                $months = $compared === $dates ? $money : $reports->money($userId, $compared, ['income', 'expenses'], $withPersonal);
+                $against = [
+                    'went' => $charts->went($money['income']['total'], $expenses),
+                    'pairs' => $charts->pairs($months['income']['rows'], $months['expenses']['rows'], $compared),
+                    'isCompared' => $compared !== $dates,
+                ];
+            }
+        }
 
         return view('reports.pdf', [
             'dates' => $dates,
-            'parts' => $reports->parts(),
+            'parts' => $parts,
             'put' => $put,
             'show' => $show,
-            'money' => $reports->money($userId, $dates, $put, in_array('personal', $put, true)),
+            'money' => $money,
+            'against' => $against,
+            'left' => $left,
+            'narrow' => $narrow,
             'limits' => in_array(ReportService::LIMITS, $put, true) ? $reports->limits($userId, $dates) : null,
         ]);
     }

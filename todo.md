@@ -54,7 +54,7 @@ The owner approved the design in [`notes-todo-demo.html`](notes-todo-demo.html) 
 Built one part at a time:
 
 - [x] **1. "Make a PDF" page** (tests: ReportPdfTest, reports_test.py): dates, tick boxes, CSV beside each list, a button on Reports. The sheet it opens has the name, logo, totals, tallies, every entry and limits.
-- [ ] **2. The charts on the sheet**, as in the demo. Until then "Charts and totals" changes nothing.
+- [x] **2. The charts on the sheet**, as in the demo, in each category's own colour.
 - [ ] **3. PDF button on Income, Expenses and Personal expenses**, with the filters of the list.
 - [ ] **4. L10**: check the report's module and dates. Also: "This Year" on the Reports page shows only this month.
 - [ ] **5. Search at the top** (below).

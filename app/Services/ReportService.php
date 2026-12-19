@@ -26,6 +26,11 @@ class ReportService
 
     public const LIMITS = 'limits';
 
+    /** For sources and payment methods, which have no colour of their own; in the order they were first used */
+    private const COLORS = ['#257de0', '#f47230', '#00b894', '#8b5cf6', '#d4a106', '#e0457b'];
+
+    private const METHOD_COLORS = ['upi' => '#257de0', 'cash' => '#f47230', 'bank' => '#00b894', 'bank transfer' => '#00b894', 'card' => '#8b5cf6'];
+
     public const SHOWS = ['charts' => 'Charts and totals', 'tallies' => 'Tallies', 'list' => 'Every entry'];
 
     public function __construct(private AccessService $access, private FinanceHubService $hub, private SpendingLimitService $limits) {}
@@ -119,18 +124,37 @@ class ReportService
             ->withSum('tallies as tallied_sum', 'allocated_amount')
             ->get()
             ->toBase();
+        [$sourceColors, $methodColors] = [$this->colors($userId, 'source', []), $this->colors($userId, 'payment_method', self::METHOD_COLORS)];
         $givenBack = (float) $incomes->sum(fn (Income $income): float => $income->givenBackTotal());
 
         return $this->section($incomes->map(fn (Income $income): array => [
             'date' => $income->date,
             'name' => $income->description ?: ($income->source ?: 'Income'),
             'category' => trim((string) $income->source) ?: 'Not set',
-            'color' => null,
+            'color' => $sourceColors[mb_strtolower(trim((string) $income->source))] ?? null,
+            'methodColor' => $methodColors[mb_strtolower(trim((string) $income->payment_method))] ?? null,
             'method' => trim((string) $income->payment_method) ?: 'Not set',
             'amount' => (float) $income->amount,
             'tallied' => round($income->talliedAmount(), 2),
             'left' => round($income->untalliedAmount(), 2),
         ]), $givenBack > 0 ? self::rupees($givenBack).' of it was given back. It is not taken off here.' : null);
+    }
+
+    /**
+     * The same colour in every report, whatever the dates. "Other", and what comes after the last colour, is grey.
+     *
+     * @param  array<string, string>  $fixed
+     * @return array<string, string>
+     */
+    private function colors(int $userId, string $column, array $fixed): array
+    {
+        $names = Income::query()->where('user_id', $userId)->whereNotNull($column)->orderBy('id')->pluck($column)
+            ->map(fn (string $name): string => mb_strtolower(trim($name)))->unique()
+            ->reject(fn (string $name): bool => in_array($name, ['', 'other'], true) || isset($fixed[$name]))->values()->all();
+        $free = array_values(array_diff(self::COLORS, $fixed));
+        $count = min(count($names), count($free));
+
+        return $fixed + array_combine(array_slice($names, 0, $count), array_slice($free, 0, $count));
     }
 
     /**
