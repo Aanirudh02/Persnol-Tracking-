@@ -5,8 +5,7 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 ## Next, in this order
 
 - [x] **1. Limits for a chosen day, week or month, with follow-up** (534c3ae)
-- [ ] **2. Fix Quick record** (the "+" window: Expense, Income, Food, Scooter, Activity, Mistake, Note)
-  - To ask: what goes wrong today, and which tabs to keep.
+- [x] **2. Fix Quick record** (the "+" window, with note sections and a minimal To-do) (1c31a33)
 - [ ] **3. Odometer on or off for each client**
   - Today Vehicles and Odometer are one permission, so the odometer cannot be turned off alone.
   - To ask: is a client a person who logs in, and does the admin switch it or each person for themselves?
