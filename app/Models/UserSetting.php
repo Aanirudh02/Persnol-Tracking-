@@ -20,14 +20,8 @@ class UserSetting extends Model
         'off' => 'Off, save only the personal expense',
     ];
 
-    /** Limits for normal expenses, e.g. {"month": 5000, "day": 300} (SpendingLimitService). */
-    public const NORMAL_LIMITS = 'normal_limits';
-
-    /** The same for personal expenses. */
-    public const PERSONAL_LIMITS = 'personal_limits';
-
-    /** Limits a month by category id, e.g. {"normal": {"12": 3000}, "personal": {"4": 1500}} (SpendingLimitService). */
-    public const CATEGORY_LIMITS = 'category_limits';
+    /** Ended weeks and months whose limit result was closed, e.g. ["normal-week-2026-12-07"] (SpendingLimitService). */
+    public const LIMIT_RESULTS_SEEN = 'limit_results_seen';
 
     protected $fillable = ['user_id', 'key', 'value'];
 

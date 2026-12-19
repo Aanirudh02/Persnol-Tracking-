@@ -118,9 +118,9 @@ class FinanceHubService
                 if ($limit['percent'] >= SpendingLimitService::WARN_AT) {
                     $add(
                         $limit['label'].': '.match (true) {
-                            $limit['left'] < 0 => '₹'.number_format(-$limit['left'], 2).' over the limit this month',
-                            $limit['left'] == 0 => 'the limit this month is reached',
-                            default => '₹'.number_format($limit['left'], 2).' left this month',
+                            $limit['left'] < 0 => '₹'.number_format(-$limit['left'], 2).' over the limit '.$limit['when'],
+                            $limit['left'] == 0 => 'the limit '.$limit['when'].' is reached',
+                            default => '₹'.number_format($limit['left'], 2).' left '.$limit['when'],
                         },
                         '₹'.number_format($limit['spent'], 2).' of ₹'.number_format($limit['limit'], 2)." in {$book} expenses",
                         route($book === 'personal' ? 'personal-expenses.index' : 'expenses.index', ['category_id' => $limit['category_id']]),

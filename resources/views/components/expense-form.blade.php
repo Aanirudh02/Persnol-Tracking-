@@ -55,7 +55,7 @@
     $spendingLimits = app(\App\Services\SpendingLimitService::class);
     $config['limits'] = $spendingLimits->status(auth()->id(), $except, $kind);
     $config['categoryLimits'] = $spendingLimits->categoryStatus(auth()->id(), $kind, $except)
-        ->map(fn (array $limit): array => [...$limit, 'label' => 'in '.$limit['label'].' this month']);
+        ->map(fn (array $limit): array => [...$limit, 'label' => 'in '.$limit['label'].' '.$limit['when']]);
     $input = 'xf-inp';
 @endphp
 

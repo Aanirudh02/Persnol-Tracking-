@@ -17,7 +17,7 @@ from phone_pages_test import OVERFLOW  # noqa: E402
 
 from playwright.sync_api import expect  # noqa: E402
 
-ASK = r'App\Models\UserSetting::query()->delete(); App\Models\SavingsGoal::query()->delete(); App\Models\Saving::query()->forceDelete(); App\Models\FamilyMember::firstOrCreate(["user_id" => App\Models\User::query()->orderBy("id")->value("id"), "name" => "Grandfather"]);'
+ASK = r'App\Models\UserSetting::query()->delete(); App\Models\SpendingLimit::query()->delete(); App\Models\SavingsGoal::query()->delete(); App\Models\Saving::query()->forceDelete(); App\Models\FamilyMember::firstOrCreate(["user_id" => App\Models\User::query()->orderBy("id")->value("id"), "name" => "Grandfather"]);'
 
 
 class MoneyChecks(hub.BrowserChecks):
@@ -159,6 +159,11 @@ class MoneyChecks(hub.BrowserChecks):
         expect(field('amount')).to_have_value('208')
         expect(field('change-calc')).to_contain_text('Grandfather gave ₹500.00, you added ₹10.00, cost ₹208.00, change ₹302.00. Grandfather paid ₹198.00, you paid ₹10.00.')
         # Rarely somebody else keeps the change
+        expect(field('kept')).to_be_visible()
+        # Only while there is change: closing the change row hides it
+        page.keyboard.press('Alt+KeyR')
+        expect(field('kept')).to_be_hidden()
+        page.keyboard.press('Alt+KeyR')
         expect(field('kept')).to_be_visible()
         expect(field('kept-income-wrap')).to_be_hidden()
         self.pick(field('kept-by'), 'Me')
@@ -356,28 +361,91 @@ class MoneyChecks(hub.BrowserChecks):
         expect(page.locator('main')).to_contain_text('Grandfather')
 
 
+    def set_limit(self, book: str, amount: str, period: str = 'month', repeats: str = 'one', category: str = '') -> None:
+        page = self.page
+        page.goto(f'/finance/limits?book={book}')
+        form = page.locator('[data-limit-form]')
+        form.locator('[name="category_id"]').evaluate("(select, value) => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }", category)
+        form.locator('[name="period"]').select_option(period)
+        form.locator('[name="repeats"]').select_option(repeats)
+        form.locator('[name="amount"]').fill(amount)
+        self.press(form.locator('button[type="submit"]'))
+        expect(page.locator('#toast-container')).to_contain_text('saved for')
+
+    def test_the_limits_page(self) -> None:
+        page = self.page
+        page.goto('/finance/limits')
+        form = page.locator('[data-limit-form]')
+        expect(form.locator('[name="month"]')).to_be_visible()
+        expect(form.locator('[name="date"]')).to_be_hidden()
+        form.locator('[name="period"]').select_option('week')
+        expect(form.locator('[name="month"]')).to_be_hidden()
+        expect(form).to_contain_text('Any day of that week')
+        form.locator('[name="repeats"]').select_option('every')
+        expect(form.locator('[name="date"]')).to_be_hidden()
+        self.press(form.locator('button[type="submit"]'))
+        expect(form.locator('.fe-msg:visible')).to_have_count(1)
+
+        self.set_limit('normal', '5000', repeats='every')
+        coming = page.get_by_role('region', name='Next month and other chosen times')
+        self.press(coming.get_by_role('button', name='No limit'))
+        expect(coming).to_contain_text('Usually ₹5,000')
+        self.press(coming.get_by_role('button', name='Change'))
+        expect(form.locator('[name="amount"]')).to_be_focused()
+        expect(form.locator('[name="month"]')).to_be_visible()
+        form.locator('[name="amount"]').fill('8000')
+        self.press(form.locator('button[type="submit"]'))
+        expect(coming).to_contain_text('₹8,000')
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            self.shot(f'limits-page-{width}')
+        self.resize(*self.sizes[0])
+        self.press(coming.get_by_role('button', name='Usual limit'))
+        expect(coming).to_contain_text('₹5,000')
+        expect(coming).not_to_contain_text('Usually')
+        page.goto('/dashboard')
+        expect(page.locator('[data-limits-line="normal"]')).to_contain_text('This month')
+        self.assertEqual([], page.evaluate(OVERFLOW))
+        self.shot('limits-dashboard')
+
+    def test_the_register_by_payment_type(self) -> None:
+        page = self.page
+        page.goto('/finance/daily-balances')
+        toggle = page.get_by_label('Show by payment type')
+        row = page.locator('[data-type-row]').first
+        expect(row).to_be_hidden()
+        toggle.scroll_into_view_if_needed()
+        self.press(toggle)
+        expect(row).to_be_visible()
+        expect(page.locator('th.reg-flow').first).to_be_hidden()
+        # Every day's rows add up to its total
+        wrong = page.evaluate('''() => {
+            const number = (cell) => Number(cell.textContent.replace(/[^\\d.-]/g, '')) || 0;
+            return [...document.querySelectorAll('#table-all-combined tbody tr:not(.reg-type)')].filter((day) => {
+                let sum = 0;
+                for (let row = day.nextElementSibling; row?.classList.contains('reg-type'); row = row.nextElementSibling) sum += number(row.cells[1]);
+                return Math.abs(sum - number(day.cells[1])) > 0.01;
+            }).length;
+        }''')
+        self.assertEqual(0, wrong)
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], page.evaluate(OVERFLOW), width)
+            self.shot(f'register-by-type-{width}')
+        self.resize(*self.sizes[0])
+        page.reload()
+        expect(row).to_be_visible()
+        self.press(toggle)
+        expect(row).to_be_hidden()
+
     def test_limits_for_normal_expenses(self) -> None:
         page = self.page
         page.goto('/finance/expenses/create')
         expect(page.locator('[data-xf="limits"]')).to_be_hidden()
-        page.goto('/settings#choices')
         for book in ('normal', 'personal'):
-            self.press(page.locator(f'[data-limit-tab="{book}"]'))
-            box = page.locator(f'[data-limit-box="limits-{book}"]')
-            for _ in range(3):
-                self.press(box.locator('[data-limit-add]'))
-            # One of each, and no fourth
-            self.assertEqual(['month', 'week', 'day'], box.locator('[data-limit-rows] select').evaluate_all('list => list.map((select) => select.value)'))
-            expect(box.locator('[data-limit-add]')).to_be_hidden()
-            self.press(box.locator('[data-limit-row]').nth(1).locator('[data-limit-remove]'))
-            expect(box.locator('[data-limit-add]')).to_be_visible()
-            box.locator('[data-limit-rows] input').nth(0).fill('100000')
-            box.locator('[data-limit-rows] input').nth(1).fill('50000')
-        self.shot('limits-settings')
-        self.assertEqual([], page.evaluate(OVERFLOW))
-        self.press(page.locator('[data-tab-panel="choices"] button[type="submit"]'))
-        page.wait_for_load_state()
-        expect(page.locator('[data-limit-box="limits-normal"] [data-limit-rows] input').first).to_have_value('100000')
+            self.set_limit(book, '100000', repeats='every')
+            self.set_limit(book, '50000', period='day', repeats='every')
 
         page.goto('/finance/personal-expenses/create')
         page.locator('[data-xf="amount"]').fill('60000')
@@ -412,40 +480,12 @@ class MoneyChecks(hub.BrowserChecks):
 
     def test_category_limits(self) -> None:
         page = self.page
-        page.goto('/settings#choices')
-        for book, amount in (('normal', '100'), ('personal', '200')):
-            self.press(page.locator(f'[data-limit-tab="{book}"]'))
-            box = page.locator(f'[data-limit-box="categories-{book}"]')
-            for _ in range(2):
-                self.press(box.locator('[data-limit-add]'))
-            rows = box.locator('[data-limit-row]')
-            expect(rows).to_have_count(2)
-            self.press(rows.nth(1).locator('[data-limit-remove]'))
-            expect(rows).to_have_count(1)
-            rows.locator('input').fill(amount)
-        # A row without a category is not saved, also when it is in the other tab
-        self.press(page.locator('[data-limit-tab="normal"]'))
-        page.locator('[data-limit-box="categories-normal"] [data-limit-remove]').evaluate('button => button.click()')
-        self.press(page.locator('[data-tab-panel="choices"] button[type="submit"]'))
-        expect(page.locator('[data-limit-panel="personal"]')).to_be_visible()
-        expect(page.locator('[data-limit-panel="personal"] .fe-msg:visible')).to_have_count(1)
-        self.press(page.locator('[data-limit-tab="normal"]'))
-        self.press(page.locator('[data-limit-box="categories-normal"] [data-limit-add]'))
-        page.locator('[data-limit-box="categories-normal"] [data-limit-rows] input').fill('100')
         picked = {}
-        for book in ('normal', 'personal'):
-            picked[book] = page.locator(f'[data-limit-box="categories-{book}"] [data-limit-rows] select').evaluate(
-                "select => { const option = [...select.options].find((item) => item.value && !item.dataset.parentId); select.value = option.value;"
-                " select.dispatchEvent(new Event('change', { bubbles: true })); return [option.value, option.dataset.name]; }")
-        for width, height in self.sizes:
-            self.resize(width, height)
-            self.assertEqual([], page.evaluate(OVERFLOW), width)
-            page.locator('[data-limit-box="categories-normal"]').scroll_into_view_if_needed()
-            self.shot(f'category-limits-settings-{width}')
-        self.resize(*self.sizes[0])
-        self.press(page.locator('[data-tab-panel="choices"] button[type="submit"]'))
-        page.wait_for_load_state()
-        expect(page.locator('[data-limit-box="categories-normal"] [data-limit-rows] input')).to_have_value('100')
+        for book, amount in (('normal', '100'), ('personal', '200')):
+            page.goto(f'/finance/limits?book={book}')
+            picked[book] = page.locator('[data-limit-form] [name="category_id"]').evaluate(
+                "select => { const option = [...select.options].find((item) => item.value && !item.dataset.parentId); return [option.value, option.dataset.name]; }")
+            self.set_limit(book, amount, repeats='every', category=picked[book][0])
 
         for book, path in (('normal', '/finance/expenses/create'), ('personal', '/finance/personal-expenses/create')):
             page.goto(path)
@@ -464,8 +504,8 @@ class MoneyChecks(hub.BrowserChecks):
 
         page.goto('/finance')
         box = page.get_by_role('region', name='My limits')
-        expect(box).to_contain_text('Normal categories this month')
-        expect(box).to_contain_text('Personal categories this month')
+        expect(box).to_contain_text('Normal categories')
+        expect(box).to_contain_text('Personal categories')
         for width, height in self.sizes:
             self.resize(width, height)
             self.assertEqual([], page.evaluate(OVERFLOW), width)

@@ -24,7 +24,7 @@ FORMS = [
 SHOTS = {
     'dashboard': '/dashboard', 'expenses': '/finance/expenses', 'add-expense': '/finance/expenses/create', 'recurring': '/finance/recurring',
     'coming-up': '/finance/coming-up', 'history': '/finance/recurring/items/1', 'friends': '/finance/friends', 'credits': '/finance/credits?type=credit',
-    'income': '/finance/income', 'register': '/finance/daily-balances', 'settings': '/settings', 'hub': '/finance', 'add-recurring': '/finance/recurring/normal/add',
+    'income': '/finance/income', 'register': '/finance/daily-balances', 'settings': '/settings', 'hub': '/finance', 'limits': '/finance/limits', 'add-recurring': '/finance/recurring/normal/add',
 }
 
 

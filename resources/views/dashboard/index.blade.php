@@ -5,7 +5,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>Good {{ now()->hour < 12 ? 'Morning' : (now()->hour < 17 ? 'Afternoon' : 'Evening') }}, {{ auth()->user()->name }}</span>
+                    <span>{{ match (true) { now()->hour < 4, now()->hour >= 20 => 'Hello', now()->hour < 12 => 'Good Morning', now()->hour < 16 => 'Good Afternoon', default => 'Good Evening' } }}, {{ auth()->user()->name }}</span>
                     <span class="inline-block animate-bounce">👋</span>
                 </h1>
                 <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">
@@ -29,6 +29,15 @@
                 </button>
             </div>
         </div>
+
+        @foreach($limitsNow as $book => $bookLimits)
+            <a href="{{ route('limits.index', $book === 'normal' ? [] : ['book' => $book]) }}" class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 hover:bg-slate-50" data-limits-line="{{ $book }}">
+                <b class="text-slate-900">{{ ucfirst($book) }} limit</b>
+                @foreach($bookLimits as $limit)
+                    <span>{{ ucfirst($limit['when']) }} <b class="{{ $limit['left'] < 0 ? 'text-rose-700' : 'text-slate-900' }}">₹{{ number_format(abs($limit['left']), 2) }} {{ $limit['left'] < 0 ? 'over' : 'left' }}</b></span>
+                @endforeach
+            </a>
+        @endforeach
 
         <!-- 2. SMART TIME-BASED PROMPTS BANNER -->
         @if(count($activePrompts) > 0)

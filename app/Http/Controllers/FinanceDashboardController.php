@@ -80,8 +80,12 @@ class FinanceDashboardController extends Controller
                 'categories' => $spendingLimits->categoryStatus($user->id, $book),
             ]]);
 
+        // How last week and last month went, until closed
+        $limitResults = $limits->keys()->flatMap(fn (string $book): array => $spendingLimits->results($user->id, $book)->all());
+
         return view('finance.index', compact(
             'view',
+            'limitResults',
             'limits',
             'month',
             'spent',

@@ -15,9 +15,11 @@ use App\Models\PersonalExpense;
 use App\Models\Saving;
 use App\Models\ScooterTrip;
 use App\Models\Setting;
+use App\Services\AccessService;
 use App\Services\DailyPromptService;
 use App\Services\DailyRegisterService;
 use App\Services\DayTimelineService;
+use App\Services\SpendingLimitService;
 use App\Services\WalletService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +33,9 @@ class DashboardController extends Controller
         DailyPromptService $promptService,
         DayTimelineService $timelineService,
         WalletService $walletService,
-        DailyRegisterService $dailyRegisterService
+        DailyRegisterService $dailyRegisterService,
+        SpendingLimitService $spendingLimits,
+        AccessService $access
     ) {
         $user = $request->user();
         $today = Carbon::today()->toDateString();
@@ -231,7 +235,13 @@ class DashboardController extends Controller
 
         $dailyRegister = $dailyRegisterService->getRegisterForDate($user, $date);
 
+        $limitsNow = collect(['normal' => 'expenses.view', 'personal' => 'personal-expenses.view'])
+            ->filter(fn (string $permission): bool => $access->allowsHere($permission))
+            ->map(fn (string $permission, string $book) => $spendingLimits->status($user->id, [], $book))
+            ->filter->isNotEmpty();
+
         return view('dashboard.index', compact(
+            'limitsNow',
             'todayRecord',
             'yesterdayRecord',
             'moneyReceived',

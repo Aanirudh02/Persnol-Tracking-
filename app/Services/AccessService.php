@@ -65,6 +65,10 @@ class AccessService
     /** Routes that need something else than their name and method say. "|" is any of them, "&" is all of them */
     private const SPECIAL = [
         'all-expenses.index' => 'expenses.view&personal-expenses.view',
+        'limits.index' => 'expenses.view|personal-expenses.view',
+        'limits.store' => 'expenses.edit|personal-expenses.edit',
+        'limits.destroy' => 'expenses.edit|personal-expenses.edit',
+        'limits.seen' => 'expenses.edit|personal-expenses.edit',
         'classification.index' => 'expenses.view&personal-expenses.view',
         'classification.print' => 'expenses.view&personal-expenses.view',
         'classification.save' => 'expenses.edit&personal-expenses.edit',
@@ -218,6 +222,16 @@ class AccessService
     public function allows(User $user, string $permission, bool $others = false): bool
     {
         return $this->isAdmin($user) || ($this->ticksOf($user)[self::tick($permission, $others)] ?? false);
+    }
+
+    /**
+     * Whether the signed-in person may do this with the records that are open now, their own or another person's.
+     */
+    public function allowsHere(string $permission): bool
+    {
+        $actor = $this->actor();
+
+        return $actor !== null && $this->allows($actor, $permission, $this->owner !== null);
     }
 
     /**

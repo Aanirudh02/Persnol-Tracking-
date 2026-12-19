@@ -58,10 +58,11 @@
             ],
             'Ledger' => [
                 'icon' => 'layers',
-                'active' => request()->routeIs('finance.index', 'daily-balances.*', 'statements.*', 'savings.*', 'finance.gpay-auditor.*'),
+                'active' => request()->routeIs('finance.index', 'limits.*', 'daily-balances.*', 'statements.*', 'savings.*', 'finance.gpay-auditor.*'),
                 'sections' => [
                     'Balances' => [
                         ['finance.index', [], 'Finance Hub', request()->routeIs('finance.index'), 'credit-card'],
+                        ['limits.index', [], 'Limits', request()->routeIs('limits.*'), 'tag'],
                         ['daily-balances.index', [], 'Daily Cash Register', request()->routeIs('daily-balances.*'), 'layers'],
                         ['savings.index', [], 'Savings & Funds', request()->routeIs('savings.*'), 'trending-up'],
                     ],
@@ -337,6 +338,7 @@
             ],
             'Ledger' => [
                 ['finance.index', [], 'Finance Hub', 'bg-slate-900 text-white', 'M3 3v18h18M7 15l4-4 3 3 5-6'],
+                ['limits.index', [], 'Limits', 'bg-violet-100 text-violet-700', 'M12 8v4l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z'],
                 ['daily-balances.index', [], 'Daily Cash Register', 'bg-amber-100 text-amber-700', 'M3 10h18M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2zm2 8h4'],
                 ['savings.index', [], 'Savings & Funds', 'bg-teal-100 text-teal-700', 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V7m0 9v1M21 12a9 9 0 11-18 0 9 9 0 0118 0z'],
             ],

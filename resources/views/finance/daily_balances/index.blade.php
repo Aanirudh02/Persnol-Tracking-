@@ -425,6 +425,9 @@
 
             <!-- TAB PANE 1: COMBINED OVERVIEW TABLE -->
             <div id="table-all-combined" class="cat-table-pane overflow-x-auto">
+                <label class="sticky left-0 flex w-fit cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-700">
+                    <input type="checkbox" data-by-type class="h-4 w-4 accent-indigo-600"> Show by payment type
+                </label>
                 <table class="w-full text-left text-xs">
                     <thead>
                         <tr class="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -433,7 +436,7 @@
                             <th class="px-4 py-3 text-emerald-700 dark:text-emerald-400">Inflow (+)</th>
                             <th class="px-4 py-3 text-rose-700 dark:text-rose-400">Outflow (-)</th>
                             @foreach($activeCategories as $cat)
-                                <th class="px-4 py-3">{{ $cat }} Flow</th>
+                                <th class="reg-flow px-4 py-3">{{ $cat }} Flow</th>
                             @endforeach
                             <th class="px-4 py-3 text-amber-700 dark:text-amber-400">Adjustment</th>
                             <th class="px-4 py-3 font-black text-slate-900 dark:text-white">Closing / Current</th>
@@ -503,7 +506,7 @@
                                     @php
                                         $catData = $d['categories'][$cat] ?? ['closing' => 0.0, 'opening' => 0.0];
                                     @endphp
-                                    <td class="px-4 py-3 text-[11px] text-slate-500 dark:text-slate-400">
+                                    <td class="reg-flow px-4 py-3 text-[11px] text-slate-500 dark:text-slate-400">
                                         <div class="flex items-center gap-1">
                                             <span class="font-bold text-slate-700 dark:text-slate-200">₹{{ number_format($catData['closing'], 2) }}</span>
                                         </div>
@@ -527,6 +530,18 @@
                                     </button>
                                 </td>
                             </tr>
+                            @foreach($activeCategories as $cat)
+                                @php $catData = $d['categories'][$cat] ?? ['opening' => 0.0, 'inflow' => 0.0, 'outflow' => 0.0, 'adjustment' => 0.0, 'closing' => 0.0]; @endphp
+                                <tr class="reg-type" data-type-row="{{ $cat }}">
+                                    <td class="py-2 pl-9 pr-4">{{ $cat }}</td>
+                                    <td class="px-4 py-2">₹{{ number_format($catData['opening'], 2) }}</td>
+                                    <td class="px-4 py-2 text-emerald-700">{{ $catData['inflow'] > 0 ? '+₹'.number_format($catData['inflow'], 2) : '—' }}</td>
+                                    <td class="px-4 py-2 text-rose-700">{{ $catData['outflow'] > 0 ? '-₹'.number_format($catData['outflow'], 2) : '—' }}</td>
+                                    <td class="px-4 py-2 text-amber-700">{{ $catData['adjustment'] != 0 ? ($catData['adjustment'] > 0 ? '+' : '').'₹'.number_format($catData['adjustment'], 2) : '—' }}</td>
+                                    <td class="px-4 py-2 {{ $catData['closing'] < 0 ? 'text-rose-600' : '' }}">₹{{ number_format($catData['closing'], 2) }}</td>
+                                    <td></td>
+                                </tr>
+                            @endforeach
                         @empty
                             <tr>
                                 <td colspan="{{ 6 + count($activeCategories) }}" class="px-4 py-8 text-center text-xs text-slate-400">
@@ -543,7 +558,7 @@
                                 <td class="px-4 py-3 text-emerald-600 dark:text-emerald-400">+₹{{ number_format($totMonthInflow, 2) }}</td>
                                 <td class="px-4 py-3 text-rose-600 dark:text-rose-400">-₹{{ number_format($totMonthOutflow, 2) }}</td>
                                 @foreach($activeCategories as $cat)
-                                    <td class="px-4 py-3 text-slate-400">—</td>
+                                    <td class="reg-flow px-4 py-3 text-slate-400">—</td>
                                 @endforeach
                                 <td class="px-4 py-3 text-amber-600 dark:text-amber-400">
                                     {{ $totMonthAdjustment != 0 ? ($totMonthAdjustment > 0 ? '+' : '').'₹'.number_format($totMonthAdjustment, 2) : '—' }}
@@ -551,6 +566,18 @@
                                 <td class="px-4 py-3 text-slate-400">—</td>
                                 <td class="px-4 py-3 text-right text-slate-400">—</td>
                             </tr>
+                            @foreach($activeCategories as $cat)
+                                @php $catMonth = collect($days)->map(fn (array $d): array => $d['categories'][$cat] ?? ['inflow' => 0.0, 'outflow' => 0.0, 'adjustment' => 0.0]); @endphp
+                                <tr class="reg-type" data-type-total="{{ $cat }}">
+                                    <td class="py-2 pl-9 pr-4">{{ $cat }}</td>
+                                    <td class="px-4 py-2 text-slate-400">—</td>
+                                    <td class="px-4 py-2 text-emerald-700">+₹{{ number_format($catMonth->sum('inflow'), 2) }}</td>
+                                    <td class="px-4 py-2 text-rose-700">-₹{{ number_format($catMonth->sum('outflow'), 2) }}</td>
+                                    <td class="px-4 py-2 text-amber-700">{{ $catMonth->sum('adjustment') != 0 ? ($catMonth->sum('adjustment') > 0 ? '+' : '').'₹'.number_format($catMonth->sum('adjustment'), 2) : '—' }}</td>
+                                    <td class="px-4 py-2 text-slate-400">—</td>
+                                    <td></td>
+                                </tr>
+                            @endforeach
                         </tfoot>
                     @endif
                 </table>
@@ -987,6 +1014,18 @@
             document.getElementById('categories-modal').classList.add('hidden');
             document.getElementById('categories-modal').classList.remove('flex');
         }
+
+        // Off at first; kept while this browser tab is open, so another month shows it the same way
+        (function () {
+            const toggle = document.querySelector('[data-by-type]');
+            const paint = () => document.getElementById('table-all-combined').classList.toggle('is-by-type', toggle.checked);
+            try { toggle.checked = sessionStorage.getItem('register:by-type') === '1'; } catch (e) {}
+            toggle.addEventListener('change', () => {
+                paint();
+                try { sessionStorage.setItem('register:by-type', toggle.checked ? '1' : '0'); } catch (e) {}
+            });
+            paint();
+        })();
 
         function switchCategoryTable(tabId) {
             document.querySelectorAll('.cat-table-pane').forEach(el => el.classList.add('hidden'));

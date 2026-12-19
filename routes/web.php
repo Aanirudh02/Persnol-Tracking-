@@ -44,6 +44,7 @@ use App\Http\Controllers\ScooterController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SleepController;
+use App\Http\Controllers\SpendingLimitController;
 use App\Http\Controllers\StatementController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\WalletController;
@@ -187,6 +188,10 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
         Route::delete('/approximations/{key}', [ApproximateExpenseController::class, 'destroy'])->name('approximations.destroy');
 
         // Recurring (normal, family, income) and Coming up
+        Route::get('/limits', [SpendingLimitController::class, 'index'])->name('limits.index');
+        Route::post('/limits', [SpendingLimitController::class, 'store'])->name('limits.store');
+        Route::post('/limits/seen', [SpendingLimitController::class, 'seen'])->name('limits.seen');
+        Route::delete('/limits/{limit}', [SpendingLimitController::class, 'destroy'])->name('limits.destroy');
         Route::get('/coming-up', [RecurringController::class, 'comingUp'])->name('coming-up.index');
         Route::post('/coming-up/planned', [PlannedEntryController::class, 'store'])->name('planned.store');
         Route::post('/coming-up/planned/{planned}', [PlannedEntryController::class, 'update'])->name('planned.update');

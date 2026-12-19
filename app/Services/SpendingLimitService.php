@@ -6,94 +6,305 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
+use App\Models\SpendingLimit;
 use App\Models\UserSetting;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * One person's limits, apart for normal and personal expenses: in all per month, week or day, and per category
- * for a month. They only warn; saving always works.
- * What counts is the Normal or Personal total of the Finance Hub.
+ * One person's limits, apart for normal and personal expenses: for all expenses or a category, for every month,
+ * week or day, or for only one of them. "Only one" wins over "every" for its time. A change of "every" counts from
+ * the running month, week or day, so earlier ones keep the limit they had. They only warn; saving always works.
+ * What counts is the Normal or Personal total of the Finance Hub, worked out from the expenses each time.
  *
- * @phpstan-type Limit array{period: string, label: string, limit: float, spent: float, left: float, percent: int, from: string, to: string}
- * @phpstan-type CategoryLimit array{book: string, category_id: int, ids: array<int, int>, period: string, label: string, limit: float, spent: float, left: float, percent: int, from: string, to: string}
+ * @phpstan-type Limit array{id: int, book: string, category_id: int, ids: array<int, int>, period: string, label: string, when: string, is_single: bool, limit: float, spent: float, left: float, percent: int, from: string, to: string}
  */
 class SpendingLimitService
 {
     public const PERIODS = ['month' => 'this month', 'week' => 'this week', 'day' => 'today'];
 
-    public const PERIOD_NAMES = ['month' => 'A month', 'week' => 'A week (from Monday)', 'day' => 'A day'];
-
     public const WARN_AT = 80;
+
+    /** How many months, weeks and days the history goes back */
+    private const HISTORY = ['month' => 12, 'week' => 12, 'day' => 31];
 
     /** @var array<string, class-string<ExpenseCategory|PersonalExpenseCategory>> */
     public const BOOKS = ['normal' => ExpenseCategory::class, 'personal' => PersonalExpenseCategory::class];
 
     public function __construct(private FinanceService $finance) {}
 
-    private const KEYS = ['normal' => UserSetting::NORMAL_LIMITS, 'personal' => UserSetting::PERSONAL_LIMITS];
-
     /**
-     * @return array<string, float> only the ones that are set
+     * First and last day of the month, week (from Monday) or day a date is in.
+     *
+     * @return array{0: CarbonInterface, 1: CarbonInterface}
      */
-    public function limits(int $userId, string $book = 'normal'): array
+    public static function range(string $period, CarbonInterface $date): array
     {
-        $saved = (array) UserSetting::getFor($userId, self::KEYS[$book], []);
+        return match ($period) {
+            'month' => [$date->copy()->startOfMonth(), $date->copy()->endOfMonth()->startOfDay()],
+            'week' => [$date->copy()->startOfWeek(), $date->copy()->endOfWeek()->startOfDay()],
+            default => [$date->copy()->startOfDay(), $date->copy()->startOfDay()],
+        };
+    }
 
-        return collect(self::PERIODS)
-            ->map(fn (string $label, string $period): float => (float) ($saved[$period] ?? 0))
-            ->filter(fn (float $limit): bool => $limit > 0)
-            ->all();
+    public static function nameOf(string $period, CarbonInterface $start): string
+    {
+        return match ($period) {
+            'month' => $start->format('F Y'),
+            'week' => $start->format('d M').' to '.$start->copy()->addDays(6)->format('d M Y'),
+            default => $start->format('D, d M Y'),
+        };
     }
 
     /**
-     * @param  array<string, mixed>  $limits  an empty one is no limit
+     * Save a limit, or with no amount say that there is none. The same one is replaced.
      */
-    public function save(int $userId, string $book, array $limits): void
+    public function set(int $userId, string $book, int $categoryId, string $period, bool $isSingle, CarbonInterface $date, ?float $amount): SpendingLimit
     {
-        UserSetting::setFor($userId, self::KEYS[$book], collect($limits)->only(array_keys(self::PERIODS))->filter()->map(fn (mixed $limit): float => round((float) $limit, 2))->all());
+        $start = self::range($period, $date)[0];
+        $key = ['user_id' => $userId, 'book' => $book, 'category_id' => $categoryId, 'period' => $period, 'is_single' => $isSingle];
+        $limit = SpendingLimit::query()->where($key)->whereDate('starts_on', $start->toDateString())->first()
+            ?? new SpendingLimit([...$key, 'starts_on' => $start]);
+        $limit->amount = $amount === null ? null : round($amount, 2);
+        $limit->save();
+
+        return $limit;
     }
 
     /**
-     * Where each limit stands now.
+     * "Only one" goes and the usual limit is back. "Every" stops from the running month, week or day.
+     */
+    public function remove(SpendingLimit $limit): void
+    {
+        if ($limit->is_single) {
+            $limit->delete();
+
+            return;
+        }
+
+        $stop = $this->set($limit->user_id, $limit->book, $limit->category_id, $limit->period, false, today(), null);
+        $hasEarlier = SpendingLimit::query()
+            ->where(['user_id' => $limit->user_id, 'book' => $limit->book, 'category_id' => $limit->category_id, 'period' => $limit->period, 'is_single' => false])
+            ->whereDate('starts_on', '<', $stop->starts_on->toDateString())
+            ->exists();
+        if (! $hasEarlier) {
+            $stop->delete();
+        }
+    }
+
+    /**
+     * Where the limits for all expenses stand now.
      *
      * @param  array<int, int>  $except  expenses of this book left out: the one being edited or made real
      * @return Collection<int, Limit>
      */
     public function status(int $userId, array $except = [], string $book = 'normal'): Collection
     {
-        $limits = $this->limits($userId, $book);
-        if ($limits === []) {
+        return $this->standing($userId, $book, $this->current($userId, $book)->where('category_id', 0), $except)
+            ->sortBy(fn (array $limit): int => (int) array_search($limit['period'], array_keys(self::PERIODS), true))
+            ->values();
+    }
+
+    /**
+     * Where each category limit stands now, the fullest first. A main category counts its subcategories too.
+     *
+     * @param  array<int, int>  $except  expenses of this book left out: the one being edited or made real
+     * @return Collection<int, Limit>
+     */
+    public function categoryStatus(int $userId, string $book, array $except = []): Collection
+    {
+        return $this->standing($userId, $book, $this->current($userId, $book)->where('category_id', '!=', 0), $except)
+            ->sortBy([['percent', 'desc'], ['label', 'asc']])
+            ->values();
+    }
+
+    /**
+     * Next month's limits, every other chosen time still to come, and a running time that has no limit by choice.
+     *
+     * @return Collection<int, array{limit: SpendingLimit, start: CarbonInterface, usual: ?float, label: string, name: string}>
+     */
+    public function coming(int $userId, string $book): Collection
+    {
+        $next = today()->startOfMonth()->addMonthNoOverflow();
+        $slots = $this->slots($userId, $book);
+        $names = $this->categories($userId, $book, $slots->flatten(1)->pluck('category_id')->filter()->unique()->all());
+
+        return $slots
+            ->flatMap(function (Collection $rows) use ($next): array {
+                $period = $rows->first()->period;
+                $now = self::range($period, today())[0]->toDateString();
+                $list = $rows
+                    ->filter(fn (SpendingLimit $limit): bool => $limit->is_single
+                        && ($limit->starts_on->toDateString() > $now || ($limit->amount === null && $limit->starts_on->toDateString() === $now)))
+                    ->map(fn (SpendingLimit $limit): array => ['limit' => $limit, 'start' => $limit->starts_on])
+                    ->values();
+                $nextMonth = $period === 'month' ? $this->pick($rows, $next->toDateString()) : null;
+                if ($nextMonth?->amount !== null && ! $nextMonth->is_single) {
+                    $list->push(['limit' => $nextMonth, 'start' => $next]);
+                }
+
+                return $list->map(fn (array $item): array => [...$item, 'usual' => $this->pick($rows->where('is_single', false), $item['start']->toDateString())?->amount])->all();
+            })
+            ->filter(fn (array $item): bool => $item['limit']->category_id === 0 || $names->has($item['limit']->category_id))
+            ->map(fn (array $item): array => [
+                ...$item,
+                'label' => $item['limit']->category_id === 0 ? 'All expenses' : $names[$item['limit']->category_id]->label,
+                'name' => self::nameOf($item['limit']->period, $item['start']),
+            ])
+            ->sortBy(fn (array $item): string => $item['start']->toDateString().'|'.($item['limit']->category_id === 0 ? '' : $item['label']))
+            ->values();
+    }
+
+    /**
+     * Each month, week or day up to now with its limit then and what was spent, the latest first.
+     *
+     * @return Collection<int, array{name: string, isNow: bool, limit: ?float, spent: float, left: ?float}>
+     */
+    public function history(int $userId, string $book, int $categoryId, string $period): Collection
+    {
+        [$now, $end] = self::range($period, today());
+        $starts = collect(range(0, self::HISTORY[$period] - 1))->map(fn (int $back): CarbonInterface => match ($period) {
+            'month' => $now->copy()->subMonthsNoOverflow($back),
+            'week' => $now->copy()->subWeeks($back),
+            default => $now->copy()->subDays($back),
+        });
+        $limits = $this->slots($userId, $book)->get("{$categoryId}|{$period}", collect());
+        $ids = $categoryId === 0 ? null : $this->idsOf($this->categories($userId, $book, [$categoryId])->get($categoryId));
+        $spent = $this->spent($userId, $book, $starts->last()->toDateString(), $end->toDateString());
+
+        $rows = $starts->map(function (CarbonInterface $start) use ($period, $limits, $ids, $spent, $now): array {
+            $limit = $this->pick($limits, $start->toDateString())?->amount;
+            $sum = $this->sum($spent, $start->toDateString(), self::range($period, $start)[1]->toDateString(), $ids);
+
+            return [
+                'name' => self::nameOf($period, $start),
+                'isNow' => $start->equalTo($now),
+                'limit' => $limit,
+                'spent' => $sum,
+                'left' => $limit === null ? null : round($limit - $sum, 2),
+            ];
+        });
+
+        // Nothing to say about the time before the first limit or expense
+        $last = $rows->keys()->filter(fn (int $key): bool => $key === 0 || $rows[$key]['limit'] !== null || $rows[$key]['spent'] > 0)->max();
+
+        return $rows->take($last + 1);
+    }
+
+    /**
+     * How last week and last month went, for limits of all expenses, until the user closes it.
+     *
+     * @return Collection<int, array{key: string, text: string, detail: string, isOver: bool}>
+     */
+    public function results(int $userId, string $book): Collection
+    {
+        $seen = (array) UserSetting::getFor($userId, UserSetting::LIMIT_RESULTS_SEEN, []);
+        $slots = $this->slots($userId, $book);
+
+        return collect(['week' => today()->startOfWeek()->subWeek(), 'month' => today()->startOfMonth()->subMonthNoOverflow()])
+            ->map(function (CarbonInterface $start, string $period) use ($userId, $book, $slots, $seen): ?array {
+                $limit = $this->pick($slots->get("0|{$period}", collect()), $start->toDateString())?->amount;
+                $key = "{$book}-{$period}-{$start->toDateString()}";
+                if ($limit === null || in_array($key, $seen, true)) {
+                    return null;
+                }
+                [$from, $to] = array_map(fn (CarbonInterface $date): string => $date->toDateString(), self::range($period, $start));
+                $sum = $this->sum($this->spent($userId, $book, $from, $to), $from, $to);
+                $left = round($limit - $sum, 2);
+
+                return [
+                    'key' => $key,
+                    'text' => ucfirst($book)." expenses last {$period}: ₹".number_format(abs($left), 2).($left < 0 ? ' over' : ' left'),
+                    'detail' => self::nameOf($period, $start).', ₹'.number_format($sum, 2).' of ₹'.number_format($limit, 2),
+                    'isOver' => $left < 0,
+                ];
+            })
+            ->filter()
+            ->values();
+    }
+
+    public function closeResult(int $userId, string $key): void
+    {
+        $seen = (array) UserSetting::getFor($userId, UserSetting::LIMIT_RESULTS_SEEN, []);
+        // Only the latest can still be shown, so a short list is enough
+        UserSetting::setFor($userId, UserSetting::LIMIT_RESULTS_SEEN, array_slice(array_values(array_unique([...$seen, $key])), -12));
+    }
+
+    /**
+     * The limits that count now.
+     *
+     * @return Collection<int, SpendingLimit>
+     */
+    private function current(int $userId, string $book): Collection
+    {
+        return $this->slots($userId, $book)
+            ->map(fn (Collection $rows): ?SpendingLimit => $this->pick($rows, self::range($rows->first()->period, today())[0]->toDateString()))
+            ->filter(fn (?SpendingLimit $limit): bool => $limit?->amount !== null)
+            ->values();
+    }
+
+    /**
+     * Everything saved, by category and period.
+     *
+     * @return Collection<string, Collection<int, SpendingLimit>>
+     */
+    private function slots(int $userId, string $book): Collection
+    {
+        return SpendingLimit::query()
+            ->where(['user_id' => $userId, 'book' => $book])
+            ->orderBy('starts_on')
+            ->get()
+            ->toBase()
+            ->groupBy(fn (SpendingLimit $limit): string => "{$limit->category_id}|{$limit->period}");
+    }
+
+    /**
+     * @param  Collection<int, SpendingLimit>  $rows  of one category and period, the earliest first
+     */
+    private function pick(Collection $rows, string $start): ?SpendingLimit
+    {
+        return $rows->first(fn (SpendingLimit $limit): bool => $limit->is_single && $limit->starts_on->toDateString() === $start)
+            ?? $rows->last(fn (SpendingLimit $limit): bool => ! $limit->is_single && $limit->starts_on->toDateString() <= $start);
+    }
+
+    /**
+     * @param  Collection<int, SpendingLimit>  $limits
+     * @param  array<int, int>  $except
+     * @return Collection<int, Limit>
+     */
+    private function standing(int $userId, string $book, Collection $limits, array $except): Collection
+    {
+        $categories = $this->categories($userId, $book, $limits->pluck('category_id')->filter()->unique()->all());
+        $limits = $limits->filter(fn (SpendingLimit $limit): bool => $limit->category_id === 0 || $categories->has($limit->category_id));
+        if ($limits->isEmpty()) {
             return collect();
         }
 
-        $ranges = collect([
-            'month' => [today()->startOfMonth(), today()->endOfMonth()],
-            'week' => [today()->startOfWeek(), today()->endOfWeek()],
-            'day' => [today(), today()],
-        ])->intersectByKeys($limits)->map(fn (array $range): array => array_map(fn (CarbonInterface $date): string => $date->toDateString(), $range));
+        $ranges = $limits->pluck('period')->unique()->mapWithKeys(fn (string $period): array => [
+            $period => array_map(fn (CarbonInterface $date): string => $date->toDateString(), self::range($period, today())),
+        ]);
+        $spent = $this->spent($userId, $book, $ranges->min(0), $ranges->max(1), $except);
 
-        $query = $this->counted($userId, $book, $ranges->min(0), $ranges->max(1));
-        $table = $query->getModel()->getTable();
-        $byDay = $query
-            ->whereNotIn("{$table}.id", $except)
-            ->selectRaw("{$table}.date, SUM({$table}.amount + COALESCE({$table}.gst_amount, 0)) as total")
-            ->groupBy("{$table}.date")
-            ->toBase()
-            ->get();
-
-        return $ranges->map(function (array $range, string $period) use ($limits, $byDay): array {
-            [$from, $to] = $range;
-            $spent = round((float) $byDay->filter(fn (object $day): bool => substr($day->date, 0, 10) >= $from && substr($day->date, 0, 10) <= $to)->sum('total'), 2);
+        return $limits->map(function (SpendingLimit $limit) use ($categories, $ranges, $spent, $book): array {
+            [$from, $to] = $ranges[$limit->period];
+            $category = $categories->get($limit->category_id);
+            $ids = $this->idsOf($category);
+            $sum = $this->sum($spent, $from, $to, $ids);
 
             return [
-                'period' => $period,
-                'label' => self::PERIODS[$period],
-                'limit' => $limits[$period],
-                'spent' => $spent,
-                'left' => round($limits[$period] - $spent, 2),
-                'percent' => (int) floor($spent / $limits[$period] * 100),
+                'id' => $limit->id,
+                'book' => $book,
+                'category_id' => $limit->category_id,
+                'ids' => $ids ?? [],
+                'period' => $limit->period,
+                'label' => $category?->label ?? self::PERIODS[$limit->period],
+                'when' => self::PERIODS[$limit->period],
+                'is_single' => $limit->is_single,
+                'limit' => $limit->amount,
+                'spent' => $sum,
+                'left' => round($limit->amount - $sum, 2),
+                'percent' => (int) floor($sum / $limit->amount * 100),
                 'from' => $from,
                 'to' => $to,
             ];
@@ -101,77 +312,52 @@ class SpendingLimitService
     }
 
     /**
-     * @return array<int, float> the limit a month by category id
+     * Archived and merged categories are left out; their limits are back with them.
+     *
+     * @param  array<int, int>  $ids
+     * @return Collection<int, ExpenseCategory|PersonalExpenseCategory>
      */
-    public function categoryLimits(int $userId, string $book): array
+    private function categories(int $userId, string $book, array $ids): Collection
     {
-        $saved = (array) (((array) UserSetting::getFor($userId, UserSetting::CATEGORY_LIMITS, []))[$book] ?? []);
-
-        return collect($saved)->map(fn (mixed $limit): float => (float) $limit)->filter(fn (float $limit): bool => $limit > 0)->all();
+        return $ids === [] ? collect() : self::BOOKS[$book]::query()->selectableFor($userId)->whereKey($ids)->with(['parent', 'children'])->get()->toBase()->keyBy('id');
     }
 
     /**
-     * Limits of categories that cannot be picked now (archived or merged) are kept, so they are back with the category.
-     *
-     * @param  array<string, array<int, float|string>>  $limits  by book and category id
+     * @return array<int, int>|null
      */
-    public function saveCategoryLimits(int $userId, array $limits): void
+    private function idsOf(ExpenseCategory|PersonalExpenseCategory|null $category): ?array
     {
-        $saved = collect(self::BOOKS)->map(function (string $model, string $book) use ($userId, $limits): array {
-            $before = $this->categoryLimits($userId, $book);
-            $shown = $model::query()->selectableFor($userId)->whereKey(array_keys($before))->pluck('id')->all();
-
-            return array_map(fn (mixed $limit): float => round((float) $limit, 2), array_diff_key($before, array_flip($shown)) + ($limits[$book] ?? []));
-        });
-
-        UserSetting::setFor($userId, UserSetting::CATEGORY_LIMITS, $saved->all());
+        return $category === null ? null : [$category->id, ...$category->children->modelKeys()];
     }
 
     /**
-     * Where each category limit stands this month, the fullest first. A main category counts its subcategories too.
-     *
-     * @param  array<int, int>  $except  expenses of this book left out: the one being edited or made real
-     * @return Collection<int, CategoryLimit>
+     * @param  Collection<int, object>  $spent
+     * @param  array<int, int>|null  $ids  only these categories
      */
-    public function categoryStatus(int $userId, string $book, array $except = []): Collection
+    private function sum(Collection $spent, string $from, string $to, ?array $ids = null): float
     {
-        $limits = $this->categoryLimits($userId, $book);
-        if ($limits === []) {
-            return collect();
-        }
+        return round((float) $spent
+            ->filter(fn (object $row): bool => substr($row->date, 0, 10) >= $from && substr($row->date, 0, 10) <= $to && ($ids === null || in_array((int) $row->category_id, $ids, true)))
+            ->sum('total'), 2);
+    }
 
-        $categories = self::BOOKS[$book]::query()->selectableFor($userId)->whereKey(array_keys($limits))->with(['parent', 'children'])->get();
-        $from = today()->startOfMonth()->toDateString();
-        $to = today()->endOfMonth()->toDateString();
+    /**
+     * What is in the total of this book, by day and category.
+     *
+     * @param  array<int, int>  $except
+     * @return Collection<int, object>
+     */
+    private function spent(int $userId, string $book, string $from, string $to, array $except = []): Collection
+    {
         $query = $this->counted($userId, $book, $from, $to);
         $table = $query->getModel()->getTable();
-        $spentBy = $query
+
+        return $query
             ->whereNotIn("{$table}.id", $except)
-            ->whereNotNull("{$table}.category_id")
-            ->selectRaw("{$table}.category_id, SUM({$table}.amount + COALESCE({$table}.gst_amount, 0)) as total")
-            ->groupBy("{$table}.category_id")
+            ->selectRaw("{$table}.date, {$table}.category_id, SUM({$table}.amount + COALESCE({$table}.gst_amount, 0)) as total")
+            ->groupBy("{$table}.date", "{$table}.category_id")
             ->toBase()
-            ->pluck('total', 'category_id');
-
-        return $categories->toBase()->map(function (ExpenseCategory|PersonalExpenseCategory $category) use ($book, $limits, $spentBy, $from, $to): array {
-            $ids = [$category->id, ...$category->children->modelKeys()];
-            $spent = round((float) $spentBy->only($ids)->sum(), 2);
-            $limit = $limits[$category->id];
-
-            return [
-                'book' => $book,
-                'category_id' => $category->id,
-                'ids' => $ids,
-                'period' => 'month',
-                'label' => $category->label,
-                'limit' => $limit,
-                'spent' => $spent,
-                'left' => round($limit - $spent, 2),
-                'percent' => (int) floor($spent / $limit * 100),
-                'from' => $from,
-                'to' => $to,
-            ];
-        })->sortBy([['percent', 'desc'], ['label', 'asc']])->values();
+            ->get();
     }
 
     /**
