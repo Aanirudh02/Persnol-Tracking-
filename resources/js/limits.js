@@ -15,6 +15,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
+    // Added and nothing chosen or typed in it yet
+    const isBlank = (row) => 'limitNew' in row.dataset && part(row, 'category').value === '' && part(row, 'period').value === 'month'
+        && part(row, 'repeats').value === 'every' && part(row, 'amount').value === '' && !part(row, 'amount').validity.badInput;
+
     const paint = (row) => {
         const period = part(row, 'period').value;
         const isSingle = part(row, 'repeats').value === 'one';
@@ -26,27 +30,30 @@ document.addEventListener('DOMContentLoaded', () => {
             input.disabled = !isShown;
         });
         part(row, 'day-label').textContent = period === 'week' ? 'Any day of that week' : 'Which day';
-        // One time can be without a limit
-        part(row, 'amount').required = !isSingle;
+        // One time can be without a limit. The empty row is not sent, so it may stay empty
+        part(row, 'amount').required = !isSingle && !isBlank(row);
         part(row, 'amount').placeholder = isSingle ? 'Empty: no limit' : '';
     };
-    const paintEmpty = (panel) => { panel.querySelector('[data-limit-none]').hidden = panel.querySelector('[data-limit-row]') !== null; };
+    const rowsOf = (panel) => [...panel.querySelectorAll('[data-limit-row]')];
 
-    let next = form.querySelectorAll('[data-limit-row]').length;
+    // Add puts one more empty row above the button. The focus stays on the button, so the page never jumps to a field
+    const addRow = (panel) => {
+        const holder = document.createElement('div');
+        holder.innerHTML = panel.querySelector('template').innerHTML.replaceAll('__row__', `n${Date.now()}${rowsOf(panel).length}`);
+        const row = holder.firstElementChild;
+        paint(row);
+        panel.querySelector('[data-limit-rows]').append(row);
+        return row;
+    };
+
     form.addEventListener('click', (event) => {
         const tab = event.target.closest('[data-limit-tab]');
         if (tab) { open(tab.dataset.limitTab); return; }
 
         const add = event.target.closest('[data-limit-add]');
         if (add) {
-            const panel = add.closest('[data-limit-book]');
-            const holder = document.createElement('div');
-            holder.innerHTML = panel.querySelector('template').innerHTML.replaceAll('__row__', `n${next++}`);
-            const row = holder.firstElementChild;
-            panel.querySelector('[data-limit-rows]').append(row);
-            paint(row);
-            paintEmpty(panel);
-            part(row, 'category').focus();
+            addRow(add.closest('[data-limit-book]'));
+            add.scrollIntoView({ block: 'nearest', behavior: 'instant' });
             return;
         }
 
@@ -55,8 +62,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const panel = remove.closest('[data-limit-book]');
             window.formErrors.clear(form);
             remove.closest('[data-limit-row]').remove();
-            paintEmpty(panel);
-            panel.querySelector('[data-limit-add]').focus();
+            if (!rowsOf(panel).length) addRow(panel);
+            panel.querySelector('[data-limit-add]').focus({ preventScroll: true });
             return;
         }
 
@@ -66,9 +73,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (wrong) open(wrong.dataset.limitBook);
         }
     });
-    form.addEventListener('change', (event) => {
+    form.addEventListener('input', (event) => {
         const row = event.target.closest('[data-limit-row]');
         if (row) paint(row);
+    });
+    form.addEventListener('formdata', (event) => {
+        form.querySelectorAll('[data-limit-row]').forEach((row) => {
+            if (isBlank(row)) row.querySelectorAll('[name]').forEach((field) => event.formData.delete(field.name));
+        });
     });
     form.addEventListener('fe:invalid', () => {
         const bad = form.querySelector('.fe-bad')?.closest('[data-limit-book]');

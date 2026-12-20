@@ -391,9 +391,23 @@ class MoneyChecks(hub.BrowserChecks):
         page = self.page
         self.no_limits()
         panel = self.open_limits()
-        expect(panel).to_contain_text('No limits yet.')
-        row = self.add_limit(panel, '')
-        expect(panel.locator('[data-limit-none]')).to_be_hidden()
+        # One empty limit is ready. Add makes one more each time, the page does not jump, and empty ones are not saved
+        add = panel.get_by_role('button', name='+ Add a limit')
+        expect(panel.locator('[data-limit-row]')).to_have_count(1)
+        add.scroll_into_view_if_needed()
+        for count in (2, 3, 4):
+            before = page.evaluate('scrollY')
+            self.press(add)
+            expect(panel.locator('[data-limit-row]')).to_have_count(count)
+            expect(add).to_be_in_viewport()
+            self.assertLess(abs(page.evaluate('scrollY') - before), panel.locator('[data-limit-row]').last.bounding_box()['height'] + 5)
+        self.press(panel.get_by_role('button', name='Remove').last)
+        expect(panel.locator('[data-limit-row]')).to_have_count(3)
+        self.save_limits()
+        panel = self.open_limits()
+        row = panel.locator('[data-limit-row]')
+        expect(row).to_have_count(1)
+        # With something chosen it is a limit, so its amount is asked for below
         expect(row.locator('[data-l="month"]')).to_be_hidden()
         row.locator('[data-l="repeats"]').select_option('one')
         expect(row.locator('[data-l="month"]')).to_be_visible()
@@ -410,7 +424,11 @@ class MoneyChecks(hub.BrowserChecks):
         expect(panel).to_be_visible()
         expect(panel.locator('.fe-msg:visible')).to_have_count(1)
         row.locator('[data-l="amount"]').fill('900')
-        self.add_limit(panel, '5000')
+        # The next one comes below without the page jumping
+        add.scroll_into_view_if_needed()
+        before = page.evaluate('scrollY')
+        row = self.add_limit(panel, '5000')
+        self.assertLess(abs(page.evaluate('scrollY') - before), row.bounding_box()['height'] + 5)
         one = self.add_limit(panel, '8000', repeats='one')
         one.locator('[data-l="month"]').fill('2099-01')
         for width, height in self.sizes:
@@ -423,13 +441,14 @@ class MoneyChecks(hub.BrowserChecks):
 
         # The same one twice is refused, and both stay as typed
         panel = self.open_limits()
-        self.assertEqual(3, panel.locator('[data-limit-row]').count())
+        self.assertEqual(4, panel.locator('[data-limit-row]').count())
         self.add_limit(panel, '7000')
         self.press(page.locator('#limits-form button[type="submit"]'))
         expect(page.locator('#limits-form .fe-msg:visible')).to_have_text('This limit is already above.')
-        self.assertEqual(4, panel.locator('[data-limit-row]').count())
-        self.press(panel.get_by_role('button', name='Remove').last)
-        self.press(panel.get_by_role('button', name='Remove').last)
+        self.assertEqual(5, panel.locator('[data-limit-row]').count())
+        # The empty one, the one that is there twice, and the week
+        for _ in range(3):
+            self.press(panel.get_by_role('button', name='Remove').last)
         self.save_limits()
 
         page.goto('/finance/limits')

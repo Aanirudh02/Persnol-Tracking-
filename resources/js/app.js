@@ -1,4 +1,5 @@
 import Chart from 'chart.js/auto';
+import './keep-place.js';
 import './expense-form.js';
 import './income-form.js';
 import './food-form.js';

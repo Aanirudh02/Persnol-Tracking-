@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CheckAccess;
 use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\KeepMessagesForThePage;
 use App\Http\Middleware\ResolveOtherChoices;
 use App\Http\Middleware\ReturnToQuickRecord;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
 
         $middleware->web(append: [
+            KeepMessagesForThePage::class,
             ResolveOtherChoices::class,
             ReturnToQuickRecord::class,
         ]);

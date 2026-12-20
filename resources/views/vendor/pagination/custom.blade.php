@@ -1,5 +1,5 @@
 @if ($paginator->hasPages() || $paginator->total() > 0)
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
+    <div data-pages class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
         <!-- Left: X to Y of Z (total entries) -->
         <div>
             @if ($paginator->total() > 0)

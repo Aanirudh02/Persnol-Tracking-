@@ -73,3 +73,12 @@ The live site is Postgres, where where('x', 'like', ...) keeps small and capital
 
 ## What counts in a total is decided only in CountsInTotals
 User decision 2026-12-20: archived, settled (is_closed) and voluntary expenses, parts of another expense, and those in an archived category ("archived is like deleted") are in no total, for normal and personal expenses. Use Expense/PersonalExpense/Income::countedFor($userId), voluntaryFor() and settledFor() for the numbers shown next to a total, and notCountedBecause() for the words; never write these filters in a controller. To add both lists use FinanceService::eachOnce(): a personal expense and its normal copy count once, under Personal. Voluntary has its own number, never in the total. A petrol fill that becomes an expense goes through FuelExpenseService::alreadyTyped() so a typed petrol expense is not doubled. The cash register is separate: settled and voluntary money did leave it. Covered by tests/Feature/SameTotalsTest.php.
+
+## Categories, settings for everybody and tags each have one place
+- Lists and rules of any category use UsableCategory: `Model::query()->usableBy($userId)` and `Model::usableRule($userId)`. Own and shared ones, plus those the person has entries in already (old entries must stay editable).
+- `Setting` counts for everybody: a route that changes one needs `shared-settings.edit` (AccessService::SPECIAL) and its part of the page shows only with that tick. What is per person goes in `UserSetting`.
+- Tags of expenses go through ExpenseClassificationService (names, nameOf, rule, whereTagged). Old words in the data (necessary, unwanted, discretionary) are read as the name they mean and never rewritten.
+- A save of an expense, personal expense or income runs in one DB::transaction, also its photos, links and copies.
+
+## Background lookups must not use up the messages of the next page
+Found 2026-12-20: a fetch (the "last time" hint on the expense forms) between a save and the next page used up the flashed "Saved" message or the field errors, so the page showed nothing. Middleware KeepMessagesForThePage reflashes for GET requests made in the background (expectsJson or Sec-Fetch-Mode other than navigate). Keep it in the web group, and send Accept: application/json with every fetch. Covered by tests/Feature/KeepMessagesTest.php.

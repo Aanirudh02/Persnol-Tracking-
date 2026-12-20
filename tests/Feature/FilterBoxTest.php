@@ -75,9 +75,11 @@ class FilterBoxTest extends TestCase
         $this->assertSame(['First', 'Last of November'], $this->found($page, ['period' => 'custom', 'from_date' => '2026-11-30', 'to_date' => '2026-12-01']));
         $this->assertSame(['First', 'Last of November'], $this->found($page, ['from_date' => '2026-12-01', 'to_date' => '2026-11-30']));
         $this->assertSame(['Last year'], $this->found($page, ['to_date' => '2025-12-31']));
+        $this->assertSame(['Today', 'Monday'], $this->found($page, ['period' => 'week']));
+        $this->assertSame([], $this->found($page, ['period' => 'last_week']));
+        $this->get(route($page, ['from_date' => '2026-12-07', 'to_date' => '2026-12-13']))->assertSee('<option value="last_week" selected>Last week</option>', false);
         // Links saved before
         $this->assertSame(['Last of November'], $this->found($page, ['month' => '2026-11']));
-        $this->assertSame(['Today', 'Monday'], $this->found($page, ['period' => 'week']));
         $this->assertSame(['Today'], $this->found($page, ['period' => 'day']));
         // Not dates: everything, never an error
         $this->assertSame($all, $this->found($page, ['from_date' => 'x', 'month' => '2026-13', 'period' => 'nothing']));

@@ -27,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
         Paginator::defaultView('vendor.pagination.custom');
 
         $this->ignoreStaleViteHotFile();
+        // The scripts change the page (lists, tabs, hidden links), so it is shown after they ran, not before
+        Vite::useScriptTagAttributes(['blocking' => 'render']);
 
         if ($this->app->environment('production') || str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');

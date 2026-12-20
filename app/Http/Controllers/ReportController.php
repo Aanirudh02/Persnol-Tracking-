@@ -278,8 +278,8 @@ class ReportController extends Controller
         $days = [
             'today' => $ranges['today'],
             'yesterday' => array_fill(0, 2, today()->subDay()->toDateString()),
-            'this_week' => [today()->startOfWeek()->toDateString(), today()->endOfWeek()->toDateString()],
-            'last_week' => [today()->subWeek()->startOfWeek()->toDateString(), today()->subWeek()->endOfWeek()->toDateString()],
+            'this_week' => $ranges['week'],
+            'last_week' => $ranges['last_week'],
             'this_month' => $ranges['month'],
             'last_month' => $ranges['last_month'],
             'this_year' => $ranges['year'],

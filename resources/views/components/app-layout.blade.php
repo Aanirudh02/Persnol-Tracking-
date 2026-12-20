@@ -24,6 +24,8 @@
         {{-- No app logo set: our own LT icon, so the browser never shows another local app's cached icon --}}
         <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     @endif
+    {{-- The last page stays on the screen until this one is complete. Without it the browser first shows the menu beside an empty page --}}
+    <link rel="expect" href="#page-complete" blocking="render">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
@@ -133,7 +135,7 @@
             </span>
         </a>
 
-        <nav aria-label="Main" data-sidebar-nav class="flex-1 flex flex-col overflow-y-auto px-4 py-4 space-y-1">
+        <nav aria-label="Main" data-sidebar-nav class="flex-1 flex flex-col overflow-y-auto overscroll-contain px-4 py-4 space-y-1">
             @if($access->canOpen('dashboard'))<x-nav-link href="{{ route('dashboard') }}" :active="request()->routeIs('dashboard')" icon="home">Dashboard</x-nav-link>@endif
             @if($access->canOpen('calendar'))<x-nav-link href="{{ route('calendar') }}" :active="request()->routeIs('calendar', 'timeline')" icon="calendar">Calendar & Timeline</x-nav-link>@endif
 
@@ -185,7 +187,13 @@
                     } catch (error) {}
                 });
             });
-            document.querySelector('[data-sidebar-nav] [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+            // The menu stays where it was on the last page. Only an open page that is out of sight is brought into view
+            const menu = document.querySelector('[data-sidebar-nav]');
+            try {
+                menu.scrollTop = Number(sessionStorage.getItem('menuScroll')) || 0;
+                window.addEventListener('pagehide', () => sessionStorage.setItem('menuScroll', menu.scrollTop));
+            } catch (error) {}
+            menu.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
         })();
     </script>
 
@@ -571,5 +579,6 @@
     </script>
     <x-field-errors />
     <x-link-choice-dialog />
+    <div id="page-complete" hidden></div>
 </body>
 </html>

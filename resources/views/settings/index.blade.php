@@ -44,7 +44,7 @@
         </div>
 
         <div id="settings-shell" data-view="list" class="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-6 items-start">
-            <nav data-settings-nav aria-label="Settings sections" class="md:sticky md:top-20">
+            <nav data-settings-nav aria-label="Settings sections" class="md:sticky md:top-20 md:max-h-[calc(100vh-8rem)] md:overflow-y-auto md:overscroll-contain">
                 @foreach($settingsNav as $group => $items)
                     @php $visibleItems = array_values(array_filter($items, fn ($item) => $item[4])) @endphp
                     @continue(count($visibleItems) === 0)
@@ -65,7 +65,7 @@
                 @endforeach
             </nav>
 
-            <main data-settings-main class="min-w-0 space-y-4">
+            <main data-settings-main class="min-w-0 space-y-4 md:min-h-[calc(100vh-8rem)]">
                 <button type="button" data-settings-back class="md:hidden inline-flex items-center gap-1 text-sm font-semibold text-slate-500">← Settings</button>
 
                 <section data-tab-panel="profile" hidden class="space-y-4">
@@ -130,6 +130,7 @@
     <script>
         (function () {
             const shell = document.getElementById('settings-shell');
+            const nav = shell.querySelector('[data-settings-nav]');
             const tabs = @js($visibleTabs);
             const aliases = { 'expense-categories': 'categories', 'old-entries': 'tools', 'classification': 'classifications' };
             const fromHash = () => {
@@ -153,7 +154,9 @@
                 event.preventDefault();
                 if (location.hash !== '#' + link.dataset.tab) { history.pushState(null, '', '#' + link.dataset.tab); }
                 activate(link.dataset.tab, 'detail');
-                window.scrollTo({ top: 0 });
+                // To the start of the section, and not further: the list at the left keeps its place
+                const start = matchMedia('(min-width: 768px)').matches ? shell.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(nav).top) : 0;
+                if (scrollY > start) { window.scrollTo({ top: start, behavior: 'instant' }); }
             });
 
             document.querySelector('[data-settings-back]').addEventListener('click', () => {

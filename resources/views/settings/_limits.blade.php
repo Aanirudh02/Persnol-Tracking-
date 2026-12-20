@@ -23,9 +23,10 @@
                     @foreach($of['rows'] as $index => $row)
                         @include('settings._limit_row', ['categories' => $of['categories']])
                     @endforeach
+                    {{-- One empty limit is ready. Empty ones are not saved --}}
+                    @include('settings._limit_row', ['categories' => $of['categories'], 'index' => 'n'.now()->getTimestampMs(), 'row' => [], 'isNew' => true])
                 </div>
-                <p class="lim-none" data-limit-none @if($of['rows'] !== []) hidden @endif>No limits yet.</p>
-                <template>@include('settings._limit_row', ['categories' => $of['categories'], 'index' => '__row__', 'row' => []])</template>
+                <template>@include('settings._limit_row', ['categories' => $of['categories'], 'index' => '__row__', 'row' => [], 'isNew' => true])</template>
                 <div class="lim-add"><button type="button" class="bulk-btn" data-limit-add>+ Add a limit</button></div>
             </div>
         @endforeach

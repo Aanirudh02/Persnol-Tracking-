@@ -16,3 +16,6 @@ resources/views/food/_form.blade.php + resources/js/food-form.js follow the expe
 
 ## Buttons the person may not use are hidden by address
 resources/js/access.js hides links, forms, formaction and data-rec-open buttons whose address needs a missing tick, also ones added later. Give an action a real href or form action (or data-action) instead of building the address in a click handler, or it stays visible and ends in a 403. Covered by tests/Browser/permissions_test.py.
+
+## Adding a row must not move the page
+Reported 2026-12-20: each "+ Add a limit" made the page shake, because focus() on the new row let the browser jump to it. Use focus({ preventScroll: true }), then scrollIntoView({ block: 'nearest', behavior: 'instant' }). My limits (resources/js/limits.js) starts with one empty row; Add always adds one more and keeps the focus on the button; empty rows are left out when saving.

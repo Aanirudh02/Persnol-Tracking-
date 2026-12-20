@@ -4,7 +4,7 @@
     $period = $row['period'] ?? 'month';
     $isSingle = ($row['repeats'] ?? 'every') === 'one';
 @endphp
-<div class="lim" data-limit-row>
+<div class="lim" data-limit-row @if($isNew ?? false) data-limit-new @endif>
     <label><span>For</span>
         <select name="{{ $name('category_id') }}" data-native data-l="category" class="mc-input">
             <option value="">All expenses</option>
@@ -31,7 +31,7 @@
         <input type="date" name="{{ $name('date') }}" data-l="date" required @disabled(! $isSingle || $period === 'month') value="{{ $row['date'] ?? today()->toDateString() }}" class="mc-input">
     </label>
     <label><span>Limit (₹)</span>
-        <input type="number" name="{{ $name('amount') }}" data-l="amount" @required(! $isSingle) min="1" max="9999999999" step="0.01" inputmode="decimal" value="{{ $row['amount'] ?? '' }}" class="mc-input">
+        <input type="number" name="{{ $name('amount') }}" data-l="amount" @required(! $isSingle && ! ($isNew ?? false)) min="1" max="9999999999" step="0.01" inputmode="decimal" value="{{ $row['amount'] ?? '' }}" class="mc-input">
     </label>
     <button type="button" class="bulk-btn is-danger" data-limit-remove>Remove</button>
 </div>

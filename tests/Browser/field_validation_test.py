@@ -141,7 +141,8 @@ class FieldValidationCases:
         page.locator('[data-xf="description"]').fill('Browser server check')
         # Switch the browser check off so the server answers
         page.evaluate("""() => { const f = document.getElementById('expense-form'); f.feCheck = null; f.setAttribute('data-no-fe', ''); }""")
-        self.submit('#expense-form')
+        with page.expect_navigation():
+            self.submit('#expense-form')
         page.wait_for_load_state('networkidle')
         self.assertIn('/finance/expenses/create', page.url)
         self.assert_message('[data-xf="amount"]', 'amount', focused=True)
@@ -241,7 +242,8 @@ class FieldValidationCases:
         page.evaluate("switchToTab('source')")
         expect(page.locator('#new-cycle-row')).to_be_hidden()
         page.locator(f'{form} [name="odometer_km"]').fill(str(base))
-        self.submit(form)
+        with page.expect_navigation():
+            self.submit(form)
         page.wait_for_load_state('networkidle')
 
         page.evaluate("switchToTab('intermediate')")

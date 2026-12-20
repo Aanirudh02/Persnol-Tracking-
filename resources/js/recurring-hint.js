@@ -72,5 +72,7 @@ export function initRecurringHint(form, { description, category, date, amount, t
     date.addEventListener('change', refresh);
     amount.addEventListener('input', paint);
     form.addEventListener('change', paint);
+    // Nothing to look up any more once it is being saved
+    form.addEventListener('submit', (event) => { if (!event.defaultPrevented) clearTimeout(timer); });
     refresh();
 }

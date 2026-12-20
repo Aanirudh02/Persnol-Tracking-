@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 final readonly class DateFilter
 {
     public const PERIODS = [
-        'all' => 'All time', 'today' => 'Today', 'month' => 'This month', 'last_month' => 'Last month', 'year' => 'This year', 'custom' => 'Custom',
+        'all' => 'All time', 'today' => 'Today', 'week' => 'This week', 'last_week' => 'Last week', 'month' => 'This month', 'last_month' => 'Last month', 'year' => 'This year', 'custom' => 'Custom',
     ];
 
     private function __construct(public string $period, public ?string $from, public ?string $to) {}
@@ -124,10 +124,13 @@ final readonly class DateFilter
     public static function ranges(): array
     {
         $today = today();
+        $lastWeek = $today->copy()->startOfWeek()->subWeek();
         $lastMonth = $today->copy()->startOfMonth()->subMonthNoOverflow();
 
         return array_map(fn (array $range): array => [$range[0]->toDateString(), $range[1]->toDateString()], [
             'today' => [$today, $today],
+            'week' => [$today->copy()->startOfWeek(), $today->copy()->endOfWeek()],
+            'last_week' => [$lastWeek, $lastWeek->copy()->endOfWeek()],
             'month' => [$today->copy()->startOfMonth(), $today->copy()->endOfMonth()],
             'last_month' => [$lastMonth, $lastMonth->copy()->endOfMonth()],
             'year' => [$today->copy()->startOfYear(), $today->copy()->endOfYear()],
@@ -143,7 +146,7 @@ final readonly class DateFilter
     }
 
     /**
-     * Saved links from before the filter box: ?month=2026-11, ?period=day and ?period=week.
+     * Saved links from before the filter box: ?month=2026-11 and ?period=day.
      *
      * @return array{0: string, 1: string}|null
      */
@@ -155,7 +158,6 @@ final readonly class DateFilter
         return match (true) {
             $month !== null => [$month, CarbonImmutable::parse($month)->endOfMonth()->toDateString()],
             $period === 'day' => self::ranges()['today'],
-            $period === 'week' => [today()->startOfWeek()->toDateString(), today()->endOfWeek()->toDateString()],
             default => null,
         };
     }

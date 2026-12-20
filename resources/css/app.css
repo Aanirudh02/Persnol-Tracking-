@@ -32,6 +32,8 @@ html {
     font-size: 17px;
     min-height: 100%;
     overflow-y: auto;
+    /* Short and long pages are equally wide, so nothing shifts sideways when the scrollbar comes or goes */
+    scrollbar-gutter: stable;
 }
 
 /* The sidebar, spacing, buttons and most text are sized from the base font. It follows the width the page
@@ -927,6 +929,7 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 }
 
 /* ---------- Limits ---------- */
+.lim-add .bulk-btn { scroll-margin: 5rem 0 6rem; }
 .lim { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; padding: 16px 24px; border-bottom: 1px solid #f1f5f9; }
 .lim label { display: block; flex: 1 1 7rem; min-width: 0; color: #64748b; font-size: 13px; font-weight: 650; }
 .lim label:first-child { flex: 1.4 1 10rem; }
@@ -938,13 +941,12 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 .lim-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .lim-head > div:first-child { flex: 1 1 18rem; max-width: 34rem; }
 .lim-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
-.lim-none { padding: 18px 24px 0; color: #64748b; font-size: 14px; }
 .lim-add { padding: 16px 24px; }
 .lim-add .bulk-btn { min-height: 44px; }
 .rc-ask b.is-over, .rc td b.is-over { color: #be123c; }
 @media (max-width: 639px) {
     .lim { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; }
-    .lim-none, .lim-add { padding-left: 16px; padding-right: 16px; }
+    .lim-add { padding-left: 16px; padding-right: 16px; }
     .lim-add .bulk-btn { width: 100%; }
     .lim .bulk-btn { grid-column: 2; }
 }
