@@ -147,7 +147,7 @@ class FamilyMoneyTest extends TestCase
     public function test_the_starting_amount_and_choices_of_a_member(): void
     {
         $uncle = FamilyMember::create(['user_id' => $this->user->id, 'name' => 'Uncle']);
-        $this->get(route('family-money.index'))->assertSee('Not known yet')->assertSee('Set what Uncle started with');
+        $this->get(route('family-money.index'))->assertSee('Set what Uncle has now')->assertSee('Set what Uncle started with');
         $this->post(route('family-money.settings', $uncle), ['opening_balance' => 50])->assertSessionHasErrors('opening_as_of');
         $this->post(route('family-money.settings', $uncle), ['opening_balance' => 50, 'opening_as_of' => '2026-12-18', 'add_to_income' => 1])->assertSessionHasNoErrors();
         $this->assertTrue($uncle->fresh()->add_to_income);
@@ -184,5 +184,58 @@ class FamilyMoneyTest extends TestCase
         $this->delete(route('family-moves.destroy', $move))->assertForbidden();
         $this->get(route('family-money.show', $this->father))->assertForbidden();
         $this->post(route('family-money.settings', $this->father), [])->assertForbidden();
+    }
+
+    public function test_what_a_member_really_has_becomes_a_correction_line(): void
+    {
+        $this->spend('Father', 300);
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => 9500, 'counted_on' => '2026-12-18'])->assertSessionHas('success', 'Father has ₹9,500.00. Corrected by −₹200.00.');
+        $this->assertSame(9500.0, $this->inHand()['Father']);
+        $this->get(route('family-money.show', $this->father))->assertOk()->assertSeeInOrder(['Corrected to ₹9,500', '−₹200', '₹9,500', 'Vegetables', '−₹300', '₹9,700']);
+
+        // Something forgotten from before makes the correction smaller; something later that day counts after it
+        $this->spend('Father', 150, '2026-12-16');
+        $this->assertSame(9500.0, $this->inHand()['Father']);
+        Carbon::setTestNow('2026-12-18 18:00:00');
+        $this->spend('Father', 100, '2026-12-18');
+        $this->assertSame(9400.0, $this->inHand()['Father']);
+        $this->assertSame(-50.0, app(FamilyMoneyService::class)->balances($this->user->id)->first()['corrected']);
+
+        // An earlier day too, at the end of it. The later one stays
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => 9000, 'counted_on' => '2026-12-15'])->assertSessionHasNoErrors();
+        $this->assertSame(9400.0, $this->inHand()['Father']);
+        $this->assertSame(2, $this->father->corrections()->count());
+
+        // Again on the same day replaces it, the right amount needs none, and it can be removed
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => 9450, 'counted_on' => '2026-12-18'])->assertSessionHasNoErrors();
+        $this->assertSame([9450.0, 2], [$this->inHand()['Father'], $this->father->corrections()->count()]);
+        $this->delete(route('family-money.correction.destroy', $this->father->corrections()->whereDate('date', '2026-12-15')->sole()))->assertSessionHasNoErrors();
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => 9450, 'counted_on' => '2026-12-18'])->assertSessionHasNoErrors();
+        $this->post(route('family-money.in-hand', $this->mother), ['in_hand' => 0, 'counted_on' => '2026-12-18'])->assertSessionHas('success', 'Mother has ₹0.00, as worked out. Nothing to correct.');
+        $this->assertSame([0, 0], [$this->father->corrections()->count(), $this->mother->corrections()->count()]);
+    }
+
+    public function test_the_first_amount_in_hand_is_the_starting_amount_of_that_day(): void
+    {
+        $this->father->update(['opening_balance' => null, 'opening_as_of' => null]);
+        $this->spend('Father', 300);
+        $this->spend('Father', 200, '2026-12-18');
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => 500, 'counted_on' => '2026-12-18'])->assertSessionHasNoErrors();
+
+        $this->assertSame(500.0, $this->inHand()['Father']);
+        $this->assertSame(['700.00', '2026-12-18'], [$this->father->fresh()->opening_balance, $this->father->fresh()->opening_as_of->toDateString()]);
+        $this->assertSame(0, $this->father->corrections()->count());
+    }
+
+    public function test_wrong_amounts_in_hand_and_other_peoples_members_are_refused(): void
+    {
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => '', 'counted_on' => '2026-12-18'])->assertSessionHasErrors(['in_hand' => 'Enter the amount.']);
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => 5, 'counted_on' => '2026-12-19'])->assertSessionHasErrors('counted_on');
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => 5, 'counted_on' => '2026-12-09'])->assertSessionHasErrors(['counted_on' => 'Father starts on 10 Dec 2026. Pick that day or a later one.']);
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => 5, 'counted_on' => '2026-12-18'])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->newUser());
+        $this->post(route('family-money.in-hand', $this->father), ['in_hand' => 9, 'counted_on' => '2026-12-18'])->assertForbidden();
+        $this->delete(route('family-money.correction.destroy', $this->father->corrections()->sole()))->assertForbidden();
     }
 }

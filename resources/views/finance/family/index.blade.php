@@ -11,6 +11,7 @@
             'add_to_income' => $member->add_to_income,
             'add_to_expense' => $member->add_to_expense,
         ]);
+        $handValues = fn (?float $inHand): string => json_encode(['in_hand' => $inHand ?? '', 'counted_on' => today()->toDateString(), 'notes' => '']);
         $idOf = fn (App\Models\FamilyMove $move, string $side): string => $side === 'from' && $move->is_from_outside ? 'outside' : (string) ($move->{$side.'_member_id'} ?? 'me');
     @endphp
     <div class="space-y-5" data-recurring>
@@ -59,15 +60,17 @@
                                     <td class="rc-num" data-l="Spent"><span>{{ $money($row['spent']) }}</span></td>
                                     <td class="rc-num" data-l="In hand">
                                         @if($row['isSet'])
-                                            <b class="{{ $row['inHand'] < 0 ? 'text-rose-700' : '' }}">{{ $money($row['inHand']) }}</b>
+                                            <button type="button" class="tap cursor-pointer font-bold underline decoration-slate-300 underline-offset-4 hover:decoration-slate-900 {{ $row['inHand'] < 0 ? 'text-rose-700' : 'text-slate-900' }}" data-rec-open="hand" data-action="{{ route('family-money.in-hand', $member) }}" data-name="{{ $member->name }}" data-values="{{ $handValues($row['inHand']) }}" aria-label="{{ $member->name }} has {{ $money($row['inHand']) }}. Correct it">{{ $money($row['inHand']) }}</button>
+                                            @if($row['corrected'] !== 0.0)<small>Corrected {{ $row['corrected'] > 0 ? '+' : '' }}{{ $money($row['corrected']) }}</small>@endif
                                         @else
-                                            <span class="text-slate-500">Not known yet</span>
+                                            <button type="button" class="tap cursor-pointer font-semibold text-slate-900 underline" data-rec-open="hand" data-action="{{ route('family-money.in-hand', $member) }}" data-name="{{ $member->name }}" data-values="{{ $handValues(null) }}" aria-label="Set what {{ $member->name }} has now">Set amount</button>
                                         @endif
                                     </td>
                                     <td class="rc-act">
                                         <x-row-actions label="More">
                                             <x-action-item data-rec-open="move" :data-action="route('family-moves.store')" :data-name="$member->name.' gave money'" :data-values="$moveValues(['from' => (string) $member->id])">{{ $member->name }} gave money</x-action-item>
                                             <x-action-item data-rec-open="move" :data-action="route('family-moves.store')" :data-name="$member->name.' took money'" :data-values="$moveValues(['to' => (string) $member->id])">{{ $member->name }} took money</x-action-item>
+                                            <x-action-item data-rec-open="hand" :data-action="route('family-money.in-hand', $member)" :data-name="$member->name" :data-values="$handValues($row['isSet'] ? $row['inHand'] : null)">{{ $row['isSet'] ? 'Correct money in hand' : 'Set money in hand' }}</x-action-item>
                                             <x-action-item :href="route('family-money.show', $member)">See every line</x-action-item>
                                             <x-action-item data-rec-open="member" :data-action="route('family-money.settings', $member)" :data-name="$member->name" :data-values="$memberValues($member)">Settings</x-action-item>
                                         </x-row-actions>
@@ -78,7 +81,7 @@
                     </table>
                 </div>
             </section>
-            <p class="text-sm text-slate-500">Spent is what they paid in Personal expenses, for anyone.</p>
+            <p class="text-sm text-slate-500">Spent is what they paid in Personal expenses, for anyone. Press the amount in hand to correct it, on any day.</p>
 
             @if($unknown->isNotEmpty())
                 <section class="rc-card" aria-labelledby="family-unknown">

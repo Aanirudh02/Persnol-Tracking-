@@ -79,3 +79,23 @@
         </div>
     </form>
 </dialog>
+
+<dialog id="rec-hand" class="bulk-dialog" aria-labelledby="rec-hand-title">
+    <form method="POST" action="" novalidate>
+        @csrf
+        <div class="bulk-dialog-head">
+            <h2 id="rec-hand-title"><span data-rec-name></span>: money in hand</h2>
+            <button type="button" class="bulk-x" data-rec-close aria-label="Close">&times;</button>
+        </div>
+        <p class="text-sm text-slate-600">Type what they really have. If the app worked out another amount, the difference is written as a correction on that day. Older lines stay.</p>
+        <div class="grid grid-cols-2 gap-3">
+            <label><span class="bulk-label">Has</span><input type="number" name="in_hand" required step="0.01" inputmode="decimal" class="bulk-field mt-1" autocomplete="off" data-fe-msg="Enter the amount."></label>
+            <label><span class="bulk-label">On</span><input type="date" name="counted_on" required max="{{ today()->toDateString() }}" class="bulk-field mt-1"></label>
+        </div>
+        <label><span class="bulk-label">Note <small>optional</small></span><input type="text" name="notes" maxlength="255" class="bulk-field mt-1" autocomplete="off"></label>
+        <div class="bulk-dialog-foot">
+            <button type="button" class="bulk-btn" data-rec-close>Cancel</button>
+            <button type="submit" class="bulk-btn rec-dark">Save</button>
+        </div>
+    </form>
+</dialog>

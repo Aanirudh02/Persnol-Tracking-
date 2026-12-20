@@ -65,6 +65,7 @@ class NoteController extends Controller
             'tabs' => $tabs,
             'tab' => $tab,
             'section' => $sections->get($tab),
+            'sections' => $sections,
             'search' => $search,
             'day' => $day,
             'dayNote' => $this->dayNote($userId, $day),

@@ -56,6 +56,27 @@ class FamilyChecks(hub.BrowserChecks):
         expect(dialog.locator('[name="add_to_income"]')).not_to_be_checked()
         self.press(dialog.get_by_role('button', name='Cancel'))
 
+        # What Abba really has: the difference is a correction that can be removed
+        hand = page.locator('#rec-hand')
+        self.press(self.row('Abba').get_by_role('button', name='Correct it'))
+        expect(hand.locator('[name="in_hand"]')).to_have_value('600')
+        hand.locator('[name="in_hand"]').fill('')
+        self.press(hand.get_by_role('button', name='Save'))
+        expect(hand.locator('.fe-msg:visible')).to_have_text('Enter the amount.')
+        hand.locator('[name="in_hand"]').fill('550')
+        self.shot('in-hand')
+        self.press(hand.get_by_role('button', name='Save'))
+        expect(self.row('Abba')).to_contain_text('₹550')
+        expect(self.row('Abba')).to_contain_text('Corrected −₹50')
+        self.fits('corrected')
+        self.press(self.row('Abba').get_by_role('link', name='Abba'))
+        expect(page.locator('table.rc tbody tr').first).to_contain_text('Corrected to ₹550')
+        self.fits('corrected-line')
+        self.press(page.get_by_role('button', name='Remove'))
+        expect(page.locator('body')).not_to_contain_text('Corrected to')
+        page.goto('/finance/family')
+        expect(self.row('Abba')).to_contain_text('₹600')
+
         # A name that is no member
         unknown = page.get_by_role('region', name='Names that are no family member')
         expect(unknown).to_contain_text('Grandmother')

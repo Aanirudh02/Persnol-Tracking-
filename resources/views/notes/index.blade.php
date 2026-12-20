@@ -57,20 +57,43 @@
         @if($section && $search === '')
             <details class="rc-card">
                 <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700">Rename or delete this section</summary>
-                <div class="flex flex-wrap items-end gap-3 border-t border-slate-100 p-4">
-                    <form method="POST" action="{{ route('note-sections.update', $section) }}" class="flex min-w-0 flex-1 basis-64 items-end gap-2">
+                @php $noteCount = $tabs[$section->id][1]; @endphp
+                <div class="grid gap-4 border-t border-slate-100 p-4 lg:grid-cols-2">
+                    <form method="POST" action="{{ route('note-sections.update', $section) }}" class="flex min-w-0 items-end gap-2">
                         @csrf
                         @method('PUT')
                         <input type="text" name="name" required maxlength="40" value="{{ $section->name }}" aria-label="Section name" class="mc-input min-w-0 flex-1">
                         <button type="submit" class="bulk-btn">Rename</button>
                     </form>
-                    <form method="POST" action="{{ route('note-sections.destroy', $section) }}">
+                    <form method="POST" action="{{ route('note-sections.destroy', $section) }}" class="flex min-w-0 flex-wrap items-end justify-end gap-2 sm:flex-nowrap" data-section-delete="{{ $noteCount }}">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="bulk-btn text-rose-700">Delete, keep its notes</button>
+                        @if($noteCount > 0)
+                            <select name="notes" data-native aria-label="What happens to its notes" class="mc-input min-w-0 flex-1 max-sm:basis-full">
+                                <option value="">Move its notes to {{ App\Models\Note::MINE }}</option>
+                                @foreach($sections->except($section->id) as $other)
+                                    <option value="{{ $other->id }}">Move its notes to {{ $other->name }}</option>
+                                @endforeach
+                                <option value="delete">Delete its {{ $noteCount }} {{ Str::plural('note', $noteCount) }} too</option>
+                            </select>
+                        @endif
+                        <button type="submit" class="bulk-btn shrink-0 text-rose-700">Delete section</button>
                     </form>
                 </div>
             </details>
+            <x-confirm-dialog />
+            <script>
+                // Deleting the notes too cannot be undone, so it asks first
+                document.querySelector('[data-section-delete]').addEventListener('submit', async (event) => {
+                    const form = event.currentTarget;
+                    if (form.elements.notes?.value !== 'delete' || form.dataset.isSure) { return; }
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    const count = Number(form.dataset.sectionDelete);
+                    const isSure = await window.confirmDialog({ title: @js('Delete '.$section->name.'?'), message: `${count === 1 ? 'Its note is' : `Its ${count} notes are`} deleted too and cannot be brought back.`, confirmLabel: 'Delete all', tone: 'danger' });
+                    if (isSure) { form.dataset.isSure = '1'; form.requestSubmit(); }
+                }, true);
+            </script>
         @endif
 
         @if($notes->isEmpty())

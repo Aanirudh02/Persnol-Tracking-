@@ -75,6 +75,32 @@ class NoteChecks(quick.QuickChecks):
         self.press(page.locator('main form:not([action*="/dismiss"]) button[type="submit"]'))
         expect(page.locator('main h1')).to_have_text('Temple')
 
+    def test_delete_a_section_with_its_notes(self) -> None:
+        page = self.page
+        page.goto('/notes')
+        self.press(page.get_by_role('button', name='+ Add section'))
+        page.locator('#rec-section [name="name"]').fill('Short lived')
+        self.press(page.locator('#rec-section').get_by_role('button', name='Add', exact=True))
+        page.wait_for_url('**/notes?tab=*')
+        self.press(page.get_by_role('link', name='+ Add note'))
+        page.locator('[name="title"]').fill('Gone with it')
+        page.locator('[name="content"]').fill('Text')
+        page.locator('form').filter(has=page.locator('[name="title"]')).locator('button[type="submit"]').first.click()
+        page.wait_for_url('**/notes?tab=*')
+        self.press(page.get_by_text('Rename or delete this section'))
+        self.shot('note-section-delete')
+        page.locator('[data-section-delete] select').select_option('delete')
+        self.press(page.get_by_role('button', name='Delete section'))
+        question = page.locator('#confirm-dialog')
+        expect(question).to_contain_text('Its note is deleted too')
+        self.press(question.get_by_role('button', name='Cancel'))
+        expect(page.get_by_text('Gone with it').first).to_be_visible()
+        self.press(page.get_by_role('button', name='Delete section'))
+        self.press(question.get_by_role('button', name='Delete all'))
+        expect(page.get_by_text('Section Short lived deleted. Its note is deleted too.')).to_be_visible()
+        page.goto('/notes?tab=all')
+        expect(page.locator('main')).not_to_contain_text('Gone with it')
+
     def test_add_a_section(self) -> None:
         page = self.page
         page.goto('/notes')

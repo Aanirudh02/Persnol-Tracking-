@@ -177,6 +177,8 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
         Route::get('/family', [FamilyMoneyController::class, 'index'])->name('family-money.index');
         Route::get('/family/members/{familyMember}', [FamilyMoneyController::class, 'show'])->name('family-money.show');
         Route::post('/family/members/{familyMember}', [FamilyMoneyController::class, 'settings'])->name('family-money.settings');
+        Route::post('/family/members/{familyMember}/in-hand', [FamilyMoneyController::class, 'inHand'])->name('family-money.in-hand');
+        Route::delete('/family/corrections/{correction}', [FamilyMoneyController::class, 'destroyCorrection'])->name('family-money.correction.destroy');
         Route::post('/family/name', [FamilyMoneyController::class, 'name'])->name('family-money.name');
         Route::post('/family/moves', [FamilyMoneyController::class, 'store'])->name('family-moves.store');
         Route::post('/family/moves/{move}', [FamilyMoneyController::class, 'update'])->name('family-moves.update');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ExpenseCategory;
+use App\Models\FamilyCorrection;
 use App\Models\FamilyMember;
 use App\Models\FamilyMove;
 use App\Services\FamilyMemberNameService;
@@ -11,6 +12,7 @@ use App\Services\FamilyMoveService;
 use App\Services\OptionsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -93,6 +95,39 @@ class FamilyMoneyController extends Controller
         ]);
 
         return back()->with('success', $familyMember->name.' is saved.');
+    }
+
+    /**
+     * What the member has in hand on a day. If it is not what was worked out, the difference is written as a correction.
+     */
+    public function inHand(Request $request, FamilyMember $familyMember): RedirectResponse
+    {
+        abort_if($familyMember->user_id !== $request->user()->id, 403);
+        $start = $familyMember->opening_as_of;
+        $validated = $request->validate([
+            'in_hand' => ['required', 'numeric', 'min:-9999999999', 'max:9999999999'],
+            'counted_on' => ['required', 'date', 'before_or_equal:today', ...($start ? ['after_or_equal:'.$start->toDateString()] : [])],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ], [
+            'in_hand.required' => 'Enter the amount.', 'counted_on.required' => 'Pick the day.', 'counted_on.before_or_equal' => 'Pick today or an earlier day.',
+            'counted_on.after_or_equal' => $familyMember->name.' starts on '.$start?->format('d M Y').'. Pick that day or a later one.',
+        ]);
+        $difference = $this->money->setInHand($familyMember, (float) $validated['in_hand'], Carbon::parse($validated['counted_on']), $validated['notes'] ?? null);
+        $hasNow = $familyMember->name.' has ₹'.number_format((float) $validated['in_hand'], 2);
+
+        return back()->with('success', match ($difference) {
+            null => $familyMember->name.' is saved.',
+            0.0 => $hasNow.', as worked out. Nothing to correct.',
+            default => $hasNow.'. Corrected by '.($difference < 0 ? '−' : '+').'₹'.number_format(abs($difference), 2).'.',
+        });
+    }
+
+    public function destroyCorrection(Request $request, FamilyCorrection $correction): RedirectResponse
+    {
+        abort_if($correction->user_id !== $request->user()->id, 403);
+        $correction->delete();
+
+        return back()->with('success', 'The correction is removed.');
     }
 
     /**

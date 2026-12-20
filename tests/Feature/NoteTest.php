@@ -182,4 +182,27 @@ class NoteTest extends TestCase
         $note->delete();
         $this->assertDatabaseCount('attachments', 0);
     }
+
+    public function test_the_notes_of_a_deleted_section_go_where_i_say(): void
+    {
+        $lessons = NoteSection::where(['user_id' => $this->user->id, 'name' => 'Lessons'])->sole();
+        $note = $this->note(['note_section_id' => $this->ideas()->id]);
+        $other = $this->note();
+
+        $this->get(route('notes.index', ['tab' => $this->ideas()->id]))->assertOk()->assertSeeInOrder(['Move its notes to My notes', 'Move its notes to Lessons', 'Delete its 1 note too']);
+        $theirs = NoteSection::create(['user_id' => $this->person('User')->id, 'name' => 'Theirs']);
+        $this->delete(route('note-sections.destroy', $this->ideas()), ['notes' => $theirs->id])->assertSessionHasErrors('notes');
+        $this->delete(route('note-sections.destroy', $this->ideas()), ['notes' => $lessons->id])->assertRedirect(route('notes.index', ['tab' => $lessons->id]));
+        $this->assertSame($lessons->id, $note->fresh()->note_section_id);
+
+        // Nothing picked: My notes
+        $this->delete(route('note-sections.destroy', $lessons))->assertSessionHasNoErrors();
+        $this->assertNull($note->fresh()->note_section_id);
+
+        $section = NoteSection::create(['user_id' => $this->user->id, 'name' => 'Old']);
+        $note->update(['note_section_id' => $section->id]);
+        $this->delete(route('note-sections.destroy', $section), ['notes' => 'delete'])->assertSessionHas('success', 'Section Old deleted. Its note is deleted too.');
+        $this->assertModelMissing($note);
+        $this->assertModelExists($other);
+    }
 }

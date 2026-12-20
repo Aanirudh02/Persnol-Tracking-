@@ -4,6 +4,7 @@ paths:
   - app/Services/CalendarService.php
   - app/Services/ReportCharts.php
   - app/Services/ReportService.php
+  - app/Services/FamilyMoneyService.php
 ---
 
 # Services
@@ -19,3 +20,6 @@ ReportCharts works out the numbers and the SVG, components/report only draws the
 
 ## The PDF button of a list uses that list's own query
 reports.list/{income|expenses|personal} takes the list's address parameters and reads them with ExpenseListQuery or IncomeListQuery, the same classes the pages use. A new filter goes into that class, and its words into ReportService::filtersOf(), so the sheet names it. Entries the Finance Hub does not count (voluntary, part of another expense, archived category) are left out and named in a note, except in the Archived tab and with voluntary only. "Money left" shows only when all income is in. The button comes from the pdf attribute of x-filter-box. Covered by tests/Feature/ReportListPdfTest.php.
+
+## Family money in hand is corrected with a counted amount, not a fixed difference
+User decision 2026-12-20: typing what a member really has writes a correction line on that day (family_corrections: amount counted, one for each member and day). The difference is worked out each time from what came before, so something forgotten and added later makes it smaller. counted_at is set when it was counted on the day itself: lines added later that day come after it; empty means the end of that day. Without a starting amount, the first one becomes "Started with" of that morning. No difference = no line. Covered by tests/Feature/FamilyMoneyTest.php.
