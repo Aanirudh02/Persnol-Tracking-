@@ -38,18 +38,18 @@
                             </p>
                         </div>
                         <div class="flex shrink-0 items-center gap-2 text-xs">
-                            <a href="{{ route('lessons.edit', $lesson) }}" class="font-semibold text-indigo-600 hover:underline">Edit</a>
+                            <a href="{{ route('lessons.edit', $lesson) }}" class="tap font-semibold text-indigo-600 hover:underline">Edit</a>
                             <form action="{{ route('lessons.destroy', $lesson) }}" method="POST" onsubmit="return confirm('Remove this lesson?');">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="font-semibold text-rose-600 hover:underline cursor-pointer">Delete</button>
+                                <button type="submit" class="tap font-semibold text-rose-600 hover:underline cursor-pointer">Delete</button>
                             </form>
                         </div>
                     </div>
                     <p class="whitespace-pre-line rounded-2xl bg-sky-50/70 p-3 text-sm text-sky-950 dark:bg-sky-950/30 dark:text-sky-100">{{ $lesson->lesson }}</p>
                     <x-saved-note :text="$lesson->notes" />
                     @if($lesson->mistake)
-                        <a href="{{ route('mistakes.show', $lesson->mistake) }}" class="text-[11px] font-semibold text-rose-600 hover:underline">From mistake: {{ $lesson->mistake->title }}</a>
+                        <a href="{{ route('mistakes.show', $lesson->mistake) }}" class="tap justify-start! text-[11px] font-semibold text-rose-600 hover:underline">From mistake: {{ $lesson->mistake->title }}</a>
                     @endif
                     @if($lesson->tags)
                         <div class="flex flex-wrap gap-1.5">

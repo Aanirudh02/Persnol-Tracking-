@@ -1211,3 +1211,43 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
     /* The total comes once at the end, not at the bottom of every page */
     .rp-list tfoot { display: table-row-group; }
 }
+
+/* ---------- Lists on a phone: Actions and the amount are in view without sliding ---------- */
+/* The last cell (Actions) stays at the right edge while the rest slides under it. An old table marks it with .act-cell. */
+@media screen and (max-width: 1023px) {
+    :is(.act-cell, .xr-act, .rc .rc-act),
+    table:has(> tbody > tr > :is(.act-cell, .xr-act, .rc-act)) > thead > tr > th:last-child {
+        position: sticky; right: 0; z-index: 1; background-color: #fff; box-shadow: -1px 0 #e2e8f0, -8px 0 8px -8px rgb(15 23 42 / .25);
+    }
+    table:has(> tbody > tr > :is(.act-cell, .xr-act, .rc-act)) > thead > tr > th:last-child { background-color: #f8fafc; }
+    /* Sticky makes its own layer: the open menu must lie over the header and the phone bottom bar */
+    td:is(.act-cell, .xr-act, .rc-act):has(.ra-menu:not([hidden])) { z-index: 70; }
+}
+@media screen and (max-width: 639px) {
+    :is(.act-cell, .xr-act, .rc .rc-act),
+    table:has(> tbody > tr > :is(.act-cell, .xr-act, .rc-act)) > thead > tr > th:last-child { padding-left: 8px; padding-right: 8px; }
+    table:has(> tbody > tr > :is(.act-cell, .xr-act, .rc-act)) > thead > tr > th:last-child { font-size: 11px; letter-spacing: 0; text-transform: none; }
+    :is(.act-cell, .xr-act, .rc-act) > .ra > .ra-btn { width: 44px; min-height: 44px; padding: 0; }
+    :is(.act-cell, .xr-act, .rc-act) > .ra > .ra-btn > * { display: none; }
+    :is(.act-cell, .xr-act, .rc-act) > .ra > .ra-btn::before { content: "⋯"; font-size: 22px; line-height: 1; }
+    :is(.xr-act, .rc .rc-act) .rc-do { flex-direction: column; align-items: stretch; width: max-content; margin-left: auto; }
+    .rc-do > .ra > .ra-btn { width: 100%; }
+    .rc .rc-found { position: sticky; right: 0; z-index: 1; width: 188px; min-width: 188px; padding: 10px 8px; background: #fff; box-shadow: -1px 0 #e2e8f0, -8px 0 8px -8px rgb(15 23 42 / .25); }
+    .rc .rc-found .rc-ask-do { flex-wrap: wrap; }
+    .rc .rc-found :is(.rc-timing, .ss-btn) { width: 100%; }
+    .rc .rc-found .bulk-btn { flex: 1 1 auto; }
+    .rc .rc-name { min-width: 8.5rem; max-width: 11rem; }
+    .rc .rc-due { max-width: 6.5rem; }
+    /* Beside two buttons the name gets the room that is left */
+    .rc tr:has(.rc-do) > .rc-name { min-width: 6.4rem; max-width: 6.4rem; }
+    .xr tr:has(.rc-do) > .xr-desc { min-width: 7rem; max-width: 7rem; }
+    td[data-under]:not([data-under=""], .rc-name) { min-width: 7.5rem; }
+    table:has(> tbody > tr > .rc-found) > thead > tr > th:last-child { position: sticky; right: 0; z-index: 1; width: 188px; min-width: 188px; padding-left: 8px; }
+    /* What a column further right says, shown under the name: the amount, or the date of a task */
+    [data-under]:not([data-under=""])::after { content: attr(data-under); content: attr(data-under) / ""; display: block; margin-top: 3px; color: #0f172a; font-size: 14px; font-weight: 700; font-family: var(--font-sans, inherit); font-variant-numeric: tabular-nums; }
+}
+/* Small text buttons get a finger-sized area on a touch screen */
+@media (pointer: coarse) {
+    .tap, .hub-more { white-space: nowrap; display: inline-flex; min-width: 40px; min-height: 40px; align-items: center; justify-content: center; }
+    .tap.hidden { display: none; }
+}

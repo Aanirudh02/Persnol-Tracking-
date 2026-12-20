@@ -54,7 +54,7 @@
                                 @endphp
                                 <tr class="transition hover:bg-slate-50/70">
                                     <td class="xr-date whitespace-nowrap px-4 py-3 font-mono text-slate-600">{{ $expense->date->format('d M Y') }}<span class="block text-[10px] text-slate-400">{{ $expense->time }}</span></td>
-                                    <td class="xr-desc px-4 py-3">
+                                    <td class="xr-desc px-4 py-3" data-under="about {{ $money($expense->totalAmount()) }}">
                                         <span class="font-semibold text-slate-900">{{ $name }}</span>
                                         @if($book === null)<span class="block text-[11px] text-slate-500">{{ ucfirst($kind) }}</span>@endif
                                         @if($expense->notes)<span class="block text-[11px] text-slate-500">{{ $expense->notes }}</span>@endif

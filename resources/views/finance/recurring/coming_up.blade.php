@@ -49,7 +49,7 @@
                                     @endphp
                                     <tr>
                                         <td data-l="Date"><x-recurring.due :date="$row['date']" /></td>
-                                        <td class="rc-name">
+                                        <td class="rc-name" data-under="{{ $row['amount'] === null ? '' : ($row['about'] ? 'about ' : '').$money($row['amount']) }}">
                                             @if($row['url'])
                                                 <a href="{{ $row['url'] }}">{{ $row['name'] }}</a>
                                             @else

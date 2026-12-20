@@ -115,7 +115,7 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
 
         // Statements Module
         Route::patch('statements/{statement}/items', [StatementController::class, 'updateItems'])->name('statements.update-items');
-        Route::resource('statements', StatementController::class)->names('statements');
+        Route::resource('statements', StatementController::class)->except(['edit'])->names('statements');
 
         // Expense Classification Module
         Route::get('/classification', [ExpenseClassificationController::class, 'index'])->name('classification.index');
@@ -143,7 +143,7 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
         Route::post('/expenses/{expense}/reopen', [ExpenseController::class, 'reopen'])->name('expenses.reopen');
 
         // Savings Module
-        Route::resource('savings', SavingsController::class)->names('savings');
+        Route::resource('savings', SavingsController::class)->except(['create', 'show'])->names('savings');
         Route::post('/savings-goals', [SavingsGoalController::class, 'store'])->name('savings-goals.store');
         Route::post('/savings-goals/{goal}', [SavingsGoalController::class, 'update'])->name('savings-goals.update');
         Route::delete('/savings-goals/{goal}', [SavingsGoalController::class, 'destroy'])->name('savings-goals.destroy');
@@ -303,7 +303,7 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
     Route::put('/vehicles/{vehicle}', [VehicleController::class, 'update'])->name('vehicles.update');
     Route::post('/vehicles/{vehicle}/toggle-active', [VehicleController::class, 'toggleActive'])->name('vehicles.toggle-active');
     Route::delete('/vehicles/{vehicle}', [VehicleController::class, 'destroy'])->name('vehicles.destroy');
-    Route::resource('family-members', FamilyMemberController::class)->names('family-members');
+    Route::resource('family-members', FamilyMemberController::class)->except(['create', 'show', 'edit'])->names('family-members');
 
     Route::get('/food', [FoodController::class, 'index'])->name('food.index');
     Route::post('/food', [FoodController::class, 'store'])->name('food.store');
@@ -332,7 +332,7 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
 
     // Petrol
     Route::post('/petrol/{petrol}/link-expense', [PetrolController::class, 'linkExpense'])->name('petrol.link-expense');
-    Route::resource('petrol', PetrolController::class)->names('petrol');
+    Route::resource('petrol', PetrolController::class)->except(['create', 'show'])->names('petrol');
 
     // Odometer & Mileage Cycles
     Route::get('/odometer', [OdometerController::class, 'index'])->name('odometer.index');

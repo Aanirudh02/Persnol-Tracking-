@@ -49,7 +49,7 @@
                                 @php $mark = $row['mark']; @endphp
                                 <tr id="recurring-{{ $mark->id }}">
                                     <td class="rc-name">
-                                        <a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a>
+                                        <a href="{{ route('recurring.show', $mark) }}" data-under="{{ match (true) { $isCounted => $money($row['month_total']).' this month', $row['last'] !== null => $money($row['last']['amount']), default => '' } }}">{{ $mark->name }}</a>
                                         @if($mark->match === App\Models\RecurringMark::CATEGORY)
                                             <small>Everything in this category</small>
                                         @elseif($row['category'])
@@ -120,7 +120,7 @@
                             @foreach($paused as $row)
                                 @php $mark = $row['mark']; @endphp
                                 <tr id="recurring-{{ $mark->id }}">
-                                    <td class="rc-name"><a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a><small>{{ $mark->timing()->label() }}</small><a href="{{ route('recurring.show', $mark) }}" class="rc-history" aria-label="History: {{ $mark->name }}">History</a></td>
+                                    <td class="rc-name"><a href="{{ route('recurring.show', $mark) }}" data-under="{{ $row['last'] ? $money($row['last']['amount']) : '' }}">{{ $mark->name }}</a><small>{{ $mark->timing()->label() }}</small><a href="{{ route('recurring.show', $mark) }}" class="rc-history" aria-label="History: {{ $mark->name }}">History</a></td>
                                     <td data-l="Paused on"><span>{{ $mark->paused_on->format('d M Y') }}</span></td>
                                     <td data-l="Runs again"><span>{{ $mark->paused_until?->format('d M Y') ?? 'When you resume it' }}</span></td>
                                     <td class="rc-num" data-l="Last amount"><span>{{ $row['last'] ? $money($row['last']['amount']) : '–' }}</span></td>
@@ -147,7 +147,7 @@
                                 @endphp
                                 <tr id="recurring-{{ $mark->id }}">
                                     <td class="rc-name">
-                                        <a href="{{ route('recurring.show', $mark) }}">{{ $mark->name }}</a>
+                                        <a href="{{ route('recurring.show', $mark) }}" data-under="{{ $row['last'] ? $money($row['last']['amount']) : '' }}">{{ $mark->name }}</a>
                                         <small>Was {{ lcfirst($mark->timing()->label()) }}</small>
                                         @if($isBack)<span class="lg-pill bg-amber-100 text-amber-800">Entered again on {{ $row['last']['date']->format('d M Y') }}</span>@endif
                                         <a href="{{ route('recurring.show', $mark) }}" class="rc-history" aria-label="History: {{ $mark->name }}">History</a>

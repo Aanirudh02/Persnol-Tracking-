@@ -82,7 +82,7 @@
                             @foreach($incomes as $inc)
                                 <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
                                     <td class="py-3 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">{{ $inc->date->format('d M Y') }}</td>
-                                    <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                                    <td class="py-3 px-4 font-bold text-slate-900 dark:text-white" data-under="₹{{ number_format($inc->amount, 2) }}">
                                         {{ $inc->source }}
                                         @if($inc->keep_separate)
                                             <span class="ml-1 inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700" title="Counts in the Daily Cash Register on its own day only; not carried to the next day">Not carried</span>
@@ -115,7 +115,7 @@
                                             <span class="mt-1 block w-fit rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Closes itself in {{ $closeState['days_left'] }} {{ Str::plural('day', $closeState['days_left']) }}</span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                                    <td class="act-cell py-3 px-4 text-right whitespace-nowrap">
                                         @php
                                             $isClosed = $closeState && $closeState['state'] === 'closed';
                                             $incomeName = $inc->description ?: $inc->source;

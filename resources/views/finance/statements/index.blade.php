@@ -92,7 +92,7 @@
                                         <form action="{{ route('statements.destroy', $st) }}" method="POST" onsubmit="return confirm('Delete this statement?');">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition cursor-pointer px-2 py-0.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Delete statement">
+                                            <button type="submit" class="tap inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition cursor-pointer px-2 py-0.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Delete statement">
                                                 <span>🗑️</span> Delete
                                             </button>
                                         </form>
@@ -144,7 +144,7 @@
                                         <form action="{{ route('statements.destroy', $st) }}" method="POST" onsubmit="return confirm('Delete this statement?');">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition cursor-pointer px-2 py-0.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Delete statement">
+                                            <button type="submit" class="tap inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition cursor-pointer px-2 py-0.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Delete statement">
                                                 <span>🗑️</span> Delete
                                             </button>
                                         </form>

@@ -10,3 +10,6 @@ tests/Browser/*.py use Python Playwright (already installed on the dev PC, not a
 
 ## Scroll to a row menu button before clicking it
 x-row-actions menus close on any page scroll. Call scroll_into_view_if_needed() and wait briefly before click(), or the late scroll event shuts the menu just opened.
+
+## Reminders on top of a page depend on the day and time
+The petrol reminder (shown on some days) and the sleep reminders put their own form in main. A selector like 'main form button[type=submit]' then finds two. Leave them out with :not([action*="/dismiss"]). Also do not run more than about 8 browser parts at once: pages crash for lack of memory.

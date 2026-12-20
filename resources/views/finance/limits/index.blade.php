@@ -31,7 +31,7 @@
                         <tbody>
                             @foreach($now as $limit)
                                 <tr>
-                                    <td class="rc-name"><span>{{ $limit['category_id'] ? $limit['label'] : 'All expenses' }}</span></td>
+                                    <td class="rc-name" data-under="{{ $money($limit['left']) }} {{ $limit['left'] < 0 ? 'over' : 'left' }}"><span>{{ $limit['category_id'] ? $limit['label'] : 'All expenses' }}</span></td>
                                     <td><span>{{ ucfirst($limit['when']) }}</span><small>{{ $limit['is_single'] ? 'Only this one' : 'Every '.$limit['period'] }}</small></td>
                                     <td class="rc-num">{{ $money($limit['limit']) }}</td>
                                     <td class="rc-num">{{ $money($limit['spent']) }}</td>

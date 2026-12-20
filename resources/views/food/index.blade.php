@@ -55,7 +55,7 @@
                         @forelse($entries as $item)
                             <tr>
                                 <td class="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">{{ $item->date->format('d M') }}</td>
-                                <td class="py-3 px-4 font-bold">{{ $item->item_name }}@if($item->book === 'personal')<span class="ml-1 inline-flex rounded-full border border-pink-200 bg-pink-50 px-2 py-0.5 text-[11px] font-bold text-pink-700">Personal</span>@endif<x-saved-note :text="$item->notes" /></td>
+                                <td class="py-3 px-4 font-bold" data-under="₹{{ number_format($item->totalAmount(), 2) }}">{{ $item->item_name }}@if($item->book === 'personal')<span class="ml-1 inline-flex rounded-full border border-pink-200 bg-pink-50 px-2 py-0.5 text-[11px] font-bold text-pink-700">Personal</span>@endif<x-saved-note :text="$item->notes" /></td>
                                 <td class="py-3 px-4">{{ $item->category?->name ?? '—' }}</td>
                                 <td class="py-3 px-4">{{ $item->quantity }}</td>
                                 <td class="py-3 px-4 font-bold">₹{{ number_format($item->totalAmount(), 2) }}@if((float) $item->gst_amount > 0) <span class="block text-[10px] text-slate-400">GST ₹{{ number_format($item->gst_amount, 2) }}</span>@endif</td>
@@ -71,13 +71,14 @@
                                         —
                                     @endif
                                 </td>
-                                <td class="py-3 px-4 text-right space-x-2">
-                                    <button type="button" class="text-slate-700 hover:underline" onclick="document.getElementById('edit-food-{{ $item->id }}').classList.toggle('hidden')">Edit</button>
-                                    <form action="{{ route('food.destroy', $item) }}" method="POST" class="inline" onsubmit="return confirm('Delete item?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-rose-600 hover:underline">Delete</button>
-                                    </form>
+                                <td class="act-cell py-3 px-4 text-right">
+                                    <x-row-actions :title="$item->item_name">
+                                        <x-action-item onclick="document.getElementById('edit-food-{{ $item->id }}').classList.toggle('hidden')">Edit</x-action-item>
+                                        <x-action-item :action="route('food.destroy', $item)" method="DELETE" danger :ask="[
+                                            'title' => 'Delete this item?', 'message' => $item->item_name.' · ₹'.number_format($item->totalAmount(), 2).' · '.$item->date->format('d M Y'), 'field' => 'confirmed',
+                                            'choices' => [['value' => '1', 'label' => 'Delete', 'detail' => 'It is removed from Food & Snacks.', 'tone' => 'danger']],
+                                        ]">Delete</x-action-item>
+                                    </x-row-actions>
                                 </td>
                             </tr>
                             <tr id="edit-food-{{ $item->id }}" class="hidden bg-slate-50">

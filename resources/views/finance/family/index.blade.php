@@ -46,12 +46,12 @@
                             @foreach($balances as $row)
                                 @php $member = $row['member']; @endphp
                                 <tr>
-                                    <td class="rc-name"><a href="{{ route('family-money.show', $member) }}">{{ $member->name }}</a>@if($member->relationship && strcasecmp($member->relationship, $member->name) !== 0)<small>{{ $member->relationship }}</small>@endif</td>
+                                    <td class="rc-name" data-under="{{ $row['isSet'] ? $money($row['inHand']).' in hand' : '' }}"><a href="{{ route('family-money.show', $member) }}">{{ $member->name }}</a>@if($member->relationship && strcasecmp($member->relationship, $member->name) !== 0)<small>{{ $member->relationship }}</small>@endif</td>
                                     <td class="rc-num" data-l="Started with">
                                         @if($row['isSet'])
                                             <span>{{ $money((float) $member->opening_balance) }}</span><small>{{ $member->opening_as_of?->format('d M Y') }}</small>
                                         @else
-                                            <button type="button" class="cursor-pointer font-semibold text-slate-900 underline" data-rec-open="member" data-action="{{ route('family-money.settings', $member) }}" data-name="{{ $member->name }}" data-values="{{ $memberValues($member) }}" aria-label="Set what {{ $member->name }} started with">Set amount</button>
+                                            <button type="button" class="tap cursor-pointer font-semibold text-slate-900 underline" data-rec-open="member" data-action="{{ route('family-money.settings', $member) }}" data-name="{{ $member->name }}" data-values="{{ $memberValues($member) }}" aria-label="Set what {{ $member->name }} started with">Set amount</button>
                                         @endif
                                     </td>
                                     <td class="rc-num" data-l="Taken"><span>{{ $money($row['taken']) }}</span>@foreach($row['takenFrom'] as $name => $amount)<small>{{ $name }} {{ $money($amount) }}</small>@endforeach</td>
@@ -128,7 +128,7 @@
                                     @endphp
                                     <tr>
                                         <td data-l="Date"><span>{{ $move->date->format('d M Y') }}</span></td>
-                                        <td class="rc-name"><span>{{ $who }}</span>@if($move->notes)<small>{{ $move->notes }}</small>@endif</td>
+                                        <td class="rc-name" data-under="{{ $money((float) $move->amount) }}"><span>{{ $who }}</span>@if($move->notes)<small>{{ $move->notes }}</small>@endif</td>
                                         <td data-l="Details">
                                             <span>{{ $move->payment_method }}</span>
                                             @if($move->returnsMove)<small>Gives back {{ $money((float) $move->returnsMove->amount) }} of {{ $move->returnsMove->date->format('d M Y') }}</small>@endif

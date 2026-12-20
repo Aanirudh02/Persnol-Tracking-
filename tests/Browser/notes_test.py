@@ -72,7 +72,7 @@ class NoteChecks(quick.QuickChecks):
         expect(page.locator('[name="note_section_id"] option:checked')).to_have_text('Ideas')
         self.fits('note-edit')
         page.locator('main [name="title"]').fill('Temple')
-        self.press(page.locator('main form button[type="submit"]'))
+        self.press(page.locator('main form:not([action*="/dismiss"]) button[type="submit"]'))
         expect(page.locator('main h1')).to_have_text('Temple')
 
     def test_add_a_section(self) -> None:

@@ -85,7 +85,7 @@
                         $nextMonthVal = $currMonthCarbon->copy()->addMonth()->format('Y-m');
                     @endphp
                     <div class="inline-flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-                        <button type="button" onclick="submitMonthFilter('{{ $prevMonthVal }}')" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition" title="Previous Month">
+                        <button type="button" onclick="submitMonthFilter('{{ $prevMonthVal }}')" class="tap p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition" title="Previous Month">
                             ‹
                         </button>
                         <div class="relative flex items-center">
@@ -93,7 +93,7 @@
                                 onchange="document.getElementById('analyticsFilterForm').submit()"
                                 class="px-3 py-1 bg-transparent border-0 font-extrabold text-slate-800 dark:text-slate-100 text-xs cursor-pointer focus:ring-0">
                         </div>
-                        <button type="button" onclick="submitMonthFilter('{{ $nextMonthVal }}')" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition" title="Next Month">
+                        <button type="button" onclick="submitMonthFilter('{{ $nextMonthVal }}')" class="tap p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition" title="Next Month">
                             ›
                         </button>
                     </div>
@@ -133,7 +133,7 @@
                 <div id="subbar-year" class="{{ ($period ?? '') === 'year' ? '' : 'hidden' }} flex items-center flex-wrap gap-2 pt-1 text-xs">
                     @php $currYear = (int) ($dateFilter['year_val'] ?? now()->year); @endphp
                     <div class="inline-flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs">
-                        <button type="button" onclick="submitYearFilter({{ $currYear - 1 }})" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition">
+                        <button type="button" onclick="submitYearFilter({{ $currYear - 1 }})" class="tap p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition">
                             ‹
                         </button>
                         <select name="year" onchange="document.getElementById('analyticsFilterForm').submit()"
@@ -142,7 +142,7 @@
                                 <option value="{{ $y }}" {{ $currYear === $y ? 'selected' : '' }}>Year {{ $y }}</option>
                             @endfor
                         </select>
-                        <button type="button" onclick="submitYearFilter({{ $currYear + 1 }})" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition">
+                        <button type="button" onclick="submitYearFilter({{ $currYear + 1 }})" class="tap p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition">
                             ›
                         </button>
                     </div>
@@ -208,7 +208,7 @@
             <div class="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 shadow-sm">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Top Category</span>
                 <div class="text-xl font-bold text-slate-900 dark:text-white mt-1 truncate" title="{{ $topCategory?->name ?? 'None' }}">
-                    {{ $topCategory ? $topCategory->icon . ' ' . $topCategory->name : 'None' }}
+                    {{ $topCategory ? (Str::isAscii($topCategory->icon ?? '') ? '' : $topCategory->icon.' ').$topCategory->name : 'None' }}
                 </div>
                 <p class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-bold">
                     {{ $topCategory ? '₹' . number_format($topCategory->total, 2) . ' (' . $topCategory->percentage . '%)' : 'No spending' }}
@@ -585,14 +585,14 @@
                             @foreach($categorySpending as $idx => $cat)
                                 <tr class="hover:bg-indigo-50/50 dark:hover:bg-slate-700/40 transition cursor-pointer group"
                                     onclick="openExpenseGroupModal('{{ $expenseType }}', {{ $cat->category_id }}, '{{ addslashes($cat->name) }}', null, '{{ $cat->color }}')">
-                                    <td class="py-3.5 px-4">
+                                    <td class="py-3.5 px-4" data-under="₹{{ number_format($cat->total, 2) }}">
                                         <div class="flex items-center gap-2.5">
                                             <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-slate-400 group-hover:text-indigo-600">
                                                 #{{ $idx + 1 }}
                                             </span>
                                             <span class="w-3 h-3 rounded-full shrink-0" style="background-color: {{ $cat->color }}"></span>
                                             <span class="font-bold text-slate-900 dark:text-white text-sm">
-                                                {{ $cat->icon ?? '🏷️' }} {{ $cat->name }}
+                                                {{ Str::isAscii($cat->icon ?? '') ? '' : $cat->icon }} {{ $cat->name }}
                                             </span>
                                         </div>
                                     </td>
@@ -614,11 +614,11 @@
                                     <td class="py-3.5 px-4 text-slate-500">
                                         ₹{{ number_format($cat->average, 2) }}
                                     </td>
-                                    <td class="py-3.5 px-4 text-right">
-                                        <button type="button"
-                                            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-600 hover:text-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
+                                    <td class="act-cell py-3.5 px-4 text-right">
+                                        <button type="button" aria-label="View Group: {{ $cat->name }} ({{ $cat->count }})"
+                                            class="tap px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-600 hover:text-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
                                             <span>🔍</span>
-                                            <span>View Group ({{ $cat->count }})</span>
+                                            <span class="max-sm:hidden">View Group ({{ $cat->count }})</span>
                                         </button>
                                     </td>
                                 </tr>
@@ -633,7 +633,7 @@
                                 <td class="py-3 px-4">100%</td>
                                 <td class="py-3 px-4 text-center">{{ $totalTransactionsCount }}</td>
                                 <td class="py-3 px-4">₹{{ $totalTransactionsCount > 0 ? number_format($totalPeriodSpending / $totalTransactionsCount, 2) : '0.00' }}</td>
-                                <td class="py-3 px-4 text-right"></td>
+                                <td class="act-cell py-3 px-4 text-right"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -651,7 +651,7 @@
                         <span>Scooter Travel Distance (km)</span>
                     </h3>
                     <button type="button" onclick="exportChartAsImage('scooterChart', 'Scooter_Travel_Distance')"
-                        class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 transition">
+                        class="tap px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 transition">
                         📷 Export
                     </button>
                 </div>
@@ -670,7 +670,7 @@
                     <div class="flex items-center gap-2">
                         <span class="text-xs text-indigo-500 font-semibold">Avg: {{ $avgSleepDuration }}h &bull; {{ $avgDayRating }}/5</span>
                         <button type="button" onclick="exportChartAsImage('sleepChart', 'Sleep_Wellbeing_Trends')"
-                            class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 transition">
+                            class="tap px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 transition">
                             📷 Export
                         </button>
                     </div>
@@ -839,7 +839,7 @@
         // Initialize All Charts
         document.addEventListener('DOMContentLoaded', function () {
             const catData = @json($categorySpending);
-            const dailyData = @json($expensesByDay);
+            const dailyData = @json($expensesByDay->map(fn ($day): array => [...$day->toArray(), 'date' => $day->date->toDateString()]));
             const histogramBins = @json($histogramData);
             const scatterPoints = @json($scatterPoints);
             const cumulativeData = @json($cumulativeTimeline);
@@ -1279,7 +1279,7 @@
             // Scooter Distance Bar Graph
             const sCtx = document.getElementById('scooterChart');
             if (sCtx) {
-                const tripData = @json($scooterDistanceByDay);
+                const tripData = @json($scooterDistanceByDay->map(fn ($day): array => [...$day->toArray(), 'date' => $day->date->toDateString()]));
                 new Chart(sCtx, {
                     type: 'bar',
                     data: {

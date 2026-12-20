@@ -21,10 +21,9 @@
             </div>
 
             {{-- Inline Add Classification Type --}}
-            <div class="bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 rounded-2xl p-4"
-                 x-data="{ open: false }">
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-2">
+            <div class="bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800/40 rounded-2xl p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <span class="text-sm font-bold text-violet-800 dark:text-violet-200">Classification Types</span>
                         <div class="flex flex-wrap gap-1.5">
                             @foreach($classifications as $cls)
@@ -38,15 +37,12 @@
                             @endif
                         </div>
                     </div>
-                    <button type="button" @click="open = !open"
-                            class="text-xs font-bold px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white transition shrink-0">
-                        <span x-show="!open">+ Add Type</span>
-                        <span x-show="open" x-cloak>✕ Close</span>
-                    </button>
+                    <button type="button" aria-expanded="false" onclick="const isClosed = document.getElementById('add-type').classList.toggle('hidden'); this.setAttribute('aria-expanded', String(! isClosed)); this.textContent = isClosed ? '+ Add Type' : '✕ Close';"
+                            class="tap text-xs font-bold px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white transition shrink-0">+ Add Type</button>
                 </div>
 
                 {{-- Quick Add Form --}}
-                <div x-show="open" x-cloak x-transition class="mt-3 pt-3 border-t border-violet-200 dark:border-violet-800/40">
+                <div id="add-type" class="hidden mt-3 pt-3 border-t border-violet-200 dark:border-violet-800/40">
                     <form action="{{ route('options.store') }}" method="POST" class="flex gap-2 items-end flex-wrap">
                         @csrf
                         <input type="hidden" name="type" value="expense_classification">
@@ -75,7 +71,7 @@
             {{-- Row 1: Domain + Period --}}
             <div class="flex flex-wrap gap-3 items-center">
                 {{-- Domain Scope --}}
-                <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mr-1">Scope</span>
                     @foreach(['normal' => '📋 Normal', 'personal' => '🛍️ Personal', 'all' => '📚 All'] as $val => $label)
                         <a href="{{ request()->fullUrlWithQuery(['domain' => $val, 'period' => $period]) }}"
@@ -89,7 +85,7 @@
                 <div class="hidden sm:block w-px h-6 bg-slate-200 dark:bg-slate-700"></div>
 
                 {{-- Period Presets --}}
-                <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mr-1">Period</span>
                     @foreach(['day' => 'Today', 'week' => 'Week', 'month' => 'Month', 'year' => 'Year', 'all' => 'All Time', 'custom' => 'Custom'] as $val => $label)
                         <a href="{{ request()->fullUrlWithQuery(['period' => $val, 'domain' => $domain]) }}"
@@ -189,7 +185,7 @@
             </div>
         @else
             {{-- Action Buttons (TOP) --}}
-            <div class="flex flex-wrap gap-3 sticky top-16 z-10 bg-[#f4f8fc] dark:bg-slate-950 py-3 -mx-4 px-4 border-b border-slate-200 dark:border-slate-800">
+            <div class="flex flex-wrap gap-3 sm:sticky top-16 z-10 bg-[#f4f8fc] dark:bg-slate-950 py-3 -mx-3 px-3 sm:-mx-4 sm:px-4 border-b border-slate-200 dark:border-slate-800">
                 <button type="submit" form="classification-form" name="action" value="save"
                         class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm shadow-emerald-500/20 transition active:scale-95">
                     💾 Save Classifications

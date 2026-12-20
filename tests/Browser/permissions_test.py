@@ -132,7 +132,7 @@ class PermissionChecks(hub.BrowserChecks):
         viewer.goto('/notes?tab=normal')
         expect(viewer.locator('main')).to_contain_text('Note of Vimal Viewer')
         # Own notes: look only, so nothing that changes them is shown
-        for selector in ('main form[method="POST" i]', 'main form:has(input[value="DELETE"])'):
+        for selector in ('main form[method="POST" i]:not([action*="/dismiss"])', 'main form:has(input[value="DELETE"])'):
             for form in viewer.locator(selector).all():
                 expect(form).to_be_hidden()
         for text in ('Expenses', 'Food'):

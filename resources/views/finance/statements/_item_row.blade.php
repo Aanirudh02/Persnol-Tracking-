@@ -7,7 +7,7 @@
 <tr class="hover:bg-slate-50/70 {{ $notCountedReason ? 'bg-slate-50 text-slate-400' : '' }}">
     <td class="py-2 px-4 text-slate-400 font-mono text-[10px] align-top"><input type="checkbox" form="statement-items-form" name="leave_out[]" value="{{ $item->id }}" class="edit-items-only no-print mr-1 align-middle" aria-label="Leave out">{{ $rowNumber }}</td>
     <td class="py-2 px-4 font-mono text-slate-600 whitespace-nowrap align-top">{{ $itemDate ? \Carbon\Carbon::parse($itemDate)->format('d M') : '-' }}</td>
-    <td class="py-2 px-4 align-top">
+    <td class="py-2 px-4 align-top" data-under="₹{{ number_format($itemAmount, 2) }}">
         <span class="font-semibold text-slate-900">{{ $item->description ?: ($item->title ?? ($item->category?->name ?? 'Expense Item')) }}</span>
         @if($item->is_approximate)<x-approx-badge />@endif
         @if($notCountedReason)

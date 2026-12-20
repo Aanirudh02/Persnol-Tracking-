@@ -223,7 +223,7 @@
                                                 class="tally-expense-checkbox rounded border-slate-300 text-indigo-600"
                                             >
                                         </td>
-                                        <td class="whitespace-nowrap px-3 py-3 font-mono text-slate-500">
+                                        <td class="whitespace-nowrap px-3 py-3 font-mono text-slate-500" data-under="₹{{ number_format($exp->totalAmount(), 2) }}">
                                             {{ $exp->date->format('d M Y') }}
                                             @if($exp->time)
                                                 <span class="block text-[10px] text-slate-400">{{ $exp->time }}</span>

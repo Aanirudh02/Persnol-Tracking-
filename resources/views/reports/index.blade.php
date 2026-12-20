@@ -36,7 +36,7 @@
         </div>
 
         <!-- Filter Presets Bar -->
-        <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <div data-tabs class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
             @php
                 $presets = [
                     'today' => 'Today',
@@ -49,6 +49,7 @@
             @foreach($presets as $key => $label)
                 <a
                     href="{{ route('reports.index', ['preset' => $key, 'expense_type' => $expenseType ?? 'normal']) }}"
+                    @if($filter === $key) aria-current="page" @endif
                     class="px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition {{ $filter === $key ? 'bg-sky-600 text-white shadow-md shadow-sky-500/20' : 'bg-white text-slate-600 hover:bg-sky-50 border border-sky-100' }}"
                 >
                     {{ $label }}
@@ -139,7 +140,7 @@
                             @forelse($expenses as $item)
                                 <tr class="hover:bg-sky-50/30 transition">
                                     <td class="py-3 px-4 text-slate-600 whitespace-nowrap">{{ \Carbon\Carbon::parse($item->date)->format('M d, Y') }}</td>
-                                    <td class="py-3 px-4 font-semibold text-slate-900">{{ $item->description }}</td>
+                                    <td class="py-3 px-4 font-semibold text-slate-900" data-under="₹{{ number_format($item->amount, 2) }}">{{ $item->description }}</td>
                                     <td class="py-3 px-4 text-slate-500">{{ $item->category?->name ?? 'General' }}</td>
                                     <td class="py-3 px-4 text-slate-500">{{ $item->payment_method }}</td>
                                     <td class="py-3 px-4 text-right font-bold text-rose-600">₹{{ number_format($item->amount, 2) }}</td>

@@ -96,7 +96,7 @@
                         <tbody class="divide-y divide-slate-100">
                             @foreach($fills as $fill)
                                 <tr>
-                                    <td class="px-5 py-2.5 whitespace-nowrap"><a href="{{ route('petrol.show', $fill) }}" class="font-semibold text-slate-900 hover:underline">{{ $fill->date?->format('d M Y') }}</a></td>
+                                    <td class="px-5 py-2.5 whitespace-nowrap"><a href="{{ route('petrol.edit', $fill) }}" class="font-semibold text-slate-900 hover:underline">{{ $fill->date?->format('d M Y') }}</a></td>
                                     <td class="px-3 py-2.5 text-right">{{ number_format((float) $fill->litres, 2) }}</td>
                                     <td class="px-3 py-2.5 text-right font-bold">₹{{ number_format((float) $fill->amount, 2) }}</td>
                                     <td class="px-3 py-2.5 text-right text-slate-500">{{ $fill->price_per_litre ? number_format((float) $fill->price_per_litre, 2) : '—' }}</td>

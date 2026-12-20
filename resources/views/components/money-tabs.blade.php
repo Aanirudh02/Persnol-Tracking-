@@ -12,7 +12,7 @@
     $waitingCount = auth()->check() ? \App\Services\MoneyBackService::waitingCountFor(auth()->id()) : 0;
 @endphp
 
-<nav aria-label="Income and expenses" class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+<nav aria-label="Income and expenses" data-tabs class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
     @foreach($tabs as $key => $tab)
         <a href="{{ route($tab['route']) }}"
            @if($active === $key) aria-current="page" @endif

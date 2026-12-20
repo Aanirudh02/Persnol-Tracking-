@@ -162,7 +162,7 @@
                                             </span>
                                         @endif
                                     </td>
-                                    <td class="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
+                                    <td class="py-3 px-4 font-mono text-slate-600 whitespace-nowrap" data-under="₹{{ number_format($item['amount'], 2) }}">
                                         {{ \Carbon\Carbon::parse($item['date'])->format('d M Y') }}
                                     </td>
                                     <td class="py-3 px-4 font-semibold text-slate-900">

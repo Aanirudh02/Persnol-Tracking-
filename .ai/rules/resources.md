@@ -51,3 +51,6 @@ User decision 2026-12-19: To-do, Income, Expenses and Personal expenses filter w
 
 ## On phones a list needs its way in on the left
 Reported 2026-12-19: the recurring history was "not shown on mobile", because Actions is scrolled out of sight there and a bold name does not look like a link. Each name on the Recurring pages has its own History button below 1024px (.rc-history), and Amount comes right after Description in lists of entries (.rc-entries), so it is in view without sliding. Covered by tests/Browser/phone_pages_test.py.
+
+## On phones Actions and the amount stay in view (act-cell, data-under)
+Phone check 2026-12-20: every page was compared with the computer. A list keeps its table, but its last cell (td.act-cell, .xr-act or .rc-act) is sticky at the right edge below 1024px, and x-row-actions in it becomes a small button with three dots below 640px. What stands further right and matters (the amount, the date of a task) goes in data-under on a cell at the left; CSS shows it under the name on phones only, so never write it twice in the Blade. Every new list uses both. The chosen tab of .scroll-tabs or [data-tabs] is slid into view by resources/js/category-strip.js: mark it with .is-on or aria-current. Small text buttons get class tap. Run tests/Browser/phone_lists_test.py after a change and add new pages and lists to it.

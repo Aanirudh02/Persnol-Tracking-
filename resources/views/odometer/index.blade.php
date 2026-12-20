@@ -256,7 +256,7 @@
             </div>
 
             <!-- Tab Buttons -->
-            <div class="flex items-center gap-2 p-1.5 rounded-xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+            <div class="flex items-center gap-1 sm:gap-2 p-1.5 rounded-xl bg-slate-100 dark:bg-slate-900/60 max-sm:flex-wrap max-sm:[&>button]:basis-full border border-slate-200 dark:border-slate-700 text-xs font-semibold">
                 <button type="button" onclick="switchToTab('source')" id="tab-btn-source" class="flex-1 py-2 px-3 rounded-lg transition text-slate-700 dark:text-slate-300 cursor-pointer flex items-center justify-center gap-1.5">
                     <span>🟢</span>
                     <span>1. Source (Start Cycle)</span>
@@ -618,7 +618,8 @@
                                         <span class="block truncate text-[10px] text-slate-400">{{ $reading->source_location ?: '—' }} → {{ $reading->destination ?: '—' }}</span>
                                     @endif
                                 </td>
-                                <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                <td class="act-cell py-2.5 px-3 text-right whitespace-nowrap">
+                                    <x-row-actions :title="number_format($reading->odometer_km, 1).' km · '.$reading->reading_date?->format('d M Y')">
                                     @if($reading->group && $reading->reading_type === 'ending')
                                         <button type="button"
                                             onclick="openFuelModalFromButton(this)"
@@ -631,17 +632,17 @@
                                             data-notes="{{ $reading->group->notes ?? '' }}"
                                             data-vehicle-id="{{ $reading->group->vehicle_id ?? '' }}"
                                             data-total-km="{{ $reading->group->total_km ?? 0 }}"
-                                            class="mr-2 text-emerald-600 dark:text-emerald-400 font-semibold cursor-pointer" title="Add / Edit Petrol for Cycle">⛽ Petrol</button>
+                                            role="menuitem" class="ra-item"><span>Petrol</span><small>Add or edit the petrol of this cycle</small></button>
                                     @endif
                                     @if($reading->image_url || $reading->attachments->isNotEmpty())
-                                        <x-image-gallery-button class="mr-2 text-indigo-600! dark:text-indigo-400! font-semibold text-xs! no-underline!" label="Photo" :urls="$reading->imageUrls()" :title="$reading->trip_name ?: 'Odometer Reading'" :subtitle="number_format($reading->odometer_km, 1).' km · '.$reading->reading_date?->format('d M Y')" />
+                                        <x-image-gallery-button role="menuitem" class="ra-item text-slate-800! text-sm! font-semibold no-underline!" label="Photo" :urls="$reading->imageUrls()" :title="$reading->trip_name ?: 'Odometer Reading'" :subtitle="number_format($reading->odometer_km, 1).' km · '.$reading->reading_date?->format('d M Y')" />
                                     @endif
-                                    <button type="button" onclick='openEditReadingModal(@json($editPayload))' class="mr-2 text-slate-600 dark:text-slate-300 font-semibold cursor-pointer">Edit</button>
-                                    <form action="{{ route('odometer.readings.destroy', $reading) }}" method="POST" class="inline" onsubmit="return confirm('Delete this reading?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-rose-600 font-semibold cursor-pointer">Delete</button>
-                                    </form>
+                                    <button type="button" onclick='openEditReadingModal(@json($editPayload))' role="menuitem" class="ra-item"><span>Edit</span></button>
+                                    <x-action-item :action="route('odometer.readings.destroy', $reading)" method="DELETE" danger :ask="[
+                                        'title' => 'Delete this reading?', 'message' => number_format($reading->odometer_km, 1).' km · '.$reading->reading_date?->format('d M Y'), 'field' => 'confirmed',
+                                        'choices' => [['value' => '1', 'label' => 'Delete', 'detail' => 'It cannot be brought back.', 'tone' => 'danger']],
+                                    ]">Delete</x-action-item>
+                                    </x-row-actions>
                                 </td>
                             </tr>
                         @empty

@@ -58,7 +58,7 @@
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                         @forelse($entries as $fuel)
                             <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                                <td class="py-3 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">{{ $fuel->date->format('d M Y') }}</td>
+                                <td class="py-3 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap" data-under="₹{{ number_format($fuel->amount, 2) }}">{{ $fuel->date->format('d M Y') }}</td>
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     <a href="{{ route('petrol.index', array_filter(['vehicle_type' => $fuel->vehicle?->vehicle_type, 'vehicle_id' => $fuel->vehicle_id])) }}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80 hover:bg-amber-100 transition cursor-pointer" title="Click to filter by {{ $fuel->vehicle?->name ?? 'No vehicle' }}">
                                         {{ $fuel->vehicle?->typeIcon() ?? '🛵' }} {{ $fuel->vehicle?->name ?? 'No vehicle' }}
@@ -123,14 +123,16 @@
                                     @endif
                                 </td>
                                 <td class="py-3 px-4 text-slate-600 dark:text-slate-400">{{ $fuel->petrol_station ?? '--' }}</td>
-                                <td class="py-3 px-4 text-right">
-                                    <a href="{{ route('petrol.edit', $fuel) }}" class="mr-3 text-slate-600 hover:underline font-semibold">Edit</a>
-                                    <form action="{{ route('petrol.destroy', $fuel) }}" method="POST" class="inline petrol-delete-form" data-has-expense="{{ $fuel->expense ? '1' : '0' }}">
+                                <td class="act-cell py-3 px-4 text-right">
+                                    <x-row-actions :title="'₹'.number_format($fuel->amount, 2).' · '.$fuel->date->format('d M Y')">
+                                    <x-action-item :href="route('petrol.edit', $fuel)">Edit</x-action-item>
+                                    <form action="{{ route('petrol.destroy', $fuel) }}" method="POST" class="petrol-delete-form" data-has-expense="{{ $fuel->expense ? '1' : '0' }}">
                                         @csrf
                                         @method('DELETE')
                                         <input type="hidden" name="delete_linked_expense" value="0">
-                                        <button type="submit" class="text-rose-600 hover:underline font-semibold cursor-pointer">Delete</button>
+                                        <button type="submit" role="menuitem" class="ra-item is-danger"><span>Delete</span></button>
                                     </form>
+                                    </x-row-actions>
                                 </td>
                             </tr>
                         @empty

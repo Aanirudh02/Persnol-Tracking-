@@ -21,7 +21,7 @@
 @endphp
 
 <div class="space-y-2">
-    <div class="flex items-center gap-2 overflow-x-auto pb-1">
+    <div data-tabs class="flex items-center gap-2 overflow-x-auto pb-1">
         <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider shrink-0 w-14">Type</span>
         @if($allowAll)
             <a href="{{ route($route, $query) }}" class="{{ $tabClass(! $selectedType) }}">All</a>
@@ -30,7 +30,7 @@
             @php $count = $vehicles->where('vehicle_type', $typeKey)->count(); @endphp
             @if($allowAll || $count > 0)
                 <a href="{{ route($route, array_merge($query, ['vehicle_type' => $typeKey], $allowAll ? [] : ['vehicle_id' => $firstVehicleOf($typeKey)?->id])) }}"
-                    class="{{ $tabClass($selectedType === $typeKey) }}" data-type-tab="{{ $typeKey }}">
+                    @if($selectedType === $typeKey) aria-current="page" @endif class="{{ $tabClass($selectedType === $typeKey) }}" data-type-tab="{{ $typeKey }}">
                     {{ $type['icon'] }} {{ $type['label'] }} <span class="opacity-70">({{ $count }})</span>
                 </a>
             @else
@@ -43,7 +43,7 @@
     </div>
 
     @if($vehiclesOfType->isNotEmpty())
-        <div class="flex items-center gap-2 overflow-x-auto pb-1">
+        <div data-tabs class="flex items-center gap-2 overflow-x-auto pb-1">
             <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider shrink-0 w-14">Vehicle</span>
             @if($allowAll)
                 <a href="{{ route($route, array_merge($query, array_filter(['vehicle_type' => $selectedType]))) }}" class="{{ $tabClass(! $selectedVehicleId) }}">
@@ -52,7 +52,7 @@
             @endif
             @foreach($vehiclesOfType as $vehicle)
                 <a href="{{ route($route, array_merge($query, array_filter(['vehicle_type' => $selectedType, 'vehicle_id' => $vehicle->id]))) }}"
-                    class="{{ $tabClass((int) $selectedVehicleId === $vehicle->id) }} {{ $vehicle->is_active ? '' : 'opacity-60' }}"
+                    @if((int) $selectedVehicleId === $vehicle->id) aria-current="page" @endif class="{{ $tabClass((int) $selectedVehicleId === $vehicle->id) }} {{ $vehicle->is_active ? '' : 'opacity-60' }}"
                     title="{{ $vehicle->is_active ? '' : 'Inactive vehicle' }}">
                     {{ $vehicle->typeIcon() }} {{ $vehicle->name }}
                     @if($vehicle->registration_number)

@@ -27,11 +27,11 @@
             @method('PATCH')
         </form>
         <!-- Top Toolbar -->
-        <div class="flex items-center justify-between no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2 no-print">
             <a href="{{ route('statements.index', ['tab' => $statement->type]) }}" class="px-3.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl shadow-xs transition flex items-center gap-1.5">
                 &larr; Back to Statements
             </a>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 @if($allowStatementDeletion)
                     <form action="{{ route('statements.destroy', $statement) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this statement? This action cannot be undone.');">
                         @csrf

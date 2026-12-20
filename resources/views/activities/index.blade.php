@@ -40,7 +40,7 @@
                         <form action="{{ route('activities.destroy', $act) }}" method="POST" onsubmit="return confirm('Remove this activity?');">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="text-[11px] text-rose-600 hover:underline">Remove</button>
+                            <button type="submit" class="tap text-[11px] text-rose-600 hover:underline">Remove</button>
                         </form>
                     </div>
                 </div>

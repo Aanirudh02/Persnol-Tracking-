@@ -71,8 +71,8 @@
                             Expense by Payment
                         </span>
                         <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[10px] font-bold">
-                            <button type="button" id="pay-btn-owned" onclick="switchPaymentCardTab('owned')" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-xs cursor-pointer">Done by me</button>
-                            <button type="button" id="pay-btn-non-owned" onclick="switchPaymentCardTab('non_owned')" class="px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer">Non-owned</button>
+                            <button type="button" id="pay-btn-owned" onclick="switchPaymentCardTab('owned')" class="tap px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-xs cursor-pointer">Done by me</button>
+                            <button type="button" id="pay-btn-non-owned" onclick="switchPaymentCardTab('non_owned')" class="tap px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer">Non-owned</button>
                         </div>
                     </div>
 
@@ -141,7 +141,7 @@
                 </div>
                 <div class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
                     <span id="payment-card-stat">Self: ₹{{ number_format($ownedTotalAmount ?? $totalAmount, 2) }}</span>
-                    <span class="text-[10px] text-sky-600 font-semibold cursor-pointer" onclick="togglePaymentCardTabDirect()">⇄ Switch View</span>
+                    <span class="tap text-[10px] text-sky-600 font-semibold cursor-pointer" onclick="togglePaymentCardTabDirect()">⇄ Switch View</span>
                 </div>
             </div>
 
@@ -319,7 +319,7 @@
                                         {{ $displayDate->format('d M Y') }}
                                         <span class="block text-[10px] text-slate-400">{{ $displayExpense->time }}</span>
                                     </td>
-                                    <td class="xr-desc py-3 px-4 font-semibold text-slate-900 dark:text-white">
+                                    <td class="xr-desc py-3 px-4 font-semibold text-slate-900 dark:text-white" data-under="₹{{ number_format($isGroup || $friendsPaid > 0 ? $myPaid : $displayAmount, 2) }}">
                                         <a href="{{ route('expenses.show', $displayExpense) }}" class="font-semibold text-slate-900 dark:text-white hover:underline">{{ $isGroup ? $exp->expenseGroup->name : $exp->description }}</a>
                                         @if(!$isGroup && $exp->is_approximate)<x-approx-badge />@endif
                                         @if($isArchivedTab && $exp->trashed())
@@ -476,7 +476,7 @@
                                                                         {{ $child->date->format('d M Y') }}
                                                                         @if($child->time)<span class="block text-[10px] text-slate-400">{{ $child->time }}</span>@endif
                                                                     </td>
-                                                                    <td class="xr-desc py-2 px-3 font-medium text-slate-900 dark:text-white">
+                                                                    <td class="xr-desc py-2 px-3 font-medium text-slate-900 dark:text-white" data-under="₹{{ number_format($childMyPaid, 2) }}">
                                                                         {{ $child->description }}
                                                                         <x-image-gallery-button class="ml-1" :urls="$child->imageUrls()" :title="'Receipt: '.$child->description" :subtitle="'₹'.number_format($child->amount, 2).' · '.$child->date?->format('d M Y')" />
                                                                         @if($child->notes)<span class="block text-[10px] text-slate-400">{{ $child->notes }}</span>@endif
@@ -730,14 +730,14 @@
             if (tab === 'owned') {
                 ownedList.classList.remove('hidden');
                 nonOwnedList.classList.add('hidden');
-                btnOwned.className = 'px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-xs cursor-pointer font-bold';
-                btnNonOwned.className = 'px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer';
+                btnOwned.className = 'tap px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-xs cursor-pointer font-bold';
+                btnNonOwned.className = 'tap px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer';
                 if (stat) stat.textContent = 'Self: ₹{{ number_format($ownedTotalAmount ?? $totalAmount, 2) }}';
             } else {
                 ownedList.classList.add('hidden');
                 nonOwnedList.classList.remove('hidden');
-                btnNonOwned.className = 'px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-xs cursor-pointer font-bold';
-                btnOwned.className = 'px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer';
+                btnNonOwned.className = 'tap px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-300 shadow-xs cursor-pointer font-bold';
+                btnOwned.className = 'tap px-2 py-0.5 rounded-md text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer';
                 if (stat) stat.textContent = 'Non-owned: ₹{{ number_format($totalFriendPaid ?? 0, 2) }}';
             }
         }

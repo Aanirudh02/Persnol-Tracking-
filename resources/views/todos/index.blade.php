@@ -45,7 +45,7 @@
                             @foreach($tasks as $task)
                                 @php $about = collect([$task->purpose, $task->attachments_count ? $task->attachments_count.' '.Str::plural('photo', $task->attachments_count) : null])->filter()->implode(' · '); @endphp
                                 <tr>
-                                    <td class="rc-name"><a href="{{ route('todos.show', $task) }}">{{ $task->title }}</a>@if($about !== '')<small>{{ $about }}</small>@endif</td>
+                                    <td class="rc-name" data-under="{{ collect([App\Models\TodoTask::STATUSES[$task->status()], $task->due_on ? ($task->isLate() ? 'late: ' : '').$task->due_on->format('d M Y') : null])->filter()->implode(' · ') }}"><a href="{{ route('todos.show', $task) }}">{{ $task->title }}</a>@if($about !== '')<small>{{ $about }}</small>@endif</td>
                                     <td>{{ $task->for_whom ?? '—' }}</td>
                                     <td>@if($task->priority === 'high')<b>High</b>@else{{ $task->priorityName() }}@endif</td>
                                     <td>
@@ -57,6 +57,7 @@
                                     <td class="rc-act">
                                         <x-row-actions :title="$task->title">
                                             <x-action-item :href="route('todos.show', $task)">View</x-action-item>
+                                            @if($canEdit && ! $task->done_at)<x-action-item :action="route('todos.status', $task)" :fields="['status' => 'done']">Mark as done</x-action-item>@endif
                                             <x-action-item :href="route('todos.edit', $task)">Edit</x-action-item>
                                             @if($canEdit && ! $task->done_at)<x-todo.later-button :task="$task" role="menuitem" class="ra-item"><span>Postpone</span></x-todo.later-button>@endif
                                             <x-action-item :action="route('todos.destroy', $task)" method="DELETE" danger>Delete</x-action-item>

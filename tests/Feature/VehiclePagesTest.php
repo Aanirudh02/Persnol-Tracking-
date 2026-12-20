@@ -97,6 +97,17 @@ class VehiclePagesTest extends TestCase
         $this->assertTrue($vehicle->is_default);
     }
 
+    public function test_each_fill_of_a_vehicle_opens_a_page_that_works(): void
+    {
+        $user = $this->adminUser();
+        $vehicle = Vehicle::create(['user_id' => $user->id, 'name' => 'TVS Pep+', 'vehicle_type' => 'scooty']);
+        $this->fill($user, $vehicle, '2026-12-01', 35000, 2);
+        $fillUrl = route('petrol.edit', FuelEntry::query()->sole());
+
+        $this->actingAs($user)->get(route('vehicles.show', $vehicle))->assertOk()->assertSee($fillUrl, false);
+        $this->actingAs($user)->get($fillUrl)->assertOk();
+    }
+
     public function test_another_users_vehicle_cannot_be_opened_or_edited(): void
     {
         $vehicle = Vehicle::create(['user_id' => $this->adminUser()->id, 'name' => 'Mine', 'vehicle_type' => 'car']);

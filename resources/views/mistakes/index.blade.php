@@ -106,11 +106,11 @@
                             @endif
                         </div>
                         <div class="flex items-center gap-3">
-                            <a href="{{ route('mistakes.edit', $m) }}" class="text-indigo-600 hover:underline">Edit</a>
+                            <a href="{{ route('mistakes.edit', $m) }}" class="tap text-indigo-600 hover:underline">Edit</a>
                             <form action="{{ route('mistakes.destroy', $m) }}" method="POST" onsubmit="return confirm('Archive this mistake?');">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="text-rose-600 hover:underline">Delete</button>
+                                <button type="submit" class="tap text-rose-600 hover:underline">Delete</button>
                             </form>
                         </div>
                     </div>

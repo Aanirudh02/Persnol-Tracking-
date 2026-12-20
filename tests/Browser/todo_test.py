@@ -43,7 +43,7 @@ class TodoChecks(quick.QuickChecks):
         self.plus('To-do')
         title = page.locator('main [name="title"]')
         expect(title).to_be_focused()
-        self.press(page.locator('main form button[type="submit"]'))
+        self.press(page.locator('main form:not([action*="/dismiss"]) button[type="submit"]'))
         expect(page.locator('main .fe-msg:visible')).to_have_count(1)
         title.fill('Pay college fees')
         page.locator('[name="priority"]').select_option('Other')
@@ -51,7 +51,7 @@ class TodoChecks(quick.QuickChecks):
         page.locator('[name$="[save]"]').check()
         page.locator('[name="for_whom"]').fill('Father')
         self.fits('todo-form')
-        self.press(page.locator('main form button[type="submit"]'))
+        self.press(page.locator('main form:not([action*="/dismiss"]) button[type="submit"]'))
         page.wait_for_url(re.compile(r'/dashboard$'))
 
         page.goto('/todos')
@@ -128,13 +128,24 @@ class TodoChecks(quick.QuickChecks):
 
     def test_a_status_changed_before_the_script_is_ready_is_saved(self) -> None:
         page = self.page
-        page.route('**/build/assets/*.js', lambda route: (page.evaluate('''() => {
+        held, is_released = [], False
+
+        def hold(route) -> None:
+            route.continue_() if is_released else held.append(route)
+
+        page.route('**/build/assets/*.js', hold)
+        page.goto('/todos', wait_until='commit')
+        page.locator('select[data-todo-status="open"]').first.wait_for()
+        page.evaluate('''() => {
             const select = document.querySelector('select[data-todo-status="open"]');
             select.value = 'done';
             select.dispatchEvent(new Event('change', { bubbles: true }));
-        }''') if page.locator('select[data-todo-status="open"]').count() else None, route.continue_()))
+        }''')
         with page.expect_response(re.compile(r'/status$')):
-            page.goto('/todos', wait_until='commit')
+            # Only now the script may come
+            is_released = True
+            for route in held:
+                route.continue_()
         page.unroute('**/build/assets/*.js')
 
     def test_view_and_edit(self) -> None:
@@ -146,7 +157,7 @@ class TodoChecks(quick.QuickChecks):
         self.fits('todo-view')
         self.press(page.locator('main').get_by_role('link', name='Edit'))
         page.locator('[name="description"]').fill('Ask about the brake too.')
-        self.press(page.locator('main form button[type="submit"]'))
+        self.press(page.locator('main form:not([action*="/dismiss"]) button[type="submit"]'))
         expect(page.locator('main')).to_contain_text('Ask about the brake too.')
         page.locator('main select').select_option('done')
         expect(page.locator('main')).to_contain_text('Done on')

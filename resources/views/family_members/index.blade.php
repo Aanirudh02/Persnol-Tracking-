@@ -83,17 +83,14 @@
                                     <td class="py-3 px-4 text-slate-600 dark:text-slate-400 font-mono">
                                         {{ $m->phone ?: '--' }}
                                     </td>
-                                    <td class="py-3 px-4 text-right whitespace-nowrap">
-                                        <button type="button" onclick="openEditFamilyModal({{ json_encode($m) }})" class="mr-2 text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 font-semibold cursor-pointer">
-                                            Edit
-                                        </button>
-                                        <form action="{{ route('family-members.destroy', $m) }}" method="POST" class="inline" onsubmit="return confirm('Remove {{ addslashes($m->name) }} from family members?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-rose-600 hover:text-rose-500 font-semibold cursor-pointer">
-                                                Delete
-                                            </button>
-                                        </form>
+                                    <td class="act-cell py-3 px-4 text-right whitespace-nowrap">
+                                        <x-row-actions :title="$m->name">
+                                            <x-action-item onclick="openEditFamilyModal({{ Js::from($m) }})">Edit</x-action-item>
+                                            <x-action-item :action="route('family-members.destroy', $m)" method="DELETE" danger :ask="[
+                                                'title' => 'Remove '.$m->name.'?', 'message' => 'From your family members.', 'field' => 'confirmed',
+                                                'choices' => [['value' => '1', 'label' => 'Delete', 'detail' => $m->name.' leaves the list.', 'tone' => 'danger']],
+                                            ]">Delete</x-action-item>
+                                        </x-row-actions>
                                     </td>
                                 </tr>
                             @endforeach

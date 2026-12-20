@@ -171,7 +171,7 @@
                                             <span class="block text-[10px] text-slate-400">{{ $displayExpense->time }}</span>
                                         @endif
                                     </td>
-                                    <td class="xr-desc py-3 px-4">
+                                    <td class="xr-desc py-3 px-4" data-under="₹{{ number_format($displayAmount, 2) }}">
                                         <span class="font-semibold text-slate-900 dark:text-white block">
                                             {{ $isGroup ? $exp->personalExpenseGroup->name : ($exp->description ?: ($exp->category?->name ?? 'Personal Expense')) }}
                                             @if($isArchivedTab && $exp->trashed())
@@ -321,7 +321,7 @@
                                                                         {{ $child->date->format('d M Y') }}
                                                                         @if($child->time)<span class="block text-[10px] text-slate-400">{{ $child->time }}</span>@endif
                                                                     </td>
-                                                                    <td class="xr-desc py-2 px-3 font-medium text-slate-900 dark:text-white">
+                                                                    <td class="xr-desc py-2 px-3 font-medium text-slate-900 dark:text-white" data-under="₹{{ number_format($child->totalAmount(), 2) }}">
                                                                         {{ $child->description ?: ($child->category?->name ?? 'Personal Expense') }}
                                                                         @if($child->notes)<span class="block text-[10px] text-slate-400">{{ $child->notes }}</span>@endif
                                                                     </td>

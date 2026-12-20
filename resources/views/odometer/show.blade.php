@@ -66,7 +66,7 @@
                             data-notes="{{ $group->notes ?? '' }}"
                             data-vehicle-id="{{ $group->vehicle_id ?? '' }}"
                             data-total-km="{{ $group->total_km ?? 0 }}"
-                            class="mt-1 text-[11px] text-indigo-300 hover:text-white underline cursor-pointer">Edit Petrol Refill</button>
+                            class="tap mt-1 text-[11px] text-indigo-300 hover:text-white underline cursor-pointer">Edit Petrol Refill</button>
                     </div>
                 @else
                     <div class="text-right bg-amber-500/10 px-4 py-2.5 rounded-xl border border-amber-500/30">

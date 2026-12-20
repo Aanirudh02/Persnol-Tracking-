@@ -406,7 +406,7 @@
 
             <!-- Category Tab Switcher -->
             <div class="px-4 py-2.5 bg-slate-100/70 dark:bg-slate-800/50 border-b border-slate-200/70 dark:border-slate-800 flex items-center gap-2 overflow-x-auto text-xs">
-                <button type="button" onclick="switchCategoryTable('all-combined')" id="tab-btn-all-combined" class="cat-tab-btn px-3.5 py-1.5 rounded-xl font-bold transition shadow-xs bg-indigo-600 text-white cursor-pointer">
+                <button type="button" onclick="switchCategoryTable('all-combined')" id="tab-btn-all-combined" class="cat-tab-btn whitespace-nowrap px-3.5 py-1.5 rounded-xl font-bold transition shadow-xs bg-indigo-600 text-white cursor-pointer">
                     🌟 Combined Total
                 </button>
                 @foreach($activeCategories as $cat)
@@ -414,11 +414,11 @@
                         $tabIcon = strtolower($cat) === 'cash' ? '💵' : (strtolower($cat) === 'upi' ? '📱' : (strtolower($cat) === 'card' ? '💳' : '🏦'));
                         $tabSlug = \Illuminate\Support\Str::slug($cat);
                     @endphp
-                    <button type="button" onclick="switchCategoryTable('cat-{{ $tabSlug }}')" id="tab-btn-cat-{{ $tabSlug }}" class="cat-tab-btn px-3.5 py-1.5 rounded-xl font-bold transition text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 cursor-pointer">
+                    <button type="button" onclick="switchCategoryTable('cat-{{ $tabSlug }}')" id="tab-btn-cat-{{ $tabSlug }}" class="cat-tab-btn whitespace-nowrap px-3.5 py-1.5 rounded-xl font-bold transition text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 cursor-pointer">
                         <span>{{ $tabIcon }}</span> {{ $cat }} Register
                     </button>
                 @endforeach
-                <button type="button" onclick="switchCategoryTable('view-all-stacked')" id="tab-btn-view-all-stacked" class="cat-tab-btn px-3.5 py-1.5 rounded-xl font-bold transition text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 cursor-pointer">
+                <button type="button" onclick="switchCategoryTable('view-all-stacked')" id="tab-btn-view-all-stacked" class="cat-tab-btn whitespace-nowrap px-3.5 py-1.5 rounded-xl font-bold transition text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 cursor-pointer">
                     📑 View All Category Tables
                 </button>
             </div>
@@ -457,9 +457,9 @@
                             @endphp
                             <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition {{ $d['is_selected'] ? 'bg-sky-50/60 dark:bg-sky-950/30' : ($d['is_today'] ? 'bg-indigo-50/40 dark:bg-indigo-950/30 font-bold' : '') }}">
                                 <!-- Date -->
-                                <td class="px-4 py-3">
+                                <td class="px-4 py-3" data-under="₹{{ number_format($d['total']['closing'], 2) }}">
                                     <div class="flex items-center gap-1.5">
-                                        <a href="{{ route('daily-balances.index', ['date' => $d['date_str']]) }}" class="hover:underline font-bold text-slate-900 dark:text-white">
+                                        <a href="{{ route('daily-balances.index', ['date' => $d['date_str']]) }}" class="tap hover:underline font-bold text-slate-900 dark:text-white">
                                             {{ $d['date']->format('d M (D)') }}
                                         </a>
                                         @if($d['is_today'])
@@ -478,7 +478,7 @@
                                     @if($d['total']['inflow'] > 0)
                                         <button type="button" 
                                             onclick='openFlowDetailsModal("Inflows (+)", "All Categories", "{{ $d['date']->format('d M Y (D)') }}", {{ json_encode($d['total']['income_items'] ?? []) }}, "inflow")'
-                                            class="font-bold underline hover:text-emerald-800 dark:hover:text-emerald-300 transition cursor-pointer"
+                                            class="tap font-bold underline hover:text-emerald-800 dark:hover:text-emerald-300 transition cursor-pointer"
                                             title="Click to view all incomes on {{ $d['date']->format('d M Y') }}">
                                             +₹{{ number_format($d['total']['inflow'], 2) }}
                                         </button>
@@ -492,7 +492,7 @@
                                     @if($d['total']['outflow'] > 0)
                                         <button type="button" 
                                             onclick='openFlowDetailsModal("Outflows (-)", "All Categories", "{{ $d['date']->format('d M Y (D)') }}", {{ json_encode($d['total']['expense_items'] ?? []) }}, "outflow")'
-                                            class="font-bold underline hover:text-rose-800 dark:hover:text-rose-300 transition cursor-pointer"
+                                            class="tap font-bold underline hover:text-rose-800 dark:hover:text-rose-300 transition cursor-pointer"
                                             title="Click to view all expenses on {{ $d['date']->format('d M Y') }}">
                                             -₹{{ number_format($d['total']['outflow'], 2) }}
                                         </button>
@@ -524,8 +524,8 @@
                                 </td>
 
                                 <!-- Action -->
-                                <td class="px-4 py-3 text-right">
-                                    <button type="button" onclick="openAdjustmentModalWithData('{{ $d['date_str'] }}', {{ json_encode($d['categories']) }}, '{{ addslashes($d['notes'] ?? '') }}')" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs">
+                                <td class="act-cell px-4 py-3 text-right">
+                                    <button type="button" onclick="openAdjustmentModalWithData('{{ $d['date_str'] }}', {{ json_encode($d['categories']) }}, '{{ addslashes($d['notes'] ?? '') }}')" class="rounded-xl border border-slate-200 dark:border-slate-700 tap bg-white dark:bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs">
                                         Adjust
                                     </button>
                                 </td>
@@ -539,7 +539,7 @@
                                     <td class="px-4 py-2 text-rose-700">{{ $catData['outflow'] > 0 ? '-₹'.number_format($catData['outflow'], 2) : '—' }}</td>
                                     <td class="px-4 py-2 text-amber-700">{{ $catData['adjustment'] != 0 ? ($catData['adjustment'] > 0 ? '+' : '').'₹'.number_format($catData['adjustment'], 2) : '—' }}</td>
                                     <td class="px-4 py-2 {{ $catData['closing'] < 0 ? 'text-rose-600' : '' }}">₹{{ number_format($catData['closing'], 2) }}</td>
-                                    <td></td>
+                                    <td class="act-cell"></td>
                                 </tr>
                             @endforeach
                         @empty
@@ -575,7 +575,7 @@
                                     <td class="px-4 py-2 text-rose-700">-₹{{ number_format($catMonth->sum('outflow'), 2) }}</td>
                                     <td class="px-4 py-2 text-amber-700">{{ $catMonth->sum('adjustment') != 0 ? ($catMonth->sum('adjustment') > 0 ? '+' : '').'₹'.number_format($catMonth->sum('adjustment'), 2) : '—' }}</td>
                                     <td class="px-4 py-2 text-slate-400">—</td>
-                                    <td></td>
+                                    <td class="act-cell"></td>
                                 </tr>
                             @endforeach
                         </tfoot>
@@ -626,9 +626,9 @@
                                 @endphp
                                 <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition {{ $d['is_selected'] ? 'bg-sky-50/60 dark:bg-sky-950/30' : ($d['is_today'] ? 'bg-indigo-50/40 dark:bg-indigo-950/30 font-bold' : '') }}">
                                     <!-- Date -->
-                                    <td class="px-4 py-3">
+                                    <td class="px-4 py-3" data-under="₹{{ number_format($cData['closing'], 2) }}">
                                         <div class="flex items-center gap-1.5">
-                                            <a href="{{ route('daily-balances.index', ['date' => $d['date_str']]) }}" class="hover:underline font-bold text-slate-900 dark:text-white">
+                                            <a href="{{ route('daily-balances.index', ['date' => $d['date_str']]) }}" class="tap hover:underline font-bold text-slate-900 dark:text-white">
                                                 {{ $d['date']->format('d M (D)') }}
                                             </a>
                                             @if($d['is_today'])
@@ -647,7 +647,7 @@
                                         @if($cData['inflow'] > 0)
                                             <button type="button" 
                                                 onclick='openFlowDetailsModal("Inflows (+)", "{{ $cat }}", "{{ $d['date']->format('d M Y (D)') }}", {{ json_encode($cData['income_items'] ?? []) }}, "inflow")'
-                                                class="font-bold underline hover:text-emerald-800 dark:hover:text-emerald-300 transition cursor-pointer"
+                                                class="tap font-bold underline hover:text-emerald-800 dark:hover:text-emerald-300 transition cursor-pointer"
                                                 title="Click to view {{ $cat }} incomes on {{ $d['date']->format('d M Y') }}">
                                                 +₹{{ number_format($cData['inflow'], 2) }}
                                             </button>
@@ -661,7 +661,7 @@
                                         @if($cData['outflow'] > 0)
                                             <button type="button" 
                                                 onclick='openFlowDetailsModal("Outflows (-)", "{{ $cat }}", "{{ $d['date']->format('d M Y (D)') }}", {{ json_encode($cData['expense_items'] ?? []) }}, "outflow")'
-                                                class="font-bold underline hover:text-rose-800 dark:hover:text-rose-300 transition cursor-pointer"
+                                                class="tap font-bold underline hover:text-rose-800 dark:hover:text-rose-300 transition cursor-pointer"
                                                 title="Click to view {{ $cat }} expenses on {{ $d['date']->format('d M Y') }}">
                                                 -₹{{ number_format($cData['outflow'], 2) }}
                                             </button>
@@ -703,8 +703,8 @@
                                     </td>
 
                                     <!-- Action -->
-                                    <td class="px-4 py-3 text-right">
-                                        <button type="button" onclick="openAdjustmentModalWithData('{{ $d['date_str'] }}', {{ json_encode($d['categories']) }}, '{{ addslashes($d['notes'] ?? '') }}')" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs">
+                                    <td class="act-cell px-4 py-3 text-right">
+                                        <button type="button" onclick="openAdjustmentModalWithData('{{ $d['date_str'] }}', {{ json_encode($d['categories']) }}, '{{ addslashes($d['notes'] ?? '') }}')" class="rounded-xl border border-slate-200 dark:border-slate-700 tap bg-white dark:bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs">
                                             Adjust
                                         </button>
                                     </td>

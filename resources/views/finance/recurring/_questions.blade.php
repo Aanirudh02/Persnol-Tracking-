@@ -66,7 +66,7 @@
                     @endphp
                     <tr>
                         <td class="rc-name">
-                            <a href="{{ $historyUrl }}" class="rc-hist" aria-label="History of {{ $name }}">{{ $name }}</a>
+                            <a href="{{ $historyUrl }}" class="rc-hist" data-under="{{ $money($item['last']['amount']) }}" aria-label="History of {{ $name }}">{{ $name }}</a>
                             @if($category && ! $isCategory)<small>In {{ $category }}</small>@endif
                             @if(count($item['names']) > 1)
                                 <small>{{ $isCategory ? 'Everything in this category' : 'Together' }}: {{ implode(', ', array_slice($item['names'], 0, 4)) }}{{ count($item['names']) > 4 ? ' and '.(count($item['names']) - 4).' more' : '' }}</small>
