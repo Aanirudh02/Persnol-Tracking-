@@ -8,7 +8,7 @@ Written 2026-12-18. What is left before the project is mostly done, in the order
 - [x] **2. Fix Quick record** (the "+" window, with note sections and a minimal To-do) (1c31a33)
 - [x] **3. The agreed demo, in the app** (parts A to G, plan below) (5734661, c959e46, b53a412)
 - [x] **4. Reports and exports in PDF** (plan below) (0b903e6, 32172d5, 6f1002a)
-- [x] **Phone check of every page** (asked 2026-12-19, after items 3 and 4; tests: phone_lists_test.py)
+- [x] **Phone check of every page** (asked 2026-12-19, after items 3 and 4; tests: phone_lists_test.py) (e7c7be7)
   - Find what is there on a computer but hard to find or missing on a phone, like the recurring history was (fixed: History button under each name, amounts in view). Look at every list, its Actions column, and buttons that only show on hover.
   - Done 2026-12-20: in every list Actions stays at the right edge, and the amount stands under the name or date. The chosen tab is in view. No page is wider than the phone. Small buttons are easier to tap. To-do has "Mark as done" in Actions.
   - Errors found on the way and fixed, on the computer too: six addresses and the petrol link on a vehicle's page opened an error page, the dates on the graphs in Analytics were one day early, "+ Add Type" on Classify Expenses did not open or close.
