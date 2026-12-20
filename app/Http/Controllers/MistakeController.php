@@ -29,14 +29,14 @@ class MistakeController extends Controller
         }
 
         $mistakes = $query->orderByDesc('date')->orderByDesc('created_at')->paginate(15)->withQueryString();
-        $categories = MistakeCategory::all();
+        $categories = MistakeCategory::query()->usableBy((int) auth()->id())->get();
 
         return view('mistakes.index', compact('mistakes', 'categories', 'analytics'));
     }
 
     public function create()
     {
-        $categories = MistakeCategory::all();
+        $categories = MistakeCategory::query()->usableBy((int) auth()->id())->get();
 
         return view('mistakes.create', compact('categories'));
     }
@@ -45,7 +45,7 @@ class MistakeController extends Controller
     {
         $validated = $request->validate([
             'title' => 'required|string|max:200',
-            'category_id' => 'nullable|exists:mistake_categories,id',
+            'category_id' => ['nullable', MistakeCategory::usableRule($request->user()->id)],
             'date' => 'required|date',
             'time' => 'nullable',
             'what_happened' => 'required|string',
@@ -108,7 +108,7 @@ class MistakeController extends Controller
         if ($mistake->user_id !== auth()->id()) {
             abort(403);
         }
-        $categories = MistakeCategory::all();
+        $categories = MistakeCategory::query()->usableBy((int) auth()->id())->get();
 
         return view('mistakes.edit', compact('mistake', 'categories'));
     }
@@ -121,7 +121,7 @@ class MistakeController extends Controller
 
         $validated = $request->validate([
             'title' => 'required|string|max:200',
-            'category_id' => 'nullable|exists:mistake_categories,id',
+            'category_id' => ['nullable', MistakeCategory::usableRule($request->user()->id)],
             'date' => 'required|date',
             'time' => 'nullable',
             'what_happened' => 'required|string',

@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SettingController extends Controller
@@ -158,14 +159,7 @@ class SettingController extends Controller
         $friendRoles = $options->names('friend_role');
         $paymentMethods = $options->for('payment_method', $user->id);
         $expenseClassifications = $options->for('expense_classification', $user->id);
-        $financeDashboardSections = array_merge([
-            'show_wallet_balances' => true,
-            'show_total_expense' => true,
-            'show_current_balance' => true,
-            'show_expense_by_payment_type' => true,
-            'show_expense_by_category' => true,
-            'show_friend_overview' => true,
-        ], Setting::getVal('finance_dashboard_sections', []));
+        $financeDashboardSections = array_merge(FinanceDashboardController::SECTIONS, Setting::getVal('finance_dashboard_sections', []));
         $foodDefaultExpenseCategoryId = $this->currentCategoryId(Setting::getVal('food_default_expense_category_id'));
         $snackDefaultExpenseCategoryId = $this->currentCategoryId(Setting::getVal('snack_default_expense_category_id'));
         $friendsResyncedAt = Setting::getVal('friends_resynced_at');
@@ -267,78 +261,54 @@ class SettingController extends Controller
         return back()->with('success', 'Password updated successfully!');
     }
 
-    public function updateSettings(Request $request)
+    /**
+     * Settings that count for everybody. Only the known ones, and only values that fit.
+     */
+    public function updateSettings(Request $request): RedirectResponse
     {
-        $data = $request->except(['_token', '_method']);
+        $rules = $this->sharedSettingRules($request->user()->id);
+        $validated = $request->validate([
+            ...array_map(fn (array $setting): array => ['sometimes', ...$setting[1]], $rules),
+            'finance_dashboard_sections.*' => ['boolean'],
+        ]);
 
-        $allowedForAll = [
-            'morning_prompt_start',
-            'morning_prompt_end',
-            'night_prompt_start',
-            'night_prompt_end',
-            'debit_wallet_for_voluntary',
-            'weekly_petrol_reminder_enabled',
-            'weekly_petrol_reminder_day',
-            'weekly_petrol_reminder_time',
-            'app_timezone',
-            'app_currency',
-            'currency_symbol',
-            'food_default_expense_category_id',
-            'snack_default_expense_category_id',
-            'finance_dashboard_sections',
-            'show_personal_expenses_in_dashboard',
-            'allow_statement_deletion',
-        ];
-
-        foreach ($data as $key => $val) {
-            $setting = Setting::where('key', $key)->first();
-            if (! auth()->user()->isAdmin() && ! in_array($key, $allowedForAll, true)) {
-                continue;
-            }
-
-            $storedValue = is_array($val) ? json_encode($val) : (string) $val;
-            $type = match (true) {
-                is_array($val) => 'json',
-                in_array($key, [
-                    'morning_prompt_start',
-                    'morning_prompt_end',
-                    'night_prompt_start',
-                    'night_prompt_end',
-                    'weekly_petrol_reminder_day',
-                    'weekly_petrol_reminder_time',
-                    'app_timezone',
-                    'app_currency',
-                    'currency_symbol',
-                ], true) => 'string',
-                in_array($key, [
-                    'food_default_expense_category_id',
-                    'snack_default_expense_category_id',
-                ], true) => 'integer',
-                default => 'boolean',
-            };
-
-            if ($setting) {
-                $setting->update([
-                    'value' => $storedValue,
-                    'type' => $type,
-                ]);
-            } elseif (in_array($key, $allowedForAll, true)) {
-                Setting::create([
-                    'key' => $key,
-                    'value' => $storedValue,
-                    'type' => $type,
-                    'group' => 'system',
-                    'description' => $key,
-                ]);
-            }
+        foreach (array_intersect_key($validated, $rules) as $key => $value) {
+            $setting = Setting::query()->firstOrNew(['key' => $key], ['group' => 'system', 'description' => $key]);
+            $setting->fill(['value' => is_array($value) ? json_encode($value) : (string) $value, 'type' => $rules[$key][0]])->save();
         }
 
         return back()->with('success', 'Settings updated successfully!');
     }
 
     /**
-     * Settings → Income: "Close income after" Off / 30 / 60 / 90 days.
+     * @return array<string, array{0: string, 1: list<mixed>}> key => [type, what its value must be]
      */
+    private function sharedSettingRules(int $userId): array
+    {
+        $time = ['string', ['required', 'date_format:H:i']];
+        $isOn = ['boolean', ['required', 'boolean']];
+        $category = ['integer', ['nullable', ExpenseCategory::usableRule($userId)]];
+
+        return [
+            'morning_prompt_start' => $time,
+            'morning_prompt_end' => $time,
+            'night_prompt_start' => $time,
+            'night_prompt_end' => $time,
+            'weekly_petrol_reminder_enabled' => $isOn,
+            'weekly_petrol_reminder_day' => ['string', ['required', Rule::in(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])]],
+            'weekly_petrol_reminder_time' => $time,
+            'debit_wallet_for_voluntary' => $isOn,
+            'app_timezone' => ['string', ['required', 'timezone']],
+            'app_currency' => ['string', ['required', 'string', 'alpha', 'size:3']],
+            'currency_symbol' => ['string', ['required', 'string', 'max:5']],
+            'food_default_expense_category_id' => $category,
+            'snack_default_expense_category_id' => $category,
+            'finance_dashboard_sections' => ['json', ['array:'.implode(',', array_keys(FinanceDashboardController::SECTIONS))]],
+            'show_personal_expenses_in_dashboard' => $isOn,
+            'allow_statement_deletion' => $isOn,
+        ];
+    }
+
     /**
      * Settings of this person only, for everybody who can log in.
      */
@@ -482,7 +452,7 @@ class SettingController extends Controller
     public function resyncFriends(Request $request)
     {
         $alreadyResynced = Setting::getVal('friends_resynced_at');
-        if ($alreadyResynced && ! $request->boolean('force')) {
+        if ($alreadyResynced) {
             return back()->with('info', 'Friend transactions have already been resynced on '.$alreadyResynced.'.');
         }
 

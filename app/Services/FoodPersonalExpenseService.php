@@ -33,7 +33,7 @@ class FoodPersonalExpenseService
             'payment_method' => $data['payment_method'],
             'notes' => '(From Food / Snack log)',
             'done_by' => $doneBy,
-            'classification' => 'necessary',
+            'classification' => app(ExpenseClassificationService::class)->standard($userId),
             'is_voluntary' => $data['is_voluntary'],
             'is_archived' => false,
         ])->refresh();

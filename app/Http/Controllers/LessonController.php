@@ -33,7 +33,7 @@ class LessonController extends Controller
         }
 
         $lessons = $query->orderByDesc('date')->orderByDesc('created_at')->paginate(20)->withQueryString();
-        $categories = MistakeCategory::query()->orderBy('name')->get();
+        $categories = MistakeCategory::query()->usableBy($user->id)->orderBy('name')->get();
         $totalLessons = Lesson::query()->where('user_id', $user->id)->count();
         $mistakeCount = Mistake::query()->where('user_id', $user->id)->count();
 
@@ -49,7 +49,7 @@ class LessonController extends Controller
 
         return view('lessons.create', [
             'lesson' => $lesson,
-            'categories' => MistakeCategory::query()->orderBy('name')->get(),
+            'categories' => MistakeCategory::query()->usableBy($request->user()->id)->orderBy('name')->get(),
             'mistakes' => $this->mistakeOptions($request->user()->id),
         ]);
     }
@@ -69,7 +69,7 @@ class LessonController extends Controller
 
         return view('lessons.edit', [
             'lesson' => $lesson,
-            'categories' => MistakeCategory::query()->orderBy('name')->get(),
+            'categories' => MistakeCategory::query()->usableBy($request->user()->id)->orderBy('name')->get(),
             'mistakes' => $this->mistakeOptions($request->user()->id),
         ]);
     }
@@ -101,7 +101,7 @@ class LessonController extends Controller
             'title' => ['required', 'string', 'max:200'],
             'lesson' => ['required', 'string'],
             'date' => ['required', 'date'],
-            'category_id' => ['nullable', 'exists:mistake_categories,id'],
+            'category_id' => ['nullable', MistakeCategory::usableRule($request->user()->id)],
             'mistake_id' => ['nullable', Rule::exists('mistakes', 'id')->where('user_id', $request->user()->id)],
             'tags' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string'],

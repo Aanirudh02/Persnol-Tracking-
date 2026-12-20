@@ -43,12 +43,13 @@ class SettingsCategoryManagerTest extends TestCase
 
         $response = $this->actingAs($user)->get(route('settings.index'))->assertOk();
 
-        foreach (['profile', 'security', 'categories', 'income', 'payments', 'classifications', 'dashboard', 'reminders', 'lists', 'backup', 'tools'] as $tab) {
+        foreach (['profile', 'security', 'categories', 'income', 'payments', 'classifications', 'lists', 'backup', 'tools'] as $tab) {
             $response->assertSee('data-tab-panel="'.$tab.'"', false);
             $response->assertSee('href="#'.$tab.'"', false);
         }
 
         $response->assertDontSee('data-tab-panel="users"', false);
+        $response->assertDontSee('data-tab-panel="dashboard"', false)->assertDontSee('data-tab-panel="reminders"', false);
         $this->assertSame(1, substr_count($response->getContent(), 'name="type" value="expense_classification"'));
         $response->assertSeeText('Fix old entries');
         $response->assertSeeText('Full data backup');
@@ -58,6 +59,8 @@ class SettingsCategoryManagerTest extends TestCase
     {
         $this->actingAs($this->admin())->get(route('settings.index'))
             ->assertOk()
+            ->assertSee('data-tab-panel="dashboard"', false)
+            ->assertSee('data-tab-panel="reminders"', false)
             ->assertSee('data-tab-panel="users"', false)
             ->assertSee('href="#users"', false);
     }

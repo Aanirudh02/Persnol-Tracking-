@@ -1,3 +1,4 @@
+@if($canChangeForAll)
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100">
                 <h2 class="text-lg font-semibold text-slate-900">Food Expense Mapping</h2>
@@ -26,6 +27,7 @@
                 <button class="sm:col-span-2 rounded-xl bg-slate-900 py-2.5 font-semibold text-white">Save food mapping</button>
             </form>
         </div>
+@endif
 
         <!-- Category Management -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">

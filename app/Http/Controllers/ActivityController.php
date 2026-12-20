@@ -24,21 +24,21 @@ class ActivityController extends Controller
         }
 
         $activities = $query->orderByDesc('date')->orderByDesc('start_time')->paginate(15)->withQueryString();
-        $categories = ActivityCategory::all();
+        $categories = ActivityCategory::query()->usableBy($request->user()->id)->get();
 
         return view('activities.index', compact('activities', 'categories'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('activities.create', ['categories' => ActivityCategory::query()->orderBy('name')->get()]);
+        return view('activities.create', ['categories' => ActivityCategory::query()->usableBy($request->user()->id)->orderBy('name')->get()]);
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
             'title' => 'required|string|max:150',
-            'category_id' => 'nullable|exists:activity_categories,id',
+            'category_id' => ['nullable', ActivityCategory::usableRule($request->user()->id)],
             'date' => 'required|date',
             'start_time' => 'nullable',
             'end_time' => 'nullable',

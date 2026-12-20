@@ -6,6 +6,7 @@
             <span class="text-sm font-semibold text-teal-800">Open →</span>
         </a>
 
+@if($canChangeForAll)
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-6 py-4 border-b border-slate-100">
         <h2 class="text-lg font-semibold text-slate-900">Resync friends</h2>
@@ -39,6 +40,7 @@
         @endif
     </div>
 </div>
+@endif
 
 <div class="grid grid-cols-1 gap-4">
             <!-- Cloudinary Tester -->

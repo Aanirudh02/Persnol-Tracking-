@@ -1,5 +1,7 @@
 @php
     $isAdmin = auth()->user()->isAdmin();
+    // What these tabs save counts for every person
+    $canChangeForAll = app(\App\Services\AccessService::class)->allowsHere('shared-settings.edit');
     // [group => [[tab, icon, title, description, visible]]]
     $settingsNav = [
         'Account' => [
@@ -15,8 +17,8 @@
             ['classifications', '🏷', 'Classifications', 'Expense classification types', true],
         ],
         'App' => [
-            ['dashboard', '📊', 'Dashboard', 'Cards shown, statement deletion', true],
-            ['reminders', '⏰', 'Reminders', 'Sleep & wake', true],
+            ['dashboard', '📊', 'Dashboard', 'For everybody: cards shown, statement deletion', $canChangeForAll],
+            ['reminders', '⏰', 'Reminders', 'For everybody: sleep & wake', $canChangeForAll],
             ['lists', '🍔', 'Other lists', 'Food mapping, food & activity', true],
         ],
         'Data' => [
@@ -100,13 +102,15 @@
                     @include('settings.tabs.classifications')
                 </section>
 
-                <section data-tab-panel="dashboard" hidden class="space-y-4">
-                    @include('settings.tabs.dashboard')
-                </section>
+                @if($canChangeForAll)
+                    <section data-tab-panel="dashboard" hidden class="space-y-4">
+                        @include('settings.tabs.dashboard')
+                    </section>
 
-                <section data-tab-panel="reminders" hidden class="space-y-4">
-                    @include('settings.tabs.reminders')
-                </section>
+                    <section data-tab-panel="reminders" hidden class="space-y-4">
+                        @include('settings.tabs.reminders')
+                    </section>
+                @endif
 
                 <section data-tab-panel="lists" hidden class="space-y-4">
                     @include('settings.tabs.lists')

@@ -64,7 +64,7 @@ function initPermissions(page) {
         if (ability === 'all') abilities.forEach((name) => set(tickOf(key, name, others), on));
         else {
             set(tickOf(key, ability, others), on);
-            if (on) set(tickOf(key, 'view', others), true);
+            if (on && abilities.includes('view')) set(tickOf(key, 'view', others), true);
             else if (ability === 'view') abilities.forEach((name) => set(tickOf(key, name, others), false));
         }
         paint();

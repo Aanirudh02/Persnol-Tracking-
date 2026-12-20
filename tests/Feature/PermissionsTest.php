@@ -109,7 +109,10 @@ class PermissionsTest extends TestCase
      */
     public static function pages(): array
     {
-        return array_map(fn (string $page): array => [$page], array_combine(array_keys(AccessService::PAGES), array_keys(AccessService::PAGES)));
+        // Settings for everybody is a part of other pages, so it has no View
+        $pages = array_keys(array_filter(AccessService::PAGES, fn (array $page): bool => in_array('view', $page[2], true)));
+
+        return array_map(fn (string $page): array => [$page], array_combine($pages, $pages));
     }
 
     #[DataProvider('pages')]

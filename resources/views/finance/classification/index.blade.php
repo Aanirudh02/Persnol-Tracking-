@@ -216,7 +216,7 @@
                             $model = $item['model'];
                             $modelType = $item['type'];
                             $inputName = "classifications[{$modelType}][{$model->id}]";
-                            $currentClassification = $model->classification;
+                            $currentClassification = $tagOf($model->classification);
                         @endphp
 
                         <div class="bg-white dark:bg-slate-900 rounded-2xl border {{ $currentClassification ? 'border-l-4 border-l-sky-400 border-slate-100 dark:border-slate-800' : 'border-slate-100 dark:border-slate-800' }} shadow-sm p-4 transition hover:shadow-md">

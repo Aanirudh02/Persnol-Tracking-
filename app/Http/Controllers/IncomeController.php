@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DailyRecord;
 use App\Models\Expense;
 use App\Models\Income;
+use App\Models\IncomeCategory;
 use App\Models\IncomeExpenseTally;
 use App\Models\MoneyBack;
 use App\Models\PlannedEntry;
@@ -133,7 +134,7 @@ class IncomeController extends Controller
     {
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'category_id' => 'nullable|exists:income_categories,id',
+            'category_id' => ['nullable', IncomeCategory::usableRule($request->user()->id)],
             'source' => 'required|string|max:100',
             'date' => 'required|date',
             'time' => 'nullable',
@@ -145,29 +146,31 @@ class IncomeController extends Controller
             ...AttachmentService::rules(),
         ]);
 
-        $dailyRecord = DailyRecord::firstOrCreate([
-            'user_id' => $request->user()->id,
-            'record_date' => $validated['date'],
-        ]);
+        DB::transaction(function () use ($request, $validated, $attachments): void {
+            $dailyRecord = DailyRecord::firstOrCreate([
+                'user_id' => $request->user()->id,
+                'record_date' => $validated['date'],
+            ]);
 
-        $income = Income::create([
-            'user_id' => $request->user()->id,
-            'daily_record_id' => $dailyRecord->id,
-            'category_id' => $validated['category_id'] ?? null,
-            'amount' => $validated['amount'],
-            'source' => $validated['source'],
-            'date' => $validated['date'],
-            'time' => $validated['time'] ?? Carbon::now()->format('H:i'),
-            'payment_method' => $validated['payment_method'],
-            'tally_mode' => $validated['tally_mode'] ?? 'separate',
-            'keep_separate' => $request->boolean('keep_separate'),
-            'description' => $validated['description'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-        ]);
+            $income = Income::create([
+                'user_id' => $request->user()->id,
+                'daily_record_id' => $dailyRecord->id,
+                'category_id' => $validated['category_id'] ?? null,
+                'amount' => $validated['amount'],
+                'source' => $validated['source'],
+                'date' => $validated['date'],
+                'time' => $validated['time'] ?? Carbon::now()->format('H:i'),
+                'payment_method' => $validated['payment_method'],
+                'tally_mode' => $validated['tally_mode'] ?? 'separate',
+                'keep_separate' => $request->boolean('keep_separate'),
+                'description' => $validated['description'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
 
-        AuditService::log('income', $income->id, 'created', null, $income->toArray(), 'Income created');
-        $attachments->syncFromRequest($request, $income);
-        PlannedEntry::markReal($request->user()->id, 'income', $request->input('planned_id'));
+            AuditService::log('income', $income->id, 'created', null, $income->toArray(), 'Income created');
+            $attachments->syncFromRequest($request, $income);
+            PlannedEntry::markReal($request->user()->id, 'income', $request->input('planned_id'));
+        });
 
         if ($request->boolean('add_another')) {
             return redirect()->route('income.create')->with('success', 'Income recorded. Add the next one.');
@@ -206,7 +209,7 @@ class IncomeController extends Controller
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'category_id' => 'nullable|exists:income_categories,id',
+            'category_id' => ['nullable', IncomeCategory::usableRule($request->user()->id)],
             'source' => 'required|string|max:100',
             'date' => 'required|date',
             'time' => 'nullable',
@@ -226,35 +229,37 @@ class IncomeController extends Controller
             'date' => $income->date?->toDateString(),
             'amount' => (float) $income->amount,
         ];
-        $income->update([
-            'amount' => $validated['amount'],
-            'category_id' => array_key_exists('category_id', $validated) ? $validated['category_id'] : $income->category_id,
-            'source' => $validated['source'],
-            'date' => $validated['date'],
-            'time' => $validated['time'] ?? $income->time,
-            'payment_method' => $validated['payment_method'],
-            'tally_mode' => $validated['tally_mode'] ?? 'separate',
-            'keep_separate' => $request->boolean('keep_separate'),
-            'description' => $validated['description'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-        ]);
+        $syncSummary = DB::transaction(function () use ($request, $validated, $income, $oldValues, $valuesBeforeEdit, $creditLinkService, $attachments): array {
+            $income->update([
+                'amount' => $validated['amount'],
+                'category_id' => array_key_exists('category_id', $validated) ? $validated['category_id'] : $income->category_id,
+                'source' => $validated['source'],
+                'date' => $validated['date'],
+                'time' => $validated['time'] ?? $income->time,
+                'payment_method' => $validated['payment_method'],
+                'tally_mode' => $validated['tally_mode'] ?? 'separate',
+                'keep_separate' => $request->boolean('keep_separate'),
+                'description' => $validated['description'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
 
-        AuditService::log(
-            module: 'income',
-            recordId: $income->id,
-            action: 'updated',
-            oldValues: $oldValues,
-            newValues: $income->only(['amount', 'source', 'date', 'payment_method', 'tally_mode']),
-            reason: $request->input('reason', 'Updated by user')
-        );
-        $attachments->syncFromRequest($request, $income);
+            AuditService::log(
+                module: 'income',
+                recordId: $income->id,
+                action: 'updated',
+                oldValues: $oldValues,
+                newValues: $income->only(['amount', 'source', 'date', 'payment_method', 'tally_mode']),
+                reason: $request->input('reason', 'Updated by user')
+            );
+            $attachments->syncFromRequest($request, $income);
 
-        // Only when the user confirmed "update both places" in the prompt
-        $syncSummary = $creditLinkService->syncCreditFromRecord(
-            $income->fresh(),
-            $valuesBeforeEdit,
-            $creditLinkService->requestedFields($request->input('sync_linked', []))
-        );
+            // Only when the user confirmed "update both places" in the prompt
+            return $creditLinkService->syncCreditFromRecord(
+                $income->fresh(),
+                $valuesBeforeEdit,
+                $creditLinkService->requestedFields($request->input('sync_linked', []))
+            );
+        });
 
         return redirect()->route('income.index')->with('success', trim('Income record updated! '.implode(' ', $syncSummary)));
     }
@@ -465,7 +470,7 @@ class IncomeController extends Controller
                     $incomeLeft = round($incomeLeft - $allocatedAmount, 2);
                 }
 
-                if ($allocatedAmount <= 0 || $allocatedAmount > $availableAmount + 0.01) {
+                if ($allocatedAmount <= 0 || round($allocatedAmount, 2) > $availableAmount) {
                     throw ValidationException::withMessages([
                         ($isBulk ? 'expense_ids' : 'allocated_amount') => 'A selected expense does not have enough untallied amount available.',
                     ]);
@@ -475,7 +480,7 @@ class IncomeController extends Controller
                 $totalToTally += $allocatedAmount;
             }
 
-            if ($totalToTally > $incomeAvailable + 0.01) {
+            if (round($totalToTally, 2) > $incomeAvailable) {
                 throw ValidationException::withMessages([
                     ($isBulk ? 'expense_ids' : 'allocated_amount') => 'The selected amount is greater than the income amount still available to tally.',
                 ]);

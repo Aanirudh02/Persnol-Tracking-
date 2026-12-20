@@ -235,5 +235,17 @@ These change stored money values, so they need you to confirm the intended behav
 | M14 Voluntary total counts sub-items | ✅ fixed (SameTotalsTest) |
 | L13 Payment reconciled twice | ✅ gone: the Payments module was removed in `ac1ae71`; its leftovers in `FinanceService::canEdit` too |
 | Double counting (asked by the owner) | ✅ fixed: a personal expense with a normal copy on All expenses, the Dashboard chart and the classification report; petrol taken off twice in the Dashboard's day box; logging a fill when its petrol expense was typed in already |
+| M1 Settings for everybody | ✅ fixed. New tick "Settings for everybody" on the Permissions page: Admin has it and can give it to a role or a person. Only known settings with values that fit are saved (SecurityTest) |
+| M2 Friends resync | ✅ fixed: needs the same tick, and `force=1` is gone |
+| M3 Audit log | ✅ was fixed already |
+| M4 Category lists | ✅ fixed: own and shared ones only (`UsableCategory`). A category of another person stays usable for who has entries in it, so old entries can still be edited |
+| M5 Shared personal categories | ✅ fixed: only Admin changes them |
+| M6 Permissions on routes | ✅ was fixed already by the Permissions page |
+| M7 SVG uploads | ✅ fixed |
+| M16 Statement total goes stale | ✅ fixed: the list shows what the items are worth now, like the statement itself |
+| M19 Missing transactions | ✅ fixed: saving and editing an expense, a personal expense and an income is all or nothing (SavesAndTagsTest) |
+| M20 Names of tags | ✅ fixed: one list everywhere (`ExpenseClassificationService`). Old words (necessary, unwanted, discretionary) stay in the data and are read as the name they mean |
+| L12 Tally limit | ✅ fixed: not one paisa above what is left |
+| L15 Credit checks | ✅ fixed: paid and forgiven together not above what is left; only known statuses |
 
 **After pulling:** run `php artisan migrate`, then `php artisan finance:repair-credit-links` (review) and `php artisan finance:repair-credit-links --fix`.

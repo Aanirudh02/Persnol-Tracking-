@@ -22,6 +22,7 @@ use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
 use App\Services\EntryCopyService;
+use App\Services\ExpenseClassificationService;
 use App\Services\ExpenseDeletionService;
 use App\Services\ExpenseFormInput;
 use App\Services\ExpenseGroupingService;
@@ -334,13 +335,16 @@ class ExpenseController extends Controller
         $formInput->dropOffRows($request);
         $formInput->takeOffFriendChange($request);
 
-        $response = $oneTimePeople->during($request, fn (): RedirectResponse => $this->storeExpense($request, $linkService, $attachments, $formInput, $oneTimePeople));
-        PlannedEntry::markReal($request->user()->id, 'normal', $request->input('planned_id'));
-        if ($saved = $request->attributes->get('saved_expenses')) {
-            app(ApproximateExpenseService::class)->replace($request->user()->id, $request->input('approx'), $saved);
-        }
+        // Everything of one save is kept, or nothing
+        return DB::transaction(function () use ($request, $linkService, $attachments, $formInput, $oneTimePeople): RedirectResponse {
+            $response = $oneTimePeople->during($request, fn (): RedirectResponse => $this->storeExpense($request, $linkService, $attachments, $formInput, $oneTimePeople));
+            PlannedEntry::markReal($request->user()->id, 'normal', $request->input('planned_id'));
+            if ($saved = $request->attributes->get('saved_expenses')) {
+                app(ApproximateExpenseService::class)->replace($request->user()->id, $request->input('approx'), $saved);
+            }
 
-        return $response;
+            return $response;
+        });
     }
 
     private function storeExpense(Request $request, FinanceLinkService $linkService, AttachmentService $attachments, ExpenseFormInput $formInput, OneTimePersonService $oneTimePeople): RedirectResponse
@@ -501,7 +505,7 @@ class ExpenseController extends Controller
                     'receipt_image' => $imagePath,
                     'is_voluntary' => $isVoluntary,
                     'is_unlogged' => $request->boolean('is_unlogged'),
-                    'classification' => $validated['classification'] ?? 'necessary',
+                    'classification' => app(ExpenseClassificationService::class)->nameOf($validated['classification'] ?? 'necessary', $request->user()->id),
                     'amount_change_note' => $validated['amount_change_note'] ?? null,
                 ]);
 
@@ -566,7 +570,7 @@ class ExpenseController extends Controller
                     'receipt_image' => $imagePath,
                     'is_voluntary' => $isVoluntary,
                     'is_unlogged' => $request->boolean('is_unlogged'),
-                    'classification' => $validated['classification'] ?? 'necessary',
+                    'classification' => app(ExpenseClassificationService::class)->nameOf($validated['classification'] ?? 'necessary', $request->user()->id),
                     'amount_change_note' => $validated['amount_change_note'] ?? null,
                 ]);
 
@@ -804,7 +808,7 @@ class ExpenseController extends Controller
 
         $expense->load(['friendSplits.friend', 'friendSplit.friend']);
         $categories = ExpenseCategory::query()
-            ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', auth()->id()))
+            ->usableBy((int) auth()->id())
             ->where(function ($q) use ($expense) {
                 $q->whereNull('is_archived')->orWhere('is_archived', false)->orWhere('id', $expense->category_id);
             })
@@ -834,7 +838,7 @@ class ExpenseController extends Controller
         $formInput->dropOffRows($request);
         $formInput->takeOffFriendChange($request);
 
-        return $oneTimePeople->during($request, fn (): RedirectResponse => $this->updateExpense($request, $expense, $linkService, $creditLinkService, $attachments, $formInput));
+        return $oneTimePeople->during($request, fn (): RedirectResponse => DB::transaction(fn (): RedirectResponse => $this->updateExpense($request, $expense, $linkService, $creditLinkService, $attachments, $formInput)));
     }
 
     private function updateExpense(Request $request, Expense $expense, FinanceLinkService $linkService, CreditDebtLinkService $creditLinkService, AttachmentService $attachments, ExpenseFormInput $formInput): RedirectResponse
@@ -1243,9 +1247,7 @@ class ExpenseController extends Controller
                 Rule::requiredIf(fn (): bool => ! $request->filled('parent_id')),
                 'nullable',
                 'integer',
-                Rule::exists('expense_categories', 'id')->where(
-                    fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $request->user()->id)
-                ),
+                ExpenseCategory::usableRule($request->user()->id),
             ],
             'date' => ['required', 'date'],
             'time' => ['nullable', 'date_format:H:i,H:i:s'],
@@ -1257,7 +1259,7 @@ class ExpenseController extends Controller
             ...AttachmentService::rules(),
             'notes' => ['nullable', 'string'],
             'amount_change_note' => ['nullable', 'string', 'max:255'],
-            'classification' => ['nullable', 'string', 'in:necessary,unwanted,emergency'],
+            'classification' => ['nullable', 'string', app(ExpenseClassificationService::class)->rule($request->user()->id)],
             'is_voluntary' => ['nullable', 'boolean'],
             'record_as_combination' => ['nullable', 'boolean'],
             'split_with_friend_id' => ['nullable', 'integer'],

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Models\ExpenseStatement;
+use App\Models\MoneyBack;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\User;
@@ -237,5 +238,24 @@ class StatementPrintTotalsTest extends TestCase
         $this->actingAs($user)->patch(route('statements.update-items', $statement), ['leave_out' => [$ids[0]]])->assertRedirect();
         $this->assertEqualsWithDelta(130, (float) $statement->fresh()->total_amount, 0.001);
         $this->assertSame([$ids[0]], $statement->fresh()->excluded_expense_ids);
+    }
+
+    public function test_the_list_shows_the_same_total_as_the_statement(): void
+    {
+        $user = User::factory()->create();
+        $expense = fn (float $amount, array $more = []): Expense => Expense::create(['user_id' => $user->id, 'amount' => $amount, 'gst_amount' => 0, 'date' => '2026-12-06', 'description' => 'Item', 'payment_method' => 'Cash', 'is_voluntary' => false, ...$more]);
+        $changed = $expense(100, ['gst_amount' => 5]);
+        $ids = [$changed->id, $expense(40)->id, $expense(30, ['is_closed' => true])->id];
+        $expense(7);
+        $byList = ExpenseStatement::create(['user_id' => $user->id, 'title' => 'By list', 'type' => 'normal', 'period_type' => 'custom', 'custom_expense_ids' => $ids, 'total_amount' => 145]);
+        $byDates = ExpenseStatement::create(['user_id' => $user->id, 'title' => 'By dates', 'type' => 'normal', 'period_type' => 'custom', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'total_amount' => 152]);
+        MoneyBack::create(['user_id' => $user->id, 'expense_id' => $changed->id, 'kind' => MoneyBack::KIND_REFUND, 'amount' => 15, 'date' => '2026-12-07', 'payment_method' => 'Cash']);
+        $changed->update(['amount' => 120]);
+
+        $totals = $this->actingAs($user)->get(route('statements.index'))->assertOk()->assertSee('₹150.00')->assertSee('₹157.00')->assertDontSee('₹145.00')->viewData('statementTotals');
+        foreach ([$byList, $byDates] as $statement) {
+            $this->assertSame($this->get(route('statements.show', $statement))->viewData('itemsTotal'), $totals[$statement->id]);
+        }
+        $this->assertSame([150.0, 157.0], [$totals[$byList->id], $totals[$byDates->id]]);
     }
 }

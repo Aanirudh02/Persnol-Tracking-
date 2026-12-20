@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\DailyBalance;
 use App\Models\Expense;
 use App\Models\Income;
+use App\Models\LookupOption;
 use App\Models\Setting;
+use App\Services\AccessService;
 use App\Services\DailyRegisterService;
 use App\Services\OptionsService;
 use App\Services\WalletService;
@@ -13,6 +15,7 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class DailyBalanceController extends Controller
@@ -22,6 +25,8 @@ class DailyBalanceController extends Controller
 
     /** The first page of each section also carries its heading and summary cards. */
     private const STATEMENT_LINES_FIRST_PAGE = 30;
+
+    private const DEFAULT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Other'];
 
     public function __construct(
         private readonly OptionsService $options,
@@ -37,7 +42,7 @@ class DailyBalanceController extends Controller
         $allPaymentMethods = $this->options->for('payment_method', $user->id);
         $allMethodNames = $allPaymentMethods->pluck('name')->all();
         if (empty($allMethodNames)) {
-            $allMethodNames = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Other'];
+            $allMethodNames = self::DEFAULT_METHODS;
         }
 
         $activeCategories = $this->registerService->getActiveCategories($user->id);
@@ -121,7 +126,10 @@ class DailyBalanceController extends Controller
         $prevDate = $selectedDate->copy()->subDay()->toDateString();
         $nextDate = $selectedDate->copy()->addDay()->toDateString();
 
+        $canChangeForAll = app(AccessService::class)->allowsHere('shared-settings.edit');
+
         return view('finance.daily_balances.index', compact(
+            'canChangeForAll',
             'days',
             'month',
             'todayStr',
@@ -150,7 +158,7 @@ class DailyBalanceController extends Controller
         $allPaymentMethods = $this->options->for('payment_method', $user->id);
         $allMethodNames = $allPaymentMethods->pluck('name')->all();
         if (empty($allMethodNames)) {
-            $allMethodNames = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Other'];
+            $allMethodNames = self::DEFAULT_METHODS;
         }
 
         $activeCategories = Setting::getVal('daily_register_categories', ['Cash', 'UPI']);
@@ -663,11 +671,14 @@ class DailyBalanceController extends Controller
             ->with('success', 'Daily balance register updated for '.Carbon::parse($recordDate)->format('d M Y').'.');
     }
 
+    /**
+     * Which payment types the register shows, for everybody.
+     */
     public function updateCategories(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'categories' => ['required', 'array', 'min:1'],
-            'categories.*' => ['required', 'string'],
+            'categories.*' => ['required', 'string', Rule::in(LookupOption::query()->where('type', 'payment_method')->pluck('name')->concat(self::DEFAULT_METHODS))],
         ]);
 
         Setting::setVal('daily_register_categories', $validated['categories'], 'json', 'finance', 'Active payment categories in Daily Cash Register');

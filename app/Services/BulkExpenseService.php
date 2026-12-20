@@ -30,8 +30,6 @@ class BulkExpenseService
 
     public const ARCHIVED_ACTIONS = ['restore', 'delete'];
 
-    private const CLASSIFICATIONS = ['necessary', 'unwanted', 'emergency'];
-
     public function __construct(
         private ExpenseListQuery $listQuery,
         private ExpenseDeletionService $deletion,
@@ -250,7 +248,7 @@ class BulkExpenseService
             'category_id' => ['required', 'integer'],
             'subcategory' => ['nullable', 'string', 'max:20'],
             'new_subcategory' => ['required_if:subcategory,new', 'nullable', 'string', 'max:80'],
-            'classification' => ['nullable', 'in:'.implode(',', self::CLASSIFICATIONS)],
+            'classification' => ['nullable', app(ExpenseClassificationService::class)->rule($userId)],
             'personal_category_id' => ['nullable', 'integer'],
         ], [
             'category_id.required' => 'Pick a category.',
@@ -258,7 +256,7 @@ class BulkExpenseService
         ]);
 
         $target = $this->targetCategory($type, $userId, (int) $input['category_id'], (string) ($input['subcategory'] ?? ''), $input['new_subcategory'] ?? null);
-        $classification = $input['classification'] ?? null;
+        $classification = app(ExpenseClassificationService::class)->nameOf($input['classification'] ?? null, $userId);
 
         $skipped = [];
         $eligible = $records->filter(function ($record) use (&$skipped): bool {
@@ -529,16 +527,18 @@ class BulkExpenseService
      */
     private function changeClassification(string $type, Collection $eligible, array $skipped, Request $request): array
     {
-        $classification = $request->validate(
-            ['classification' => ['required', 'in:'.implode(',', self::CLASSIFICATIONS)]],
+        $tags = app(ExpenseClassificationService::class);
+        $userId = $request->user()->id;
+        $classification = $tags->nameOf($request->validate(
+            ['classification' => ['required', $tags->rule($userId)]],
             ['classification.required' => 'Pick a classification.'],
-        )['classification'];
+        )['classification'], $userId);
 
         $before = $eligible->mapWithKeys(fn ($record): array => [$record->id => $record->classification])->all();
         $eligible->each(fn ($record) => $record->update(['classification' => $classification]));
         $this->log($type, 'classification', $eligible, ['classification' => $classification], ['classification' => $before]);
 
-        return $this->result($this->expenses($eligible->count()).' marked '.ucfirst($classification), $skipped);
+        return $this->result($this->expenses($eligible->count()).' marked '.$classification, $skipped);
     }
 
     /**

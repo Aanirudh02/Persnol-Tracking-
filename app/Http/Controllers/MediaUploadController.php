@@ -16,8 +16,8 @@ class MediaUploadController extends Controller
     public function upload(Request $request, CloudinaryService $cloudinary): JsonResponse
     {
         $request->validate([
-            'image' => 'nullable|file|mimes:jpeg,png,jpg,webp,gif,svg|max:12288',
-            'file' => 'nullable|file|mimes:jpeg,png,jpg,webp,gif,svg,pdf|max:12288',
+            'image' => 'nullable|file|mimes:jpeg,png,jpg,webp,gif|max:12288',
+            'file' => 'nullable|file|mimes:jpeg,png,jpg,webp,gif,pdf|max:12288',
             'folder' => 'nullable|string|max:100',
         ]);
 

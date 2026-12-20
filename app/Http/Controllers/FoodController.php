@@ -63,7 +63,7 @@ class FoodController extends Controller
         }
 
         $entries = $query->orderByDesc('date')->orderByDesc('created_at')->paginate(15)->withQueryString();
-        $categories = FoodCategory::orderBy('name')->get();
+        $categories = FoodCategory::query()->usableBy($user->id)->orderBy('name')->get();
         $paymentMethods = $options->names('payment_method');
         $parentExpenses = Expense::where('user_id', $user->id)
             ->whereNull('parent_id')
@@ -119,7 +119,7 @@ class FoodController extends Controller
             'item_count' => 'nullable|integer|min:1',
             'items' => 'required|array|min:1',
             'items.*.item_name' => 'nullable|string|max:100',
-            'items.*.category_id' => 'nullable|exists:food_categories,id',
+            'items.*.category_id' => ['nullable', FoodCategory::usableRule($request->user()->id)],
             'items.*.quantity' => 'nullable|integer|min:1',
             'items.*.amount' => 'nullable|numeric|min:0',
             'gst_amount' => 'nullable|numeric|min:0',
@@ -209,23 +209,24 @@ class FoodController extends Controller
                 $autoCreated = true;
             } elseif ($addsExpense) {
                 $expCat = null;
+                $categories = fn () => ExpenseCategory::query()->usableBy($request->user()->id);
                 if ($mode === 'voluntary') {
-                    $expCat = ExpenseCategory::where('is_voluntary', true)->first()
-                        ?? ExpenseCategory::whereRaw('LOWER(name) = ?', ['voluntary'])->first();
+                    $expCat = $categories()->where('is_voluntary', true)->first()
+                        ?? $categories()->whereRaw('LOWER(name) = ?', ['voluntary'])->first();
                 } else {
                     $settingKey = $request->boolean('is_snack')
                         ? 'snack_default_expense_category_id'
                         : 'food_default_expense_category_id';
                     $categoryId = Setting::getVal($settingKey);
                     if ($categoryId) {
-                        $expCat = ExpenseCategory::query()->find($categoryId)?->mergeTarget();
+                        $expCat = $categories()->find($categoryId)?->mergeTarget();
                         if ($expCat?->is_archived) {
                             $expCat = null;
                         }
                     }
                     if (! $expCat) {
                         $catName = $request->boolean('is_snack') ? 'Snacks' : 'Food';
-                        $expCat = ExpenseCategory::whereRaw('LOWER(name) = ?', [strtolower($catName)])->first()
+                        $expCat = $categories()->whereRaw('LOWER(name) = ?', [strtolower($catName)])->first()
                             ?? ExpenseCategory::firstOrCreate(
                                 ['name' => $catName, 'user_id' => null],
                                 ['icon' => $request->boolean('is_snack') ? 'cookie' : 'utensils', 'color' => '#f97316', 'is_archived' => false, 'is_voluntary' => false]
@@ -302,7 +303,7 @@ class FoodController extends Controller
 
         $validated = $request->validate([
             'item_name' => 'required|string|max:100',
-            'category_id' => 'nullable|exists:food_categories,id',
+            'category_id' => ['nullable', FoodCategory::usableRule($request->user()->id)],
             'quantity' => 'nullable|integer|min:1',
             'amount' => 'nullable|numeric|min:0',
             'gst_amount' => 'nullable|numeric|min:0',

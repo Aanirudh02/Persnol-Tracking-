@@ -105,7 +105,7 @@
                             <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                                 <div>
                                     <span class="text-[10px] uppercase font-semibold text-slate-400 block">Total Amount</span>
-                                    <span class="text-lg font-bold text-slate-900 dark:text-white">₹{{ number_format($st->total_amount, 2) }}</span>
+                                    <span class="text-lg font-bold text-slate-900 dark:text-white">₹{{ number_format($statementTotals[$st->id], 2) }}</span>
                                 </div>
                                 <a href="{{ route('statements.show', $st) }}" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
                                     View / Print &rarr;
@@ -157,7 +157,7 @@
                             <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                                 <div>
                                     <span class="text-[10px] uppercase font-semibold text-slate-400 block">Personal Spend</span>
-                                    <span class="text-lg font-bold text-pink-600">₹{{ number_format($st->total_amount, 2) }}</span>
+                                    <span class="text-lg font-bold text-pink-600">₹{{ number_format($statementTotals[$st->id], 2) }}</span>
                                 </div>
                                 <a href="{{ route('statements.show', $st) }}" class="px-3.5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold transition">
                                     View / Print &rarr;

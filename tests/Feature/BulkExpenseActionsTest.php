@@ -70,7 +70,7 @@ class BulkExpenseActionsTest extends TestCase
         $music = $bills->children()->where('name', 'Music')->firstOrFail();
         foreach ([$first, $second] as $expense) {
             $this->assertSame($music->id, $expense->fresh()->category_id);
-            $this->assertSame('unwanted', $expense->fresh()->classification);
+            $this->assertSame('Unnecessary', $expense->fresh()->classification);
         }
         $this->assertSame(119.0, (float) $first->fresh()->amount);
         $result = session('bulk_result');
@@ -81,9 +81,9 @@ class BulkExpenseActionsTest extends TestCase
         $this->post(route($this->route($type, 'undo'), $result['undo']))->assertRedirect()->assertSessionHas('success');
 
         $this->assertSame($snacks->id, $first->fresh()->category_id);
-        $this->assertNotSame('unwanted', $first->fresh()->classification);
+        $this->assertNotSame('Unnecessary', $first->fresh()->classification);
         $this->assertSame($snacks->id, $second->fresh()->category_id);
-        $this->assertSame('unwanted', $second->fresh()->classification);
+        $this->assertSame('Unnecessary', $second->fresh()->classification);
 
         // A second Undo does nothing
         $this->post(route($this->route($type, 'undo'), $result['undo']))->assertSessionHasErrors('undo');
@@ -313,7 +313,7 @@ class BulkExpenseActionsTest extends TestCase
         $this->assertFalse($first->fresh()->is_closed);
 
         $this->bulk($type, 'classification', ['ids' => [$first->id, $third->id], 'classification' => 'emergency'])->assertOk();
-        $this->assertSame('emergency', $third->fresh()->classification);
+        $this->assertSame('Emergency', $third->fresh()->classification);
 
         $this->bulk($type, 'archive', ['ids' => [$first->id]])->assertOk();
         $this->assertTrue((bool) $first->fresh()->is_archived);

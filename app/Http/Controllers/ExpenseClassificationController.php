@@ -6,6 +6,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
+use App\Services\ExpenseClassificationService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 class ExpenseClassificationController extends Controller
 {
-    public function index(Request $request, OptionsService $options): View
+    public function index(Request $request, OptionsService $options, ExpenseClassificationService $tags): View
     {
         $user = $request->user();
         $classifications = $options->for('expense_classification', $user->id);
@@ -45,9 +46,9 @@ class ExpenseClassificationController extends Controller
                 $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories((int) $categoryId));
             }
             if ($statusFilter === 'unclassified') {
-                $q->whereNull('classification');
+                $q->where(fn ($query) => $query->whereNull('classification')->orWhere('classification', ''));
             } elseif ($statusFilter !== 'all') {
-                $q->where('classification', $statusFilter);
+                $tags->whereTagged($q, $statusFilter, $user->id);
             }
 
             $expenses = $q->get();
@@ -66,18 +67,21 @@ class ExpenseClassificationController extends Controller
                 $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories((int) $categoryId));
             }
             if ($statusFilter === 'unclassified') {
-                $q->whereNull('classification');
+                $q->where(fn ($query) => $query->whereNull('classification')->orWhere('classification', ''));
             } elseif ($statusFilter !== 'all') {
-                $q->where('classification', $statusFilter);
+                $tags->whereTagged($q, $statusFilter, $user->id);
             }
 
             $personalExpenses = $q->get();
         }
 
-        $normalCategories = ExpenseCategory::whereNull('merged_into_id')->orderBy('name')->get(['id', 'parent_id', 'name']);
-        $personalCategories = PersonalExpenseCategory::where('is_archived', false)->orderBy('name')->get(['id', 'parent_id', 'name']);
+        $normalCategories = ExpenseCategory::query()->usableBy($user->id)->whereNull('merged_into_id')->orderBy('name')->get(['id', 'parent_id', 'name']);
+        $personalCategories = PersonalExpenseCategory::query()->usableBy($user->id)->where('is_archived', false)->orderBy('name')->get(['id', 'parent_id', 'name']);
+
+        $tagOf = fn (?string $tag): ?string => $tags->nameOf($tag, $user->id);
 
         return view('finance.classification.index', compact(
+            'tagOf',
             'classifications',
             'expenses',
             'personalExpenses',
@@ -92,32 +96,22 @@ class ExpenseClassificationController extends Controller
         ));
     }
 
-    public function save(Request $request, OptionsService $options): RedirectResponse
+    public function save(Request $request, ExpenseClassificationService $tags): RedirectResponse
     {
         $user = $request->user();
         $action = $request->get('action', 'save');
-        $classificationNames = $options->names('expense_classification', $user->id);
-
+        $names = $tags->names($user->id);
         $items = $request->get('classifications', []);
 
-        foreach ($items['expense'] ?? [] as $id => $classificationName) {
-            $classificationName = ($classificationName === '' || $classificationName === null) ? null : $classificationName;
-            if ($classificationName !== null && ! in_array($classificationName, $classificationNames)) {
-                continue;
+        foreach (['expense' => Expense::class, 'personal_expense' => PersonalExpense::class] as $kind => $model) {
+            $chosen = (array) ($items[$kind] ?? []);
+            foreach ($model::query()->where('user_id', $user->id)->whereKey(array_keys($chosen))->get(['id', 'classification']) as $record) {
+                $name = $chosen[$record->id] ?: null;
+                // An old word for the same tag stays as it was saved
+                if (($name === null || in_array($name, $names, true)) && $tags->nameOf($record->classification, $user->id) !== $name) {
+                    $model::query()->whereKey($record->id)->update(['classification' => $name ?? '']);
+                }
             }
-            Expense::where('id', (int) $id)
-                ->where('user_id', $user->id)
-                ->update(['classification' => $classificationName]);
-        }
-
-        foreach ($items['personal_expense'] ?? [] as $id => $classificationName) {
-            $classificationName = ($classificationName === '' || $classificationName === null) ? null : $classificationName;
-            if ($classificationName !== null && ! in_array($classificationName, $classificationNames)) {
-                continue;
-            }
-            PersonalExpense::where('id', (int) $id)
-                ->where('user_id', $user->id)
-                ->update(['classification' => $classificationName]);
         }
 
         if ($action === 'save_and_pdf') {
@@ -133,7 +127,7 @@ class ExpenseClassificationController extends Controller
         return back()->with('success', 'Classifications saved successfully.');
     }
 
-    public function printReport(Request $request, OptionsService $options): View
+    public function printReport(Request $request, OptionsService $options, ExpenseClassificationService $tags): View
     {
         $user = $request->user();
         $classifications = $options->for('expense_classification', $user->id);
@@ -192,7 +186,7 @@ class ExpenseClassificationController extends Controller
             'category' => $e->category?->mainName() ?? '—',
             'payment_method' => $e->payment_method ?? '—',
             'amount' => (float) $e->totalAmount(),
-            'classification' => $e->classification ?? 'Unclassified',
+            'classification' => $tags->nameOf($e->classification, $user->id) ?? 'Unclassified',
         ])->merge(
             $personalExpenses->map(fn ($p) => [
                 'type' => 'personal',
@@ -201,7 +195,7 @@ class ExpenseClassificationController extends Controller
                 'category' => $p->category?->mainName() ?? '—',
                 'payment_method' => $p->payment_method ?? '—',
                 'amount' => (float) $p->totalAmount(),
-                'classification' => $p->classification ?? 'Unclassified',
+                'classification' => $tags->nameOf($p->classification, $user->id) ?? 'Unclassified',
             ])
         )->sortByDesc('date')->values();
 

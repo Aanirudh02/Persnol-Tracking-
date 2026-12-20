@@ -1,3 +1,4 @@
+@if($canChangeForAll)
 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
     <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
         <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Close-out of income</h2>
@@ -18,6 +19,7 @@
         <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">Save</button>
     </form>
 </div>
+@endif
 
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-6 py-4 border-b border-slate-100">

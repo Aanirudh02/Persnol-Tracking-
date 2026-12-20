@@ -16,6 +16,7 @@ use App\Services\CloudinaryService;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtUnlinkService;
 use App\Services\EntryCopyService;
+use App\Services\ExpenseClassificationService;
 use App\Services\ExpenseDeletionService;
 use App\Services\ExpenseFormInput;
 use App\Services\ExpenseGroupingService;
@@ -151,7 +152,7 @@ class PersonalExpenseController extends Controller
 
         $personalExpense->load(['attachments', 'paymentLines', 'payers']);
 
-        return view('finance.personal_expenses.edit', array_merge($this->formOptions($request, $options), [
+        return view('finance.personal_expenses.edit', array_merge($this->formOptions($request, $options, $personalExpense->category_id), [
             'expense' => $personalExpense,
         ]));
     }
@@ -161,10 +162,10 @@ class PersonalExpenseController extends Controller
      *
      * @return array{categories: Collection<int, PersonalExpenseCategory>, paymentMethods: array<int, string>, familyMembers: Collection<int, FamilyMember>, myPartDefault: string}
      */
-    private function formOptions(Request $request, OptionsService $options): array
+    private function formOptions(Request $request, OptionsService $options, ?int $currentCategoryId = null): array
     {
         return [
-            'categories' => PersonalExpenseCategory::query()->where('is_archived', false)->orderBy('name')->get(),
+            'categories' => PersonalExpenseCategory::query()->usableBy($request->user()->id)->where(fn ($query) => $query->where('is_archived', false)->orWhere('id', $currentCategoryId))->orderBy('name')->get(),
             'paymentMethods' => $options->names('payment_method'),
             'familyMembers' => FamilyMember::query()->where('user_id', $request->user()->id)->orderBy('name')->get(),
             'myPartDefault' => app(PersonalPayerService::class)->defaultChoice($request->user()->id),
@@ -193,7 +194,7 @@ class PersonalExpenseController extends Controller
         $payers->dropOtherRows($request);
 
         $validated = $request->validate([
-            'category_id' => 'required|exists:personal_expense_categories,id',
+            'category_id' => ['required', PersonalExpenseCategory::usableRule($user->id)],
             'amount' => 'required|numeric|min:0.01',
             'gst_amount' => 'nullable|numeric|min:0',
             'date' => 'required|date',
@@ -207,7 +208,7 @@ class PersonalExpenseController extends Controller
             'notes' => 'nullable|string',
             'receipt_image' => 'nullable|image|max:5120',
             ...AttachmentService::rules(),
-            'classification' => 'nullable|string|in:necessary,unwanted,emergency',
+            'classification' => ['nullable', 'string', app(ExpenseClassificationService::class)->rule($request->user()->id)],
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
             'my_part' => 'nullable|string|in:'.implode(',', PersonalPayerService::MY_PART_CHOICES),
@@ -230,34 +231,39 @@ class PersonalExpenseController extends Controller
             ? $cloudinary->upload($request->file('receipt_image'), 'receipts')
             : null;
 
-        $personalExpense = PersonalExpense::create([
-            'user_id' => $user->id,
-            'category_id' => $validated['category_id'],
-            'amount' => $validated['amount'],
-            'gst_amount' => $validated['gst_amount'] ?? 0,
-            'date' => $validated['date'],
-            'time' => $validated['time'] ?? now()->format('H:i'),
-            'description' => $validated['description'] ?? null,
-            ...self::paymentFields($validated, $paymentLines),
-            'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
-            ...($people ? $payers->recordFields($people) : []),
-            'done_to' => $validated['done_to'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-            'receipt_image' => $receiptImage,
-            'classification' => $validated['classification'] ?? 'necessary',
-            'is_voluntary' => $request->boolean('is_voluntary'),
-            'is_archived' => false,
-            'amount_change_note' => $validated['amount_change_note'] ?? null,
-        ]);
+        // Everything of one expense is saved, or nothing
+        [$myPart, $kept] = DB::transaction(function () use ($request, $validated, $user, $paymentLines, $people, $receiptImage, $attachments, $payers, $keptChange, $keptBy): array {
+            $personalExpense = PersonalExpense::create([
+                'user_id' => $user->id,
+                'category_id' => $validated['category_id'],
+                'amount' => $validated['amount'],
+                'gst_amount' => $validated['gst_amount'] ?? 0,
+                'date' => $validated['date'],
+                'time' => $validated['time'] ?? now()->format('H:i'),
+                'description' => $validated['description'] ?? null,
+                ...self::paymentFields($validated, $paymentLines),
+                'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
+                ...($people ? $payers->recordFields($people) : []),
+                'done_to' => $validated['done_to'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'receipt_image' => $receiptImage,
+                'classification' => app(ExpenseClassificationService::class)->nameOf($validated['classification'] ?? 'necessary', $request->user()->id),
+                'is_voluntary' => $request->boolean('is_voluntary'),
+                'is_archived' => false,
+                'amount_change_note' => $validated['amount_change_note'] ?? null,
+            ]);
 
-        $attachments->syncFromRequest($request, $personalExpense);
-        $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
-        $payers->save($personalExpense, $people ?? collect());
-        $myPart = $payers->applyMyPart($request, $personalExpense);
-        $kept = $keptChange->fromPersonal($personalExpense, $keptBy, $request->boolean('change_is_income'));
-        PlannedEntry::markReal($user->id, 'personal', $request->input('planned_id'));
-        $request->attributes->set('saved_expenses', collect([$personalExpense]));
-        app(ApproximateExpenseService::class)->replace($user->id, $request->input('approx'), collect([$personalExpense]));
+            $attachments->syncFromRequest($request, $personalExpense);
+            $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
+            $payers->save($personalExpense, $people ?? collect());
+            $myPart = $payers->applyMyPart($request, $personalExpense);
+            $kept = $keptChange->fromPersonal($personalExpense, $keptBy, $request->boolean('change_is_income'));
+            PlannedEntry::markReal($user->id, 'personal', $request->input('planned_id'));
+            $request->attributes->set('saved_expenses', collect([$personalExpense]));
+            app(ApproximateExpenseService::class)->replace($user->id, $request->input('approx'), collect([$personalExpense]));
+
+            return [$myPart, $kept];
+        });
 
         return redirect()->route($request->boolean('add_another') ? 'personal-expenses.create' : 'personal-expenses.index')->with('success', trim('Personal expense recorded successfully! '.$myPart.' '.$kept));
     }
@@ -275,7 +281,7 @@ class PersonalExpenseController extends Controller
         ];
 
         $validated = $request->validate([
-            'category_id' => 'required|exists:personal_expense_categories,id',
+            'category_id' => ['required', PersonalExpenseCategory::usableRule($request->user()->id)],
             'amount' => 'required|numeric|min:0.01',
             'gst_amount' => 'nullable|numeric|min:0',
             'date' => 'required|date',
@@ -289,7 +295,7 @@ class PersonalExpenseController extends Controller
             'notes' => 'nullable|string',
             'receipt_image' => 'nullable|image|max:5120',
             ...AttachmentService::rules(),
-            'classification' => 'nullable|string|in:necessary,unwanted,emergency',
+            'classification' => ['nullable', 'string', app(ExpenseClassificationService::class)->rule($request->user()->id)],
             'is_voluntary' => 'nullable|boolean',
             'record_as_normal_expense' => 'nullable|boolean',
             'my_part' => 'nullable|string|in:'.implode(',', PersonalPayerService::MY_PART_CHOICES),
@@ -312,42 +318,44 @@ class PersonalExpenseController extends Controller
             $validated['receipt_image'] = $cloudinary->upload($request->file('receipt_image'), 'receipts');
         }
 
-        $personalExpense->update([
-            'category_id' => $validated['category_id'],
-            'amount' => $validated['amount'],
-            'gst_amount' => $validated['gst_amount'] ?? 0,
-            'date' => $validated['date'],
-            'time' => $validated['time'] ?? $personalExpense->time ?? now()->format('H:i'),
-            'description' => $validated['description'] ?? null,
-            ...self::paymentFields($validated, $paymentLines),
-            'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
-            ...($people ? $payers->recordFields($people) : []),
-            'done_to' => $validated['done_to'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-            'receipt_image' => $validated['receipt_image'] ?? $personalExpense->receipt_image,
-            'classification' => $validated['classification'] ?? $personalExpense->classification ?? 'necessary',
-            'is_voluntary' => $request->boolean('is_voluntary'),
-            'amount_change_note' => array_key_exists('amount_change_note', $validated) ? $validated['amount_change_note'] : $personalExpense->amount_change_note,
-        ]);
-        $categoryChanged = $personalExpense->wasChanged('category_id');
-        $personalExpense->unsetRelation('category');
+        $syncSummary = DB::transaction(function () use ($request, $validated, $personalExpense, $paymentLines, $people, $attachments, $payers, $creditLinkService, $valuesBeforeEdit): array {
+            $personalExpense->update([
+                'category_id' => $validated['category_id'],
+                'amount' => $validated['amount'],
+                'gst_amount' => $validated['gst_amount'] ?? 0,
+                'date' => $validated['date'],
+                'time' => $validated['time'] ?? $personalExpense->time ?? now()->format('H:i'),
+                'description' => $validated['description'] ?? null,
+                ...self::paymentFields($validated, $paymentLines),
+                'done_by' => ! empty($validated['done_by']) ? $validated['done_by'] : 'Me',
+                ...($people ? $payers->recordFields($people) : []),
+                'done_to' => $validated['done_to'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'receipt_image' => $validated['receipt_image'] ?? $personalExpense->receipt_image,
+                'classification' => isset($validated['classification']) ? app(ExpenseClassificationService::class)->nameOf($validated['classification'], $request->user()->id) : $personalExpense->classification,
+                'is_voluntary' => $request->boolean('is_voluntary'),
+                'amount_change_note' => array_key_exists('amount_change_note', $validated) ? $validated['amount_change_note'] : $personalExpense->amount_change_note,
+            ]);
+            $categoryChanged = $personalExpense->wasChanged('category_id');
+            $personalExpense->unsetRelation('category');
 
-        $attachments->syncFromRequest($request, $personalExpense);
-        // Forms that do not show the row (no add_group_expense sent) leave the lines as they are
-        if ($request->has('add_group_expense')) {
-            $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
-        }
-        if ($request->has('has_people')) {
-            $payers->save($personalExpense, $people ?? collect());
-        }
-        $payers->applyMyPart($request, $personalExpense, $categoryChanged);
+            $attachments->syncFromRequest($request, $personalExpense);
+            // Forms that do not show the row (no add_group_expense sent) leave the lines as they are
+            if ($request->has('add_group_expense')) {
+                $this->savePaymentLines($personalExpense, $paymentLines ?? collect());
+            }
+            if ($request->has('has_people')) {
+                $payers->save($personalExpense, $people ?? collect());
+            }
+            $payers->applyMyPart($request, $personalExpense, $categoryChanged);
 
-        // Only when the user confirmed "update both places" in the prompt
-        $syncSummary = $creditLinkService->syncCreditFromRecord(
-            $personalExpense->fresh(),
-            $valuesBeforeEdit,
-            $creditLinkService->requestedFields($request->input('sync_linked', []))
-        );
+            // Only when the user confirmed "update both places" in the prompt
+            return $creditLinkService->syncCreditFromRecord(
+                $personalExpense->fresh(),
+                $valuesBeforeEdit,
+                $creditLinkService->requestedFields($request->input('sync_linked', []))
+            );
+        });
 
         return redirect()->route('personal-expenses.index')->with('success', trim('Personal expense updated. '.implode(' ', $syncSummary)));
     }

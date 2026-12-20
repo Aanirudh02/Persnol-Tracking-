@@ -15,6 +15,7 @@ use App\Models\PersonalExpenseCategory;
 use App\Services\CreditDebtLinkService;
 use App\Services\CreditDebtPaymentService;
 use App\Services\CreditDebtUnlinkService;
+use App\Services\ExpenseClassificationService;
 use App\Services\FinanceLinkService;
 use App\Services\LedgerService;
 use App\Services\OptionsService;
@@ -24,10 +25,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CreditDebtController extends Controller
 {
+    private const STATUSES = ['yet_to_pay', 'partially_paid', 'fully_paid', 'paid_late', 'failed_to_pay'];
+
     public function index(Request $request, LedgerService $ledger, OptionsService $options): View
     {
         $type = $request->get('type', 'credit');
@@ -184,7 +188,7 @@ class CreditDebtController extends Controller
             abort(403);
         }
 
-        $validated = $this->validateCreditDebt($request, true, (float) $creditDebt->amount_paid);
+        $validated = $this->validateCreditDebt($request, true, (float) $creditDebt->amount_paid, $creditDebt->status);
         $friend = Friend::query()->where('user_id', $request->user()->id)->findOrFail($validated['friend_id']);
         $newPaymentMethod = filled($validated['payment_method'] ?? null) ? $validated['payment_method'] : $creditDebt->payment_method;
 
@@ -502,7 +506,7 @@ class CreditDebtController extends Controller
         }
 
         $validated = $request->validate([
-            'status' => ['required', Rule::in(['yet_to_pay', 'partially_paid', 'fully_paid', 'paid_late', 'failed_to_pay'])],
+            'status' => ['required', Rule::in(self::STATUSES)],
         ]);
 
         $creditDebt->status = $validated['status'];
@@ -605,8 +609,8 @@ class CreditDebtController extends Controller
 
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:'.max(0.01, (float) $creditDebt->amount + 0.01)],
-            'category_id' => ['nullable', 'exists:personal_expense_categories,id'],
-            'classification' => ['nullable', 'in:necessary,discretionary,luxury'],
+            'category_id' => ['nullable', PersonalExpenseCategory::usableRule($request->user()->id)],
+            'classification' => ['nullable', app(ExpenseClassificationService::class)->rule($request->user()->id)],
             'date' => ['required', 'date'],
             'payment_method' => ['required', 'string', 'max:50'],
             'notes' => ['nullable', 'string'],
@@ -623,7 +627,7 @@ class CreditDebtController extends Controller
                 'user_id' => $request->user()->id,
                 'credit_debt_id' => $creditDebt->id,
                 'category_id' => $validated['category_id'] ?? $defaultCat?->id,
-                'classification' => $validated['classification'] ?? 'necessary',
+                'classification' => app(ExpenseClassificationService::class)->nameOf($validated['classification'] ?? 'necessary', $request->user()->id),
                 'amount' => $validated['amount'],
                 'date' => $validated['date'],
                 'time' => Carbon::now()->format('H:i'),
@@ -727,6 +731,12 @@ class CreditDebtController extends Controller
             'payment_method' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string'],
         ]);
+
+        $remaining = round($creditDebt->remaining(), 2);
+        $isAboveRemaining = round((float) $validated['settled_amount'] + (float) $validated['discount_amount'], 2) > $remaining;
+        if ($isAboveRemaining) {
+            throw ValidationException::withMessages(['discount_amount' => 'Paid now and forgiven together cannot be more than the ₹'.number_format($remaining, 2).' still left.']);
+        }
 
         DB::transaction(function () use ($creditDebt, $validated): void {
             $settledPaid = (float) $validated['settled_amount'];
@@ -973,7 +983,7 @@ class CreditDebtController extends Controller
         ];
     }
 
-    private function validateCreditDebt(Request $request, bool $allowInitialPaid, float $alreadyPaid = 0): array
+    private function validateCreditDebt(Request $request, bool $allowInitialPaid, float $alreadyPaid = 0, ?string $currentStatus = null): array
     {
         $rules = [
             'type' => ['required', Rule::in(['credit', 'debt'])],
@@ -987,7 +997,7 @@ class CreditDebtController extends Controller
             'due_date' => ['nullable', 'date'],
             'monthly_amount' => ['nullable', 'required_with:monthly_day', 'numeric', 'min:0.01'],
             'monthly_day' => ['nullable', 'required_with:monthly_amount', 'integer', 'between:1,31'],
-            'status' => ['nullable', 'string', 'max:50'],
+            'status' => ['nullable', Rule::in([...self::STATUSES, ...app(OptionsService::class)->names('credit_status', $request->user()->id), $currentStatus])],
             'file_initial' => ['nullable', 'boolean'],
             'credit_filed_as' => ['nullable', Rule::in(['income', 'expense'])],
         ];

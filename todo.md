@@ -64,9 +64,10 @@ Built one part at a time:
 ## Still open from before
 
 - [x] Search at the top: "lunch" also finds "Lunch" on the live site (Postgres). The same for the other search boxes: family, lessons, odometer, done by / done to, and finding an expense to link (tests: SearchTest).
-- [ ] Security: M1 to M7 in [`mediumissue.md`](mediumissue.md) are marked open (status of 2026-10-07). Check each against today's code first, because the permissions work came later and may have fixed some.
+- [x] Security (2026-12-20): M1 to M7 in [`mediumissue.md`](mediumissue.md). Settings that count for everybody have their own tick on the Permissions page (tests: SecurityTest).
 - [x] Money first (2026-12-20): M13, M14, L13 and everything that counted twice. Every page has the same total now (SameTotalsTest).
-- [ ] Money and data: M16, M20, the rest of M19, and the Low list in the same file. Check these the same way.
+- [x] Money and data (2026-12-20): M16, M19, M20, L12 and L15 (tests: SavesAndTagsTest, StatementPrintTotalsTest).
+- [ ] The rest of [`mediumissue.md`](mediumissue.md): L5 to L9, L11, L14, L16, L18 (errors and checks); M21, M22 and the rest of M23 (speed); L2, L3, L4, L17, L19, L20, L21 (clean up and trips); the two places that still have `x-data`.
 - [ ] Sort order for statements and notes: questions in [`progress.md`](progress.md), "Pending request". Some lists got sorting later.
 
 Suspended by the owner, not counted as left: Accounts (3A), Personal money (3B), the rest of Daily To-Do (5: postponing, repeating, morning review) and Shop. Notes in sections (4) and a minimal To-do came with item 2. See [`progress.md`](progress.md).

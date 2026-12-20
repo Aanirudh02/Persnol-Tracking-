@@ -50,11 +50,13 @@
                     <span>Statement PDF</span>
                 </button>
 
-                <!-- Manage Categories Button -->
+                {{-- Counts for everybody, so only with that tick --}}
+                @if($canChangeForAll)
                 <button type="button" onclick="openCategoriesModal()" class="px-3.5 py-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer">
                     <span>⚙️</span>
                     <span>Payment Categories ({{ count($activeCategories) }})</span>
                 </button>
+                @endif
 
                 <!-- Reconcile Button -->
                 <form action="{{ route('daily-balances.reconcile') }}" method="POST" class="inline">
@@ -825,6 +827,7 @@
         </div>
     </div>
 
+    @if($canChangeForAll)
     <!-- MODAL 2: MANAGE ACTIVE PAYMENT CATEGORIES -->
     <div id="categories-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
         <div class="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4">
@@ -833,7 +836,7 @@
                     <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                         <span>⚙️</span> Tracked Payment Categories
                     </h3>
-                    <p class="text-xs text-slate-500">Choose which payment categories are tracked in your Daily Cash Register.</p>
+                    <p class="text-xs text-slate-500">Choose which payment categories the Daily Cash Register tracks, for everybody.</p>
                 </div>
                 <button type="button" onclick="closeCategoriesModal()" class="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-lg font-bold">&times;</button>
             </div>
@@ -872,6 +875,7 @@
             </form>
         </div>
     </div>
+    @endif
 
     <!-- MODAL 3: INFLOW / OUTFLOW BREAKDOWN DIALOG -->
     <div id="flow-details-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">

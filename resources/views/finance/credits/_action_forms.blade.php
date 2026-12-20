@@ -124,9 +124,9 @@
             <div>
                 <label class="font-semibold text-slate-700 block mb-1">Classification</label>
                 <select name="classification" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs">
-                    <option value="necessary">Necessary</option>
-                    <option value="discretionary">Discretionary</option>
-                    <option value="luxury">Luxury</option>
+                    @foreach(app(\App\Services\ExpenseClassificationService::class)->names(auth()->id()) as $tag)
+                        <option>{{ $tag }}</option>
+                    @endforeach
                 </select>
             </div>
             <div>

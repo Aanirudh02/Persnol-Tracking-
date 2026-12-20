@@ -16,6 +16,16 @@ use Illuminate\View\View;
 
 class FinanceDashboardController extends Controller
 {
+    /** The parts of the page that Settings → Dashboard shows or hides for everybody */
+    public const SECTIONS = [
+        'show_wallet_balances' => true,
+        'show_total_expense' => true,
+        'show_current_balance' => true,
+        'show_expense_by_payment_type' => true,
+        'show_expense_by_category' => true,
+        'show_friend_overview' => true,
+    ];
+
     public function index(
         Request $request,
         FinanceService $financeService,
@@ -59,14 +69,7 @@ class FinanceDashboardController extends Controller
         $openCredits = (float) CreditDebt::query()->where('user_id', $user->id)->where('type', 'credit')->get()->sum(fn ($item) => $item->remaining());
         $openDebts = (float) CreditDebt::query()->where('user_id', $user->id)->where('type', 'debt')->get()->sum(fn ($item) => $item->remaining());
 
-        $sections = array_merge([
-            'show_wallet_balances' => true,
-            'show_total_expense' => true,
-            'show_current_balance' => true,
-            'show_expense_by_payment_type' => true,
-            'show_expense_by_category' => true,
-            'show_friend_overview' => true,
-        ], Setting::getVal('finance_dashboard_sections', []));
+        $sections = array_merge(self::SECTIONS, Setting::getVal('finance_dashboard_sections', []));
 
         $spent = $hub->month($user->id, $view, $month);
         $next = $hub->next($user->id, $view, $currentBalance);

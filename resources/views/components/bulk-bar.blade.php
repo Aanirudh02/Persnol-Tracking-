@@ -16,6 +16,7 @@
 @php
     $isPersonal = $type === 'personal';
     $isArchived = $status === 'archived';
+    $tags = app(\App\Services\ExpenseClassificationService::class)->names(auth()->id());
     $routes = $isPersonal ? 'personal-expenses' : 'expenses';
     $result = session('bulk_result');
     $result = ($result['type'] ?? null) === $type ? $result : null;
@@ -135,9 +136,9 @@
             <label for="bulk-classification" class="bulk-label">Classification <small>optional</small></label>
             <select id="bulk-classification" name="classification" class="bulk-field" data-ss-stay>
                 <option value="">Leave as it is</option>
-                <option value="necessary">Necessary</option>
-                <option value="unwanted">Unwanted</option>
-                <option value="emergency">Emergency</option>
+                @foreach($tags as $tag)
+                    <option>{{ $tag }}</option>
+                @endforeach
             </select>
             @if(! $isPersonal && $personalCategories !== null)
                 <div data-bulk-copies hidden>
@@ -155,9 +156,9 @@
             <label for="bulk-only-classification" class="bulk-label">Classification</label>
             <select id="bulk-only-classification" name="classification" class="bulk-field" data-fe-label="Classification" required>
                 <option value="">Choose one</option>
-                <option value="necessary">Necessary</option>
-                <option value="unwanted">Unwanted</option>
-                <option value="emergency">Emergency</option>
+                @foreach($tags as $tag)
+                    <option>{{ $tag }}</option>
+                @endforeach
             </select>
         </fieldset>
 

@@ -162,7 +162,8 @@ class PermissionTableService
             $wanted[$tick] = (bool) ($changes[$tick] ?? (! $isHidden && ($roleTicks[$tick] ?? false)));
         }
         foreach ($wanted as $tick => $isOn) {
-            if ($isOn) {
+            // Settings for everybody has no View
+            if ($isOn && isset($wanted[$this->viewOf($tick)])) {
                 $wanted[$this->viewOf($tick)] = true;
             }
         }

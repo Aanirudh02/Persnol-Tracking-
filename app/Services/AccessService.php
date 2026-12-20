@@ -52,10 +52,12 @@ class AccessService
         'analytics' => ['Analytics', 'Insights', self::VIEW, 'analytics.index', ['analytics.*']],
         'reports' => ['Reports & Export', 'Insights', self::VIEW, 'reports.index', ['reports.*']],
         'settings' => ['Settings', 'Insights', ['view', 'edit'], 'settings.index', ['settings.*', 'categories.*', 'options.*', 'old-entries.*']],
+        // Its routes are in SPECIAL
+        'shared-settings' => ['Settings for everybody', 'Insights', ['edit'], 'settings.index', []],
     ];
 
-    /** Pages that are only ever a person's own */
-    public const OWN_ONLY = ['settings'];
+    /** Pages that are not about one person's records, or only ever their own */
+    public const OWN_ONLY = ['settings', 'shared-settings'];
 
     /** Routes everyone signed in may use: their own account, and helpers that show no records of a page */
     private const OPEN = [
@@ -81,6 +83,11 @@ class AccessService
         'bulk-entry.store' => 'expenses.create&personal-expenses.create',
         'money-back.waiting' => 'expenses.view|personal-expenses.view|income.view',
         'money-back.destroy' => 'expenses.edit|personal-expenses.edit|income.edit',
+        // These change the app for every person
+        'settings.system' => 'shared-settings.edit',
+        'settings.income-close-out' => 'shared-settings.edit',
+        'settings.resync-friends' => 'shared-settings.edit',
+        'daily-balances.categories' => 'shared-settings.edit',
         'wallets.update' => 'register.edit|settings.edit',
         'options.store' => 'expenses.create|personal-expenses.create|income.create|settings.edit',
         'categories.expense.store' => 'expenses.create|settings.edit',
@@ -236,7 +243,7 @@ class AccessService
     {
         $actor = $this->actor();
 
-        return $actor !== null && $this->allows($actor, $permission, $this->owner !== null);
+        return $actor !== null && $this->allows($actor, $permission, $this->owner !== null && ! self::isOwnOnly($permission));
     }
 
     /**

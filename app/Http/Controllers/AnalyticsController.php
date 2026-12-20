@@ -321,7 +321,7 @@ class AnalyticsController extends Controller
                     $color = '#94a3b8';
                 } else {
                     $query->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories((int) $categoryId));
-                    $category = PersonalExpenseCategory::find($categoryId);
+                    $category = PersonalExpenseCategory::query()->usableBy($user->id)->find($categoryId);
                     $title = ($category?->name ?? 'Personal Category').' Expenses';
                     $color = $category?->color ?? '#ec4899';
                 }
@@ -389,7 +389,7 @@ class AnalyticsController extends Controller
                 $color = '#94a3b8';
             } else {
                 $query->whereIn('category_id', ExpenseCategory::idsWithSubcategories((int) $categoryId));
-                $category = ExpenseCategory::find($categoryId);
+                $category = ExpenseCategory::query()->usableBy($user->id)->find($categoryId);
                 $title = ($category?->name ?? 'Category').' Expenses';
                 $color = $category?->color ?? '#6366f1';
             }

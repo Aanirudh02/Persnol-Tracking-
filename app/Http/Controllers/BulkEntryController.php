@@ -12,6 +12,7 @@ use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Services\AuditService;
 use App\Services\DailyRegisterService;
+use App\Services\ExpenseClassificationService;
 use App\Services\OptionsService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -234,7 +235,7 @@ class BulkEntryController extends Controller
             'paid_by_type' => 'me',
             'is_voluntary' => (bool) ($category?->is_voluntary ?? false),
             'is_unlogged' => filter_var($row['is_unlogged'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            'classification' => 'necessary',
+            'classification' => app(ExpenseClassificationService::class)->standard($userId),
             // Same rule as the Add expense form: the amount stays the real cost, the method only when it differs
             'change_received' => $change > 0 ? $change : null,
             'change_method' => $change > 0 && filled($changeMethod) && $changeMethod !== $row['payment_method'] ? $changeMethod : null,
@@ -264,7 +265,7 @@ class BulkEntryController extends Controller
             'payment_method' => $row['payment_method'],
             'done_by' => filled($row['done_by'] ?? null) ? $row['done_by'] : 'Me',
             'done_to' => $row['done_to'] ?? null,
-            'classification' => 'necessary',
+            'classification' => app(ExpenseClassificationService::class)->standard($userId),
             'is_voluntary' => false,
             'is_archived' => false,
         ]);

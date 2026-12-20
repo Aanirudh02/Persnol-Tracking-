@@ -102,7 +102,7 @@ class CategoryController extends Controller
     /**
      * Own categories can be managed by their owner; shared (system) categories only by an Admin.
      */
-    private function authorizeExpenseCategory(Request $request, ExpenseCategory $category): void
+    private function authorizeExpenseCategory(Request $request, ExpenseCategory|PersonalExpenseCategory $category): void
     {
         $ownsCategory = $category->user_id !== null && (int) $category->user_id === (int) $request->user()->id;
 
@@ -200,9 +200,7 @@ class CategoryController extends Controller
 
     public function updatePersonal(Request $request, PersonalExpenseCategory $category)
     {
-        if ($category->user_id && (int) $category->user_id !== (int) $request->user()->id) {
-            abort(403);
-        }
+        $this->authorizeExpenseCategory($request, $category);
 
         $validated = $request->validate([
             'name' => 'required|string|max:80',
@@ -224,9 +222,7 @@ class CategoryController extends Controller
 
     public function destroyPersonal(Request $request, PersonalExpenseCategory $category): RedirectResponse
     {
-        if ($category->user_id && (int) $category->user_id !== (int) $request->user()->id) {
-            abort(403);
-        }
+        $this->authorizeExpenseCategory($request, $category);
 
         if ($category->personalExpenses()->withTrashed()->exists()) {
             return back()->with('error', "Category '{$category->name}' has personal expenses and cannot be deleted.");

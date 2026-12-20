@@ -10,6 +10,7 @@ use App\Models\Income;
 use App\Models\IncomeCategory;
 use App\Models\PaymentWallet;
 use App\Services\CloudinaryService;
+use App\Services\ExpenseClassificationService;
 use App\Services\GPayAuditorService;
 use App\Services\WalletService;
 use Carbon\Carbon;
@@ -216,7 +217,7 @@ class GPayAuditorController extends Controller
                     'paid_by' => 'Me',
                     'paid_by_type' => 'me',
                     'notes' => '[Created via GPay Screenshot Auditor]',
-                    'classification' => 'necessary',
+                    'classification' => app(ExpenseClassificationService::class)->standard($user->id),
                 ]);
 
                 return redirect()

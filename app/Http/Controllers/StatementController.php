@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\CategoryTreeService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -44,9 +45,13 @@ class StatementController extends Controller
             ->latest()
             ->get();
 
+        // What the items are worth now, as on the statement itself; total_amount is from when it was taken
+        $statementTotals = $normalStatements->concat($personalStatements)
+            ->mapWithKeys(fn (ExpenseStatement $statement): array => [$statement->id => ExpenseStatement::countedNetSum($this->statementQuery($statement, $user), $statement->type)]);
+
         $normalCategories = ExpenseCategory::query()
             ->with('parent')
-            ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
+            ->usableBy($user->id)
             ->withCount(['expenses' => fn ($q) => $q->where('user_id', $user->id)->whereNull('parent_id')])
             ->withSum(['expenses' => fn ($q) => $q->where('user_id', $user->id)->whereNull('parent_id')], 'amount')
             ->orderBy('name')
@@ -54,6 +59,7 @@ class StatementController extends Controller
 
         $personalCategories = PersonalExpenseCategory::query()
             ->with('parent')
+            ->usableBy($user->id)
             ->where('is_archived', false)
             ->withCount(['personalExpenses' => fn ($q) => $q->where('user_id', $user->id)])
             ->withSum(['personalExpenses' => fn ($q) => $q->where('user_id', $user->id)], 'amount')
@@ -84,6 +90,7 @@ class StatementController extends Controller
 
         return view('finance.statements.index', compact(
             'tab',
+            'statementTotals',
             'normalStatements',
             'personalStatements',
             'normalCategories',
@@ -101,7 +108,7 @@ class StatementController extends Controller
 
         $normalCategories = ExpenseCategory::query()
             ->with('parent')
-            ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
+            ->usableBy($user->id)
             ->withCount(['expenses' => fn ($q) => $q->where('user_id', $user->id)->whereNull('parent_id')])
             ->withSum(['expenses' => fn ($q) => $q->where('user_id', $user->id)->whereNull('parent_id')], 'amount')
             ->orderBy('name')
@@ -109,6 +116,7 @@ class StatementController extends Controller
 
         $personalCategories = PersonalExpenseCategory::query()
             ->with('parent')
+            ->usableBy($user->id)
             ->where('is_archived', false)
             ->withCount(['personalExpenses' => fn ($q) => $q->where('user_id', $user->id)])
             ->withSum(['personalExpenses' => fn ($q) => $q->where('user_id', $user->id)], 'amount')
@@ -282,59 +290,29 @@ class StatementController extends Controller
      */
     private function statementItems(ExpenseStatement $statement, User $user): Collection
     {
-        $items = collect();
+        return $this->statementQuery($statement, $user)
+            ->with($statement->isNormal() ? ['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend', 'moneyBacks'] : ['category.parent', 'moneyBacks'])
+            ->orderByDesc('date')
+            ->get();
+    }
 
+    /**
+     * @return Builder<Expense>|Builder<PersonalExpense>
+     */
+    private function statementQuery(ExpenseStatement $statement, User $user): Builder
+    {
+        $query = ($statement->isNormal() ? Expense::query() : PersonalExpense::query())
+            ->where('user_id', $user->id)
+            ->where('is_voluntary', false);
         if (is_array($statement->custom_expense_ids)) {
-            $ids = array_map('intval', $statement->custom_expense_ids);
-            if ($statement->isNormal()) {
-                $items = Expense::query()
-                    ->where('user_id', $user->id)
-                    ->whereIn('id', $ids)
-                    ->where('is_voluntary', false)
-                    ->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend', 'moneyBacks'])
-                    ->orderByDesc('date')
-                    ->get();
-            } else {
-                $items = PersonalExpense::query()
-                    ->where('user_id', $user->id)
-                    ->whereIn('id', $ids)
-                    ->where('is_voluntary', false)
-                    ->with(['category.parent', 'moneyBacks'])
-                    ->orderByDesc('date')
-                    ->get();
-            }
-        } else {
-            if ($statement->isNormal()) {
-                $q = Expense::query()
-                    ->where('user_id', $user->id)
-                    ->whereNull('parent_id')
-                    ->where('is_voluntary', false)
-                    ->where('created_at', '<=', $statement->created_at)
-                    ->with(['category.parent', 'paidByFriend', 'friendSplit.friend', 'friendSplits.friend', 'moneyBacks']);
-                if ($statement->start_date && $statement->end_date) {
-                    $q->whereBetween('date', [$statement->start_date->toDateString(), $statement->end_date->toDateString()]);
-                }
-                if (! empty($statement->category_ids)) {
-                    $q->whereIn('category_id', $statement->category_ids);
-                }
-                $items = $q->orderByDesc('date')->get();
-            } else {
-                $q = PersonalExpense::query()
-                    ->where('user_id', $user->id)
-                    ->where('is_voluntary', false)
-                    ->where('created_at', '<=', $statement->created_at)
-                    ->with(['category.parent', 'moneyBacks']);
-                if ($statement->start_date && $statement->end_date) {
-                    $q->whereBetween('date', [$statement->start_date->toDateString(), $statement->end_date->toDateString()]);
-                }
-                if (! empty($statement->category_ids)) {
-                    $q->whereIn('category_id', $statement->category_ids);
-                }
-                $items = $q->orderByDesc('date')->get();
-            }
+            return $query->whereIn('id', array_map('intval', $statement->custom_expense_ids));
         }
 
-        return $items;
+        return $query
+            ->when($statement->isNormal(), fn (Builder $query) => $query->whereNull('parent_id'))
+            ->where('created_at', '<=', $statement->created_at)
+            ->when($statement->start_date && $statement->end_date, fn (Builder $query) => $query->whereBetween('date', [$statement->start_date->toDateString(), $statement->end_date->toDateString()]))
+            ->when(! empty($statement->category_ids), fn (Builder $query) => $query->whereIn('category_id', $statement->category_ids));
     }
 
     /**

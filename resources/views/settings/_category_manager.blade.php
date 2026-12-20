@@ -3,11 +3,8 @@
      Moves reuse the existing categories.move.preview / categories.move / categories.move.undo routes. --}}
 @php
     $categoryTree = app(\App\Services\CategoryTreeService::class);
-    $canManageCategory = fn ($category, string $kind): bool => $category->user_id
-        ? (int) $category->user_id === (int) $user->id
-        : ($kind === 'personal' || $user->isAdmin());
+    $canManageCategory = fn ($category): bool => $category->user_id ? (int) $category->user_id === (int) $user->id : $user->isAdmin();
     $canMoveCategory = fn ($category): bool => ($category->user_id ? (int) $category->user_id === (int) $user->id : $user->isAdmin()) && ! $categoryTree->isProtected($category);
-    $canArchiveCategory = fn ($category): bool => $category->user_id ? (int) $category->user_id === (int) $user->id : $user->isAdmin();
 
     $kinds = [
         'expense' => ['label' => 'Normal', 'categories' => $expenseCategories, 'countField' => 'expenses_count', 'dot' => '#6366f1'],
@@ -134,8 +131,8 @@
                                 <div class="flex items-center gap-2 px-3 py-2 min-h-[44px]" data-cat="{{ json_encode([
                                     'id' => $root->id, 'type' => $kind, 'name' => $root->name, 'color' => $root->color ?? $info['dot'],
                                     'parent' => $root->parent_id, 'used' => $rootUsed, 'children' => (int) ($root->children_count ?? 0),
-                                    'locked' => $rootProtected, 'canManage' => $canManageCategory($root, $kind), 'canMove' => $canMoveCategory($root),
-                                    'canArchive' => $canArchiveCategory($root) && ! $rootProtected, 'archived' => false, 'link' => $root->color_link, 'activeChildren' => $children->count(),
+                                    'locked' => $rootProtected, 'canManage' => $canManageCategory($root), 'canMove' => $canMoveCategory($root),
+                                    'canArchive' => $canManageCategory($root) && ! $rootProtected, 'archived' => false, 'link' => $root->color_link, 'activeChildren' => $children->count(),
                                 ]) }}" @if($canMoveCategory($root)) draggable="true" @endif>
                                     <span class="hidden md:block w-4 text-center text-slate-300 select-none {{ $canMoveCategory($root) ? 'cursor-grab' : 'cursor-not-allowed' }}" title="{{ $canMoveCategory($root) ? 'Drag to move' : 'Cannot be moved' }}">{{ $canMoveCategory($root) ? '⋮⋮' : '🔒' }}</span>
                                     <button type="button" data-toggle-subs aria-label="Show subcategories of {{ $root->name }}" aria-expanded="false" class="w-6 h-6 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs cursor-pointer {{ $children->isEmpty() ? 'invisible' : '' }}"><span data-chevron>▸</span></button>
@@ -149,7 +146,7 @@
                                     @endif
                                     <span class="shrink-0 text-[10px] text-slate-400">{{ $totalUsed }} used{{ $children->isNotEmpty() ? ' (incl. subs)' : '' }}</span>
                                     <span class="flex-1"></span>
-                                    @if($canManageCategory($root, $kind))
+                                    @if($canManageCategory($root))
                                         @if(! $rootProtected && ! $rootIsSub)
                                             <button type="button" data-add-sub class="rounded-lg px-2 py-1 text-[11px] font-bold text-indigo-600 hover:bg-indigo-50 cursor-pointer" title="Add a subcategory under {{ $root->name }}">+ Sub</button>
                                         @endif
@@ -167,8 +164,8 @@
                                                 $childData = [
                                                     'id' => $child->id, 'type' => $kind, 'name' => $child->name, 'color' => $child->color ?? $info['dot'],
                                                     'parent' => $child->parent_id, 'used' => $childUsed, 'children' => 0, 'locked' => false,
-                                                    'canManage' => $canManageCategory($child, $kind), 'canMove' => $canMoveCategory($child),
-                                                    'canArchive' => $canArchiveCategory($child), 'archived' => false, 'link' => $child->color_link, 'index' => $children->pluck('id')->sort()->values()->search($child->id),
+                                                    'canManage' => $canManageCategory($child), 'canMove' => $canMoveCategory($child),
+                                                    'canArchive' => $canManageCategory($child), 'archived' => false, 'link' => $child->color_link, 'index' => $children->pluck('id')->sort()->values()->search($child->id),
                                                 ];
                                             @endphp
                                             <div class="flex items-center gap-2 pl-4 md:pl-10 pr-3 py-1.5 min-h-[38px]" data-cat="{{ json_encode($childData) }}" @if($canMoveCategory($child)) draggable="true" @endif>
@@ -178,14 +175,14 @@
                                                 <span class="font-semibold text-xs text-slate-700 dark:text-slate-200 truncate" data-cat-name>{{ $child->name }}</span>
                                                 <span class="shrink-0 text-[10px] text-slate-400">{{ $childUsed }} used</span>
                                                 <span class="flex-1"></span>
-                                                @if($canManageCategory($child, $kind))
+                                                @if($canManageCategory($child))
                                                     <button type="button" data-open-menu aria-label="Actions for {{ $child->name }}" class="w-8 h-8 rounded-lg text-lg leading-none text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">⋯</button>
                                                 @else
                                                     <span class="text-[10px] font-semibold text-slate-400">Shared</span>
                                                 @endif
                                             </div>
                                         @endforeach
-                                        @if($canManageCategory($root, $kind) && ! $rootProtected)
+                                        @if($canManageCategory($root) && ! $rootProtected)
                                             <div class="pl-4 md:pl-16 pr-3"><button type="button" data-add-sub data-parent-of="{{ $root->id }}" class="py-1.5 text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer">+ Add subcategory</button></div>
                                         @endif
                                     </div>
@@ -206,7 +203,7 @@
                                         <span class="w-3 h-3 rounded-full shrink-0" style="background-color: {{ $archivedCategory->color ?? $info['dot'] }}"></span>
                                         <span class="font-semibold text-slate-700 dark:text-slate-200 truncate">{{ $archivedCategory->parent_id ? ($data['names'][$archivedCategory->parent_id] ?? '').' → ' : '' }}{{ $archivedCategory->name }}</span>
                                         <span class="flex-1"></span>
-                                        @if($canArchiveCategory($archivedCategory))
+                                        @if($canManageCategory($archivedCategory))
                                             <button type="button" data-unarchive class="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Unarchive</button>
                                         @else
                                             <span class="text-[10px] font-semibold text-slate-400">Shared</span>
@@ -226,7 +223,7 @@
                                         <span class="w-3 h-3 rounded-full shrink-0" style="background-color: {{ $mergedCategory->color ?? $info['dot'] }}"></span>
                                         <span class="min-w-0 text-slate-700 dark:text-slate-200"><b>{{ $mergedCategory->name }}</b> <span class="text-slate-500">is now in {{ $mergedCategory->mergedInto?->label }}</span></span>
                                         <span class="flex-1"></span>
-                                        @if($canArchiveCategory($mergedCategory))
+                                        @if($canManageCategory($mergedCategory))
                                             <form action="{{ route('categories.bring-back', ['type' => $kind, 'id' => $mergedCategory->id]) }}#categories" method="POST">
                                                 @csrf
                                                 <button type="submit" class="whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">Bring back</button>

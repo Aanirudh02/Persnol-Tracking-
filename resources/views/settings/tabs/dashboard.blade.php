@@ -1,7 +1,7 @@
 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                 <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Finance Dashboard</h2>
-                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Choose which sections show on the finance dashboard.</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Choose which sections show on the finance dashboard. This counts for everybody.</p>
             </div>
             <form action="{{ route('settings.system') }}" method="POST" class="p-6 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 @csrf
@@ -14,6 +14,7 @@
                     'show_friend_overview' => 'Friend overview',
                 ] as $key => $label)
                     <label class="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-3 text-slate-800 dark:text-slate-200">
+                        <input type="hidden" name="finance_dashboard_sections[{{ $key }}]" value="0">
                         <input type="checkbox" name="finance_dashboard_sections[{{ $key }}]" value="1" @checked($financeDashboardSections[$key] ?? false)>
                         <span>{{ $label }}</span>
                     </label>
