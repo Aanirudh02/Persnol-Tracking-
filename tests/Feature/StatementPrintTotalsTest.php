@@ -112,7 +112,7 @@ class StatementPrintTotalsTest extends TestCase
             ->assertDontSee('items changed since');
     }
 
-    public function test_personal_statement_counts_closed_items_like_the_personal_expenses_page_but_not_archived_ones(): void
+    public function test_personal_statement_leaves_out_settled_and_archived_items_like_the_personal_expenses_page(): void
     {
         $user = User::factory()->create();
         $category = PersonalExpenseCategory::create(['user_id' => $user->id, 'name' => 'Shopping', 'color' => '#ec4899']);
@@ -126,13 +126,13 @@ class StatementPrintTotalsTest extends TestCase
         $this->actingAs($user)->post(route('statements.store'), ['type' => 'personal', 'period_type' => 'custom', 'start_date' => '2026-11-01', 'end_date' => '2026-11-30'])->assertRedirect();
         $statement = ExpenseStatement::query()->firstOrFail();
 
-        $this->assertEqualsWithDelta(500, $pageTotal, 0.001);
+        $this->assertEqualsWithDelta(300, $pageTotal, 0.001);
         $this->assertEqualsWithDelta($pageTotal, (float) $statement->total_amount, 0.001);
         $this->actingAs($user)->get(route('statements.show', $statement))
             ->assertOk()
             ->assertSee('Archived · not counted')
-            ->assertDontSee('Settled · not counted')
-            ->assertSeeInOrder(['Statement total (2 items)', '₹500.00'], false);
+            ->assertSee('Settled · not counted')
+            ->assertSeeInOrder(['Statement total (1 item)', '₹300.00'], false);
     }
 
     public function test_expense_statement_total_matches_the_expenses_page_total(): void

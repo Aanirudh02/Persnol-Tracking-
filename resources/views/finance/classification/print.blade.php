@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Classification Report Â· {{ now()->format('d M Y') }}</title>
+    <title>Classification Report · {{ now()->format('d M Y') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
@@ -37,7 +37,7 @@
             tr { break-inside: avoid; }
         }
 
-        /* â”€â”€ Floating action bar â”€â”€ */
+        /* ── Floating action bar ── */
         .action-bar {
             position: fixed; top: 0; left: 0; right: 0; z-index: 100;
             background: rgba(255,255,255,0.92);
@@ -57,7 +57,7 @@
         .btn-print { background: linear-gradient(135deg, #7c3aed, #4f46e5); color: white; box-shadow: 0 4px 14px rgba(109,40,217,0.35); }
         .btn-print:hover { box-shadow: 0 6px 20px rgba(109,40,217,0.45); }
 
-        /* â”€â”€ Main page wrapper â”€â”€ */
+        /* ── Main page wrapper ── */
         .page {
             max-width: 960px;
             margin: 80px auto 40px;
@@ -67,7 +67,7 @@
             overflow: hidden;
         }
 
-        /* â”€â”€ Gradient Header â”€â”€ */
+        /* ── Gradient Header ── */
         .report-header {
             background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #9333ea 100%);
             padding: 40px 40px 32px;
@@ -104,10 +104,10 @@
         .meta-chip .label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.7; }
         .meta-chip .value { font-size: 14px; font-weight: 800; margin-top: 1px; }
 
-        /* â”€â”€ Content area â”€â”€ */
+        /* ── Content area ── */
         .content { padding: 32px 40px; }
 
-        /* â”€â”€ Summary grid â”€â”€ */
+        /* ── Summary grid ── */
         .summary-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -133,7 +133,7 @@
         .summary-card .cls-amount { font-size: 20px; font-weight: 900; margin: 4px 0 2px; }
         .summary-card .cls-count { font-size: 11px; opacity: 0.6; font-weight: 500; }
 
-        /* â”€â”€ Section cards â”€â”€ */
+        /* ── Section cards ── */
         .section-card {
             background: var(--slate-50);
             border: 1px solid var(--slate-200);
@@ -150,7 +150,7 @@
         .section-title { font-size: 13px; font-weight: 800; color: var(--slate-900); display: flex; align-items: center; gap: 8px; }
         .section-badge { font-size: 10px; font-weight: 600; color: var(--slate-400); background: var(--slate-100); padding: 2px 8px; border-radius: 999px; }
 
-        /* â”€â”€ Tables â”€â”€ */
+        /* ── Tables ── */
         table { width: 100%; border-collapse: collapse; font-size: 12px; }
         thead tr { background: var(--slate-100); }
         th { padding: 10px 14px; text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--slate-500); white-space: nowrap; }
@@ -162,7 +162,7 @@
         .td-right { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
         .td-center { text-align: center; color: var(--slate-500); }
 
-        /* â”€â”€ Classification pill â”€â”€ */
+        /* ── Classification pill ── */
         .cls-pill {
             display: inline-flex; align-items: center; gap: 5px;
             padding: 3px 10px; border-radius: 999px;
@@ -171,20 +171,20 @@
         }
         .cls-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.7); flex-shrink: 0; }
 
-        /* â”€â”€ Type badge â”€â”€ */
+        /* ── Type badge ── */
         .type-badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
         .type-normal { background: #dbeafe; color: #1d4ed8; }
         .type-personal { background: #ede9fe; color: #7c3aed; }
 
-        /* â”€â”€ Total row â”€â”€ */
+        /* ── Total row ── */
         .total-row td { font-weight: 800; background: var(--slate-900) !important; color: white; }
         .total-row td:first-child { border-radius: 0 0 0 12px; }
         .total-row td:last-child { border-radius: 0 0 12px 0; }
 
-        /* â”€â”€ Divider â”€â”€ */
+        /* ── Divider ── */
         .divider { border: none; border-top: 2px solid var(--slate-100); margin: 8px 0; }
 
-        /* â”€â”€ Footer â”€â”€ */
+        /* ── Footer ── */
         .report-footer {
             margin-top: 32px; padding-top: 16px;
             border-top: 1px solid var(--slate-200);
@@ -194,30 +194,30 @@
             line-height: 1.8;
         }
 
-        /* â”€â”€ Empty state â”€â”€ */
+        /* ── Empty state ── */
         .empty-state { text-align: center; padding: 32px 20px; color: var(--slate-400); font-size: 13px; }
     </style>
 </head>
 <body>
 
-    {{-- â”€â”€ Floating Action Bar â”€â”€ --}}
+    {{-- ── Floating Action Bar ── --}}
     <div class="action-bar no-print">
         <div class="logo">
-            ðŸ·ï¸ Classification Report
-            <span>{{ now()->format('d M Y Â· H:i') }}</span>
+            🏷️ Classification Report
+            <span>{{ now()->format('d M Y · H:i') }}</span>
         </div>
         <div class="btn-group">
-            <a href="javascript:history.back()" class="btn btn-back">â† Back</a>
-            <button onclick="window.print()" class="btn btn-print">ðŸ–¨ï¸ Print / Save PDF</button>
+            <a href="javascript:history.back()" class="btn btn-back">← Back</a>
+            <button onclick="window.print()" class="btn btn-print">🖨️ Print / Save PDF</button>
         </div>
     </div>
 
     <div class="page">
 
-        {{-- â”€â”€ Report Header â”€â”€ --}}
+        {{-- ── Report Header ── --}}
         <div class="report-header">
-            <h1>ðŸ·ï¸ Expense Classification Report</h1>
-            <p class="subtitle">Generated by {{ config('app.name', 'LifeTracker') }} Â· {{ now()->format('D, d M Y Â· H:i') }}</p>
+            <h1>🏷️ Expense Classification Report</h1>
+            <p class="subtitle">Generated by {{ config('app.name', 'LifeTracker') }} · {{ now()->format('D, d M Y · H:i') }}</p>
             <div class="header-meta">
                 <div class="meta-chip">
                     <div class="label">Period</div>
@@ -233,7 +233,7 @@
                 </div>
                 <div class="meta-chip">
                     <div class="label">Total Spend</div>
-                    <div class="value">â‚¹{{ number_format($totalAmount, 2) }}</div>
+                    <div class="value">₹{{ number_format($totalAmount, 2) }}</div>
                 </div>
             </div>
         </div>
@@ -242,7 +242,7 @@
 
             @php $classificationColors = $classifications->pluck('color', 'name')->toArray(); @endphp
 
-            {{-- â”€â”€ Summary Cards â”€â”€ --}}
+            {{-- ── Summary Cards ── --}}
             <div class="summary-grid">
                 @foreach($byClassification->sortKeys() as $clsName => $data)
                     @php
@@ -252,8 +252,8 @@
                     @endphp
                     <div class="summary-card" style="border-color: {{ $clsColor }}30; background: {{ $clsColor }}08; color: {{ $clsColor }};">
                         <div class="cls-label">{{ $clsName }}</div>
-                        <div class="cls-amount">â‚¹{{ number_format($data['amount'], 2) }}</div>
-                        <div class="cls-count">{{ $data['count'] }} item{{ $data['count'] !== 1 ? 's' : '' }} Â· {{ $pct }}%</div>
+                        <div class="cls-amount">₹{{ number_format($data['amount'], 2) }}</div>
+                        <div class="cls-count">{{ $data['count'] }} item{{ $data['count'] !== 1 ? 's' : '' }} · {{ $pct }}%</div>
                         <div style="margin-top:8px; height:4px; background: {{ $clsColor }}20; border-radius:2px; overflow:hidden;">
                             <div style="height:100%; width:{{ $pct }}%; background: {{ $clsColor }}; border-radius:2px;"></div>
                         </div>
@@ -261,13 +261,13 @@
                 @endforeach
             </div>
 
-            {{-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• --}}
+            {{-- ════════════════════════════════════════ --}}
             {{-- LEVEL 1: By Classification --}}
-            {{-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• --}}
+            {{-- ════════════════════════════════════════ --}}
             <div class="section-card">
                 <div class="section-header">
-                    <div class="section-title">ðŸ“Š By Classification <span class="section-badge">Level 1</span></div>
-                    <div style="font-size:11px; color:var(--slate-400);">{{ $allItems->count() }} total Â· â‚¹{{ number_format($totalAmount,2) }}</div>
+                    <div class="section-title">📊 By Classification <span class="section-badge">Level 1</span></div>
+                    <div style="font-size:11px; color:var(--slate-400);">{{ $allItems->count() }} total · ₹{{ number_format($totalAmount,2) }}</div>
                 </div>
                 <table>
                     <thead>
@@ -289,7 +289,7 @@
                                     </span>
                                 </td>
                                 <td class="td-center">{{ $data['count'] }}</td>
-                                <td class="td-right">â‚¹{{ number_format($data['amount'],2) }}</td>
+                                <td class="td-right">₹{{ number_format($data['amount'],2) }}</td>
                                 <td class="td-right" style="color:{{ $clsColor }}; font-weight:700;">{{ $pct }}%</td>
                                 <td style="width:120px;">
                                     <div style="height:6px; background:#f1f5f9; border-radius:3px; overflow:hidden;">
@@ -301,7 +301,7 @@
                         <tr class="total-row">
                             <td>Grand Total</td>
                             <td class="td-center">{{ $allItems->count() }}</td>
-                            <td class="td-right">â‚¹{{ number_format($totalAmount,2) }}</td>
+                            <td class="td-right">₹{{ number_format($totalAmount,2) }}</td>
                             <td class="td-right">100%</td>
                             <td></td>
                         </tr>
@@ -309,12 +309,12 @@
                 </table>
             </div>
 
-            {{-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• --}}
+            {{-- ════════════════════════════════════════ --}}
             {{-- LEVEL 2: By Classification + Category --}}
-            {{-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• --}}
+            {{-- ════════════════════════════════════════ --}}
             <div class="section-card">
                 <div class="section-header">
-                    <div class="section-title">ðŸ“‚ By Classification + Category <span class="section-badge">Level 2</span></div>
+                    <div class="section-title">📂 By Classification + Category <span class="section-badge">Level 2</span></div>
                 </div>
                 <table>
                     <thead>
@@ -340,19 +340,19 @@
                                 </td>
                                 <td style="font-weight:600; color:var(--slate-700);">{{ $row['category'] }}</td>
                                 <td class="td-center">{{ $row['count'] }}</td>
-                                <td class="td-right">â‚¹{{ number_format($row['amount'],2) }}</td>
+                                <td class="td-right">₹{{ number_format($row['amount'],2) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
 
-            {{-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• --}}
+            {{-- ════════════════════════════════════════ --}}
             {{-- LEVEL 3: Classification + Category + Payment --}}
-            {{-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• --}}
+            {{-- ════════════════════════════════════════ --}}
             <div class="section-card">
                 <div class="section-header">
-                    <div class="section-title">ðŸ’³ By Classification + Category + Payment <span class="section-badge">Level 3</span></div>
+                    <div class="section-title">💳 By Classification + Category + Payment <span class="section-badge">Level 3</span></div>
                 </div>
                 <table>
                     <thead>
@@ -385,24 +385,24 @@
                                 </td>
                                 <td>
                                     <span style="display:inline-flex; align-items:center; gap:5px; background:#f1f5f9; color:#334155; border-radius:6px; padding:2px 8px; font-size:11px; font-weight:700;">
-                                        ðŸ’³ {{ $row['payment_method'] }}
+                                        💳 {{ $row['payment_method'] }}
                                     </span>
                                 </td>
                                 <td class="td-center">{{ $row['count'] }}</td>
-                                <td class="td-right">â‚¹{{ number_format($row['amount'],2) }}</td>
+                                <td class="td-right">₹{{ number_format($row['amount'],2) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
 
-            {{-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• --}}
+            {{-- ════════════════════════════════════════ --}}
             {{-- ITEMIZED LIST --}}
-            {{-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• --}}
+            {{-- ════════════════════════════════════════ --}}
             <div class="section-card">
                 <div class="section-header">
-                    <div class="section-title">ðŸ“‹ Itemized Expense List <span class="section-badge">{{ $allItems->count() }} items</span></div>
-                    <div style="font-size:11px; color:var(--slate-400);">Grand Total: <strong style="color:var(--slate-900);">â‚¹{{ number_format($totalAmount,2) }}</strong></div>
+                    <div class="section-title">📋 Itemized Expense List <span class="section-badge">{{ $allItems->count() }} items</span></div>
+                    <div style="font-size:11px; color:var(--slate-400);">Grand Total: <strong style="color:var(--slate-900);">₹{{ number_format($totalAmount,2) }}</strong></div>
                 </div>
                 @if($allItems->isEmpty())
                     <div class="empty-state">No expenses found for this period and scope.</div>
@@ -426,7 +426,7 @@
                                 <tr>
                                     <td style="color:var(--slate-400); font-size:11px; width:32px;">{{ $i+1 }}</td>
                                     <td style="white-space:nowrap; font-weight:600; color:var(--slate-700);">{{ \Carbon\Carbon::parse($item['date'])->format('d M Y') }}</td>
-                                    <td style="max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $item['description'] }}">{{ $item['description'] ?: 'â€”' }}</td>
+                                    <td style="max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $item['description'] }}">{{ $item['description'] ?: '—' }}</td>
                                     <td style="color:var(--slate-600);">{{ $item['category'] }}</td>
                                     <td style="font-weight:600; color:var(--slate-600);">{{ $item['payment_method'] }}</td>
                                     <td>
@@ -440,13 +440,13 @@
                                         </span>
                                     </td>
                                     <td class="td-right" style="color:{{ $item['classification'] === 'Unclassified' ? 'var(--slate-500)' : 'var(--slate-900)' }}">
-                                        â‚¹{{ number_format($item['amount'],2) }}
+                                        ₹{{ number_format($item['amount'],2) }}
                                     </td>
                                 </tr>
                             @endforeach
                             <tr class="total-row">
-                                <td colspan="7">Grand Total â€” {{ $allItems->count() }} Expenses</td>
-                                <td class="td-right">â‚¹{{ number_format($totalAmount,2) }}</td>
+                                <td colspan="7">Grand Total — {{ $allItems->count() }} Expenses</td>
+                                <td class="td-right">₹{{ number_format($totalAmount,2) }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -455,7 +455,7 @@
 
             {{-- Footer --}}
             <div class="report-footer">
-                <div>Generated by <strong>{{ config('app.name', 'LifeTracker') }}</strong> Â· {{ now()->format('d M Y, H:i') }}</div>
+                <div>Generated by <strong>{{ config('app.name', 'LifeTracker') }}</strong> · {{ now()->format('d M Y, H:i') }}</div>
                 <div>This report was generated on-the-fly and is <strong>not stored in the database</strong>. Zero extra storage used.</div>
             </div>
 

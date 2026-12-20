@@ -227,4 +227,13 @@ These change stored money values, so they need you to confirm the intended behav
 | M24 GET requests writing data | ✅ fixed (dashboard, prompts, petrol, categories, classifications, wallets; dismiss is POST) | `ecd48fe` |
 | M14, M16, M20 and the security items M1–M7 | ⏳ still open | — |
 
+## Status update — 2026-12-20 (every open item checked against the code of that day)
+
+| Item | Status |
+|---|---|
+| M13 Archived expenses counted differently | ✅ fixed. One rule for every page (`CountsInTotals`): archived, settled and voluntary expenses, and those in an archived category, are in no total. Dashboard, Finance Hub, Analytics, Reports, limits, All expenses and the lists agree (SameTotalsTest) |
+| M14 Voluntary total counts sub-items | ✅ fixed (SameTotalsTest) |
+| L13 Payment reconciled twice | ✅ gone: the Payments module was removed in `ac1ae71`; its leftovers in `FinanceService::canEdit` too |
+| Double counting (asked by the owner) | ✅ fixed: a personal expense with a normal copy on All expenses, the Dashboard chart and the classification report; petrol taken off twice in the Dashboard's day box; logging a fill when its petrol expense was typed in already |
+
 **After pulling:** run `php artisan migrate`, then `php artisan finance:repair-credit-links` (review) and `php artisan finance:repair-credit-links --fix`.

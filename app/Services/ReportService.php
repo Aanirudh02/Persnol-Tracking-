@@ -110,11 +110,13 @@ class ReportService
         $query->inCategory($request->input('category_id'));
         $found = $query->with($isPersonal ? ['category.parent', 'payers'] : ['category.parent'])->orderBy('date')->orderBy('id')->get()->toBase();
         [$isArchive, $isVoluntary] = [$request->input('status') === 'archived', $request->boolean('voluntary_only')];
+        $withSettled = $request->boolean('include_closed') || $request->input('closure') === 'closed';
         $reason = fn (Expense|PersonalExpense $expense): ?string => match (true) {
             ! $isPersonal && $expense->parent_id !== null => 'part of another expense',
             $isArchive => null,
             ! $isVoluntary && $expense->is_voluntary => 'voluntary',
-            ! $isPersonal && $expense->category?->is_archived => 'in an archived category',
+            (bool) $expense->category?->is_archived => 'in an archived category',
+            ! $withSettled && $expense->is_closed => 'settled',
             default => null,
         };
         [$counted, $others] = $found->partition(fn (Expense|PersonalExpense $expense): bool => $reason($expense) === null);

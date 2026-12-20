@@ -42,6 +42,9 @@
                     <div class="mt-1 flex items-center justify-between text-[11px] text-slate-400">
                         <span>Personal Out-of-Pocket</span>
                     </div>
+                    @if($inArchivedCategory > 0)
+                        <p class="mt-1 text-[11px] text-slate-500">In archived categories, not counted: ₹{{ number_format($inArchivedCategory, 2) }}</p>
+                    @endif
                     @if($closedInScopeCount > 0 && request('closure') !== 'closed')
                         <div class="mt-1.5 flex flex-wrap items-center gap-x-1.5 rounded-lg bg-slate-50 px-2 py-1 text-[11px] text-slate-500 dark:bg-slate-800/60">
                             @if($includeClosedInTotal)

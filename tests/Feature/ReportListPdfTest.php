@@ -93,7 +93,7 @@ class ReportListPdfTest extends TestCase
             'income search' => ['income', ['search' => 'WEBSITE'], ['Website'], 'Search: WEBSITE'],
             'expense category with its subcategories' => ['expenses', ['category_id' => 'food'], ['Lunch', 'Snack'], 'Category: Food'],
             'expense subcategory' => ['expenses', ['category_id' => 'snacks'], ['Snack'], 'Category: Food → Snacks'],
-            'expense without category' => ['expenses', ['category_id' => 'none'], ['Petrol'], 'Category: No category'],
+            'expense without category' => ['expenses', ['category_id' => 'none', 'include_closed' => 1], ['Petrol'], 'Category: No category'],
             'expenses settled' => ['expenses', ['closure' => 'closed'], ['Petrol'], 'Only: settled'],
             'expenses unlogged and open' => ['expenses', ['unlogged_only' => 1, 'closure' => 'open'], ['Lunch'], 'Only: unlogged, open'],
             'expenses archived' => ['expenses', ['status' => 'archived'], ['Old one'], 'Only: archived'],

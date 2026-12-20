@@ -19,12 +19,15 @@ use App\Services\AccessService;
 use App\Services\DailyPromptService;
 use App\Services\DailyRegisterService;
 use App\Services\DayTimelineService;
+use App\Services\FinanceService;
 use App\Services\SpendingLimitService;
 use App\Services\WalletService;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
 
 class DashboardController extends Controller
 {
@@ -35,7 +38,8 @@ class DashboardController extends Controller
         WalletService $walletService,
         DailyRegisterService $dailyRegisterService,
         SpendingLimitService $spendingLimits,
-        AccessService $access
+        AccessService $access,
+        FinanceService $finance
     ) {
         $user = $request->user();
         $today = Carbon::today()->toDateString();
@@ -86,13 +90,12 @@ class DashboardController extends Controller
 
         $showPersonalInDashboard = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
 
+        $spent = fn (string $from, string $to, string $scope = 'countedFor'): array => $finance->sumOf($finance->eachOnce($user->id, $showPersonalInDashboard, $from, $to, $scope));
+        $received = fn (string $from, string $to): float => (float) Income::query()->countedFor($user->id)->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->sum('amount');
+        $expensesTotal = $spent($startDate, $endDate)['amount'];
+        $moneyReceived = $received($startDate, $endDate);
+
         if ($period === 'today') {
-            $moneyReceived = $workings['income'];
-            // Day workings count closed expenses; the dashboard total leaves them out
-            $expensesTotal = $workings['expenses'] - $this->closedExpenseTotals($user->id, $date, $date, false, true)['amount'];
-            if ($showPersonalInDashboard) {
-                $expensesTotal += (float) PersonalExpense::where('user_id', $user->id)->where('date', $date)->whereNull('expense_id')->where('is_archived', false)->where('is_closed', false)->sum('amount');
-            }
             $snacksCount = $workings['snack_count'];
             $petrolSpent = $workings['fuel'];
             $activitiesCount = Activity::where('user_id', $user->id)->where('date', $date)->count();
@@ -100,11 +103,6 @@ class DashboardController extends Controller
             $scooterDistanceKm = (float) ScooterTrip::where('user_id', $user->id)->where('date', $date)->sum('distance_km');
             $mistakesCount = Mistake::where('user_id', $user->id)->where('date', $date)->count();
         } else {
-            $moneyReceived = (float) Income::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->sum('amount');
-            $expensesTotal = (float) Expense::where('user_id', $user->id)->whereNull('parent_id')->where('is_closed', false)->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))->whereBetween('date', [$startDate, $endDate])->sum(DB::raw('amount + gst_amount'));
-            if ($showPersonalInDashboard) {
-                $expensesTotal += (float) PersonalExpense::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->whereNull('expense_id')->where('is_archived', false)->where('is_closed', false)->sum('amount');
-            }
             $snacksCount = FoodEntry::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->where('is_snack', true)->count();
             $petrolSpent = (float) FuelEntry::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->sum('amount');
             $activitiesCount = Activity::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->count();
@@ -113,7 +111,7 @@ class DashboardController extends Controller
             $mistakesCount = Mistake::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->count();
         }
 
-        $closedInPeriod = $this->closedExpenseTotals($user->id, $startDate, $endDate, $showPersonalInDashboard, $period === 'today');
+        $closedInPeriod = $spent($startDate, $endDate, 'settledFor');
 
         $activePrompts = $promptService->getActivePrompts($user->id);
         $timeline = $timelineService->forDate($user->id, $date);
@@ -122,7 +120,7 @@ class DashboardController extends Controller
         $wallets = $walletService->displayWallets($user->id);
         $currentBalance = $walletService->currentBalanceTotal($user->id);
 
-        $initialChart = $this->buildSpendingChart($user->id, '7d', $request, $showPersonalInDashboard);
+        $initialChart = $this->buildSpendingChart($finance, $user->id, '7d', $request, $showPersonalInDashboard);
         $last7Days = $initialChart['labels'];
         $expenseChartData = $initialChart['data'];
         $expenseChartRanges = $initialChart['ranges'];
@@ -141,87 +139,28 @@ class DashboardController extends Controller
         $startOfMonth = Carbon::parse($selectedMonth.'-01')->startOfMonth()->toDateString();
         $endOfMonth = Carbon::parse($selectedMonth.'-01')->endOfMonth()->toDateString();
 
-        $weeklyExpensesTotal = (float) Expense::where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->where('is_closed', false)
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->whereBetween('date', [$startOfWeek, $endOfWeek])
-            ->sum(DB::raw('amount + gst_amount'));
+        $weeklyExpensesTotal = $spent($startOfWeek, $endOfWeek)['amount'];
+        $monthlyExpensesTotal = $spent($startOfMonth, $endOfMonth)['amount'];
+        $monthlyVoluntaryExpenses = $spent($startOfMonth, $endOfMonth, 'voluntaryFor')['amount'];
+        $closedInMonth = $spent($startOfMonth, $endOfMonth, 'settledFor');
 
-        $monthlyExpensesTotal = (float) Expense::where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->where('is_closed', false)
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->sum(DB::raw('amount + gst_amount'));
-
-        $monthlyBaseExpenses = (float) Expense::where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->where('is_closed', false)
-            ->where('is_voluntary', false)
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->sum(DB::raw('amount + gst_amount'));
-
-        $monthlyVoluntaryExpenses = (float) Expense::where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->where('is_closed', false)
-            ->where('is_voluntary', true)
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->sum(DB::raw('amount + gst_amount'));
-
-        $closedInMonth = $this->closedExpenseTotals($user->id, $startOfMonth, $endOfMonth, false, false);
-
-        $monthlyCategoryBreakdown = Expense::where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->where('is_closed', false)
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->with('category.parent')
-            ->get()
-            ->groupBy(fn ($e) => $e->category?->mainName() ?? 'No category')
-            ->map(function ($group, $name) use ($monthlyExpensesTotal) {
-                $cTotal = round((float) $group->sum(fn ($e) => (float) $e->amount + (float) $e->gst_amount), 2);
-
-                return [
-                    'name' => $name,
-                    'count' => $group->count(),
-                    'total' => $cTotal,
-                    'percentage' => $monthlyExpensesTotal > 0 ? round(($cTotal / $monthlyExpensesTotal) * 100, 1) : 0,
-                    'color' => $group->first()->category?->mainCategory()->color ?? '#64748b',
-                ];
-            })
+        $monthRows = $this->rows($finance->eachOnce($user->id, $showPersonalInDashboard, $startOfMonth, $endOfMonth));
+        $shareOfMonth = fn (Collection $rows): array => [
+            'count' => $rows->count(),
+            'total' => round($rows->sum('amount'), 2),
+            'percentage' => $monthlyExpensesTotal > 0 ? round($rows->sum('amount') / $monthlyExpensesTotal * 100, 1) : 0,
+        ];
+        $monthlyCategoryBreakdown = $monthRows->groupBy('category')
+            ->map(fn (Collection $rows, string $name): array => ['name' => $name, ...$shareOfMonth($rows), 'color' => $rows->first()['color']])
+            ->sortByDesc('total')
+            ->values();
+        $monthlyPaymentBreakdown = $monthRows->groupBy('method')
+            ->map(fn (Collection $rows, string $method): array => ['method' => $method, ...$shareOfMonth($rows)])
             ->sortByDesc('total')
             ->values();
 
-        $monthlyPaymentBreakdown = Expense::where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->where('is_closed', false)
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->get()
-            ->groupBy(fn ($e) => $e->payment_method ?: 'Other')
-            ->map(function ($group, $method) use ($monthlyExpensesTotal) {
-                $pTotal = round((float) $group->sum(fn ($e) => (float) $e->amount + (float) $e->gst_amount), 2);
-
-                return [
-                    'method' => $method,
-                    'count' => $group->count(),
-                    'total' => $pTotal,
-                    'percentage' => $monthlyExpensesTotal > 0 ? round(($pTotal / $monthlyExpensesTotal) * 100, 1) : 0,
-                ];
-            })
-            ->sortByDesc('total')
-            ->values();
-
-        $weeklyIncomeTotal = (float) Income::where('user_id', $user->id)
-            ->whereBetween('date', [$startOfWeek, $endOfWeek])
-            ->sum('amount');
-
-        $monthlyIncomeTotal = (float) Income::where('user_id', $user->id)
-            ->whereBetween('date', [$startOfMonth, $endOfMonth])
-            ->sum('amount');
+        $weeklyIncomeTotal = $received($startOfWeek, $endOfWeek);
+        $monthlyIncomeTotal = $received($startOfMonth, $endOfMonth);
 
         $totalSavingsAvailable = (float) Saving::query()->where('user_id', $user->id)->get()->sum(fn ($s) => $s->netAvailable());
         $totalIncomeTallied = (float) IncomeExpenseTally::query()->where('user_id', $user->id)->sum('allocated_amount');
@@ -248,7 +187,6 @@ class DashboardController extends Controller
             'expensesTotal',
             'weeklyExpensesTotal',
             'monthlyExpensesTotal',
-            'monthlyBaseExpenses',
             'monthlyVoluntaryExpenses',
             'closedInPeriod',
             'closedInMonth',
@@ -290,11 +228,11 @@ class DashboardController extends Controller
         ));
     }
 
-    public function chartData(Request $request): JsonResponse
+    public function chartData(Request $request, FinanceService $finance): JsonResponse
     {
         $range = $request->get('range', '7d');
         $includePersonal = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
-        $chart = $this->buildSpendingChart($request->user()->id, $range, $request, $includePersonal);
+        $chart = $this->buildSpendingChart($finance, $request->user()->id, $range, $request, $includePersonal);
         $total = round(array_sum($chart['data']), 2);
 
         return response()->json([
@@ -311,7 +249,7 @@ class DashboardController extends Controller
     /**
      * Category breakdown (and items) for one clicked chart bar.
      */
-    public function chartBreakdown(Request $request): JsonResponse
+    public function chartBreakdown(Request $request, FinanceService $finance): JsonResponse
     {
         $validated = $request->validate([
             'start' => 'required|date',
@@ -321,42 +259,8 @@ class DashboardController extends Controller
         $userId = $request->user()->id;
         $includePersonal = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
 
-        $expenses = Expense::where('user_id', $userId)
-            ->whereNull('parent_id')
-            ->where('is_closed', false)
-            ->whereDate('date', '>=', $validated['start'])->whereDate('date', '<=', $validated['end'])
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->with('category')
-            ->orderByDesc('date')
-            ->orderByDesc('id')
-            ->get()
-            ->map(fn (Expense $expense) => [
-                'category' => $expense->category?->mainName() ?? 'No category',
-                'color' => $expense->category?->mainCategory()->color ?? '#94a3b8',
-                'description' => $expense->description ?? 'Expense',
-                'date' => $expense->date?->format('d M Y'),
-                'amount' => round((float) $expense->amount + (float) ($expense->gst_amount ?? 0), 2),
-                'url' => route('expenses.show', $expense),
-            ]);
-
-        if ($includePersonal) {
-            $expenses = $expenses->concat(
-                PersonalExpense::where('user_id', $userId)
-                    ->whereDate('date', '>=', $validated['start'])->whereDate('date', '<=', $validated['end'])
-                    ->where('is_archived', false)->where('is_closed', false)
-                    ->with('category')
-                    ->orderByDesc('date')
-                    ->get()
-                    ->map(fn (PersonalExpense $expense) => [
-                        'category' => 'Personal · '.($expense->category?->mainName() ?? 'No category'),
-                        'color' => $expense->category?->mainCategory()->color ?? '#ec4899',
-                        'description' => $expense->description ?? 'Personal expense',
-                        'date' => $expense->date?->format('d M Y'),
-                        'amount' => round((float) $expense->amount, 2),
-                        'url' => route('personal-expenses.index'),
-                    ])
-            );
-        }
+        $expenses = $this->rows($finance->eachOnce($userId, $includePersonal, $validated['start'], $validated['end']))
+            ->map(fn (array $row): array => [...$row, 'date' => $row['date']?->format('d M Y')]);
 
         $total = round($expenses->sum('amount'), 2);
         $categories = $expenses->groupBy('category')
@@ -382,42 +286,36 @@ class DashboardController extends Controller
     }
 
     /**
-     * Build the spending chart buckets for a range with one grouped query
-     * (previously one query per day).
+     * The expenses of FinanceService::eachOnce(), the latest first.
+     *
+     * @param  array<string, Builder<Expense>|Builder<PersonalExpense>>  $queries
+     * @return Collection<int, array{category: string, color: string, method: string, description: string, date: CarbonInterface|null, amount: float, url: string}>
+     */
+    private function rows(array $queries): Collection
+    {
+        return collect($queries)->flatMap(fn (Builder $query, string $book): Collection => $query
+            ->with('category.parent')
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->get()
+            ->toBase()
+            ->map(fn (Expense|PersonalExpense $expense): array => [
+                'category' => ($book === 'personal' ? 'Personal · ' : '').($expense->category?->mainName() ?? 'No category'),
+                'color' => $expense->category?->mainCategory()->color ?? ($book === 'personal' ? '#ec4899' : '#64748b'),
+                'method' => $expense->payment_method ?: 'Other',
+                'description' => $expense->description ?? ($book === 'personal' ? 'Personal expense' : 'Expense'),
+                'date' => $expense->date,
+                'amount' => $expense->totalAmount(),
+                'url' => route($book === 'personal' ? 'personal-expenses.show' : 'expenses.show', $expense),
+            ]));
+    }
+
+    /**
+     * Build the spending chart buckets for a range, each expense once.
      *
      * @return array{labels: array<int, string>, data: array<int, float>, ranges: array<int, array{start: string, end: string}>, title: string, sub: string}
      */
-    /**
-     * Closed expenses in a date range, which the dashboard totals leave out.
-     *
-     * @return array{amount: float, count: int}
-     */
-    private function closedExpenseTotals(int $userId, string $startDate, string $endDate, bool $includePersonal, bool $nonVoluntaryOnly): array
-    {
-        $closedExpenses = Expense::where('user_id', $userId)
-            ->whereNull('parent_id')
-            ->where('is_closed', true)
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->whereDate('date', '>=', $startDate)->whereDate('date', '<=', $endDate)
-            ->when($nonVoluntaryOnly, fn ($q) => $q->where('is_voluntary', false));
-
-        $amount = (float) (clone $closedExpenses)->sum(DB::raw('amount + gst_amount'));
-        $count = (clone $closedExpenses)->count();
-
-        if ($includePersonal) {
-            $closedPersonal = PersonalExpense::where('user_id', $userId)
-                ->whereDate('date', '>=', $startDate)->whereDate('date', '<=', $endDate)
-                ->whereNull('expense_id')
-                ->where('is_archived', false)
-                ->where('is_closed', true);
-            $amount += (float) (clone $closedPersonal)->sum('amount');
-            $count += (clone $closedPersonal)->count();
-        }
-
-        return ['amount' => round($amount, 2), 'count' => $count];
-    }
-
-    private function buildSpendingChart(int $userId, string $range, Request $request, bool $includePersonal): array
+    private function buildSpendingChart(FinanceService $finance, int $userId, string $range, Request $request, bool $includePersonal): array
     {
         $today = Carbon::today();
         $monthly = false;
@@ -464,25 +362,12 @@ class DashboardController extends Controller
             $labelFormat = 'D, M j';
         }
 
-        $dailyTotals = Expense::where('user_id', $userId)
-            ->whereNull('parent_id')
-            ->where('is_closed', false)
-            ->whereDate('date', '>=', $start->toDateString())->whereDate('date', '<=', $end->toDateString())
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->get(['date', 'amount', 'gst_amount'])
-            ->groupBy(fn (Expense $expense) => $expense->date->toDateString())
-            ->map(fn ($rows) => $rows->sum(fn ($row) => (float) $row->amount + (float) ($row->gst_amount ?? 0)))
-            ->all();
-
-        if ($includePersonal) {
-            PersonalExpense::where('user_id', $userId)
-                ->whereDate('date', '>=', $start->toDateString())->whereDate('date', '<=', $end->toDateString())
-                ->where('is_archived', false)->where('is_closed', false)
-                ->get(['date', 'amount'])
-                ->each(function (PersonalExpense $expense) use (&$dailyTotals): void {
-                    $key = $expense->date->toDateString();
-                    $dailyTotals[$key] = ($dailyTotals[$key] ?? 0) + (float) $expense->amount;
-                });
+        $dailyTotals = [];
+        foreach ($finance->eachOnce($userId, $includePersonal, $start->toDateString(), $end->toDateString()) as $query) {
+            foreach ($query->get(['date', 'amount', 'gst_amount']) as $expense) {
+                $day = $expense->date->toDateString();
+                $dailyTotals[$day] = ($dailyTotals[$day] ?? 0) + $expense->totalAmount();
+            }
         }
 
         $labels = [];

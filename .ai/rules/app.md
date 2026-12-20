@@ -70,3 +70,6 @@ User decision 2026-12-19: "Make a PDF" (reports.make) opens a sheet (reports.pdf
 
 ## Search typed words with whereLike, never with a plain like
 The live site is Postgres, where where('x', 'like', ...) keeps small and capital letters apart, so "lunch" misses "Lunch". MySQL and SQLite hide this. Use whereLike / orWhereLike for everything a person types. tests/Feature/SearchTest.php writes the Postgres SQL without a server and checks for ilike.
+
+## What counts in a total is decided only in CountsInTotals
+User decision 2026-12-20: archived, settled (is_closed) and voluntary expenses, parts of another expense, and those in an archived category ("archived is like deleted") are in no total, for normal and personal expenses. Use Expense/PersonalExpense/Income::countedFor($userId), voluntaryFor() and settledFor() for the numbers shown next to a total, and notCountedBecause() for the words; never write these filters in a controller. To add both lists use FinanceService::eachOnce(): a personal expense and its normal copy count once, under Personal. Voluntary has its own number, never in the total. A petrol fill that becomes an expense goes through FuelExpenseService::alreadyTyped() so a typed petrol expense is not doubled. The cash register is separate: settled and voluntary money did leave it. Covered by tests/Feature/SameTotalsTest.php.

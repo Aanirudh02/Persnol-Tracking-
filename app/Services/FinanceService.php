@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Expense;
 use App\Models\Income;
+use App\Models\PersonalExpense;
 use App\Models\Setting;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,14 +27,9 @@ class FinanceService
             return false;
         }
 
-        if ($module === 'payment' && ($record->status ?? null) === 'Reconciled') {
-            return false;
-        }
-
         $key = match ($module) {
             'expense' => 'expense_edit_window_days',
             'income' => 'income_edit_window_days',
-            'payment' => 'payment_edit_window_days',
             'petrol' => 'petrol_edit_window_days',
             default => 'expense_edit_window_days',
         };
@@ -59,19 +55,13 @@ class FinanceService
             ->sum(DB::raw('expenses.amount + expenses.gst_amount'));
 
         $totalIncome = (float) Income::query()
-            ->where('incomes.user_id', $userId)
-            ->whereBetween('incomes.date', [$start->toDateString(), $end->toDateString()])
-            ->leftJoin('income_categories', 'incomes.category_id', '=', 'income_categories.id')
-            ->where(function ($query) {
-                $query->whereNull('income_categories.is_archived')
-                    ->orWhere('income_categories.is_archived', false);
-            })
-            ->sum('incomes.amount');
+            ->countedFor($userId)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->sum('amount');
 
         $voluntarySpend = (float) Expense::query()
-            ->where('user_id', $userId)
+            ->voluntaryFor($userId)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->where('is_voluntary', true)
             ->sum(DB::raw('amount + gst_amount'));
 
         return [
@@ -99,19 +89,13 @@ class FinanceService
             ->sum(DB::raw('expenses.amount + expenses.gst_amount'));
 
         $totalIncome = (float) Income::query()
-            ->where('incomes.user_id', $userId)
-            ->whereBetween('incomes.date', [$start->toDateString(), $end->toDateString()])
-            ->leftJoin('income_categories', 'incomes.category_id', '=', 'income_categories.id')
-            ->where(function ($query) {
-                $query->whereNull('income_categories.is_archived')
-                    ->orWhere('income_categories.is_archived', false);
-            })
-            ->sum('incomes.amount');
+            ->countedFor($userId)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->sum('amount');
 
         $voluntarySpend = (float) Expense::query()
-            ->where('user_id', $userId)
+            ->voluntaryFor($userId)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->where('is_voluntary', true)
             ->sum(DB::raw('amount + gst_amount'));
 
         return [
@@ -122,22 +106,54 @@ class FinanceService
         ];
     }
 
+    /**
+     * The normal expenses that count in totals. Which ones do is decided in CountsInTotals.
+     *
+     * @return Builder<Expense>
+     */
     public function expenseBaseQuery(int $userId, ?string $from = null, ?string $to = null): Builder
     {
-        $query = Expense::query()
-            ->where('expenses.user_id', $userId)
-            ->whereNull('expenses.parent_id')
-            ->where('expenses.is_voluntary', false)
-            ->leftJoin('expense_categories', 'expenses.category_id', '=', 'expense_categories.id')
-            ->where(function ($builder) {
-                $builder->whereNull('expense_categories.is_archived')
-                    ->orWhere('expense_categories.is_archived', false);
-            });
+        $query = Expense::query()->countedFor($userId);
 
         if ($from && $to) {
             $query->whereBetween('expenses.date', [$from, $to]);
         }
 
         return $query;
+    }
+
+    /**
+     * Normal expenses, with the personal ones if wanted, so that no expense is in both: the normal copy of a
+     * personal expense counts once, under Personal, like in the All tab of the Finance Hub.
+     *
+     * @param  'countedFor'|'settledFor'|'voluntaryFor'  $scope
+     * @return array{normal: Builder<Expense>, personal?: Builder<PersonalExpense>}
+     */
+    public function eachOnce(int $userId, bool $withPersonal, string $from, string $to, string $scope = 'countedFor'): array
+    {
+        $inDays = fn (Builder $query): Builder => $query->whereDate('date', '>=', $from)->whereDate('date', '<=', $to);
+        $normal = $inDays(Expense::query()->{$scope}($userId));
+        if (! $withPersonal) {
+            return ['normal' => $normal];
+        }
+
+        return [
+            'normal' => $normal->whereNotIn('expenses.id', PersonalExpense::query()->{$scope}($userId)->whereNotNull('expense_id')->select('expense_id')),
+            'personal' => $inDays(PersonalExpense::query()->{$scope}($userId)),
+        ];
+    }
+
+    /**
+     * What the queries of eachOnce() come to.
+     *
+     * @param  array<string, Builder<Expense>|Builder<PersonalExpense>>  $queries
+     * @return array{amount: float, count: int}
+     */
+    public function sumOf(array $queries): array
+    {
+        return [
+            'amount' => round((float) collect($queries)->sum(fn (Builder $query): float => (float) (clone $query)->sum(DB::raw('amount + COALESCE(gst_amount, 0)'))), 2),
+            'count' => (int) collect($queries)->sum(fn (Builder $query): int => (clone $query)->count()),
+        ];
     }
 }

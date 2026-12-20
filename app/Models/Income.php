@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasAttachments;
 use App\Models\Concerns\JoinsRecurring;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -52,6 +53,16 @@ class Income extends Model
         'close_adjustment_date' => 'date',
         'close_adjustment_amount' => 'decimal:2',
     ];
+
+    /**
+     * The income in this person's totals. An archived category counts like a deleted one.
+     */
+    public function scopeCountedFor(Builder $query, int $userId): Builder
+    {
+        return $query->where('user_id', $userId)
+            ->where(fn (Builder $query) => $query->whereNull('category_id')
+                ->orWhereNotIn('category_id', IncomeCategory::query()->where('is_archived', true)->select('id')));
+    }
 
     /**
      * The debt this income was recovered from.

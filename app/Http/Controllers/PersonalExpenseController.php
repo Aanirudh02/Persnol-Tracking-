@@ -65,12 +65,15 @@ class PersonalExpenseController extends Controller
 
         $dates = DateFilter::fromRequest($request);
 
+        // Settled ones and those in an archived category are listed but not in the totals, like on every page
+        $inTotals = fn (Builder $query): Builder => $status === 'archived' ? clone $query : (clone $query)->where('is_closed', false)->inLiveCategory();
+
         // Counted before the category is applied, so every category keeps its tab
         $countsByCategory = (clone $query)->toBase()->selectRaw('category_id, COUNT(*) as entries')->groupBy('category_id')->pluck('entries', 'category_id')->all();
         $tabs = $categoryTabs->build(
             PersonalExpenseCategory::class,
             $countsByCategory,
-            $this->netByCategory((clone $query)->where('is_voluntary', $request->boolean('voluntary_only'))),
+            $this->netByCategory($inTotals($query)->where('is_voluntary', $request->boolean('voluntary_only'))),
             $request->query('category_id')
         );
         $query->inCategory($request->query('category_id'));
@@ -81,14 +84,14 @@ class PersonalExpenseController extends Controller
 
         // Metrics calculations (based on active expenses in filter)
         // Totals use the net cost: refunds and money paid back come off (Phase 2.5b)
-        $metricQuery = (clone $query);
+        $metricQuery = $inTotals($query);
         $totalAmount = $this->netSum((clone $metricQuery)->where('is_voluntary', false));
         $monthStart = Carbon::today()->startOfMonth()->toDateString();
         $monthEnd = Carbon::today()->endOfMonth()->toDateString();
-        $monthAmount = $this->netSum(PersonalExpense::where('user_id', $user->id)
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
-            ->whereBetween('date', [$monthStart, $monthEnd])
-            ->where('is_voluntary', false));
+        $monthAmount = $this->netSum(PersonalExpense::query()
+            ->countedFor($user->id)
+            ->whereBetween('date', [$monthStart, $monthEnd]));
+        $notCounted = round($this->netSum((clone $query)->where('is_voluntary', false)) - $totalAmount, 2);
         $voluntaryAmount = $this->netSum((clone $metricQuery)->where('is_voluntary', true));
 
         // Dynamic categories & Payment methods
@@ -116,6 +119,7 @@ class PersonalExpenseController extends Controller
             'familyMembers',
             'totalAmount',
             'monthAmount',
+            'notCounted',
             'voluntaryAmount',
             'dates',
             'status',

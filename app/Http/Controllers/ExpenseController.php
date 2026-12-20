@@ -116,6 +116,14 @@ class ExpenseController extends Controller
         $baseQuery->describedAs($request->query('search'));
         $listQuery->closureFilters($baseQuery, $request);
 
+        // An archived category counts like a deleted one: listed, not in the totals
+        $inArchivedCategory = 0.0;
+        if ($status !== 'archived') {
+            $allAmount = (float) (clone $baseQuery)->sum(DB::raw('amount + gst_amount'));
+            $baseQuery->inLiveCategory();
+            $inArchivedCategory = round($allAmount - (float) (clone $baseQuery)->sum(DB::raw('amount + gst_amount')), 2);
+        }
+
         // Closed expenses are left out of the totals unless asked for (or "Closed only" is chosen)
         $includeClosedInTotal = $request->boolean('include_closed') || $request->get('closure') === 'closed';
         $amountsByCategory = (clone $baseQuery)
@@ -267,6 +275,7 @@ class ExpenseController extends Controller
             'closedCount',
             'unloggedTotal',
             'includeClosedInTotal',
+            'inArchivedCategory',
             'closedInScopeCount',
             'closedInScopeAmount'
         ));
@@ -1565,11 +1574,7 @@ class ExpenseController extends Controller
             default => [null, null],
         };
 
-        $query = Expense::query()
-            ->where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->where('is_voluntary', false)
-            ->with('category.parent');
+        $query = Expense::query()->countedFor($user->id)->with('category.parent');
 
         if ($startDate && $endDate) {
             $query->whereBetween('date', [$startDate, $endDate]);
@@ -1619,9 +1624,8 @@ class ExpenseController extends Controller
 
         // 1. Normal Expenses query (active & top-level)
         $expenseQuery = Expense::query()
-            ->where('user_id', $user->id)
-            ->whereNull('parent_id')
-            ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
+            ->liveFor($user->id)
+            ->where('is_closed', false)
             ->with(['category.parent', 'paidByFriend', 'friendSplits.friend']);
 
         if ($startDate && $endDate) {

@@ -89,7 +89,7 @@
             </a>
             <a href="{{ route('all-expenses.index', array_merge(request()->query(), ['type' => 'archived'])) }}"
                 class="rounded-xl border px-3 py-2 font-semibold transition {{ $typeFilter === 'archived' ? 'border-purple-600 bg-purple-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50' }}">
-                📦 Archived Categories
+                📦 Archived
             </a>
         </div>
 
@@ -159,6 +159,10 @@
                                         @if($item['is_voluntary'])
                                             <span class="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700">
                                                 Voluntary
+                                            </span>
+                                        @elseif($item['not_counted'])
+                                            <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-500" title="Not in the totals">
+                                                {{ Str::ucfirst($item['not_counted']) }}
                                             </span>
                                         @endif
                                     </td>

@@ -109,7 +109,7 @@
                 </div>
             </div>
             <div class="text-xs text-slate-500 max-w-sm">
-                Calculated across all transactions between {{ \Carbon\Carbon::parse($startDate)->format('d M') }} and {{ \Carbon\Carbon::parse($endDate)->format('d M Y') }}.
+                From {{ \Carbon\Carbon::parse($startDate)->format('d M') }} to {{ \Carbon\Carbon::parse($endDate)->format('d M Y') }}. Voluntary, settled and archived expenses are not counted.
             </div>
         </div>
 
@@ -140,10 +140,10 @@
                             @forelse($expenses as $item)
                                 <tr class="hover:bg-sky-50/30 transition">
                                     <td class="py-3 px-4 text-slate-600 whitespace-nowrap">{{ \Carbon\Carbon::parse($item->date)->format('M d, Y') }}</td>
-                                    <td class="py-3 px-4 font-semibold text-slate-900" data-under="₹{{ number_format($item->amount, 2) }}">{{ $item->description }}</td>
+                                    <td class="py-3 px-4 font-semibold text-slate-900" data-under="₹{{ number_format($item->totalAmount(), 2) }}">{{ $item->description }}</td>
                                     <td class="py-3 px-4 text-slate-500">{{ $item->category?->name ?? 'General' }}</td>
                                     <td class="py-3 px-4 text-slate-500">{{ $item->payment_method }}</td>
-                                    <td class="py-3 px-4 text-right font-bold text-rose-600">₹{{ number_format($item->amount, 2) }}</td>
+                                    <td class="py-3 px-4 text-right font-bold text-rose-600">₹{{ number_format($item->totalAmount(), 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>

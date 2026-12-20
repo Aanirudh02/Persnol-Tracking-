@@ -33,23 +33,22 @@ class ReportController extends Controller
         [$filter, $startDate, $endDate] = $this->daysOf($request);
 
         if ($expenseType === 'personal') {
-            $expenses = PersonalExpense::where('user_id', $user->id)
+            $expenses = PersonalExpense::query()->countedFor($user->id)
                 ->whereBetween('date', [$startDate, $endDate])
                 ->with('category')
                 ->orderBy('date')
                 ->get();
-            $totalExpenses = (float) $expenses->sum('amount');
+            $totalExpenses = round((float) $expenses->sum(fn (PersonalExpense $expense): float => $expense->totalAmount()), 2);
         } else {
-            $expenses = Expense::where('user_id', $user->id)
+            $expenses = Expense::query()->countedFor($user->id)
                 ->whereBetween('date', [$startDate, $endDate])
-                ->whereNull('parent_id')
                 ->with('category')
                 ->orderBy('date')
                 ->get();
             $totalExpenses = (float) $expenses->sum(fn (Expense $expense): float => $expense->totalAmount());
         }
 
-        $incomes = Income::where('user_id', $user->id)
+        $incomes = Income::query()->countedFor($user->id)
             ->whereBetween('date', [$startDate, $endDate])
             ->with('category')
             ->orderBy('date')
@@ -207,16 +206,16 @@ class ReportController extends Controller
             $handle = fopen('php://output', 'w');
 
             if ($module === 'expenses') {
-                fputcsv($handle, ['ID', 'Date', 'Time', 'Category', 'Description', 'Amount', 'GST', 'Total', 'Payment Method', 'Paid By', 'Notes']);
+                fputcsv($handle, ['ID', 'Date', 'Time', 'Category', 'Description', 'Amount', 'GST', 'Total', 'Payment Method', 'Paid By', 'Notes', 'Not counted in totals']);
                 $records = Expense::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->whereNull('parent_id')->with('category')->get();
                 foreach ($records as $r) {
-                    fputcsv($handle, [$r->id, $r->date->toDateString(), $r->time, $r->category?->name ?? 'Other', $r->description, $r->amount, $r->gst_amount, $r->totalAmount(), $r->payment_method, $r->paid_by, $r->notes]);
+                    fputcsv($handle, [$r->id, $r->date->toDateString(), $r->time, $r->category?->name ?? 'Other', $r->description, $r->amount, $r->gst_amount, $r->totalAmount(), $r->payment_method, $r->paid_by, $r->notes, $r->notCountedBecause()]);
                 }
             } elseif ($module === 'personal_expenses') {
-                fputcsv($handle, ['ID', 'Date', 'Time', 'Category', 'Description', 'Amount', 'Payment Method', 'Notes']);
+                fputcsv($handle, ['ID', 'Date', 'Time', 'Category', 'Description', 'Amount', 'Payment Method', 'Notes', 'GST', 'Total', 'Not counted in totals']);
                 $records = PersonalExpense::where('user_id', $user->id)->whereBetween('date', [$startDate, $endDate])->with('category')->get();
                 foreach ($records as $r) {
-                    fputcsv($handle, [$r->id, $r->date->toDateString(), $r->time, $r->category?->name ?? 'Other', $r->description, $r->amount, $r->payment_method, $r->notes]);
+                    fputcsv($handle, [$r->id, $r->date->toDateString(), $r->time, $r->category?->name ?? 'Other', $r->description, $r->amount, $r->payment_method, $r->notes, $r->gst_amount, $r->totalAmount(), $r->notCountedBecause()]);
                 }
             } elseif ($module === 'income') {
                 fputcsv($handle, ['ID', 'Date', 'Source', 'Description', 'Amount', 'Payment Method', 'Notes']);

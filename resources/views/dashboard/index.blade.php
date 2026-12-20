@@ -369,9 +369,8 @@
                 <!-- Monthly Spend Clarification & Breakdown Controls -->
                 <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">Base: ₹{{ number_format($monthlyBaseExpenses, 2) }}</span>
                         @if($monthlyVoluntaryExpenses > 0)
-                            <span class="px-2 py-0.5 rounded-md bg-pink-50 dark:bg-pink-950/50 text-pink-700 dark:text-pink-300 font-semibold" title="Discretionary / Voluntary">Voluntary: +₹{{ number_format($monthlyVoluntaryExpenses, 2) }}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-pink-50 dark:bg-pink-950/50 text-pink-700 dark:text-pink-300 font-semibold" title="Voluntary spending is not in Total Spend">Voluntary, not counted: ₹{{ number_format($monthlyVoluntaryExpenses, 2) }}</span>
                         @endif
                         @if($closedInMonth['count'] > 0)
                             <a href="{{ route('expenses.index', ['period' => 'custom', 'from_date' => $startOfMonth, 'to_date' => $endOfMonth, 'include_closed' => 1]) }}" class="px-2 py-0.5 rounded-md bg-slate-800 text-white font-semibold hover:bg-slate-700" title="Closed expenses are left out of Total Spend">🔒 Excl. ₹{{ number_format($closedInMonth['amount'], 2) }} closed ({{ $closedInMonth['count'] }}) · With settled: ₹{{ number_format($monthlyExpensesTotal + $closedInMonth['amount'], 2) }} &rarr;</a>
@@ -1006,9 +1005,8 @@
                     <div class="text-xl font-black text-rose-600 dark:text-rose-400">₹{{ number_format($monthlyExpensesTotal, 2) }}</div>
                 </div>
                 <div class="text-right text-xs space-y-0.5">
-                    <div class="text-slate-600 dark:text-slate-300 font-medium">Base Needs: <strong>₹{{ number_format($monthlyBaseExpenses, 2) }}</strong></div>
                     @if($monthlyVoluntaryExpenses > 0)
-                        <div class="text-pink-600 dark:text-pink-400 font-semibold">Voluntary / Leisure: <strong>₹{{ number_format($monthlyVoluntaryExpenses, 2) }}</strong></div>
+                        <div class="text-pink-600 dark:text-pink-400 font-semibold">Voluntary, not counted: <strong>₹{{ number_format($monthlyVoluntaryExpenses, 2) }}</strong></div>
                     @endif
                 </div>
             </div>

@@ -28,6 +28,9 @@
                 <div class="mt-2 text-2xl font-bold text-pink-600">₹{{ number_format($totalAmount, 2) }}</div>
                 <div class="mt-2 border-t border-slate-100 dark:border-slate-800 pt-2 text-[11px] text-slate-500">
                     {{ $expenses->total() }} recorded transaction(s)
+                    @if($notCounted > 0)
+                        <span class="block">Settled or in an archived category, not counted: ₹{{ number_format($notCounted, 2) }}</span>
+                    @endif
                 </div>
             </div>
 

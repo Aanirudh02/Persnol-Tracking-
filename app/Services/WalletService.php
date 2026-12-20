@@ -70,6 +70,7 @@ class WalletService
             ->where('expenses.payment_method', $method)
             ->where('expenses.date', '>=', $asOf)
             ->where('expenses.is_voluntary', false)
+            ->where('expenses.is_archived', false)
             ->whereNull('expenses.parent_id')
             ->leftJoin('expense_categories', 'expenses.category_id', '=', 'expense_categories.id')
             ->leftJoin('friend_splits', 'friend_splits.expense_id', '=', 'expenses.id')
@@ -83,6 +84,7 @@ class WalletService
             ->where('expenses.user_id', $userId)
             ->where('expenses.date', '>=', $asOf)
             ->where('expenses.is_voluntary', false)
+            ->where('expenses.is_archived', false)
             ->whereNull('expenses.parent_id')
             ->where('expenses.payment_method', '!=', $method)
             ->where(function ($q) {
@@ -131,6 +133,7 @@ class WalletService
             ->where('user_id', $userId)
             ->whereNull('parent_id')
             ->where('is_voluntary', false)
+            ->where('is_archived', false)
             ->where('date', '>=', $asOf)
             ->where('change_received', '>', 0)
             ->whereNotNull('change_method')

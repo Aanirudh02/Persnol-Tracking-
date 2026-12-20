@@ -134,16 +134,15 @@ class ExpenseCalculationsAndPetrolTest extends TestCase
         $response = $this->actingAs($user)->get(route('dashboard'));
         $response->assertOk();
 
-        // Monthly Total Spend = 1620 + 7.50 = 1627.50
-        $response->assertViewHas('monthlyExpensesTotal', 1627.50);
-        $response->assertViewHas('monthlyBaseExpenses', 1620.00);
+        // Voluntary spending has its own number and is not in the total
+        $response->assertViewHas('monthlyExpensesTotal', 1620.00);
         $response->assertViewHas('monthlyVoluntaryExpenses', 7.50);
 
         $categoryBreakdown = $response->viewData('monthlyCategoryBreakdown');
-        $this->assertEquals(1627.50, $categoryBreakdown->sum('total'));
+        $this->assertEquals(1620.00, $categoryBreakdown->sum('total'));
 
         $paymentBreakdown = $response->viewData('monthlyPaymentBreakdown');
-        $this->assertEquals(1627.50, $paymentBreakdown->sum('total'));
+        $this->assertEquals(1620.00, $paymentBreakdown->sum('total'));
     }
 
     public function test_soft_deleted_and_archived_expense_resolves_without_404(): void

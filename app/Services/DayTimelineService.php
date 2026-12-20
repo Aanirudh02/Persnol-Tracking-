@@ -11,6 +11,7 @@ use App\Models\Income;
 use App\Models\Mistake;
 use App\Models\ScooterTrip;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class DayTimelineService
@@ -182,9 +183,13 @@ class DayTimelineService
      */
     public function dayWorkings(int $userId, string $date): array
     {
-        $income = (float) Income::where('user_id', $userId)->whereDate('date', $date)->sum('amount');
-        $expenses = (float) Expense::where('user_id', $userId)->whereDate('date', $date)->whereNull('parent_id')->where('is_voluntary', false)->sum(DB::raw('amount + gst_amount'));
+        $income = (float) Income::query()->countedFor($userId)->whereDate('date', $date)->sum('amount');
+        $expenses = (float) Expense::query()->countedFor($userId)->whereDate('date', $date)->sum(DB::raw('amount + gst_amount'));
         $fuel = (float) FuelEntry::where('user_id', $userId)->whereDate('date', $date)->sum('amount');
+        // A fill that was also added as an expense is in the expenses already
+        $fuelAlone = (float) FuelEntry::where('user_id', $userId)->whereDate('date', $date)
+            ->whereDoesntHave('expense', fn (Builder $expense): Builder => $expense->whereNull('deleted_at'))
+            ->sum('amount');
         $snackSpend = (float) FoodEntry::where('user_id', $userId)->whereDate('date', $date)->where('is_snack', true)->sum(DB::raw('amount + gst_amount'));
         $snackCount = (int) FoodEntry::where('user_id', $userId)->whereDate('date', $date)->where('is_snack', true)->count();
 
@@ -194,7 +199,7 @@ class DayTimelineService
             'fuel' => $fuel,
             'snack_spend' => $snackSpend,
             'snack_count' => $snackCount,
-            'net' => $income - $expenses - $fuel,
+            'net' => $income - $expenses - $fuelAlone,
         ];
     }
 }

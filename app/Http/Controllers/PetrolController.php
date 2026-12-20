@@ -7,10 +7,12 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\FuelEntry;
 use App\Models\OdometerGroup;
+use App\Models\PersonalExpense;
 use App\Models\Vehicle;
 use App\Services\AuditService;
 use App\Services\CloudinaryService;
 use App\Services\FinanceService;
+use App\Services\FuelExpenseService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -332,8 +334,17 @@ class PetrolController extends Controller
             : 'Petrol record deleted; linked expense preserved and disassociated.');
     }
 
+    /**
+     * The expense of this fill. One that was typed in already (same day, same amount, petrol) is used, so the
+     * fill is not counted twice.
+     */
     private function createExpenseForFuel(Request $request, FuelEntry $fuel): Expense
     {
+        $existing = app(FuelExpenseService::class)->alreadyTyped($fuel);
+        if ($existing !== null) {
+            return $existing;
+        }
+
         $category = ExpenseCategory::query()
             ->where('name', 'Petrol')
             ->where(function ($query): void {
@@ -361,7 +372,8 @@ class PetrolController extends Controller
     private function syncExpenseForFuel(FuelEntry $fuel): void
     {
         $expense = $fuel->expense;
-        if (! $expense || $expense->user_id !== $fuel->user_id) {
+        // The normal copy of a personal expense follows that one, not the fill
+        if (! $expense || $expense->user_id !== $fuel->user_id || PersonalExpense::query()->where('expense_id', $expense->id)->exists()) {
             return;
         }
 
@@ -385,12 +397,16 @@ class PetrolController extends Controller
             return back()->with('info', 'This petrol entry is already linked to an active expense.');
         }
 
-        DB::transaction(function () use ($request, $petrol): void {
+        $expense = DB::transaction(function () use ($request, $petrol): Expense {
             $expense = $this->createExpenseForFuel($request, $petrol);
             $petrol->update(['expense_id' => $expense->id]);
+
+            return $expense;
         });
 
-        return back()->with('success', '⛽ Petrol fill logged as Normal Expense successfully!');
+        return back()->with('success', str_starts_with((string) $expense->description, 'Petrol') && $expense->wasRecentlyCreated
+            ? '⛽ Petrol fill logged as Normal Expense successfully!'
+            : '⛽ Linked to the petrol expense you already had for that day, so it counts once.');
     }
 
     public function statement(Request $request): View

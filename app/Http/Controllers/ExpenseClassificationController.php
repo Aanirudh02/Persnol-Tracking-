@@ -151,8 +151,7 @@ class ExpenseClassificationController extends Controller
 
         if (in_array($domain, ['normal', 'all'])) {
             $q = Expense::query()
-                ->where('user_id', $user->id)
-                ->whereNull('parent_id')
+                ->countedFor($user->id)
                 ->with(['category'])
                 ->orderByDesc('date');
 
@@ -168,7 +167,7 @@ class ExpenseClassificationController extends Controller
 
         if (in_array($domain, ['personal', 'all'])) {
             $q = PersonalExpense::query()
-                ->where('user_id', $user->id)
+                ->countedFor($user->id)
                 ->with(['category'])
                 ->orderByDesc('date');
 
@@ -182,7 +181,11 @@ class ExpenseClassificationController extends Controller
             $personalExpenses = $q->get();
         }
 
-        $allItems = $expenses->map(fn ($e) => [
+        // An expense in both lists counts once, under Personal
+        $copies = $personalExpenses->pluck('expense_id')->filter()->flip();
+        $expenses = $expenses->reject(fn (Expense $expense): bool => $copies->has($expense->id));
+
+        $allItems = $expenses->toBase()->map(fn ($e) => [
             'type' => 'normal',
             'date' => $e->date,
             'description' => $e->description,

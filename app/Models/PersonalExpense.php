@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\CanBeApproximate;
+use App\Models\Concerns\CountsInTotals;
 use App\Models\Concerns\FollowsMergedCategory;
 use App\Models\Concerns\HasAttachments;
 use App\Models\Concerns\HasMoneyBack;
@@ -18,7 +19,7 @@ use Illuminate\Support\Collection;
 
 class PersonalExpense extends Model
 {
-    use CanBeApproximate, FollowsMergedCategory, HasAttachments, HasMoneyBack, JoinsRecurring, ListedByDescription, SoftDeletes;
+    use CanBeApproximate, CountsInTotals, FollowsMergedCategory, HasAttachments, HasMoneyBack, JoinsRecurring, ListedByDescription, SoftDeletes;
 
     protected $fillable = [
         'user_id',
@@ -63,16 +64,6 @@ class PersonalExpense extends Model
         'closed_at' => 'datetime',
         'adjusts_register' => 'boolean',
     ];
-
-    /**
-     * The entries in this person's personal totals: not voluntary, not archived.
-     */
-    public function scopeCountedFor(Builder $query, int $userId): Builder
-    {
-        return $query->where($this->qualifyColumn('user_id'), $userId)
-            ->where($this->qualifyColumn('is_voluntary'), false)
-            ->where(fn (Builder $query) => $query->whereNull($this->qualifyColumn('is_archived'))->orWhere($this->qualifyColumn('is_archived'), false));
-    }
 
     protected function moneyBackForeignKey(): string
     {

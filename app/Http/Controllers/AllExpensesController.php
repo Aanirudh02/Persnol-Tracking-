@@ -7,7 +7,9 @@ use App\Models\ExpenseCategory;
 use App\Models\PersonalExpense;
 use App\Services\OptionsService;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class AllExpensesController extends Controller
@@ -35,6 +37,7 @@ class AllExpensesController extends Controller
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
             ->with(['category', 'attachments']);
+        $isArchived = fn (Builder $query): Builder => $query->where('is_archived', true)->orWhereHas('category', fn (Builder $category) => $category->where('is_archived', true));
 
         if ($startDate && $endDate) {
             $normalQuery->whereBetween('date', [$startDate, $endDate]);
@@ -47,14 +50,14 @@ class AllExpensesController extends Controller
         if ($typeFilter === 'voluntary') {
             $normalQuery->where('is_voluntary', true);
         } elseif ($typeFilter === 'archived') {
-            $normalQuery->whereHas('category', fn ($q) => $q->where('is_archived', true));
+            $normalQuery->where($isArchived);
         }
 
         $normalExpenses = $normalQuery->orderByDesc('date')->orderByDesc('created_at')->get();
 
         // 2. Personal Expenses query
         $personalExpenses = collect();
-        if ($typeFilter === 'all' || $typeFilter === 'personal' || $typeFilter === 'voluntary') {
+        if ($typeFilter !== 'normal') {
             $pQuery = PersonalExpense::query()
                 ->where('user_id', $user->id)
                 ->with(['category', 'attachments']);
@@ -69,25 +72,27 @@ class AllExpensesController extends Controller
 
             if ($typeFilter === 'voluntary') {
                 $pQuery->where('is_voluntary', true);
+            } elseif ($typeFilter === 'archived') {
+                $pQuery->where($isArchived);
             }
 
             $personalExpenses = $pQuery->orderByDesc('date')->orderByDesc('created_at')->get();
         }
 
-        // Totals
-        $normalTotal = (float) $normalExpenses
-            ->where('is_voluntary', false)
-            ->sum(fn ($expense) => $expense->totalAmount());
-        $personalTotal = (float) $personalExpenses
-            ->where('is_voluntary', false)
-            ->sum(fn ($expense) => $expense->totalAmount());
+        // Totals: what counts is decided in CountsInTotals. An expense in both lists counts once, under Personal.
+        $sum = fn (Collection $expenses): float => round((float) $expenses->sum(fn (Expense|PersonalExpense $expense): float => $expense->totalAmount()), 2);
+        $counts = fn (Expense|PersonalExpense $expense): bool => $expense->notCountedBecause() === null;
+        $countedPersonal = $personalExpenses->filter($counts);
+        $copies = $countedPersonal->pluck('expense_id')->filter()->flip();
+        $countedNormal = $normalExpenses->filter($counts)->reject(fn (Expense $expense): bool => $copies->has($expense->id));
+        $normalTotal = $sum($countedNormal);
+        $personalTotal = $sum($countedPersonal);
         $combinedTotal = round($normalTotal + $personalTotal, 2);
 
-        $voluntaryTotal = round(
-            $normalExpenses->where('is_voluntary', true)->sum(fn ($expense) => $expense->totalAmount()) +
-            $personalExpenses->where('is_voluntary', true)->sum(fn ($expense) => $expense->totalAmount()),
-            2
-        );
+        $isVoluntary = fn (Expense|PersonalExpense $expense): bool => $expense->notCountedBecause() === 'voluntary';
+        $voluntaryPersonal = $personalExpenses->filter($isVoluntary);
+        $voluntaryCopies = $voluntaryPersonal->pluck('expense_id')->filter()->flip();
+        $voluntaryTotal = round($sum($voluntaryPersonal) + $sum($normalExpenses->filter($isVoluntary)->reject(fn (Expense $expense): bool => $voluntaryCopies->has($expense->id))), 2);
 
         // Standardized merged stream for list display
         $mergedStream = collect();
@@ -109,12 +114,13 @@ class AllExpensesController extends Controller
                     'is_voluntary' => $exp->is_voluntary,
                     'is_approximate' => (bool) $exp->is_approximate,
                     'is_archived' => (bool) ($exp->category?->is_archived),
+                    'not_counted' => $copies->has($exp->id) || $voluntaryCopies->has($exp->id) ? 'counted under Personal' : $exp->notCountedBecause(),
                     'model' => $exp,
                 ]);
             }
         }
 
-        if ($typeFilter !== 'normal' && $typeFilter !== 'archived') {
+        if ($typeFilter !== 'normal') {
             foreach ($personalExpenses as $pexp) {
                 $mergedStream->push([
                     'id' => $pexp->id,
@@ -131,6 +137,7 @@ class AllExpensesController extends Controller
                     'is_voluntary' => $pexp->is_voluntary,
                     'is_approximate' => (bool) $pexp->is_approximate,
                     'is_archived' => (bool) ($pexp->category?->is_archived),
+                    'not_counted' => $pexp->notCountedBecause(),
                     'model' => $pexp,
                 ]);
             }
@@ -140,7 +147,7 @@ class AllExpensesController extends Controller
 
         // Category breakdown
         // Subcategories count under their main category.
-        $categoryBreakdown = $allTransactions->groupBy('main_category')->map(function ($group, $catName) use ($combinedTotal) {
+        $categoryBreakdown = $allTransactions->whereNull('not_counted')->groupBy('main_category')->map(function ($group, $catName) use ($combinedTotal) {
             $total = round($group->sum('amount'), 2);
             $pct = $combinedTotal > 0 ? round(($total / $combinedTotal) * 100, 1) : 0;
 

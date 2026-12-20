@@ -195,6 +195,9 @@
                     ₹{{ number_format($totalPeriodSpending, 2) }}
                 </div>
                 <p class="text-[11px] text-slate-500 mt-0.5">{{ $dateFilter['label'] }}</p>
+                @foreach(array_filter($notCounted) as $kind => $amount)
+                    <p class="text-[11px] text-slate-500">{{ Str::ucfirst($kind) }}, not counted: ₹{{ number_format($amount, 2) }}</p>
+                @endforeach
             </div>
 
             <div class="p-4 sm:p-5 rounded-3xl bg-white dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700 shadow-sm">

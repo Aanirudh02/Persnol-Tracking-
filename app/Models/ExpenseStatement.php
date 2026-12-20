@@ -44,9 +44,7 @@ class ExpenseStatement extends Model
     public static function countedNetSum(Builder $query, string $type): float
     {
         $query->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false));
-        if ($type === 'normal') {
-            $query->where('is_closed', false);
-        }
+        $query->where('is_closed', false);
 
         $cost = (float) (clone $query)->sum(DB::raw('amount + gst_amount'));
         $back = (float) MoneyBack::query()
@@ -83,16 +81,15 @@ class ExpenseStatement extends Model
     }
 
     /**
-     * Why an item is listed but not counted, matching the totals on its own page: the
-     * Expenses page leaves out closed and archived items, the Personal Expenses page
-     * leaves out archived items. Null when the item is counted.
+     * Why an item is listed but not counted, matching the totals on its own page:
+     * settled and archived items are left out. Null when the item is counted.
      */
     public function notCountedReason(Expense|PersonalExpense $item): ?string
     {
         if ($item->is_archived) {
             return 'Archived';
         }
-        if ($this->isNormal() && $item->is_closed) {
+        if ($item->is_closed) {
             return 'Settled';
         }
 

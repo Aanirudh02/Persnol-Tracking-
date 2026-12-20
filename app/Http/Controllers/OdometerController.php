@@ -11,6 +11,7 @@ use App\Models\OdometerReading;
 use App\Models\Vehicle;
 use App\Services\AttachmentService;
 use App\Services\CloudinaryService;
+use App\Services\FuelExpenseService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -585,23 +586,26 @@ class OdometerController extends Controller
             ]);
 
             if ($request->boolean('new_fuel_add_as_expense')) {
-                $fuelCat = ExpenseCategory::firstOrCreate(
-                    ['user_id' => $user->id, 'name' => 'Petrol'],
-                    ['color' => '#f97316', 'is_archived' => false]
-                );
+                $expense = app(FuelExpenseService::class)->alreadyTyped($fuel);
+                if ($expense === null) {
+                    $fuelCat = ExpenseCategory::firstOrCreate(
+                        ['user_id' => $user->id, 'name' => 'Petrol'],
+                        ['color' => '#f97316', 'is_archived' => false]
+                    );
 
-                $expense = Expense::create([
-                    'user_id' => $user->id,
-                    'daily_record_id' => $dailyRecord->id,
-                    'category_id' => $fuelCat->id,
-                    'amount' => $amount,
-                    'date' => $fuelDate,
-                    'time' => $fuelTime,
-                    'description' => 'Petrol Refuel (Odometer Cycle: '.$group->title.')',
-                    'payment_method' => $paymentMethod,
-                    'paid_by' => 'Me',
-                    'paid_by_type' => 'me',
-                ]);
+                    $expense = Expense::create([
+                        'user_id' => $user->id,
+                        'daily_record_id' => $dailyRecord->id,
+                        'category_id' => $fuelCat->id,
+                        'amount' => $amount,
+                        'date' => $fuelDate,
+                        'time' => $fuelTime,
+                        'description' => 'Petrol Refuel (Odometer Cycle: '.$group->title.')',
+                        'payment_method' => $paymentMethod,
+                        'paid_by' => 'Me',
+                        'paid_by_type' => 'me',
+                    ]);
+                }
 
                 $fuel->update(['expense_id' => $expense->id]);
             }
