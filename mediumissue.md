@@ -267,3 +267,7 @@ These change stored money values, so they need you to confirm the intended behav
 | M21 Questions for each row | ✅ fixed: the expense list reads the role and edit window once; the expense page adds up sub-items once and compares with the amount with GST. The income list was already fixed (ListSpeedTest) |
 | M22 Questions for each vehicle | ✅ fixed on the odometer page; petrol was already fixed (ListSpeedTest) |
 | M23 Search in any case | ✅ fixed, the last one: places of old trips (ListSpeedTest) |
+| L2 Status update without a page | ✅ deleted |
+| L3 Unused values in the cash register | ✅ deleted |
+| L4 Wallets on the dashboard | ✅ deleted, they were not shown |
+| L17 Old layout and welcome pages | ✅ deleted, nothing used them |

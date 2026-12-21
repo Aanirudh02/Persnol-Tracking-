@@ -41,10 +41,6 @@ class DailyBalanceController extends Controller
 
         // 1. Available & Active Categories
         $allPaymentMethods = $this->options->for('payment_method', $user->id);
-        $allMethodNames = $allPaymentMethods->pluck('name')->all();
-        if (empty($allMethodNames)) {
-            $allMethodNames = self::DEFAULT_METHODS;
-        }
 
         $activeCategories = $this->registerService->getActiveCategories($user->id);
 
@@ -74,11 +70,6 @@ class DailyBalanceController extends Controller
         );
 
         $days = $calc['days'];
-        $selectedDayData = $calc['selectedDayData'];
-        $totMonthInflow = $calc['totMonthInflow'];
-        $totMonthOutflow = $calc['totMonthOutflow'];
-        $totMonthAdjustment = $calc['totMonthAdjustment'];
-        $runningCategoryBalances = $calc['runningBalances'];
 
         // Selected Day Data
         $selectedDayData = $days[$selectedDateStr] ?? null;

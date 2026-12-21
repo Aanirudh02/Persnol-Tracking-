@@ -62,9 +62,6 @@ class DailyRegisterService
      * @return array{
      *     days: array<string, array<string, mixed>>,
      *     selectedDayData: ?array<string, mixed>,
-     *     totMonthInflow: float,
-     *     totMonthOutflow: float,
-     *     totMonthAdjustment: float,
      *     runningBalances: array<string, float>
      * }
      */
@@ -352,10 +349,6 @@ class DailyRegisterService
         $cursor = $startOfMonth->copy();
         $selectedDayData = null;
 
-        $totMonthInflow = 0.0;
-        $totMonthOutflow = 0.0;
-        $totMonthAdjustment = 0.0;
-
         while ($cursor->lte($maxHistoryDate)) {
             $dStr = $cursor->toDateString();
             $saved = $savedBalances->get($dStr);
@@ -476,19 +469,12 @@ class DailyRegisterService
                 $selectedDayData = $dayEntry;
             }
 
-            $totMonthInflow += $totalInflow;
-            $totMonthOutflow += $totalOutflow;
-            $totMonthAdjustment += $totalAdjustment;
-
             $cursor->addDay();
         }
 
         return [
             'days' => $days,
             'selectedDayData' => $selectedDayData,
-            'totMonthInflow' => round($totMonthInflow, 2),
-            'totMonthOutflow' => round($totMonthOutflow, 2),
-            'totMonthAdjustment' => round($totMonthAdjustment, 2),
             'runningBalances' => $runningCategoryBalances,
         ];
     }

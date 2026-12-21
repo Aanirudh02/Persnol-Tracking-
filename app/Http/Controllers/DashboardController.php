@@ -118,7 +118,6 @@ class DashboardController extends Controller
         $timeline = $timelineService->forDate($user->id, $date);
 
         // Wallets & Current Balances
-        $wallets = $walletService->displayWallets($user->id);
         $currentBalance = $walletService->currentBalanceTotal($user->id);
 
         $initialChart = $this->buildSpendingChart($finance, $user->id, '7d', $request, $showPersonalInDashboard);
@@ -219,7 +218,6 @@ class DashboardController extends Controller
             'selectedMonth',
             'startDate',
             'endDate',
-            'wallets',
             'currentBalance',
             'totalSavingsAvailable',
             'totalIncomeTallied',

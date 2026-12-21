@@ -499,34 +499,6 @@ class CreditDebtController extends Controller
         }
     }
 
-    public function updateStatus(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService): RedirectResponse
-    {
-        if ($creditDebt->user_id !== $request->user()->id) {
-            abort(403);
-        }
-
-        $validated = $request->validate([
-            'status' => ['required', Rule::in(self::STATUSES)],
-        ]);
-
-        $creditDebt->status = $validated['status'];
-        if ($validated['status'] === 'fully_paid') {
-            $creditDebt->amount_paid = $creditDebt->amount;
-            $creditDebt->fully_paid_at = Carbon::now();
-        } else {
-            $this->refreshCreditDebtAmounts($creditDebt, false);
-            if (in_array($validated['status'], ['paid_late', 'failed_to_pay'], true)) {
-                $creditDebt->status = $validated['status'];
-                $creditDebt->save();
-            }
-        }
-
-        $creditDebt->save();
-        $linkService->syncCreditDebtToFriend($creditDebt->fresh());
-
-        return back()->with('success', 'Status updated to '.$creditDebt->statusLabel());
-    }
-
     public function recordAsExpense(Request $request, CreditDebt $creditDebt, FinanceLinkService $linkService, CreditDebtPaymentService $paymentService): RedirectResponse
     {
         if ($creditDebt->user_id !== $request->user()->id) {
