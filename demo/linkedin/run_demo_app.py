@@ -71,6 +71,7 @@ def main() -> None:
     parser.add_argument('--db', type=Path, default=DEFAULT_DB)
     parser.add_argument('--port', type=int, default=8000)
     parser.add_argument('--serve-only', action='store_true')
+    parser.add_argument('--with-people', action='store_true', help='also add the two fictional sign-ins for the roles stills')
     options = parser.parse_args()
     database = options.db.resolve()
 
@@ -97,7 +98,10 @@ def main() -> None:
         artisan(env, 'migrate:fresh', '--seed', '--force', '--database=sqlite')
         print('Writing the fictional demo records...')
         print(artisan(env, 'tinker', '--execute', 'require "demo/linkedin/seed-demo-data.php";'))
-        print(artisan(env, 'tinker', '--execute', 'require "demo/linkedin/seed-demo-people.php";'))
+        print(artisan(env, 'tinker', '--execute', 'require "demo/linkedin/seed-demo-extras.php";'))
+        if options.with_people:
+            # Only for the 16b-access stills: with more people every page shows a "Records of" picker
+            print(artisan(env, 'tinker', '--execute', 'require "demo/linkedin/seed-demo-people.php";'))
 
     url = f'http://127.0.0.1:{options.port}'
     print(f'\nLifeTracker demo: {url}\nSign in: {DEMO_EMAIL} / {DEMO_PASSWORD}\nDatabase: {database}\nCtrl+C to stop.\n')

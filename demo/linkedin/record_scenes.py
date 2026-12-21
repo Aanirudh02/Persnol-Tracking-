@@ -115,15 +115,28 @@ def scene_dashboard(d: Director) -> None:
 
 
 def scene_finance_hub(d: Director) -> None:
+    page = d.page
     d.open('/finance')
     for x in (420, 750, 1080, 1400):
-        d.glide(x, 330, 0.9)
-        d.hold(1.0)
+        d.glide(x, 330, 0.8)
+        d.hold(0.7)
+    d.click(page.locator('main').get_by_text('Normal expenses', exact=True).first, 0.8)
+    page.wait_for_load_state('networkidle')
+    d.glide(430, 330, 0.8)
+    d.hold(2.2)
+    d.click(page.locator('main').get_by_text('Personal expenses', exact=True).first, 0.8)
+    page.wait_for_load_state('networkidle')
+    d.glide(430, 330, 0.8)
+    d.hold(2.4)
+    d.click(page.locator('main').get_by_text('All', exact=True).first, 0.8)
+    page.wait_for_load_state('networkidle')
+    d.glide(420, 377, 0.8)
+    d.hold(1.2)
     d.scroll(260, 1.5)
     for y in (290, 350, 410, 470, 530):
-        d.glide(560, y, 0.6)
-        d.hold(0.6)
-    d.hold(2.0)
+        d.glide(560, y, 0.5)
+        d.hold(0.5)
+    d.hold(1.5)
 
 
 def scene_add_expense(d: Director) -> None:
@@ -164,20 +177,26 @@ def scene_expense_list(d: Director) -> None:
     d.hold(1.0)
     d.scroll(520, 1.5)
     d.glide(500, 330, 0.8)
-    d.hold(1.2)
-    d.glide(950, 300, 0.8)
-    d.hold(1.2)
-    d.scroll(-400, 1.2)
-    d.hold(0.5)
-    d.glide(900, 305, 0.8)
     d.hold(1.0)
+    d.glide(950, 300, 0.8)
+    d.hold(1.0)
+    d.scroll(-400, 1.2)
+    d.glide(900, 305, 0.8)
+    d.hold(0.8)
     tab = page.locator('a', has_text=re.compile(r'^\s*Utilities')).first
     d.click(tab, 1.0)
     page.wait_for_load_state('networkidle')
+    d.hold(0.5)
+    d.scroll(420, 1.5)
+    d.glide(960, 420, 0.8)
+    d.hold(1.2)
+    actions = page.locator('table.xr tbody tr').first.get_by_role('button', name='Actions')
+    d.click(actions, 1.0)
     d.hold(0.6)
-    d.scroll(560, 1.5)
-    d.glide(960, 450, 0.8)
-    d.hold(3.0)
+    d.glide(d.x - 60, d.y - 120, 1.2)
+    d.hold(3.5)
+    page.keyboard.press('Escape')
+    d.hold(0.5)
 
 
 def scene_income(d: Director) -> None:
@@ -193,26 +212,38 @@ def scene_income(d: Director) -> None:
 
 
 def scene_cash_register(d: Director) -> None:
+    page = d.page
     d.open(f'/finance/daily-balances?date={register_day()}')
-    d.hold(1.0)
-    for x in (1120, 1240, 1345, 1470):
-        d.glide(x, 290, 0.7)
-        d.hold(0.9)
-    d.glide(480, 490, 0.9)
-    d.hold(1.0)
-    d.glide(920, 490, 0.9)
-    d.hold(1.0)
-    d.glide(1350, 490, 0.9)
-    d.hold(1.0)
-    d.scroll(520, 2.0)
-    d.glide(590, 400, 0.8)
+    d.hold(0.8)
+    d.glide(420, 300, 0.8)
     d.hold(1.2)
+    for x in (1120, 1240, 1345, 1470):
+        d.glide(x, 290, 0.6)
+        d.hold(0.7)
+    d.glide(480, 490, 0.8)
+    d.hold(1.0)
+    d.glide(920, 490, 0.8)
+    d.hold(1.0)
+    d.scroll(520, 1.8)
+    d.glide(590, 400, 0.8)
+    d.hold(1.0)
     d.glide(1240, 400, 0.8)
-    d.hold(1.5)
-    d.scroll(650, 2.0)
+    d.hold(1.2)
+    d.scroll(650, 1.8)
     d.glide(520, 540, 0.8)
-    d.glide(1350, 590, 1.6)
-    d.hold(4.5)
+    d.glide(1350, 590, 1.4)
+    d.hold(2.0)
+    d.scroll(-1170, 1.5)
+    d.hold(0.5)
+    d.click(page.locator('button', has_text='Set / Adjust Balances').first, 1.0)
+    d.hold(1.0)
+    modal = page.locator('#adjustment-modal')
+    for field in modal.locator('input[type=number]').all()[:6]:
+        d.glide_to(field, 0.5)
+        d.hold(0.4)
+    d.hold(1.5)
+    d.click(modal.locator('button', has_text='Cancel').first, 0.8)
+    d.hold(1.0)
 
 
 def scene_personal(d: Director) -> None:
@@ -252,18 +283,29 @@ def scene_family(d: Director) -> None:
 
 
 def scene_recurring(d: Director) -> None:
+    page = d.page
     d.open('/finance/recurring')
     d.hold(1.0)
     d.glide(360, 330, 0.8)
-    d.hold(1.0)
+    d.hold(0.8)
     d.glide(900, 330, 0.8)
-    d.hold(1.0)
-    d.scroll(500, 2.5)
+    d.hold(0.8)
+    d.scroll(500, 2.0)
     d.glide(380, 500, 0.8)
-    d.hold(1.5)
-    d.scroll(450, 2.0)
+    d.hold(1.2)
+    d.scroll(450, 1.8)
     d.glide(1300, 450, 0.8)
-    d.hold(4.0)
+    d.hold(1.5)
+    d.click(page.locator('td.rc-name a', has_text='House rent').first, 1.0)
+    page.wait_for_load_state('networkidle')
+    d.glide(400, 245, 0.8)
+    d.hold(1.0)
+    d.glide(900, 260, 0.8)
+    d.glide(1150, 420, 1.0)
+    d.hold(1.2)
+    d.scroll(420, 1.8)
+    d.glide(760, 520, 0.8)
+    d.hold(3.0)
 
 
 def scene_coming_up(d: Director) -> None:
@@ -282,37 +324,56 @@ def scene_coming_up(d: Director) -> None:
 def scene_friends(d: Director) -> None:
     page = d.page
     d.open('/finance/credits')
-    d.hold(1.0)
+    d.hold(0.8)
     d.glide(450, 332, 0.8)
     d.glide(1440, 332, 1.0)
-    d.hold(1.0)
-    d.glide(1440, 380, 0.6)
-    d.hold(1.0)
-    d.click(page.locator('a', has_text='Debts (owed to me)').first, 0.9)
+    d.hold(0.8)
+    d.click(page.locator('[data-panel-open="add-entry"]').first, 0.9)
+    d.hold(0.8)
+    income = page.get_by_text('Got the money → Income')
+    d.glide_to(income, 1.0)
+    d.hold(1.8)
+    d.glide_to(page.get_by_text('Friend paid for something → Expense'), 0.8)
+    d.hold(2.2)
+    d.page.goto(BASE + '/finance/credits?type=debt')
     page.wait_for_load_state('networkidle')
-    d.hold(1.0)
+    d.hold(0.6)
     d.glide(450, 332, 0.8)
     d.glide(1440, 332, 1.0)
-    d.hold(4.0)
+    d.hold(0.6)
+    d.click(page.locator('[data-panel-open="add-entry"]').first, 0.9)
+    d.hold(0.6)
+    d.glide_to(page.get_by_text('Also file as expense (money I gave the friend)'), 1.0)
+    d.hold(3.0)
 
 
 def scene_petrol(d: Director) -> None:
     page = d.page
     d.open('/petrol')
-    d.hold(1.0)
-    d.glide(430, 210, 0.8)
-    d.glide(1400, 210, 1.2)
     d.hold(0.8)
+    d.glide(430, 260, 0.8)
+    d.glide(1400, 260, 1.2)
+    d.hold(0.6)
     d.click(page.locator('a', has_text='Activa 6G').first, 0.9)
     page.wait_for_load_state('networkidle')
-    d.glide(990, 470, 0.9)
-    d.hold(1.2)
-    d.glide(1140, 470, 0.7)
+    d.glide(990, 560, 0.9)
     d.hold(1.0)
-    d.click(page.locator('a', has_text='Swift (family car)').first, 0.9)
+    period = page.locator('[data-filter-box] select[name=period]')
+    d.glide_to(period, 0.9)
+    d.hold(0.4)
+    period.select_option('last_month')
     page.wait_for_load_state('networkidle')
-    d.glide(990, 470, 0.9)
-    d.hold(3.0)
+    d.glide_to(page.locator('[data-filter-box] select[name=period]'), 0.3)
+    d.hold(0.8)
+    d.glide(430, 260, 0.8)
+    d.glide(1400, 260, 1.0)
+    d.hold(0.8)
+    period = page.locator('[data-filter-box] select[name=period]')
+    d.glide_to(period, 0.8)
+    period.select_option('month')
+    page.wait_for_load_state('networkidle')
+    d.glide(430, 260, 0.8)
+    d.hold(2.5)
 
 
 def scene_analytics(d: Director) -> None:
@@ -365,6 +426,22 @@ def scene_reports(d: Director) -> None:
     d.scroll(500, 2.0)
     d.hold(2.0)
 
+def scene_notes_todo(d: Director) -> None:
+    d.open('/notes')
+    d.hold(0.6)
+    d.glide(500, 330, 0.8)
+    d.glide(500, 520, 0.9)
+    d.hold(1.4)
+    d.page.goto(BASE + '/todos')
+    d.page.wait_for_load_state('networkidle')
+    d.hold(0.4)
+    for y in (430, 470, 510, 560):
+        d.glide(560, y, 0.5)
+        d.hold(0.3)
+    d.glide(1300, 430, 0.8)
+    d.hold(1.5)
+
+
 
 SCENES = {
     '02-dashboard': scene_dashboard,
@@ -381,6 +458,7 @@ SCENES = {
     '13-petrol': scene_petrol,
     '14-analytics': scene_analytics,
     '15-calendar': scene_calendar,
+    '15b-notes-todo': scene_notes_todo,
     '16-reports': scene_reports,
 }
 
@@ -403,8 +481,42 @@ def shot_access(page: Page, folder: Path) -> list[tuple[Path, float]]:
     return [(folder / 'a.png', 7.0), (folder / 'b.png', 7.0), (folder / 'c.png', 6.5)]
 
 
+def render_card(page: Page, folder: Path, name: str, values: dict) -> Path:
+    """One of cards/*.html at 1920x1080, with its {{PLACEHOLDERS}} filled in."""
+    html = (HERE / 'cards' / f'{name}.html').read_text(encoding='utf-8')
+    for key, value in values.items():
+        html = html.replace('{{' + key + '}}', value)
+    page.set_viewport_size({'width': 1920, 'height': 1080})
+    page.set_content(html)
+    page.wait_for_timeout(500)
+    target = folder / f'{name}.png'
+    page.screenshot(path=target)
+    return target
+
+
+def video_length() -> str:
+    total = sum(scene['seconds'] for scene in json.loads((HERE / 'scenes.json').read_text(encoding='utf-8'))['scenes'])
+    return f'{total // 60:02}:{total % 60:02}'
+
+
+def shot_intro(page: Page, folder: Path) -> list[tuple[Path, float]]:
+    page.goto(BASE + '/dashboard')
+    page.wait_for_load_state('networkidle')
+    page.wait_for_timeout(600)
+    dashboard = folder / 'dashboard.png'
+    page.screenshot(path=dashboard)
+    picture = 'data:image/png;base64,' + base64.b64encode(dashboard.read_bytes()).decode()
+    return [(render_card(page, folder, 'intro', {'DASHBOARD': picture, 'LENGTH': video_length()}), 9.0)]
+
+
+def shot_closing(page: Page, folder: Path) -> list[tuple[Path, float]]:
+    return [(render_card(page, folder, 'closing', {}), 8.0)]
+
+
 STILLS = {
+    '01-intro': shot_intro,
     '16b-access': shot_access,
+    '17-closing': shot_closing,
 }
 
 
