@@ -37,69 +37,70 @@ class AnalyticsController extends Controller
         $period = $dateFilter['period'];
         $days = $dateFilter['days_count'];
 
-        // 1. Finance Analytics
+        // 1. Finance Analytics. Every amount is what was spent after refunds and money paid back.
+        $net = $expenseType === 'personal' ? PersonalExpense::netSql() : Expense::netSql();
         if ($expenseType === 'personal') {
-            $expensesByDay = PersonalExpense::query()->countedFor($user->id)
+            $expensesByDay = PersonalExpense::query()->countedFor($user->id)->joinMoneyBack()
                 ->whereBetween('date', [$startDate, $endDate])
-                ->selectRaw('date, sum(amount + gst_amount) as total, count(*) as count')
+                ->selectRaw("date, sum({$net}) as total, count(*) as count")
                 ->groupBy('date')
                 ->orderBy('date')
                 ->get();
 
-            $categorySpending = PersonalExpense::query()->countedFor($user->id)
+            $categorySpending = PersonalExpense::query()->countedFor($user->id)->joinMoneyBack()
                 ->whereBetween('personal_expenses.date', [$startDate, $endDate])
                 ->leftJoin('personal_expense_categories', 'personal_expenses.category_id', '=', 'personal_expense_categories.id')
                 // Subcategories count under their main category.
                 ->leftJoin('personal_expense_categories as main_categories', 'main_categories.id', '=', DB::raw('coalesce(personal_expense_categories.parent_id, personal_expense_categories.id)'))
-                ->selectRaw("coalesce(main_categories.id, 0) as category_id, coalesce(main_categories.name, 'No category') as name, coalesce(main_categories.color, '#ec4899') as color, coalesce(main_categories.icon, '🛍️') as icon, count(personal_expenses.id) as count, sum(personal_expenses.amount + personal_expenses.gst_amount) as total")
+                ->selectRaw("coalesce(main_categories.id, 0) as category_id, coalesce(main_categories.name, 'No category') as name, coalesce(main_categories.color, '#ec4899') as color, coalesce(main_categories.icon, '🛍️') as icon, count(personal_expenses.id) as count, sum({$net}) as total")
                 ->groupBy('main_categories.id', 'main_categories.name', 'main_categories.color', 'main_categories.icon')
                 ->orderByDesc('total')
                 ->get();
 
-            $paymentMethods = PersonalExpense::query()->countedFor($user->id)
+            $paymentMethods = PersonalExpense::query()->countedFor($user->id)->joinMoneyBack()
                 ->whereBetween('date', [$startDate, $endDate])
-                ->selectRaw('payment_method, sum(amount + gst_amount) as total')
+                ->selectRaw("payment_method, sum({$net}) as total")
                 ->groupBy('payment_method')
                 ->orderByDesc('total')
                 ->pluck('total', 'payment_method')
                 ->toArray();
 
-            $rawTransactions = PersonalExpense::query()->countedFor($user->id)
+            $rawTransactions = PersonalExpense::query()->countedFor($user->id)->joinMoneyBack()
                 ->whereBetween('personal_expenses.date', [$startDate, $endDate])
                 ->leftJoin('personal_expense_categories', 'personal_expenses.category_id', '=', 'personal_expense_categories.id')
-                ->selectRaw("personal_expenses.id, personal_expenses.date, (personal_expenses.amount + personal_expenses.gst_amount) as amount, personal_expenses.description, coalesce(personal_expense_categories.name, 'No category') as category_name, coalesce(personal_expense_categories.color, '#ec4899') as category_color")
+                ->selectRaw("personal_expenses.id, personal_expenses.date, {$net} as amount, personal_expenses.description, coalesce(personal_expense_categories.name, 'No category') as category_name, coalesce(personal_expense_categories.color, '#ec4899') as category_color")
                 ->orderBy('personal_expenses.date')
                 ->get();
         } else {
-            $expensesByDay = Expense::query()->countedFor($user->id)
+            $expensesByDay = Expense::query()->countedFor($user->id)->joinMoneyBack()
                 ->whereBetween('date', [$startDate, $endDate])
-                ->selectRaw('date, sum(amount + gst_amount) as total, count(*) as count')
+                ->selectRaw("date, sum({$net}) as total, count(*) as count")
                 ->groupBy('date')
                 ->orderBy('date')
                 ->get();
 
-            $categorySpending = Expense::query()->countedFor($user->id)
+            $categorySpending = Expense::query()->countedFor($user->id)->joinMoneyBack()
                 ->whereBetween('expenses.date', [$startDate, $endDate])
                 ->leftJoin('expense_categories', 'expenses.category_id', '=', 'expense_categories.id')
                 // Subcategories count under their main category.
                 ->leftJoin('expense_categories as main_categories', 'main_categories.id', '=', DB::raw('coalesce(expense_categories.parent_id, expense_categories.id)'))
-                ->selectRaw("coalesce(main_categories.id, 0) as category_id, coalesce(main_categories.name, 'No category') as name, coalesce(main_categories.color, '#6366f1') as color, coalesce(main_categories.icon, '🏷️') as icon, count(expenses.id) as count, sum(expenses.amount + expenses.gst_amount) as total")
+                ->selectRaw("coalesce(main_categories.id, 0) as category_id, coalesce(main_categories.name, 'No category') as name, coalesce(main_categories.color, '#6366f1') as color, coalesce(main_categories.icon, '🏷️') as icon, count(expenses.id) as count, sum({$net}) as total")
                 ->groupBy('main_categories.id', 'main_categories.name', 'main_categories.color', 'main_categories.icon')
                 ->orderByDesc('total')
                 ->get();
 
-            $paymentMethods = Expense::query()->countedFor($user->id)
+            $paymentMethods = Expense::query()->countedFor($user->id)->joinMoneyBack()
                 ->whereBetween('date', [$startDate, $endDate])
-                ->selectRaw('payment_method, sum(amount + gst_amount) as total')
+                ->selectRaw("payment_method, sum({$net}) as total")
                 ->groupBy('payment_method')
                 ->orderByDesc('total')
                 ->pluck('total', 'payment_method')
                 ->toArray();
 
-            $rawTransactions = Expense::query()->countedFor($user->id)
+            $rawTransactions = Expense::query()->countedFor($user->id)->joinMoneyBack()
                 ->whereBetween('expenses.date', [$startDate, $endDate])
                 ->leftJoin('expense_categories', 'expenses.category_id', '=', 'expense_categories.id')
-                ->selectRaw("expenses.id, expenses.date, (expenses.amount + expenses.gst_amount) as amount, expenses.description, coalesce(expense_categories.name, 'No category') as category_name, coalesce(expense_categories.color, '#6366f1') as category_color")
+                ->selectRaw("expenses.id, expenses.date, {$net} as amount, expenses.description, coalesce(expense_categories.name, 'No category') as category_name, coalesce(expense_categories.color, '#6366f1') as category_color")
                 ->orderBy('expenses.date')
                 ->get();
         }
@@ -107,6 +108,7 @@ class AnalyticsController extends Controller
         // Voluntary and settled spending has its own number and is never in the total
         $inPeriod = fn (string $scope): array => $finance->sumOf([($expenseType === 'personal' ? PersonalExpense::query() : Expense::query())->{$scope}($user->id)->whereBetween('date', [$startDate, $endDate])]);
         $notCounted = ['voluntary' => $inPeriod('voluntaryFor')['amount'], 'settled' => $inPeriod('settledFor')['amount']];
+        $moneyBack = $inPeriod('countedFor')['back'];
 
         $totalPeriodSpending = (float) $categorySpending->sum('total');
         $totalTransactionsCount = (int) $categorySpending->sum('count');
@@ -266,6 +268,7 @@ class AnalyticsController extends Controller
             'totalPeriodSpending',
             'totalTransactionsCount',
             'notCounted',
+            'moneyBack',
             'incomeByDay',
             'categorySpending',
             'paymentMethods',
@@ -303,7 +306,7 @@ class AnalyticsController extends Controller
 
         if ($type === 'personal') {
             $query = PersonalExpense::query()->countedFor($user->id)
-                ->with('category');
+                ->with(['category', 'moneyBacks']);
 
             if ($date) {
                 $query->whereDate('date', $date);
@@ -311,8 +314,9 @@ class AnalyticsController extends Controller
                 $color = '#ec4899';
             } elseif ($binMin !== null && $binMax !== null) {
                 $query->whereBetween('date', [$startDate, $endDate])
-                    ->whereRaw('(amount + coalesce(gst_amount, 0)) >= ?', [(float) $binMin])
-                    ->whereRaw('(amount + coalesce(gst_amount, 0)) <= ?', [(float) $binMax]);
+                    ->joinMoneyBack()->select('personal_expenses.*')
+                    ->whereRaw(PersonalExpense::netSql().' >= CAST(? AS DECIMAL(12, 2))', [(float) $binMin])
+                    ->whereRaw(PersonalExpense::netSql().' <= CAST(? AS DECIMAL(12, 2))', [(float) $binMax]);
                 $title = 'Personal Expenses: ₹'.number_format((float) $binMin).' - ₹'.number_format((float) $binMax);
                 $color = '#ec4899';
             } elseif ($categoryId !== null) {
@@ -334,7 +338,8 @@ class AnalyticsController extends Controller
             }
 
             $items = $query->orderByDesc('date')->orderByDesc('id')->get();
-            $total = $items->sum(fn (PersonalExpense $item): float => $item->totalAmount());
+            $total = round((float) $items->sum(fn (PersonalExpense $item): float => $item->netAmount()), 2);
+            $back = round((float) $items->sum(fn (PersonalExpense $item): float => $item->moneyBackTotal()), 2);
 
             $expenses = $items->map(function ($item) {
                 return [
@@ -345,8 +350,9 @@ class AnalyticsController extends Controller
                     'category' => $item->category?->label ?? 'No category',
                     'main_category' => $item->category?->mainName() ?? 'No category',
                     'category_color' => $item->category?->color ?? '#ec4899',
-                    'amount' => $item->totalAmount(),
-                    'amount_formatted' => '₹'.number_format($item->totalAmount(), 2),
+                    'amount' => $item->netAmount(),
+                    'amount_formatted' => '₹'.number_format($item->netAmount(), 2),
+                    'back' => $item->moneyBackTotal(),
                     'payment_method' => $item->payment_method ?? '—',
                     'paid_by' => 'Me',
                     'friend_splits' => null,
@@ -363,6 +369,7 @@ class AnalyticsController extends Controller
                 'color' => $color,
                 'total' => (float) $total,
                 'total_formatted' => '₹'.number_format($total, 2),
+                'back' => $back,
                 'count' => $items->count(),
                 'expenses' => $expenses,
                 'categories' => $this->categoryBreakdown($expenses),
@@ -371,7 +378,7 @@ class AnalyticsController extends Controller
 
         // Normal Expenses
         $query = Expense::query()->countedFor($user->id)
-            ->with(['category', 'friendSplits.friend']);
+            ->with(['category', 'friendSplits.friend', 'moneyBacks']);
 
         if ($date) {
             $query->whereDate('date', $date);
@@ -379,8 +386,9 @@ class AnalyticsController extends Controller
             $color = '#6366f1';
         } elseif ($binMin !== null && $binMax !== null) {
             $query->whereBetween('date', [$startDate, $endDate])
-                ->whereRaw('(amount + coalesce(gst_amount, 0)) >= ?', [(float) $binMin])
-                ->whereRaw('(amount + coalesce(gst_amount, 0)) <= ?', [(float) $binMax]);
+                ->joinMoneyBack()->select('expenses.*')
+                ->whereRaw(Expense::netSql().' >= CAST(? AS DECIMAL(12, 2))', [(float) $binMin])
+                ->whereRaw(Expense::netSql().' <= CAST(? AS DECIMAL(12, 2))', [(float) $binMax]);
             $title = 'Expenses: ₹'.number_format((float) $binMin).' - ₹'.number_format((float) $binMax);
             $color = '#6366f1';
         } elseif ($categoryId !== null) {
@@ -402,7 +410,8 @@ class AnalyticsController extends Controller
         }
 
         $items = $query->orderByDesc('date')->orderByDesc('id')->get();
-        $total = $items->sum(fn ($e) => (float) $e->amount + (float) ($e->gst_amount ?? 0));
+        $total = round((float) $items->sum(fn (Expense $e): float => $e->netAmount()), 2);
+        $back = round((float) $items->sum(fn (Expense $e): float => $e->moneyBackTotal()), 2);
 
         $expenses = $items->map(function ($item) {
             $splitsText = null;
@@ -418,8 +427,9 @@ class AnalyticsController extends Controller
                 'category' => $item->category?->label ?? 'No category',
                 'main_category' => $item->category?->mainName() ?? 'No category',
                 'category_color' => $item->category?->color ?? '#6366f1',
-                'amount' => (float) $item->amount + (float) ($item->gst_amount ?? 0),
-                'amount_formatted' => '₹'.number_format((float) $item->amount + (float) ($item->gst_amount ?? 0), 2),
+                'amount' => $item->netAmount(),
+                'amount_formatted' => '₹'.number_format($item->netAmount(), 2),
+                'back' => $item->moneyBackTotal(),
                 'payment_method' => $item->payment_method ?? '—',
                 'paid_by' => $item->paid_by ?? 'Me',
                 'friend_splits' => $splitsText,
@@ -436,6 +446,7 @@ class AnalyticsController extends Controller
             'color' => $color,
             'total' => (float) $total,
             'total_formatted' => '₹'.number_format($total, 2),
+            'back' => $back,
             'count' => $items->count(),
             'expenses' => $expenses,
             'categories' => $this->categoryBreakdown($expenses),

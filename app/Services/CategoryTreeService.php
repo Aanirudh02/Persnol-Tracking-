@@ -127,7 +127,7 @@ class CategoryTreeService
             'new_parent' => $newParent?->name,
             'result' => $result,
             'expense_count' => count($expenseIds),
-            'expense_total' => round((float) (clone $expenseQuery)->sum(DB::raw('amount + gst_amount')), 2),
+            'expense_total' => (clone $expenseQuery)->netSum(),
             'subcategories' => $subcategories,
             'statement_count' => $statementCount,
             'moved_names' => $movedNames,

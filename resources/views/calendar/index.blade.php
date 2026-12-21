@@ -58,7 +58,7 @@
                     <div class="cal-group is-{{ $kind }}">
                         <h3><span>{{ $label }}</span>@unless(isset($words[$kind]))<span>{{ $money((float) $events->sum('amount')) }}</span>@endunless</h3>
                         @foreach($events as $event)
-                            <a href="{{ $event['url'] }}" class="hub-line"><span><b>{{ $event['name'] }}</b><small>{{ $event['detail'] }}</small></span>@if($event['amount'] !== null)<strong>{{ $money($event['amount']) }}</strong>@else<i aria-hidden="true">&rsaquo;</i>@endif</a>
+                            <a href="{{ $event['url'] }}" class="hub-line"><span><b>{{ $event['name'] }}</b><small>{{ $event['detail'] }}</small></span>@if($event['amount'] !== null)<strong>{{ $money($event['amount']) }}<x-back-note :amount="$event['back']" class="text-right" /></strong>@else<i aria-hidden="true">&rsaquo;</i>@endif</a>
                         @endforeach
                     </div>
                 @endforeach

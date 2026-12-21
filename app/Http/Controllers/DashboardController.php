@@ -93,7 +93,7 @@ class DashboardController extends Controller
 
         $spent = fn (string $from, string $to, string $scope = 'countedFor'): array => $finance->sumOf($finance->eachOnce($user->id, $showPersonalInDashboard, $from, $to, $scope));
         $received = fn (string $from, string $to): float => (float) Income::query()->countedFor($user->id)->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->sum('amount');
-        $expensesTotal = $spent($startDate, $endDate)['amount'];
+        ['amount' => $expensesTotal, 'back' => $expensesBack] = $spent($startDate, $endDate);
         $moneyReceived = $received($startDate, $endDate);
 
         if ($period === 'today') {
@@ -139,8 +139,8 @@ class DashboardController extends Controller
         $startOfMonth = Carbon::parse($selectedMonth.'-01')->startOfMonth()->toDateString();
         $endOfMonth = Carbon::parse($selectedMonth.'-01')->endOfMonth()->toDateString();
 
-        $weeklyExpensesTotal = $spent($startOfWeek, $endOfWeek)['amount'];
-        $monthlyExpensesTotal = $spent($startOfMonth, $endOfMonth)['amount'];
+        ['amount' => $weeklyExpensesTotal, 'back' => $weeklyExpensesBack] = $spent($startOfWeek, $endOfWeek);
+        ['amount' => $monthlyExpensesTotal, 'back' => $monthlyExpensesBack] = $spent($startOfMonth, $endOfMonth);
         $monthlyVoluntaryExpenses = $spent($startOfMonth, $endOfMonth, 'voluntaryFor')['amount'];
         $closedInMonth = $spent($startOfMonth, $endOfMonth, 'settledFor');
 
@@ -185,8 +185,11 @@ class DashboardController extends Controller
             'yesterdayRecord',
             'moneyReceived',
             'expensesTotal',
+            'expensesBack',
             'weeklyExpensesTotal',
+            'weeklyExpensesBack',
             'monthlyExpensesTotal',
+            'monthlyExpensesBack',
             'monthlyVoluntaryExpenses',
             'closedInPeriod',
             'closedInMonth',
@@ -288,12 +291,12 @@ class DashboardController extends Controller
      * The expenses of FinanceService::eachOnce(), the latest first.
      *
      * @param  array<string, Builder<Expense>|Builder<PersonalExpense>>  $queries
-     * @return Collection<int, array{category: string, color: string, method: string, description: string, date: CarbonInterface|null, amount: float, url: string}>
+     * @return Collection<int, array{category: string, color: string, method: string, description: string, date: CarbonInterface|null, amount: float, back: float, url: string}>
      */
     private function rows(array $queries): Collection
     {
         return collect($queries)->flatMap(fn (Builder $query, string $book): Collection => $query
-            ->with('category.parent')
+            ->with(['category.parent', 'moneyBacks'])
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->get()
@@ -304,7 +307,8 @@ class DashboardController extends Controller
                 'method' => $expense->payment_method ?: 'Other',
                 'description' => $expense->description ?? ($book === 'personal' ? 'Personal expense' : 'Expense'),
                 'date' => $expense->date,
-                'amount' => $expense->totalAmount(),
+                'amount' => $expense->netAmount(),
+                'back' => $expense->moneyBackTotal(),
                 'url' => route($book === 'personal' ? 'personal-expenses.show' : 'expenses.show', $expense),
             ]));
     }
@@ -365,9 +369,9 @@ class DashboardController extends Controller
 
         $dailyTotals = [];
         foreach ($finance->eachOnce($userId, $includePersonal, $start->toDateString(), $end->toDateString()) as $query) {
-            foreach ($query->get(['date', 'amount', 'gst_amount']) as $expense) {
+            foreach ($query->with('moneyBacks')->get(['id', 'date', 'amount', 'gst_amount']) as $expense) {
                 $day = $expense->date->toDateString();
-                $dailyTotals[$day] = ($dailyTotals[$day] ?? 0) + $expense->totalAmount();
+                $dailyTotals[$day] = ($dailyTotals[$day] ?? 0) + $expense->netAmount();
             }
         }
 

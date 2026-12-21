@@ -441,6 +441,7 @@
                                     </td>
                                     <td class="td-right" style="color:{{ $item['classification'] === 'Unclassified' ? 'var(--slate-500)' : 'var(--slate-900)' }}">
                                         ₹{{ number_format($item['amount'],2) }}
+                                        @if($item['back'] > 0)<br><small>₹{{ number_format($item['back'],2) }} back</small>@endif
                                     </td>
                                 </tr>
                             @endforeach

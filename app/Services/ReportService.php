@@ -108,7 +108,7 @@ class ReportService
         $isPersonal = $list === 'personal';
         $query = $this->expenses->for($isPersonal ? 'personal' : 'normal', $userId, $request);
         $query->inCategory($request->input('category_id'));
-        $found = $query->with($isPersonal ? ['category.parent', 'payers'] : ['category.parent'])->orderBy('date')->orderBy('id')->get()->toBase();
+        $found = $query->with($isPersonal ? ['category.parent', 'payers', 'moneyBacks'] : ['category.parent', 'moneyBacks'])->orderBy('date')->orderBy('id')->get()->toBase();
         [$isArchive, $isVoluntary] = [$request->input('status') === 'archived', $request->boolean('voluntary_only')];
         $withSettled = $request->boolean('include_closed') || $request->input('closure') === 'closed';
         $reason = fn (Expense|PersonalExpense $expense): ?string => match (true) {
@@ -122,7 +122,7 @@ class ReportService
         [$counted, $others] = $found->partition(fn (Expense|PersonalExpense $expense): bool => $reason($expense) === null);
 
         return $this->section($this->hub->rowsOf($counted, $isPersonal ? 'personal' : 'normal'), $this->leftOut(
-            $others->count(), (float) $others->sum(fn (Expense|PersonalExpense $expense): float => $expense->totalAmount()), $others->map($reason)->unique()->values()->all(),
+            $others->count(), (float) $others->sum(fn (Expense|PersonalExpense $expense): float => $expense->netAmount()), $others->map($reason)->unique()->values()->all(),
         ));
     }
 
@@ -263,6 +263,11 @@ class ReportService
      */
     private function section(Collection $rows, ?string $note = null): array
     {
+        $back = (float) $rows->sum('back');
+        if ($back > 0) {
+            $note = trim($note.' '.self::rupees($back).' back is already taken off.');
+        }
+
         return [
             'rows' => $rows->sortBy(fn (array $row): string => $row['date']->toDateString())->values(),
             'total' => round((float) $rows->sum('amount'), 2),

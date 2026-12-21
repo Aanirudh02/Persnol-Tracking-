@@ -435,7 +435,7 @@ class SpendingLimitService
     }
 
     /**
-     * What is in the total of this book, by day and category.
+     * What is in the total of this book, by day and category, after refunds and money paid back.
      *
      * @param  array<int, int>  $except
      * @return Collection<int, object>
@@ -445,9 +445,12 @@ class SpendingLimitService
         $query = $this->counted($userId, $book, $from, $to);
         $table = $query->getModel()->getTable();
 
+        $net = $query->getModel()::netSql();
+
         return $query
+            ->joinMoneyBack()
             ->whereNotIn("{$table}.id", $except)
-            ->selectRaw("{$table}.date, {$table}.category_id, SUM({$table}.amount + COALESCE({$table}.gst_amount, 0)) as total")
+            ->selectRaw("{$table}.date, {$table}.category_id, SUM({$net}) as total")
             ->groupBy("{$table}.date", "{$table}.category_id")
             ->toBase()
             ->get();

@@ -203,7 +203,8 @@ class ExpenseClassificationController extends Controller
             'description' => $e->description,
             'category' => $e->category?->mainName() ?? '—',
             'payment_method' => $e->payment_method ?? '—',
-            'amount' => (float) $e->totalAmount(),
+            'amount' => $e->netAmount(),
+            'back' => $e->moneyBackTotal(),
             'classification' => $tags->nameOf($e->classification, $user->id) ?? 'Unclassified',
         ])->merge(
             $personalExpenses->map(fn ($p) => [
@@ -212,7 +213,8 @@ class ExpenseClassificationController extends Controller
                 'description' => $p->description,
                 'category' => $p->category?->mainName() ?? '—',
                 'payment_method' => $p->payment_method ?? '—',
-                'amount' => (float) $p->totalAmount(),
+                'amount' => $p->netAmount(),
+                'back' => $p->moneyBackTotal(),
                 'classification' => $tags->nameOf($p->classification, $user->id) ?? 'Unclassified',
             ])
         )->sortByDesc('date')->values();

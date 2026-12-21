@@ -66,6 +66,7 @@
                     <span class="p-1.5 rounded-lg {{ ($expenseType ?? 'normal') === 'personal' ? 'bg-pink-50 text-pink-600' : 'bg-rose-50 text-rose-600' }} font-bold">💳</span>
                 </div>
                 <div class="text-xl sm:text-2xl font-bold {{ ($expenseType ?? 'normal') === 'personal' ? 'text-pink-600' : 'text-rose-600' }}">₹{{ number_format($totalExpenses, 2) }}</div>
+                <x-back-note :amount="$expenses->sum(fn ($item) => $item->moneyBackTotal())" />
                 <div class="text-[11px] text-slate-400 mt-1">{{ count($expenses) }} transactions recorded</div>
             </div>
 
@@ -140,10 +141,10 @@
                             @forelse($expenses as $item)
                                 <tr class="hover:bg-sky-50/30 transition">
                                     <td class="py-3 px-4 text-slate-600 whitespace-nowrap">{{ \Carbon\Carbon::parse($item->date)->format('M d, Y') }}</td>
-                                    <td class="py-3 px-4 font-semibold text-slate-900" data-under="₹{{ number_format($item->totalAmount(), 2) }}">{{ $item->description }}</td>
+                                    <td class="py-3 px-4 font-semibold text-slate-900" data-under="₹{{ number_format($item->netAmount(), 2) }}">{{ $item->description }}</td>
                                     <td class="py-3 px-4 text-slate-500">{{ $item->category?->name ?? 'General' }}</td>
                                     <td class="py-3 px-4 text-slate-500">{{ $item->payment_method }}</td>
-                                    <td class="py-3 px-4 text-right font-bold text-rose-600">₹{{ number_format($item->totalAmount(), 2) }}</td>
+                                    <td class="py-3 px-4 text-right font-bold text-rose-600">₹{{ number_format($item->netAmount(), 2) }}<x-back-note :amount="$item->moneyBackTotal()" /></td>
                                 </tr>
                             @empty
                                 <tr>

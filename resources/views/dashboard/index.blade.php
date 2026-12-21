@@ -300,7 +300,7 @@
         </div>
 
         <!-- 2.7 WEEKLY & MONTHLY FINANCIAL OVERVIEW -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
             <!-- Weekly Financial Overview -->
             <div class="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
@@ -324,6 +324,7 @@
                     <div>
                         <span class="text-[10px] uppercase font-semibold text-slate-400 block">Expenses</span>
                         <span class="text-sm font-bold text-rose-600 dark:text-rose-400">₹{{ number_format($weeklyExpensesTotal, 2) }}</span>
+                        <x-back-note :amount="$weeklyExpensesBack" />
                     </div>
                     <div class="w-px h-7 bg-slate-200 dark:bg-slate-800"></div>
                     <div>
@@ -357,6 +358,7 @@
                         <div>
                             <span class="text-[10px] uppercase font-semibold text-slate-400 block">Total Spend</span>
                             <span class="text-sm font-bold text-rose-600 dark:text-rose-400">₹{{ number_format($monthlyExpensesTotal, 2) }}</span>
+                            <x-back-note :amount="$monthlyExpensesBack" />
                         </div>
                         <div class="w-px h-7 bg-slate-200 dark:bg-slate-800"></div>
                         <div>
@@ -540,6 +542,7 @@
                         ₹{{ number_format($expensesTotal, 0) }}
                     </div>
                     <span class="text-[11px] text-slate-500 mt-1 block">Spent {{ $period === 'today' ? 'today' : ($period === 'week' ? 'this week' : 'this month') }}</span>
+                    <x-back-note :amount="$expensesBack" />
                     @if($closedInPeriod['count'] > 0)
                         <a href="{{ route('expenses.index', ['period' => 'custom', 'from_date' => $startDate, 'to_date' => $endDate, 'include_closed' => 1]) }}" class="mt-1 block text-[10px] text-slate-500 hover:underline" title="Settled expenses are left out of this total">
                             🔒 Excl. ₹{{ number_format($closedInPeriod['amount'], 0) }} settled · <span class="font-bold text-indigo-600 dark:text-indigo-400">With settled: ₹{{ number_format($expensesTotal + $closedInPeriod['amount'], 0) }} &rarr;</span>
@@ -915,7 +918,7 @@
                         <span class="block font-semibold text-slate-800 dark:text-slate-200 truncate">${escapeChartHtml(item.description)}</span>
                         <span class="block text-[10px] text-slate-400">${escapeChartHtml(item.category)} · ${escapeChartHtml(item.date)}</span>
                     </span>
-                    <span class="font-bold text-slate-900 dark:text-white shrink-0">₹${Number(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                    <span class="font-bold text-slate-900 dark:text-white shrink-0 text-right">₹${Number(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}${item.back > 0 ? `<span class="block text-[10px] font-semibold text-teal-700 dark:text-teal-400">↩ ₹${Number(item.back).toLocaleString('en-IN', { minimumFractionDigits: 2 })} back</span>` : ''}</span>
                 </a>
             `).join('') || '<div class="py-4 text-center text-xs text-slate-400">No items.</div>';
         }
@@ -1003,6 +1006,7 @@
                 <div>
                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Monthly Spend</span>
                     <div class="text-xl font-black text-rose-600 dark:text-rose-400">₹{{ number_format($monthlyExpensesTotal, 2) }}</div>
+                    <x-back-note :amount="$monthlyExpensesBack" />
                 </div>
                 <div class="text-right text-xs space-y-0.5">
                     @if($monthlyVoluntaryExpenses > 0)

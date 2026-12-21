@@ -182,6 +182,7 @@
                                     </td>
                                     <td class="py-3 px-4 text-right font-bold text-slate-900 text-sm whitespace-nowrap">
                                         ₹{{ number_format($item['amount'], 2) }}
+                                        <x-back-note :amount="$item['back']" />
                                     </td>
                                 </tr>
                             @endforeach

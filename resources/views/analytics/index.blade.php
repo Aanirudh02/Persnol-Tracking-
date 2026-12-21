@@ -195,6 +195,7 @@
                     ₹{{ number_format($totalPeriodSpending, 2) }}
                 </div>
                 <p class="text-[11px] text-slate-500 mt-0.5">{{ $dateFilter['label'] }}</p>
+                <x-back-note :amount="$moneyBack" />
                 @foreach(array_filter($notCounted) as $kind => $amount)
                     <p class="text-[11px] text-slate-500">{{ Str::ucfirst($kind) }}, not counted: ₹{{ number_format($amount, 2) }}</p>
                 @endforeach
@@ -1404,7 +1405,8 @@
                 const data = await res.json();
 
                 titleEl.textContent = data.title;
-                subtitleEl.textContent = `${data.count} items recorded · ${data.total_formatted} total · ${data.period_label || ''}`;
+                const backText = data.back > 0 ? ` · ₹${Number(data.back).toLocaleString('en-IN', { minimumFractionDigits: 2 })} back` : '';
+                subtitleEl.textContent = `${data.count} items recorded · ${data.total_formatted} total${backText} · ${data.period_label || ''}`;
                 totalBadge.textContent = data.total_formatted;
                 colorBar.style.backgroundColor = data.color || color || '#6366f1';
 
@@ -1498,6 +1500,7 @@
                     <div class="flex items-center gap-2 self-start shrink-0 text-right">
                         <div>
                             <span class="font-extrabold text-slate-900 dark:text-white text-sm">${exp.amount_formatted}</span>
+                            ${exp.back > 0 ? `<span class="block text-[10px] font-semibold text-teal-700 dark:text-teal-400">↩ ₹${Number(exp.back).toLocaleString('en-IN', { minimumFractionDigits: 2 })} back</span>` : ''}
                             <span class="block text-[10px] text-slate-400">${escapeHtml(exp.payment_method)}</span>
                         </div>
 

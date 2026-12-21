@@ -37,7 +37,7 @@ class AllExpensesController extends Controller
         $normalQuery = Expense::query()
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
-            ->with(['category', 'attachments']);
+            ->with(['category', 'attachments', 'moneyBacks']);
         $isArchived = fn (Builder $query): Builder => $query->where('is_archived', true)->orWhereHas('category', fn (Builder $category) => $category->where('is_archived', true));
 
         if ($startDate && $endDate) {
@@ -61,7 +61,7 @@ class AllExpensesController extends Controller
         if ($typeFilter !== 'normal') {
             $pQuery = PersonalExpense::query()
                 ->where('user_id', $user->id)
-                ->with(['category', 'attachments']);
+                ->with(['category', 'attachments', 'moneyBacks']);
 
             if ($startDate && $endDate) {
                 $pQuery->whereBetween('date', [$startDate, $endDate]);
@@ -81,7 +81,7 @@ class AllExpensesController extends Controller
         }
 
         // Totals: what counts is decided in CountsInTotals. An expense in both lists counts once, under Personal.
-        $sum = fn (Collection $expenses): float => round((float) $expenses->sum(fn (Expense|PersonalExpense $expense): float => $expense->totalAmount()), 2);
+        $sum = fn (Collection $expenses): float => round((float) $expenses->sum(fn (Expense|PersonalExpense $expense): float => $expense->netAmount()), 2);
         $counts = fn (Expense|PersonalExpense $expense): bool => $expense->notCountedBecause() === null;
         $countedPersonal = $personalExpenses->filter($counts);
         $copies = $countedPersonal->pluck('expense_id')->filter()->flip();
@@ -110,7 +110,8 @@ class AllExpensesController extends Controller
                     'main_category' => $exp->category?->mainName() ?? 'No category',
                     'category_color' => $exp->category?->color ?? '#3b82f6',
                     'main_category_color' => $exp->category?->mainCategory()->color ?? '#3b82f6',
-                    'amount' => $exp->totalAmount(),
+                    'amount' => $exp->netAmount(),
+                    'back' => $exp->moneyBackTotal(),
                     'payment_method' => $exp->payment_method ?: 'Cash',
                     'is_voluntary' => $exp->is_voluntary,
                     'is_approximate' => (bool) $exp->is_approximate,
@@ -133,7 +134,8 @@ class AllExpensesController extends Controller
                     'main_category' => $pexp->category?->mainName() ?? 'Personal',
                     'category_color' => $pexp->category?->color ?? '#ec4899',
                     'main_category_color' => $pexp->category?->mainCategory()->color ?? '#ec4899',
-                    'amount' => $pexp->totalAmount(),
+                    'amount' => $pexp->netAmount(),
+                    'back' => $pexp->moneyBackTotal(),
                     'payment_method' => $pexp->payment_method ?: 'Cash',
                     'is_voluntary' => $pexp->is_voluntary,
                     'is_approximate' => (bool) $pexp->is_approximate,

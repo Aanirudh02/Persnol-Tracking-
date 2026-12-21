@@ -38,6 +38,7 @@
                     <span class="text-lg">💰</span>
                 </div>
                 <div class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">₹{{ number_format($totalNormalSpend, 2) }}</div>
+                <x-back-note :amount="$totalBack" />
                 <div class="mt-2 border-t border-slate-100 dark:border-slate-800 pt-2 text-[11px] text-slate-500">
                     Your personal out-of-pocket
                 </div>

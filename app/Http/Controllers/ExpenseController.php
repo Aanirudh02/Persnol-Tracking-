@@ -88,7 +88,7 @@ class ExpenseController extends Controller
         $query->inCategory($request->query('category_id'));
 
         // What "Select all N results" would pick
-        $bulkTotal = (float) (clone $query)->sum(DB::raw('amount + gst_amount'));
+        $bulkTotal = (clone $query)->netSum();
         $expenses = $query->orderByDesc('date')->orderByDesc('created_at')->paginate(15)->withQueryString();
         $categories = ExpenseCategory::query()
             ->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', $user->id))
@@ -120,9 +120,9 @@ class ExpenseController extends Controller
         // An archived category counts like a deleted one: listed, not in the totals
         $inArchivedCategory = 0.0;
         if ($status !== 'archived') {
-            $allAmount = (float) (clone $baseQuery)->sum(DB::raw('amount + gst_amount'));
+            $allAmount = (clone $baseQuery)->netSum();
             $baseQuery->inLiveCategory();
-            $inArchivedCategory = round($allAmount - (float) (clone $baseQuery)->sum(DB::raw('amount + gst_amount')), 2);
+            $inArchivedCategory = round($allAmount - (clone $baseQuery)->netSum(), 2);
         }
 
         // Closed expenses are left out of the totals unless asked for (or "Closed only" is chosen)
@@ -146,10 +146,10 @@ class ExpenseController extends Controller
 
         $unloggedCount = Expense::where('user_id', $user->id)->whereNull('parent_id')->where('is_unlogged', true)->count();
         $closedCount = Expense::where('user_id', $user->id)->whereNull('parent_id')->where('is_closed', true)->count();
-        $unloggedTotal = (float) Expense::where('user_id', $user->id)->whereNull('parent_id')->where('is_unlogged', true)->where('is_voluntary', false)->sum(DB::raw('amount + gst_amount'));
+        $unloggedTotal = Expense::where('user_id', $user->id)->whereNull('parent_id')->where('is_unlogged', true)->where('is_voluntary', false)->netSum();
 
         // 1. Total expenses
-        $totalAmount = (float) (clone $baseQuery)->sum(DB::raw('amount + gst_amount'));
+        $totalAmount = (clone $baseQuery)->netSum();
         $totalCount = (clone $baseQuery)->count();
 
         // 2. Expense by payment method breakdown (self vs non-owned)
@@ -162,7 +162,7 @@ class ExpenseController extends Controller
         $expensesByPayment = [];
         foreach ($matchingExpenses as $item) {
             $method = $item->payment_method ?: 'Other';
-            $itemTotal = $item->totalAmount();
+            $itemTotal = $item->netAmount();
             $itemOwned = $item->myShareAmount();
             $itemFriendPaid = $item->totalPaidByFriends();
 
@@ -219,12 +219,12 @@ class ExpenseController extends Controller
                                 ->where('paid_by_type', '!=', 'me');
                         });
                 })
-                ->with('paidByFriend')
+                ->with(['paidByFriend', 'moneyBacks'])
                 ->get();
 
             foreach ($directFriendExpenses as $exp) {
                 $friendName = $exp->paidByFriend?->name ?? (trim($exp->paid_by) ?: 'Friend');
-                $amount = (float) $exp->totalAmount();
+                $amount = $exp->netAmount();
                 $friendPaidBreakdown[$friendName] = ($friendPaidBreakdown[$friendName] ?? 0.0) + $amount;
             }
         }
@@ -1579,7 +1579,7 @@ class ExpenseController extends Controller
             default => [null, null],
         };
 
-        $query = Expense::query()->countedFor($user->id)->with('category.parent');
+        $query = Expense::query()->countedFor($user->id)->with(['category.parent', 'moneyBacks']);
 
         if ($startDate && $endDate) {
             $query->whereBetween('date', [$startDate, $endDate]);
@@ -1590,13 +1590,13 @@ class ExpenseController extends Controller
         }
 
         $expenses = $query->get();
-        $overallTotal = round($expenses->sum(fn ($e) => $e->totalAmount()), 2);
+        $overallTotal = round($expenses->sum(fn ($e) => $e->netAmount()), 2);
 
         // All categories: total by main category. One category chosen: show its subcategories separately.
         $oneCategoryChosen = ! empty($categoryId) && $categoryId !== 'all';
         $breakdown = $expenses->groupBy(fn ($e) => ($oneCategoryChosen ? $e->category?->label : $e->category?->mainName()) ?? 'No category')
             ->map(function ($group, $name) use ($overallTotal) {
-                $sum = round($group->sum(fn ($e) => $e->totalAmount()), 2);
+                $sum = round($group->sum(fn ($e) => $e->netAmount()), 2);
                 $pct = $overallTotal > 0 ? round(($sum / $overallTotal) * 100, 1) : 0;
 
                 return [
@@ -1613,6 +1613,7 @@ class ExpenseController extends Controller
             'start_date' => $startDate,
             'end_date' => $endDate,
             'overall_total' => $overallTotal,
+            'overall_back' => round($expenses->sum(fn ($e) => $e->moneyBackTotal()), 2),
             'transaction_count' => $expenses->count(),
             'breakdown' => $breakdown,
         ]);
@@ -1631,7 +1632,7 @@ class ExpenseController extends Controller
         $expenseQuery = Expense::query()
             ->liveFor($user->id)
             ->where('is_closed', false)
-            ->with(['category.parent', 'paidByFriend', 'friendSplits.friend']);
+            ->with(['category.parent', 'paidByFriend', 'friendSplits.friend', 'moneyBacks']);
 
         if ($startDate && $endDate) {
             $expenseQuery->whereBetween('date', [$startDate, $endDate]);
@@ -1641,20 +1642,21 @@ class ExpenseController extends Controller
 
         $regularExpenses = $expenses->where('is_voluntary', false);
         $voluntaryExpenses = $expenses->where('is_voluntary', true);
-        $totalNormalSpend = round((float) $regularExpenses->sum(fn ($e) => $e->totalAmount()), 2);
-        $totalVoluntarySpend = round((float) $voluntaryExpenses->sum(fn ($e) => $e->totalAmount()), 2);
+        $totalNormalSpend = round((float) $regularExpenses->sum(fn ($e) => $e->netAmount()), 2);
+        $totalVoluntarySpend = round((float) $voluntaryExpenses->sum(fn ($e) => $e->netAmount()), 2);
         $totalBaseSpend = $totalNormalSpend;
+        $totalBack = round((float) $regularExpenses->sum(fn ($e) => $e->moneyBackTotal()), 2);
 
         // Group by Month (e.g. "September 2026", "June 2026")
         $monthlyGroups = $expenses->groupBy(fn ($e) => $e->date->format('F Y'))->map(function ($group, $monthName) {
             $regularGroup = $group->where('is_voluntary', false);
             $voluntaryGroup = $group->where('is_voluntary', true);
-            $monthTotal = round((float) $regularGroup->sum(fn ($e) => $e->totalAmount()), 2);
-            $monthVoluntary = round((float) $voluntaryGroup->sum(fn ($e) => $e->totalAmount()), 2);
+            $monthTotal = round((float) $regularGroup->sum(fn ($e) => $e->netAmount()), 2);
+            $monthVoluntary = round((float) $voluntaryGroup->sum(fn ($e) => $e->netAmount()), 2);
             $monthBase = $monthTotal;
 
             $categories = $regularGroup->groupBy(fn ($e) => $e->category?->mainName() ?? 'No category')->map(function ($cGroup, $cName) use ($monthTotal) {
-                $cTotal = round((float) $cGroup->sum(fn ($e) => $e->totalAmount()), 2);
+                $cTotal = round((float) $cGroup->sum(fn ($e) => $e->netAmount()), 2);
 
                 return [
                     'name' => $cName,
@@ -1669,7 +1671,7 @@ class ExpenseController extends Controller
                 return [
                     'method' => $pMethod,
                     'count' => $pGroup->count(),
-                    'total' => round((float) $pGroup->sum(fn ($e) => $e->totalAmount()), 2),
+                    'total' => round((float) $pGroup->sum(fn ($e) => $e->netAmount()), 2),
                 ];
             })->sortByDesc('total')->values();
 
@@ -1708,7 +1710,7 @@ class ExpenseController extends Controller
 
         // Overall category breakdown for the selected period
         $overallCategoryBreakdown = $regularExpenses->groupBy(fn ($e) => $e->category?->mainName() ?? 'No category')->map(function ($group, $name) use ($totalNormalSpend) {
-            $catTotal = round((float) $group->sum(fn ($e) => $e->totalAmount()), 2);
+            $catTotal = round((float) $group->sum(fn ($e) => $e->netAmount()), 2);
 
             return [
                 'name' => $name,
@@ -1721,7 +1723,7 @@ class ExpenseController extends Controller
 
         // Overall payment method breakdown for the selected period
         $overallPaymentBreakdown = $regularExpenses->groupBy(fn ($e) => $e->payment_method ?: 'Other')->map(function ($group, $method) use ($totalNormalSpend) {
-            $payTotal = round((float) $group->sum(fn ($e) => $e->totalAmount()), 2);
+            $payTotal = round((float) $group->sum(fn ($e) => $e->netAmount()), 2);
 
             return [
                 'method' => $method,
@@ -1735,7 +1737,7 @@ class ExpenseController extends Controller
             'period',
             'fromDate',
             'toDate',
-            'totalNormalSpend',
+            'totalNormalSpend', 'totalBack',
             'totalBaseSpend',
             'totalVoluntarySpend',
             'monthlyGroups',

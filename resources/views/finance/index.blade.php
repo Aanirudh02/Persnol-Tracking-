@@ -53,6 +53,7 @@
                 <div class="rc-stat">
                     <p>Spent in {{ $monthName }}</p>
                     <b class="text-rose-700">{{ $money($spent['total']) }}</b>
+                    <x-back-note :amount="$spent['back']" />
                     <small><x-recurring.change :now="$spent['soFar']" :before="$spent['before']" /> against {{ $spent['beforeLabel'] }} ({{ $money($spent['before']) }})</small>
                     @if($view === 'all')
                         <small>Normal {{ $money($spent['byBook']['normal'] ?? 0) }} · Personal {{ $money($spent['byBook']['personal'] ?? 0) }}</small>
@@ -68,6 +69,7 @@
                 <div class="rc-stat">
                     <p>Spent this week</p>
                     <b>{{ $money($spent['week']) }}</b>
+                    <x-back-note :amount="$spent['weekBack']" />
                     @if($view !== 'personal')
                         <small>Income this week {{ $money($weeklyStats['total_income']) }}</small>
                     @endif
@@ -181,7 +183,7 @@
                             <li>
                                 <a href="{{ $line['url'] }}" class="hub-line">
                                     <span><b>{{ $line['name'] }} @if($line['approx'])<x-approx-badge />@endif</b><small>{{ $line['date']->format('d M Y') }} · {{ $line['category'] }}{{ $view === 'all' ? ' · '.ucfirst($line['book']) : '' }}{{ $line['by'] && $line['by'] !== 'Me' ? ' · paid by '.$line['by'] : '' }}</small></span>
-                                    <em>{{ $money($line['amount']) }}</em>
+                                    <em>{{ $money($line['amount']) }}<x-back-note :amount="$line['back']" class="not-italic" /></em>
                                 </a>
                             </li>
                         @empty

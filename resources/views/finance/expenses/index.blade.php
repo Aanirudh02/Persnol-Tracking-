@@ -315,7 +315,7 @@
                                                 <span class="hidden text-xs font-bold text-sky-700 sm:inline">{{ $groupExpenses->count() }} entries</span>
                                             </div>
                                         @else
-                                            <input type="checkbox" class="bulk-check" data-bulk-row value="{{ $exp->id }}" data-amount="{{ $exp->totalAmount() }}" aria-label="Select {{ $exp->description }}">
+                                            <input type="checkbox" class="bulk-check" data-bulk-row value="{{ $exp->id }}" data-amount="{{ $exp->netAmount() }}" aria-label="Select {{ $exp->description }}">
                                         @endif
                                     </td>
                                     <td class="xr-date py-3 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
@@ -473,7 +473,7 @@
                                                                 @endphp
                                                                 <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                                                                     <td class="xr-check py-2 px-3">
-                                                                        <input type="checkbox" class="bulk-check" data-bulk-row data-group="{{ $exp->expenseGroup->id }}" value="{{ $child->id }}" data-amount="{{ $child->totalAmount() }}" aria-label="Select {{ $child->description ?: 'this expense' }}">
+                                                                        <input type="checkbox" class="bulk-check" data-bulk-row data-group="{{ $exp->expenseGroup->id }}" value="{{ $child->id }}" data-amount="{{ $child->netAmount() }}" aria-label="Select {{ $child->description ?: 'this expense' }}">
                                                                     </td>
                                                                     <td class="xr-date py-2 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                                                                         {{ $child->date->format('d M Y') }}
@@ -693,6 +693,7 @@
                             <div>
                                 <span class="block text-[10px] font-bold uppercase tracking-wider text-purple-200">Total Calculated Spend</span>
                                 <span id="calc-overall-total" class="text-2xl font-black">₹0.00</span>
+                                <span id="calc-overall-back" class="block text-[10px] font-semibold text-purple-100"></span>
                             </div>
                             <div class="text-right">
                                 <span id="calc-item-count" class="text-xs font-semibold block text-purple-100">0 items</span>
@@ -851,6 +852,7 @@
                     results.classList.remove('hidden');
 
                     document.getElementById('calc-overall-total').textContent = '₹' + Number(data.overall_total).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    document.getElementById('calc-overall-back').textContent = data.overall_back > 0 ? '↩ ₹' + Number(data.overall_back).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' back' : '';
                     document.getElementById('calc-item-count').textContent = data.transaction_count + ' items';
                     document.getElementById('calc-period-badge').textContent = data.period + ' range';
 

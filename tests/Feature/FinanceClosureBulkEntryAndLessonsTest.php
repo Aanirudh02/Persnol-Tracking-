@@ -408,9 +408,9 @@ class FinanceClosureBulkEntryAndLessonsTest extends TestCase
         $this->actingAs($user)->get(route('dashboard', ['period' => 'month']))
             ->assertOk()
             ->assertViewHas('expensesTotal', 100.0)
-            ->assertViewHas('closedInPeriod', ['amount' => 40.0, 'count' => 1])
+            ->assertViewHas('closedInPeriod', ['amount' => 40.0, 'back' => 0.0, 'count' => 1])
             ->assertViewHas('monthlyExpensesTotal', 100.0)
-            ->assertViewHas('closedInMonth', ['amount' => 40.0, 'count' => 1])
+            ->assertViewHas('closedInMonth', ['amount' => 40.0, 'back' => 0.0, 'count' => 1])
             ->assertSee('With settled: ₹140')
             ->assertSee('include_closed=1', false);
     }

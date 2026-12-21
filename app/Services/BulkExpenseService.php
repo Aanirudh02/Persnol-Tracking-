@@ -700,7 +700,7 @@ class BulkExpenseService
      */
     private function totalOf(Collection $records): float
     {
-        return round((float) $records->sum(fn ($record): float => (float) $record->amount + (float) $record->gst_amount), 2);
+        return round((float) $records->sum(fn (Expense|PersonalExpense $record): float => $record->netAmount()), 2);
     }
 
     public function auditModule(string $type): string

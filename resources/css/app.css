@@ -1167,6 +1167,7 @@ tr.bulk-picked > td { background-color: #f0f9ff; }
 .rp-list .is-cat { max-width: 9rem; }
 /* On a phone in place of the column that is left out */
 .rp-list td small { display: none; color: #64748b; font-size: 12px; }
+.rp-list td small.is-back { display: block; color: #0f766e; }
 .rp-list .is-over { font-weight: 700; }
 .rp-list .is-meter { width: 22%; padding-left: 8px; vertical-align: middle; }
 .is-meter span { display: block; height: 8px; overflow: hidden; border-radius: 99px; background: #d1fae5; }

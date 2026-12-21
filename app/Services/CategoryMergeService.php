@@ -69,7 +69,7 @@ class CategoryMergeService
             'category' => $source->label,
             'target' => $target->label,
             'expense_count' => (clone $items)->count(),
-            'expense_total' => round((float) (clone $items)->sum(DB::raw('amount + gst_amount')), 2),
+            'expense_total' => (clone $items)->netSum(),
             'subcategories' => $source->children()->whereNull('merged_into_id')->orderBy('name')->pluck('name')->all(),
             'new_parent' => $target->mainName(),
             'fuel_warning' => $source instanceof ExpenseCategory && $this->isFuelName($source->label) && ! $this->isFuelName($target->label),

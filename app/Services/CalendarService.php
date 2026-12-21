@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
  * Everything on the days of the Calendar, only what the signed-in person may see. Money is the same as in the
  * Finance Hub: an expense in both lists counts once, under Personal, and voluntary and archived ones are left out.
  *
- * @phpstan-type Event array{kind: string, date: string, name: string, detail: string, amount: ?float, url: string}
+ * @phpstan-type Event array{kind: string, date: string, name: string, detail: string, amount: ?float, back: float, url: string}
  */
 class CalendarService
 {
@@ -83,16 +83,16 @@ class CalendarService
 
         return $view === null ? collect() : $this->hub->entries($userId, $view, $from, $to)->map(fn (array $row): array => $this->event(
             $row['book'] === 'personal' ? 'personal' : 'expense', $row['date'], $row['name'],
-            implode(' · ', array_filter([$row['name'] === $row['category'] ? null : $row['category'], $row['method'], $row['by'], $row['approx'] ? 'Approx' : null])), $row['url'], $row['amount'],
+            implode(' · ', array_filter([$row['name'] === $row['category'] ? null : $row['category'], $row['method'], $row['by'], $row['approx'] ? 'Approx' : null])), $row['url'], $row['amount'], $row['back'],
         ));
     }
 
     /**
      * @return Event
      */
-    private function event(string $kind, CarbonInterface $date, string $name, string $detail, string $url, ?float $amount = null): array
+    private function event(string $kind, CarbonInterface $date, string $name, string $detail, string $url, ?float $amount = null, float $back = 0.0): array
     {
-        return ['kind' => $kind, 'date' => $date->toDateString(), 'name' => $name, 'detail' => $detail, 'amount' => $amount, 'url' => $url];
+        return ['kind' => $kind, 'date' => $date->toDateString(), 'name' => $name, 'detail' => $detail, 'amount' => $amount, 'back' => $back, 'url' => $url];
     }
 
     private function sees(string $page): bool

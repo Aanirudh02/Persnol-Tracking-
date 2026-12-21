@@ -28,6 +28,14 @@ OUTSIDE_CARD = """() => [...document.querySelectorAll('main .rc-stat, main .rc-c
 }).slice(0, 5)"""
 
 
+# A ₹500 expense of today with ₹100 refunded
+REFUND = r'''
+$user = App\Models\User::query()->whereHas("roles")->orderBy("id")->first();
+$expense = App\Models\Expense::create(["user_id" => $user->id, "amount" => 500, "date" => today(), "time" => "10:00", "description" => "Returned shoes", "payment_method" => "Cash"]);
+App\Models\MoneyBack::create(["user_id" => $user->id, "kind" => "refund", "expense_id" => $expense->id, "amount" => 100, "payment_method" => "Cash", "date" => today()]);
+'''
+
+
 class BrowserChecks:
     """One logged-in browser with the sample data, for a list of screen sizes."""
 
@@ -222,6 +230,26 @@ class HubChecks(BrowserChecks):
             with self.subTest(link):
                 self.assertLess(page.goto(link).status, 400)
 
+
+    def test_money_back_shows_next_to_the_totals(self) -> None:
+        page = self.page
+        harness.artisan(harness.state['env'], 'tinker', '--execute', REFUND)
+        today = date.today().isoformat()
+        pages = {
+            'dashboard': '/dashboard', 'hub': '/finance?view=normal', 'calendar': f'/calendar?date={today}',
+            'analytics': '/analytics', 'all': '/finance/all-expenses', 'breakdown': '/finance/expenses/breakdown',
+            'report': '/reports/pdf?put[]=expenses&show[]=list',
+        }
+        for name, path in pages.items():
+            for width, height in self.sizes:
+                with self.subTest(name, width=width):
+                    self.resize(width, height)
+                    page.goto(path)
+                    note = page.get_by_text(re.compile(r'₹100(\.00)? back')).locator('visible=true').first
+                    expect(note).to_be_visible()
+                    note.scroll_into_view_if_needed()
+                    self.shot(f'back-{name}-{width}')
+                    self.assertEqual([], page.evaluate(OVERFLOW))
 
 class DesktopHub(HubChecks, unittest.TestCase):
     name = 'desktop'

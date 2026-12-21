@@ -35,17 +35,17 @@ class ReportController extends Controller
         if ($expenseType === 'personal') {
             $expenses = PersonalExpense::query()->countedFor($user->id)
                 ->whereBetween('date', [$startDate, $endDate])
-                ->with('category')
+                ->with(['category', 'moneyBacks'])
                 ->orderBy('date')
                 ->get();
-            $totalExpenses = round((float) $expenses->sum(fn (PersonalExpense $expense): float => $expense->totalAmount()), 2);
+            $totalExpenses = round((float) $expenses->sum(fn (PersonalExpense $expense): float => $expense->netAmount()), 2);
         } else {
             $expenses = Expense::query()->countedFor($user->id)
                 ->whereBetween('date', [$startDate, $endDate])
-                ->with('category')
+                ->with(['category', 'moneyBacks'])
                 ->orderBy('date')
                 ->get();
-            $totalExpenses = (float) $expenses->sum(fn (Expense $expense): float => $expense->totalAmount());
+            $totalExpenses = round((float) $expenses->sum(fn (Expense $expense): float => $expense->netAmount()), 2);
         }
 
         $incomes = Income::query()->countedFor($user->id)

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Expense;
 use App\Models\FamilyMember;
-use App\Models\MoneyBack;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\PersonalExpenseGroup;
@@ -80,20 +79,21 @@ class PersonalExpenseController extends Controller
         $query->inCategory($request->query('category_id'));
 
         // What "Select all N results" would pick
-        $bulkTotal = (float) (clone $query)->sum(DB::raw('amount + gst_amount'));
+        $bulkTotal = (clone $query)->netSum();
         $expenses = (clone $query)->orderByDesc('date')->orderByDesc('created_at')->paginate(20)->withQueryString();
 
         // Metrics calculations (based on active expenses in filter)
         // Totals use the net cost: refunds and money paid back come off (Phase 2.5b)
         $metricQuery = $inTotals($query);
-        $totalAmount = $this->netSum((clone $metricQuery)->where('is_voluntary', false));
+        $totalAmount = (clone $metricQuery)->where('is_voluntary', false)->netSum();
         $monthStart = Carbon::today()->startOfMonth()->toDateString();
         $monthEnd = Carbon::today()->endOfMonth()->toDateString();
-        $monthAmount = $this->netSum(PersonalExpense::query()
+        $monthAmount = PersonalExpense::query()
             ->countedFor($user->id)
-            ->whereBetween('date', [$monthStart, $monthEnd]));
-        $notCounted = round($this->netSum((clone $query)->where('is_voluntary', false)) - $totalAmount, 2);
-        $voluntaryAmount = $this->netSum((clone $metricQuery)->where('is_voluntary', true));
+            ->whereBetween('date', [$monthStart, $monthEnd])
+            ->netSum();
+        $notCounted = round((clone $query)->where('is_voluntary', false)->netSum() - $totalAmount, 2);
+        $voluntaryAmount = (clone $metricQuery)->where('is_voluntary', true)->netSum();
 
         // Dynamic categories & Payment methods
         $categories = PersonalExpenseCategory::query()->selectableFor($user->id)->get();
@@ -565,22 +565,6 @@ class PersonalExpenseController extends Controller
     }
 
     /**
-     * Cost of the matching personal expenses less their refunds and money paid back.
-     *
-     * @param  Builder<PersonalExpense>  $query
-     */
-    private function netSum(Builder $query): float
-    {
-        $cost = (float) (clone $query)->sum(DB::raw('amount + gst_amount'));
-        $back = (float) MoneyBack::query()
-            ->whereIn('personal_expense_id', (clone $query)->reorder()->select('personal_expenses.id'))
-            ->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK)
-            ->sum('amount');
-
-        return round($cost - $back, 2);
-    }
-
-    /**
      * netSum() for each category ('' = no category).
      *
      * @param  Builder<PersonalExpense>  $query
@@ -588,16 +572,14 @@ class PersonalExpenseController extends Controller
      */
     private function netByCategory(Builder $query): array
     {
-        $costs = (clone $query)->toBase()->selectRaw('category_id, SUM(amount + gst_amount) as total')->groupBy('category_id')->pluck('total', 'category_id')->all();
-        $backs = MoneyBack::query()
-            ->whereIn('personal_expense_id', (clone $query)->reorder()->select('personal_expenses.id'))
-            ->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK)
-            ->with('personalExpense:id,category_id')
-            ->get()
-            ->groupBy(fn (MoneyBack $back) => $back->personalExpense?->category_id)
-            ->map(fn ($items): float => (float) $items->sum('amount'));
+        $net = PersonalExpense::netSql();
 
-        return collect($costs)->map(fn ($total, $id): float => round((float) $total - (float) $backs->get($id, 0), 2))->all();
+        return (clone $query)->joinMoneyBack()->reorder()->toBase()
+            ->selectRaw("category_id, SUM({$net}) as total")
+            ->groupBy('category_id')
+            ->pluck('total', 'category_id')
+            ->map(fn ($total): float => round((float) $total, 2))
+            ->all();
     }
 
     /**

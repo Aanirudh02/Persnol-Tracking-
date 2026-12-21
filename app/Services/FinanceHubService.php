@@ -46,9 +46,11 @@ class FinanceHubService
         [$rows, $copied] = $this->rows($userId, $view, $from, $from->copy()->endOfMonth());
         [$beforeRows] = $this->rows($userId, $view, $before, $beforeEnd);
         $soFar = $isCurrent ? $rows->filter(fn (array $row): bool => $row['date']->lte(today())) : $rows;
+        $week = $isCurrent ? $this->rows($userId, $view, today()->startOfWeek(), today()->endOfWeek())[0] : null;
 
         return [
             'total' => $this->sum($rows),
+            'back' => round((float) $rows->sum('back'), 2),
             'soFar' => $this->sum($soFar),
             'before' => $this->sum($beforeRows),
             'beforeLabel' => $isCurrent ? 'same days of '.$before->format('F') : $before->format('F'),
@@ -60,7 +62,8 @@ class FinanceHubService
             'biggest' => $rows->sortByDesc('amount')->take(5)->values(),
             // In the running month the latest of any month, or the list would be empty on the first day
             'recent' => ($isCurrent ? $this->rows($userId, $view, null, null, 10)[0] : $rows)->sortByDesc(fn (array $row): string => $row['date']->toDateString())->take(5)->values(),
-            'week' => $isCurrent ? $this->sum($this->rows($userId, $view, today()->startOfWeek(), today()->endOfWeek())[0]) : null,
+            'week' => $week ? $this->sum($week) : null,
+            'weekBack' => round((float) $week?->sum('back'), 2),
         ];
     }
 
@@ -182,7 +185,7 @@ class FinanceHubService
     {
         $normal = $view === 'personal' ? collect() : $this->finance->expenseBaseQuery($userId, $from?->toDateString(), $to?->toDateString())
             ->select('expenses.*')
-            ->with('category.parent')
+            ->with(['category.parent', 'moneyBacks'])
             ->orderByDesc('expenses.date')
             ->orderByDesc('expenses.id')
             ->when($latest, fn (Builder $query) => $query->limit($latest))
@@ -192,7 +195,7 @@ class FinanceHubService
         $personal = $view === 'normal' ? collect() : PersonalExpense::query()
             ->countedFor($userId)
             ->when($from && $to, fn (Builder $query) => $query->whereBetween('date', [$from->toDateString(), $to->toDateString()]))
-            ->with(['category.parent', 'payers'])
+            ->with(['category.parent', 'payers', 'moneyBacks'])
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->when($latest, fn (Builder $query) => $query->limit($latest))
@@ -208,12 +211,12 @@ class FinanceHubService
             $normal->map(fn (Expense $expense): array => $this->row($expense, 'normal'))
                 ->concat($personal->map(fn (PersonalExpense $expense): array => $this->row($expense, 'personal')))
                 ->values(),
-            round((float) $copies->sum(fn (Expense $expense): float => $expense->totalAmount()), 2),
+            round((float) $copies->sum(fn (Expense $expense): float => $expense->netAmount()), 2),
         ];
     }
 
     /**
-     * The same rows from expenses that were found another way, like the filters of a list. Load category.parent, and payers for personal ones.
+     * The same rows from expenses that were found another way, like the filters of a list. Load category.parent and moneyBacks, and payers for personal ones.
      *
      * @param  Collection<int, Expense>|Collection<int, PersonalExpense>  $expenses
      * @return Collection<int, HubRow>
@@ -233,12 +236,13 @@ class FinanceHubService
         return [
             'date' => $expense->date,
             'name' => $expense->description ?: $category,
-            'amount' => $expense->totalAmount(),
+            'amount' => $expense->netAmount(),
+            'back' => $expense->moneyBackTotal(),
             'category' => $category,
             'color' => $expense->category?->mainCategory()->color,
             'method' => $expense->payment_method ?: 'Cash',
             'by' => $book === 'personal' ? $expense->paidByLabel() : null,
-            'payers' => $book === 'personal' ? $expense->payers->map(fn (PersonalExpensePayer $payer): array => ['by' => $payer->name, 'amount' => $payer->paid()])->all() : [],
+            'payers' => $book === 'personal' ? $this->payerParts($expense) : [],
             'book' => $book,
             'approx' => (bool) $expense->is_approximate,
             'url' => match (true) {
@@ -247,6 +251,24 @@ class FinanceHubService
                 default => route('expenses.show', $expense),
             },
         ];
+    }
+
+    /**
+     * What each person spent on a shared bill. Money back came to the user, so it comes off their part first.
+     *
+     * @return list<array{by: string, amount: float}>
+     */
+    private function payerParts(PersonalExpense $expense): array
+    {
+        $back = $expense->moneyBackTotal();
+        $parts = [];
+        foreach ($expense->payers->sortByDesc(fn (PersonalExpensePayer $payer): bool => $payer->isMe()) as $payer) {
+            $taken = max(0, min($back, $payer->paid()));
+            $back = round($back - $taken, 2);
+            $parts[] = ['by' => $payer->name, 'amount' => round($payer->paid() - $taken, 2)];
+        }
+
+        return $parts;
     }
 
     /**

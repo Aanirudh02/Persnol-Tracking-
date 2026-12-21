@@ -165,7 +165,7 @@
                                                 <span class="hidden text-xs font-bold text-pink-700 sm:inline">{{ $groupExpenses->count() }} entries</span>
                                             </div>
                                         @else
-                                            <input type="checkbox" class="bulk-check" data-bulk-row value="{{ $exp->id }}" data-amount="{{ $exp->totalAmount() }}" aria-label="Select {{ $exp->description ?: ($exp->category?->name ?? 'Personal Expense') }}">
+                                            <input type="checkbox" class="bulk-check" data-bulk-row value="{{ $exp->id }}" data-amount="{{ $exp->netAmount() }}" aria-label="Select {{ $exp->description ?: ($exp->category?->name ?? 'Personal Expense') }}">
                                         @endif
                                     </td>
                                     <td class="xr-date py-3 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
@@ -318,7 +318,7 @@
                                                             @foreach($groupExpenses as $child)
                                                                 <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                                                                     <td class="xr-check py-2 px-3">
-                                                                        <input type="checkbox" class="bulk-check" data-bulk-row data-group="{{ $exp->personalExpenseGroup->id }}" value="{{ $child->id }}" data-amount="{{ $child->totalAmount() }}" aria-label="Select {{ $child->description ?: 'this expense' }}">
+                                                                        <input type="checkbox" class="bulk-check" data-bulk-row data-group="{{ $exp->personalExpenseGroup->id }}" value="{{ $child->id }}" data-amount="{{ $child->netAmount() }}" aria-label="Select {{ $child->description ?: 'this expense' }}">
                                                                     </td>
                                                                     <td class="xr-date py-2 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
                                                                         {{ $child->date->format('d M Y') }}

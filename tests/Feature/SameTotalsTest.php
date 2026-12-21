@@ -7,6 +7,7 @@ use App\Models\ExpenseCategory;
 use App\Models\FuelEntry;
 use App\Models\Income;
 use App\Models\IncomeCategory;
+use App\Models\MoneyBack;
 use App\Models\PaymentWallet;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
@@ -118,7 +119,7 @@ class SameTotalsTest extends TestCase
         $this->assertSame(125.0, (float) $dashboard->viewData('monthlyCategoryBreakdown')->sum('total'));
         $this->assertSame(125.0, (float) $dashboard->viewData('monthlyPaymentBreakdown')->sum('total'));
         $this->assertSame(['voluntary' => 1000.0, 'settled' => 1000.0], $this->seen('analytics.index', 'notCounted'));
-        $this->assertSame(['amount' => 1000.0, 'count' => 1], $dashboard->viewData('closedInMonth'));
+        $this->assertSame(['amount' => 1000.0, 'back' => 0.0, 'count' => 1], $dashboard->viewData('closedInMonth'));
     }
 
     public function test_personal_expenses_have_the_same_total_on_every_page(): void
@@ -136,6 +137,95 @@ class SameTotalsTest extends TestCase
             'this month' => $this->seen('personal-expenses.index', 'monthAmount'),
         ]));
         $this->assertSame(2000.0, $this->seen('personal-expenses.index', 'notCounted'));
+    }
+
+    private function moneyBack(Expense|PersonalExpense $expense, float $amount, string $kind = MoneyBack::KIND_REFUND): void
+    {
+        $key = $expense instanceof Expense ? 'expense_id' : 'personal_expense_id';
+        MoneyBack::create(['user_id' => $this->user->id, 'kind' => $kind, $key => $expense->id, 'amount' => $amount, 'payment_method' => 'Cash', 'date' => '2026-12-20', 'person' => 'Ravi']);
+    }
+
+    public function test_a_refund_lowers_a_normal_expense_on_every_page(): void
+    {
+        $bill = $this->normal(495, ['gst_amount' => 5, 'classification' => 'necessary']);
+        $this->moneyBack($bill, 60);
+        $this->moneyBack($bill, 40, MoneyBack::KIND_PAID_BACK);
+        $this->normal(20);
+        app(SpendingLimitService::class)->set($this->user->id, 'normal', 0, 'month', false, today(), 5000);
+
+        $dashboard = $this->get(route('dashboard', ['period' => 'month']))->assertOk()->assertSee('₹100.00 back');
+        $this->assertSame(array_fill_keys([
+            'dashboard month', 'dashboard week', 'dashboard card', 'day box', 'month breakdown', 'payment breakdown', 'hub', 'hub category', 'analytics', 'analytics days',
+            'drilldown', 'reports', 'breakdown', 'calculate', 'all expenses', 'expenses page', 'expenses bulk bar', 'limit', 'chart', 'chart breakdown', 'classification', 'calendar',
+        ], 420.0), array_map(floatval(...), [
+            'dashboard month' => $dashboard->viewData('monthlyExpensesTotal'),
+            'dashboard week' => $dashboard->viewData('weeklyExpensesTotal'),
+            'dashboard card' => $dashboard->viewData('expensesTotal'),
+            'day box' => $dashboard->viewData('workings')['expenses'],
+            'month breakdown' => $dashboard->viewData('monthlyCategoryBreakdown')->sum('total'),
+            'payment breakdown' => $dashboard->viewData('monthlyPaymentBreakdown')->sum('total'),
+            'hub' => $this->seen('finance.index', 'spent', ['view' => 'normal'])['total'],
+            'hub category' => $this->seen('finance.index', 'spent', ['view' => 'normal'])['categories']->sum('total'),
+            'analytics' => $this->seen('analytics.index', 'totalPeriodSpending'),
+            'analytics days' => array_sum($this->seen('analytics.index', 'expensesByDayMap')),
+            'drilldown' => $this->getJson(route('analytics.drilldown'))->assertOk()->json('total'),
+            'reports' => $this->seen('reports.index', 'totalExpenses'),
+            'breakdown' => $this->seen('expenses.breakdown', 'totalNormalSpend'),
+            'calculate' => $this->getJson(route('expenses.calculate-category', ['period' => 'month']))->assertOk()->json('overall_total'),
+            'all expenses' => $this->seen('all-expenses.index', 'normalTotal'),
+            'expenses page' => $this->seen('expenses.index', 'ownedTotalAmount'),
+            'expenses bulk bar' => $this->seen('expenses.index', 'bulkTotal'),
+            'limit' => app(SpendingLimitService::class)->status($this->user->id, [], 'normal')[0]['spent'],
+            'chart' => $this->getJson(route('dashboard.chart-data', ['range' => 'month']))->assertOk()->json('total'),
+            'chart breakdown' => $this->getJson(route('dashboard.chart-breakdown', ['start' => '2026-12-01', 'end' => '2026-12-31']))->assertOk()->json('total'),
+            'classification' => $this->seen('classification.print', 'totalAmount'),
+            'calendar' => $this->seen('calendar', 'days')->get('2026-12-20')->where('kind', 'expense')->sum('amount'),
+        ]));
+
+        $this->get(route('finance.index', ['view' => 'normal']))->assertOk()->assertSee('₹100.00 back');
+        $this->get(route('calendar', ['date' => '2026-12-20']))->assertOk()->assertSee('₹100.00 back');
+        $this->get(route('analytics.index'))->assertOk()->assertSee('₹100.00 back');
+        $this->get(route('all-expenses.index'))->assertOk()->assertSee('₹100.00 back');
+        $this->assertEquals(100, $this->getJson(route('analytics.drilldown'))->json('back'));
+        // The bin of the net amount, not of the bill
+        $this->assertSame(1, $this->getJson(route('analytics.drilldown', ['bin_min' => 250, 'bin_max' => 499.99]))->json('count'));
+        $this->get(route('reports.pdf', ['put' => ['expenses'], 'show' => ['list']]))->assertOk()->assertSee('₹100 back')->assertSee('₹420');
+    }
+
+    public function test_a_refund_lowers_a_personal_expense_and_its_normal_copy_once(): void
+    {
+        Setting::setVal('show_personal_expenses_in_dashboard', true, 'boolean');
+        $medicine = $this->personal(500);
+        $this->moneyBack($medicine, 100);
+        $medicine->syncLinkedNormalExpense();
+        app(SpendingLimitService::class)->set($this->user->id, 'personal', 0, 'month', false, today(), 5000);
+
+        $dashboard = $this->get(route('dashboard', ['period' => 'month']))->assertOk();
+        $this->assertSame(array_fill_keys(['dashboard', 'hub personal', 'hub normal', 'hub all', 'copied', 'analytics', 'drilldown', 'reports', 'all expenses', 'personal page', 'limit'], 400.0), array_map(floatval(...), [
+            'dashboard' => $dashboard->viewData('monthlyExpensesTotal'),
+            'hub personal' => $this->seen('finance.index', 'spent', ['view' => 'personal'])['total'],
+            'hub normal' => $this->seen('finance.index', 'spent', ['view' => 'normal'])['total'],
+            'hub all' => $this->seen('finance.index', 'spent')['total'],
+            'copied' => $this->seen('finance.index', 'spent')['copied'],
+            'analytics' => $this->seen('analytics.index', 'totalPeriodSpending', ['expense_type' => 'personal']),
+            'drilldown' => $this->getJson(route('analytics.drilldown', ['type' => 'personal']))->assertOk()->json('total'),
+            'reports' => $this->seen('reports.index', 'totalExpenses', ['expense_type' => 'personal']),
+            'all expenses' => $this->seen('all-expenses.index', 'personalTotal'),
+            'personal page' => $this->seen('personal-expenses.index', 'totalAmount'),
+            'limit' => app(SpendingLimitService::class)->status($this->user->id, [], 'personal')[0]['spent'],
+        ]));
+    }
+
+    public function test_money_back_on_a_shared_bill_comes_off_my_part_in_who_paid(): void
+    {
+        $bill = $this->personal(500);
+        $bill->payers()->createMany([['name' => 'Appa', 'amount_given' => 200, 'payment_method' => 'Cash'], ['name' => 'Me', 'amount_given' => 300, 'payment_method' => 'Cash']]);
+        $this->moneyBack($bill, 100);
+
+        $spent = $this->seen('finance.index', 'spent', ['view' => 'personal']);
+
+        $this->assertSame(['Appa' => 200.0, 'Me' => 200.0], $spent['people']->mapWithKeys(fn (array $line): array => [$line['name'] => $line['total']])->sortKeys()->all());
+        $this->assertSame([400.0, 100.0], [$spent['total'], $spent['back']]);
     }
 
     public function test_income_of_an_archived_category_counts_nowhere(): void

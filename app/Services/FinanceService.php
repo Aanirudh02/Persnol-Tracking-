@@ -8,7 +8,6 @@ use App\Models\PersonalExpense;
 use App\Models\Setting;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 
 class FinanceService
 {
@@ -51,18 +50,17 @@ class FinanceService
         $start = $targetDate->copy()->startOfWeek();
         $end = $targetDate->copy()->endOfWeek();
 
-        $totalExpenses = (float) $this->expenseBaseQuery($userId, $start->toDateString(), $end->toDateString())
-            ->sum(DB::raw('expenses.amount + expenses.gst_amount'));
+        $totalExpenses = $this->expenseBaseQuery($userId, $start->toDateString(), $end->toDateString())->netSum();
 
         $totalIncome = (float) Income::query()
             ->countedFor($userId)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->sum('amount');
 
-        $voluntarySpend = (float) Expense::query()
+        $voluntarySpend = Expense::query()
             ->voluntaryFor($userId)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->sum(DB::raw('amount + gst_amount'));
+            ->netSum();
 
         return [
             'total_income' => $totalIncome,
@@ -85,18 +83,17 @@ class FinanceService
         $start = Carbon::createFromDate($year, $month, 1)->startOfMonth();
         $end = $start->copy()->endOfMonth();
 
-        $totalExpenses = (float) $this->expenseBaseQuery($userId, $start->toDateString(), $end->toDateString())
-            ->sum(DB::raw('expenses.amount + expenses.gst_amount'));
+        $totalExpenses = $this->expenseBaseQuery($userId, $start->toDateString(), $end->toDateString())->netSum();
 
         $totalIncome = (float) Income::query()
             ->countedFor($userId)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
             ->sum('amount');
 
-        $voluntarySpend = (float) Expense::query()
+        $voluntarySpend = Expense::query()
             ->voluntaryFor($userId)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->sum(DB::raw('amount + gst_amount'));
+            ->netSum();
 
         return [
             'total_income' => $totalIncome,
@@ -144,15 +141,18 @@ class FinanceService
     }
 
     /**
-     * What the queries of eachOnce() come to.
+     * What the queries of eachOnce() come to, after refunds and money paid back ('back' is what was taken off).
      *
      * @param  array<string, Builder<Expense>|Builder<PersonalExpense>>  $queries
-     * @return array{amount: float, count: int}
+     * @return array{amount: float, back: float, count: int}
      */
     public function sumOf(array $queries): array
     {
+        $totals = collect($queries)->map(fn (Builder $query): array => (clone $query)->netAndBack());
+
         return [
-            'amount' => round((float) collect($queries)->sum(fn (Builder $query): float => (float) (clone $query)->sum(DB::raw('amount + COALESCE(gst_amount, 0)'))), 2),
+            'amount' => round((float) $totals->sum('amount'), 2),
+            'back' => round((float) $totals->sum('back'), 2),
             'count' => (int) collect($queries)->sum(fn (Builder $query): int => (clone $query)->count()),
         ];
     }
