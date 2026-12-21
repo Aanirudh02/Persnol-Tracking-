@@ -122,6 +122,7 @@ class DailyRegisterService
         // 3. Fetch Incomes & Expenses for the month
         $monthIncomes = Income::query()
             ->where('user_id', $user->id)
+            ->inLiveCategory() // as above
             ->whereDate('date', '>=', $startOfMonth->toDateString())
             ->whereDate('date', '<=', $maxHistoryDate->toDateString())
             ->with('category')
@@ -239,7 +240,7 @@ class DailyRegisterService
             ->where('user_id', $user->id)
             ->whereDate('date', '>=', $startOfMonth->toDateString())
             ->whereDate('date', '<=', $maxHistoryDate->toDateString())
-            ->where(fn ($q) => $q->whereHas('income')->orWhereHas('expense'))
+            ->where(fn ($q) => $q->whereHas('income', fn ($income) => $income->inLiveCategory())->orWhereHas('expense'))
             ->with(['income', 'expense'])
             ->orderBy('time', 'desc')
             ->orderBy('id', 'desc')

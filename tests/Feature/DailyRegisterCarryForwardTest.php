@@ -7,9 +7,13 @@ use App\Models\DailyBalance;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Income;
+use App\Models\IncomeCategory;
+use App\Models\MoneyBack;
+use App\Models\PaymentWallet;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\DailyRegisterService;
+use App\Services\WalletService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -216,6 +220,46 @@ class DailyRegisterCarryForwardTest extends TestCase
             ->assertDontSee('In archived category');
 
         $this->assertEqualsWithDelta(200, $response->viewData('expenseList')['total'], 0.001);
+    }
+
+    public function test_income_of_an_archived_category_is_left_out_of_the_register_like_the_wallet(): void
+    {
+        $user = $this->registerUser();
+        $archived = IncomeCategory::create(['name' => 'Old', 'user_id' => $user->id]);
+        $this->incomeFor($user, 1000, '2026-11-02');
+        $old = $this->incomeFor($user, 300, '2026-11-20');
+        $old->update(['category_id' => $archived->id, 'source' => 'In archived category']);
+        MoneyBack::create(['user_id' => $user->id, 'kind' => MoneyBack::KIND_GIVEN_BACK, 'income_id' => $old->id, 'amount' => 50, 'payment_method' => 'UPI', 'date' => '2026-11-20', 'person' => 'Ravi']);
+        $wallet = PaymentWallet::create(['user_id' => $user->id, 'payment_method' => 'UPI', 'opening_balance' => 0, 'opening_as_of' => '2026-11-01']);
+
+        $this->assertEquals(1250.0, $this->upiOn($user, '2026-11-20')['closing']);
+
+        $archived->update(['is_archived' => true]);
+
+        $this->assertEquals(1000.0, $this->upiOn($user, '2026-11-20')['closing']);
+        $this->assertEquals(1000.0, app(WalletService::class)->balanceFor($user->id, $wallet));
+
+        $statement = $this->actingAs($user)
+            ->get(route('daily-balances.statement', ['from' => '2026-11-01', 'to' => '2026-11-30', 'types' => ['UPI']]))
+            ->assertOk()
+            ->assertSee('✓ Income total ₹1,000.00 matches the register above.', false)
+            ->assertDontSee('In archived category');
+        $this->assertEqualsWithDelta(1000, $statement->viewData('incomeList')['total'], 0.001);
+
+        $this->get(route('daily-balances.index', ['date' => '2026-11-20']))
+            ->assertOk()
+            ->assertViewHas('selectedDayIncomes', fn ($incomes): bool => $incomes->isEmpty());
+
+        Carbon::setTestNow(Carbon::parse('2026-11-20 12:00'));
+        $this->get(route('daily-balances.today'))
+            ->assertOk()
+            ->assertViewHas('categoriesBreakdown', fn (array $breakdown): bool => $breakdown['UPI']['inflow'] === 0.0 && $breakdown['UPI']['closing'] === 1000.0)
+            ->assertDontSee('In archived category');
+
+        // Restoring the category brings it back: nothing was written
+        $archived->update(['is_archived' => false]);
+
+        $this->assertEquals(1250.0, $this->upiOn($user, '2026-11-20')['closing']);
     }
 
     public function test_statement_days_with_long_adjustment_notes_take_more_room_on_the_page(): void

@@ -124,7 +124,7 @@ class WalletService
             ->where('user_id', $userId)
             ->where('payment_method', $method)
             ->where('date', '>=', $asOf)
-            ->where(fn ($query) => $query->whereHas('income')->orWhereHas('expense'));
+            ->where(fn ($query) => $query->whereHas('income', fn ($income) => $income->inLiveCategory())->orWhereHas('expense'));
 
         $in = (float) (clone $moneyBacks)->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK)->sum('amount');
         $out = (float) (clone $moneyBacks)->where('kind', MoneyBack::KIND_GIVEN_BACK)->sum('amount');

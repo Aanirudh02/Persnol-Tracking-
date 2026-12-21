@@ -94,6 +94,7 @@ class DailyBalanceController extends Controller
         // 7. Detailed Transactions on Selected Date
         $selectedDayIncomes = Income::query()
             ->where('user_id', $user->id)
+            ->inLiveCategory()
             ->where('date', $selectedDateStr)
             ->orderBy('id', 'desc')
             ->get();
@@ -164,6 +165,7 @@ class DailyBalanceController extends Controller
         // Incomes for today
         $todayIncomes = Income::query()
             ->where('user_id', $user->id)
+            ->inLiveCategory()
             ->where('date', $todayStr)
             ->with('category')
             ->orderByDesc('id')
@@ -303,6 +305,7 @@ class DailyBalanceController extends Controller
 
         $incomes = Income::query()
             ->where('user_id', $user->id)
+            ->inLiveCategory()
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
             ->with(['category', 'tallies.expense'])
             ->orderBy('date')

@@ -59,9 +59,16 @@ class Income extends Model
      */
     public function scopeCountedFor(Builder $query, int $userId): Builder
     {
-        return $query->where('user_id', $userId)
-            ->where(fn (Builder $query) => $query->whereNull('category_id')
-                ->orWhereNotIn('category_id', IncomeCategory::query()->where('is_archived', true)->select('id')));
+        return $query->where('user_id', $userId)->inLiveCategory();
+    }
+
+    /**
+     * An archived category counts like a deleted one.
+     */
+    public function scopeInLiveCategory(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $query) => $query->whereNull('category_id')
+            ->orWhereNotIn('category_id', IncomeCategory::query()->where('is_archived', true)->select('id')));
     }
 
     /**
