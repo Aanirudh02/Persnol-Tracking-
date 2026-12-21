@@ -73,6 +73,33 @@ class VehicleTabsAndFuelLinkTest extends TestCase
             ->assertDontSee('Bike Bunk');
     }
 
+    public function test_petrol_page_filters_by_period_and_keeps_the_vehicle(): void
+    {
+        $this->travelTo('2026-12-21 10:00:00');
+        $user = $this->createAdminUser();
+        $pep = Vehicle::create(['user_id' => $user->id, 'name' => 'TVS Pep+', 'is_default' => true]);
+        $this->fuelEntry($user, $pep, 100, 'December Bunk')->update(['date' => '2026-12-05', 'odometer' => 1500]);
+        $this->fuelEntry($user, $pep, 300, 'November Bunk')->update(['date' => '2026-11-10', 'odometer' => 1200]);
+
+        $this->actingAs($user)->get(route('petrol.index', ['period' => 'last_month', 'vehicle_id' => $pep->id]))
+            ->assertOk()
+            ->assertSee('November Bunk')
+            ->assertDontSee('December Bunk')
+            ->assertSee('₹300.00')
+            ->assertSee('1,500 km')
+            ->assertSee('name="vehicle_id" value="'.$pep->id.'"', false);
+
+        $this->actingAs($user)->get(route('petrol.index', ['period' => 'month']))
+            ->assertOk()
+            ->assertSee('December Bunk')
+            ->assertDontSee('November Bunk');
+
+        $this->actingAs($user)->get(route('petrol.index', ['search' => 'november']))
+            ->assertOk()
+            ->assertSee('November Bunk')
+            ->assertDontSee('December Bunk');
+    }
+
     public function test_inactive_vehicle_keeps_history_but_leaves_the_add_form(): void
     {
         $user = $this->createAdminUser();

@@ -46,20 +46,29 @@ class PetrolController extends Controller
             return $query;
         };
 
-        $query = $filterByVehicle(FuelEntry::where('user_id', $user->id)->with(['expense', 'vehicle']));
+        $dates = DateFilter::fromRequest($request);
+        $search = trim((string) $request->input('search'));
+        $filter = fn ($query) => $dates->apply($filterByVehicle($query))
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->where('petrol_station', 'like', "%{$search}%")
+                ->orWhere('notes', 'like', "%{$search}%")
+                ->orWhere('payment_method', 'like', "%{$search}%")));
+
+        $query = $filter(FuelEntry::where('user_id', $user->id)->with(['expense', 'vehicle']));
 
         $entries = $query->orderByDesc('date')
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
 
-        $baseStatsQuery = $filterByVehicle(FuelEntry::where('user_id', $user->id));
+        $baseStatsQuery = $filter(FuelEntry::where('user_id', $user->id));
         $activeVehicles = $vehicles->where('is_active', true)->values();
 
         $totalSpent = (float) (clone $baseStatsQuery)->sum('amount');
         $totalLitres = (float) (clone $baseStatsQuery)->sum('litres');
         $avgPricePerLitre = $totalLitres > 0 ? round($totalSpent / $totalLitres, 2) : 0;
-        $latestOdometer = (clone $baseStatsQuery)->max('odometer') ?? 0;
+        // The reading now, whatever the period
+        $latestOdometer = $filterByVehicle(FuelEntry::where('user_id', $user->id))->max('odometer') ?? 0;
 
         $fillLog = $this->buildFillLog($user->id);
 
@@ -76,6 +85,8 @@ class PetrolController extends Controller
 
         return view('scooter.petrol.index', compact(
             'entries',
+            'dates',
+            'search',
             'vehicles',
             'activeVehicles',
             'selectedType',

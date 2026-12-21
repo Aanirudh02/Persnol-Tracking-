@@ -35,8 +35,12 @@
         </div>
 
         @if($vehicles->isNotEmpty())
-            <x-vehicle-tabs :vehicles="$vehicles" route="petrol.index" :selected-type="$selectedType" :selected-vehicle-id="$selectedVehicleId" />
+            <x-vehicle-tabs :vehicles="$vehicles" route="petrol.index" :selected-type="$selectedType" :selected-vehicle-id="$selectedVehicleId"
+                :query="array_filter([...$dates->query(), 'search' => $search], fn ($value): bool => filled($value) && $value !== 'all')" />
         @endif
+
+        <x-filter-box :action="route('petrol.index')" :dates="$dates" :search="$search" hint="Search station, notes or payment method"
+            :keep="['vehicle_type' => $selectedType, 'vehicle_id' => $selectedVehicleId]" />
 
         <!-- Fuel Entries Table -->
         <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
