@@ -164,6 +164,25 @@ class CheckChecks(hub.BrowserChecks):
         page.unroute('**/geo/search*')
         self.errors[:] = [error for error in self.errors if '503' not in error]
 
+    def test_a_picked_tag_shows_its_colour_at_once(self) -> None:
+        page = self.page
+        page.goto('/finance/classification?domain=all')
+        row = page.locator('#classification-form input[value=""]').first.locator('xpath=../..')
+        pills = row.locator('input[type="radio"]:not([value=""]) + span')
+        def colour(number: int) -> str:
+            page.wait_for_function('() => !document.getAnimations().length')
+            return pills.nth(number).evaluate('element => getComputedStyle(element).backgroundColor')
+
+        self.press(row.locator('input[value=""] + span'))
+        plain = colour(0)
+        self.press(pills.nth(0))
+        first = colour(0)
+        self.assertNotEqual(plain, first)
+        self.press(pills.nth(1))
+        self.assertEqual(plain, colour(0))
+        self.assertNotEqual(plain, colour(1))
+        self.shot('classify-tag', full=False)
+
     def test_classify_expenses_by_category_and_page(self) -> None:
         page = self.page
         page.goto('/finance/classification?domain=all')

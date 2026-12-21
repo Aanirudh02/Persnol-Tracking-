@@ -273,3 +273,4 @@ These change stored money values, so they need you to confirm the intended behav
 | L17 Old layout and welcome pages | ✅ deleted, nothing used them |
 | L19 Trip Planner | ✅ now "Log trip", with a start and an end time; a trip that has not ended is refused. Old trips keep their times (TripLogTest, checks_test.py) |
 | L21 Free map servers | ✅ the free servers stay: answers are kept longer (search 30 days, route and address 90), and it is said when they do not answer (MapServersTest) |
+| `x-data` leftovers | ✅ an unused component is deleted; on Classify a picked tag shows its colour at once (FrontendAssetsTest, checks_test.py) |

@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Vite;
+use Symfony\Component\Finder\SplFileInfo;
 use Tests\TestCase;
 
 /**
@@ -58,6 +60,19 @@ class FrontendAssetsTest extends TestCase
         } finally {
             $realHotFile === null ? @unlink($hotFile) : file_put_contents($hotFile, $realHotFile);
         }
+    }
+
+    /**
+     * Alpine.js is not loaded, so its attributes do nothing: a button that has only them is dead.
+     */
+    public function test_no_page_uses_alpine(): void
+    {
+        $uses = collect(File::allFiles(resource_path('views')))
+            ->filter(fn (SplFileInfo $view): bool => preg_match('/\sx-(data|show|on|bind|model|if|for|text|cloak)\b|\s@(click|change|input|submit)(\.[a-z]+)*=/', $view->getContents()) === 1)
+            ->map(fn (SplFileInfo $view): string => $view->getRelativePathname())
+            ->values()->all();
+
+        $this->assertSame([], $uses);
     }
 
     private function assertStylesheetLoads(string $html): void

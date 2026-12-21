@@ -261,12 +261,8 @@
                                                    value="{{ $cls['name'] }}"
                                                    class="sr-only peer"
                                                    {{ $isSelected ? 'checked' : '' }}>
-                                            <span class="px-3 py-1 rounded-full text-xs font-semibold border-2 transition-all select-none
-                                                peer-checked:text-white peer-checked:shadow-md
-                                                {{ $isSelected ? 'text-white' : 'text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-slate-400' }}"
-                                                style="{{ $isSelected ? "background-color:{$color};border-color:{$color};" : '' }}"
-                                                x-data
-                                                @click="$el.parentNode.querySelector('input').checked = true; updatePill($el, '{{ $color }}')">
+                                            <span class="px-3 py-1 rounded-full text-xs font-semibold border-2 transition-all select-none text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-slate-400 peer-checked:text-white peer-checked:shadow-md peer-checked:bg-[var(--tag)] peer-checked:border-[var(--tag)]"
+                                                style="--tag: {{ $color }}">
                                                 {{ $cls['icon'] ?? '' }} {{ $cls['name'] }}
                                             </span>
                                         </label>
@@ -315,34 +311,5 @@
             </form>
         @endif
     </div>
-
-    <script>
-        function updatePill(el, color) {
-            // Uncheck siblings
-            const group = el.closest('.flex');
-            group.querySelectorAll('label span:not(.sr-only)').forEach(span => {
-                span.style.backgroundColor = '';
-                span.style.borderColor = '';
-                span.classList.remove('text-white', 'shadow-md');
-            });
-            // Check the clicked one
-            el.style.backgroundColor = color;
-            el.style.borderColor = color;
-            el.classList.add('text-white', 'shadow-md');
-        }
-
-        // Init pre-selected pills on load
-        document.addEventListener('DOMContentLoaded', () => {
-            document.querySelectorAll('input[type=radio]:checked').forEach(input => {
-                if (!input.value) return;
-                const span = input.nextElementSibling;
-                const style = span ? span.getAttribute('style') : '';
-                const match = style && style.match(/background-color:([^;]+)/);
-                if (match) {
-                    span.classList.add('text-white', 'shadow-md');
-                }
-            });
-        });
-    </script>
 </x-app-layout>
 
