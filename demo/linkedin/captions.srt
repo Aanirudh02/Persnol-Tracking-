@@ -1,0 +1,135 @@
+1
+00:00:00,000 --> 00:00:03,400
+This is ExpenseHub, a web app I built with Laravel
+
+2
+00:00:03,400 --> 00:00:07,000
+to track my own and my family's everyday money.
+
+3
+00:00:07,000 --> 00:00:09,600
+Everything here is fictional demo data.
+
+4
+00:00:09,600 --> 00:00:12,800
+The dashboard shows today's spending, the month's total,
+
+5
+00:00:12,800 --> 00:00:16,000
+and the balance of each payment method.
+
+6
+00:00:16,000 --> 00:00:20,400
+Adding an expense is quick: amount, description, category and how I paid.
+
+7
+00:00:20,400 --> 00:00:24,600
+The form is keyboard-first: Enter moves to the next field,
+
+8
+00:00:24,600 --> 00:00:28,000
+and Ctrl+Enter saves.
+
+9
+00:00:28,000 --> 00:00:30,600
+The new expense appears in the list.
+
+10
+00:00:30,600 --> 00:00:34,200
+Category tabs filter it, and a category can have subcategories,
+
+11
+00:00:34,200 --> 00:00:38,000
+like Utilities: electricity, broadband and mobile recharge.
+
+12
+00:00:38,000 --> 00:00:40,800
+The daily cash register works like a cash book.
+
+13
+00:00:40,800 --> 00:00:43,600
+For each payment method (cash, UPI and bank)
+
+14
+00:00:43,600 --> 00:00:47,600
+it starts from the opening balance, adds income, subtracts expenses,
+
+15
+00:00:47,600 --> 00:00:50,000
+and shows the closing balance.
+
+16
+00:00:50,000 --> 00:00:54,000
+Personal expenses I paid myself are included, marked [Personal].
+
+17
+00:00:54,000 --> 00:00:57,000
+Personal expenses are a separate book.
+
+18
+00:00:57,000 --> 00:01:00,600
+Household spending is recorded under whoever paid:
+
+19
+00:01:00,600 --> 00:01:05,000
+here, my mother's groceries from the money I gave her.
+
+20
+00:01:05,000 --> 00:01:08,000
+Family money shows what each member has in hand:
+
+21
+00:01:08,000 --> 00:01:13,400
+what they started with, plus what they received, minus what they gave or spent.
+
+22
+00:01:13,400 --> 00:01:17,000
+It is worked out from the entries each time.
+
+23
+00:01:17,000 --> 00:01:20,600
+ExpenseHub notices entries that repeat, like the electricity bill,
+
+24
+00:01:20,600 --> 00:01:23,000
+and suggests tracking them.
+
+25
+00:01:23,000 --> 00:01:29,000
+Tracked items, like rent and broadband, show their next date under Coming up.
+
+26
+00:01:29,000 --> 00:01:33,000
+Money lent to friends, or borrowed from them,
+
+27
+00:01:33,000 --> 00:01:39,000
+is tracked with every repayment, so I always know what is still due.
+
+28
+00:01:39,000 --> 00:01:44,000
+Petrol fills are recorded per vehicle with the odometer reading,
+
+29
+00:01:44,000 --> 00:01:50,000
+and Reports turn any period into a summary I can save as a PDF.
+
+30
+00:01:50,000 --> 00:01:54,800
+Built with Laravel 13 on PHP 8.4, Blade, Tailwind CSS and Vite,
+
+31
+00:01:54,800 --> 00:01:57,800
+MySQL locally and PostgreSQL in production.
+
+32
+00:01:57,800 --> 00:02:01,400
+Laravel's migrations, validation, authentication and Eloquent
+
+33
+00:02:01,400 --> 00:02:05,000
+let me focus on the money rules, not the plumbing.
+
+34
+00:02:05,000 --> 00:02:08,000
+Thanks for watching.

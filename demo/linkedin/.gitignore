@@ -1,0 +1,5 @@
+# Screen recordings and the built video stay on your computer
+clips/
+output/
+*.sqlite
+__pycache__/

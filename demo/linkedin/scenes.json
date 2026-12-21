@@ -1,0 +1,153 @@
+{
+  "about": "One entry per scene, in order. build_video.py reads this file: each scene lasts 'seconds'; caption times are seconds from the start of that scene. 'clip' scenes need a screen recording in clips/ named after the id (e.g. clips/02-dashboard.mp4). 'card' scenes are drawn by build_video.py.",
+  "scenes": [
+    {
+      "id": "01-intro",
+      "type": "card",
+      "seconds": 7,
+      "title": "ExpenseHub",
+      "subtitle": "Everyday money for me and my family",
+      "footer": "A Laravel project · fictional demo data",
+      "voiceover": "This is ExpenseHub, a web app I built with Laravel to track my own and my family's everyday money.",
+      "captions": [
+        [0.0, 3.4, "This is ExpenseHub, a web app I built with Laravel"],
+        [3.4, 7.0, "to track my own and my family's everyday money."]
+      ]
+    },
+    {
+      "id": "02-dashboard",
+      "type": "clip",
+      "seconds": 9,
+      "label": "Dashboard",
+      "voiceover": "Everything here is fictional demo data. The dashboard shows today's spending, the month's total, and the balance of each payment method.",
+      "captions": [
+        [0.0, 2.6, "Everything here is fictional demo data."],
+        [2.6, 5.8, "The dashboard shows today's spending, the month's total,"],
+        [5.8, 9.0, "and the balance of each payment method."]
+      ]
+    },
+    {
+      "id": "03-add-expense",
+      "type": "clip",
+      "seconds": 12,
+      "label": "Add an expense · Ctrl+Enter saves",
+      "voiceover": "Adding an expense is quick: amount, description, category and how I paid. The form is keyboard-first. Enter moves to the next field, and Ctrl+Enter saves.",
+      "captions": [
+        [0.0, 4.4, "Adding an expense is quick: amount, description, category and how I paid."],
+        [4.4, 8.6, "The form is keyboard-first: Enter moves to the next field,"],
+        [8.6, 12.0, "and Ctrl+Enter saves."]
+      ]
+    },
+    {
+      "id": "04-expense-list",
+      "type": "clip",
+      "seconds": 10,
+      "label": "Expenses by category",
+      "voiceover": "The new expense appears in the list. Category tabs filter it, and a category can have subcategories, like Utilities: electricity, broadband and mobile recharge.",
+      "captions": [
+        [0.0, 2.6, "The new expense appears in the list."],
+        [2.6, 6.2, "Category tabs filter it, and a category can have subcategories,"],
+        [6.2, 10.0, "like Utilities: electricity, broadband and mobile recharge."]
+      ]
+    },
+    {
+      "id": "05-cash-register",
+      "type": "clip",
+      "seconds": 16,
+      "label": "Daily cash register · Opening + Income − Expenses = Closing",
+      "voiceover": "The daily cash register works like a cash book. For each payment method, cash, UPI and bank, it starts from the opening balance, adds income, subtracts expenses, and shows the closing balance. Personal expenses I paid myself are included, marked Personal.",
+      "captions": [
+        [0.0, 2.8, "The daily cash register works like a cash book."],
+        [2.8, 5.6, "For each payment method (cash, UPI and bank)"],
+        [5.6, 9.6, "it starts from the opening balance, adds income, subtracts expenses,"],
+        [9.6, 12.0, "and shows the closing balance."],
+        [12.0, 16.0, "Personal expenses I paid myself are included, marked [Personal]."]
+      ]
+    },
+    {
+      "id": "06-personal-household",
+      "type": "clip",
+      "seconds": 11,
+      "label": "Personal & household expenses",
+      "voiceover": "Personal expenses are a separate book. Household spending is recorded under whoever paid: here, my mother's groceries from the money I gave her.",
+      "captions": [
+        [0.0, 3.0, "Personal expenses are a separate book."],
+        [3.0, 6.6, "Household spending is recorded under whoever paid:"],
+        [6.6, 11.0, "here, my mother's groceries from the money I gave her."]
+      ]
+    },
+    {
+      "id": "07-family-money",
+      "type": "clip",
+      "seconds": 12,
+      "label": "Family money · balance in hand",
+      "voiceover": "Family money shows what each member has in hand: what they started with, plus what they received, minus what they gave or spent. It is worked out from the entries each time.",
+      "captions": [
+        [0.0, 3.0, "Family money shows what each member has in hand:"],
+        [3.0, 8.4, "what they started with, plus what they received, minus what they gave or spent."],
+        [8.4, 12.0, "It is worked out from the entries each time."]
+      ]
+    },
+    {
+      "id": "08-recurring",
+      "type": "clip",
+      "seconds": 12,
+      "label": "Recurring · Coming up",
+      "voiceover": "ExpenseHub notices entries that repeat, like the electricity bill, and suggests tracking them. Tracked items, like rent and broadband, show their next date under Coming up.",
+      "captions": [
+        [0.0, 3.6, "ExpenseHub notices entries that repeat, like the electricity bill,"],
+        [3.6, 6.0, "and suggests tracking them."],
+        [6.0, 12.0, "Tracked items, like rent and broadband, show their next date under Coming up."]
+      ]
+    },
+    {
+      "id": "09-friends-credit",
+      "type": "clip",
+      "seconds": 10,
+      "label": "Credits & debts with friends",
+      "voiceover": "Money lent to friends, or borrowed from them, is tracked with every repayment, so I always know what is still due.",
+      "captions": [
+        [0.0, 4.0, "Money lent to friends, or borrowed from them,"],
+        [4.0, 10.0, "is tracked with every repayment, so I always know what is still due."]
+      ]
+    },
+    {
+      "id": "10-petrol-reports",
+      "type": "clip",
+      "seconds": 11,
+      "label": "Petrol by vehicle · Reports",
+      "voiceover": "Petrol fills are recorded per vehicle with the odometer reading, and Reports turn any period into a summary I can save as a PDF.",
+      "captions": [
+        [0.0, 5.0, "Petrol fills are recorded per vehicle with the odometer reading,"],
+        [5.0, 11.0, "and Reports turn any period into a summary I can save as a PDF."]
+      ]
+    },
+    {
+      "id": "11-tech-stack",
+      "type": "card",
+      "seconds": 15,
+      "title": "How it's built",
+      "subtitle": "Laravel 13 · PHP 8.4 · Blade · Tailwind CSS 4 · Vite",
+      "footer": "MySQL locally · PostgreSQL in production · PHPUnit + Playwright tests",
+      "voiceover": "It's built with Laravel 13 on PHP 8.4, with Blade, Tailwind CSS and Vite, MySQL locally and PostgreSQL in production. Laravel's migrations, validation, authentication and Eloquent let me focus on the money rules, not the plumbing.",
+      "captions": [
+        [0.0, 4.8, "Built with Laravel 13 on PHP 8.4, Blade, Tailwind CSS and Vite,"],
+        [4.8, 7.8, "MySQL locally and PostgreSQL in production."],
+        [7.8, 11.4, "Laravel's migrations, validation, authentication and Eloquent"],
+        [11.4, 15.0, "let me focus on the money rules, not the plumbing."]
+      ]
+    },
+    {
+      "id": "12-closing",
+      "type": "card",
+      "seconds": 5,
+      "title": "ExpenseHub",
+      "subtitle": "Thanks for watching",
+      "footer": "Built with Laravel",
+      "voiceover": "Thanks for watching.",
+      "captions": [
+        [0.0, 3.0, "Thanks for watching."]
+      ]
+    }
+  ]
+}
