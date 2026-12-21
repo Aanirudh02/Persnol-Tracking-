@@ -148,6 +148,22 @@ class CheckChecks(hub.BrowserChecks):
         expect(page.locator('#end_time')).to_have_value('09:40')
         self.fits('trip-edit')
 
+    def test_a_silent_map_server_is_said(self) -> None:
+        page = self.page
+        page.route('**/geo/search*', lambda route: route.fulfill(status=503, content_type='application/json', body='{"message": "x"}'))
+        page.goto('/scooter/plan')
+        page.locator('#from_label').press_sequentially('Central')
+        expect(page.locator('#from_suggest')).to_contain_text('The map search is not answering')
+        # A tap outside closes the list, which lies over the button below
+        self.press(page.get_by_role('heading', name='Log trip'))
+        self.press(page.get_by_role('button', name='Add stop (via)'))
+        page.locator('.stop-row input[type="text"]').press_sequentially('Library')
+        expect(page.locator('.stop-row .geo-suggest')).to_contain_text('The map search is not answering')
+        self.fits('maps-silent')
+        # The browser notes each 503 itself
+        page.unroute('**/geo/search*')
+        self.errors[:] = [error for error in self.errors if '503' not in error]
+
     def test_classify_expenses_by_category_and_page(self) -> None:
         page = self.page
         page.goto('/finance/classification?domain=all')

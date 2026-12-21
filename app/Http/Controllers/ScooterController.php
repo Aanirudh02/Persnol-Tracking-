@@ -7,6 +7,7 @@ use App\Models\ScooterTrip;
 use App\Models\Vehicle;
 use App\Services\CloudinaryService;
 use App\Services\Maps\MapProviderInterface;
+use App\Services\Maps\MapsUnavailableException;
 use App\Services\TripDistanceService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -249,6 +250,7 @@ class ScooterController extends Controller
             $msg .= ' · '.$calc['distance_km'].' km round trip';
         }
         $msg .= ' · Mileage '.($vehicle?->effectiveMileage() ?? 40).' km/L · ~'.($calc['estimated_litres'] ?? 0).' L.';
+        $msg .= $this->estimateNote($calc['distance_source']);
 
         return redirect()->route('scooter.index')->with('success', $msg);
     }
@@ -344,7 +346,7 @@ class ScooterController extends Controller
 
         return redirect()->route('scooter.index')->with(
             'success',
-            "Trip ended! {$trip->distance_km} km (~{$trip->estimated_litres} L)."
+            "Trip ended! {$trip->distance_km} km (~{$trip->estimated_litres} L).".$this->estimateNote($trip->distance_source)
         );
     }
 
@@ -470,7 +472,7 @@ class ScooterController extends Controller
 
         return redirect()->route('scooter.index')->with(
             'success',
-            'Trip updated: '.$calc['distance_km'].' km · ~'.($calc['estimated_litres'] ?? 0).' L.'
+            'Trip updated: '.$calc['distance_km'].' km · ~'.($calc['estimated_litres'] ?? 0).' L.'.$this->estimateNote($calc['distance_source'])
         );
     }
 
@@ -483,6 +485,11 @@ class ScooterController extends Controller
         $trip->delete();
 
         return redirect()->route('scooter.index')->with('success', 'Trip deleted.');
+    }
+
+    private function estimateNote(?string $distanceSource): string
+    {
+        return $distanceSource === 'haversine' ? ' The route server did not answer, so the distance is a straight-line estimate.' : '';
     }
 
     /**
@@ -520,7 +527,11 @@ class ScooterController extends Controller
             return [(float) $lat, (float) $lng, $address ?: $label];
         }
 
-        $hits = $maps->searchPlaces($label);
+        try {
+            $hits = $maps->searchPlaces($label);
+        } catch (MapsUnavailableException $exception) {
+            throw ValidationException::withMessages([($kind === 'start' ? 'from_label' : 'to_label') => $exception->getMessage()]);
+        }
         if ($hits === []) {
             return [null, null, null];
         }

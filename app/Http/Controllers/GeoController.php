@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Maps\MapProviderInterface;
+use App\Services\Maps\MapsUnavailableException;
 use Illuminate\Http\Request;
 
 class GeoController extends Controller
@@ -14,7 +15,11 @@ class GeoController extends Controller
             return response()->json([]);
         }
 
-        return response()->json($maps->searchPlaces($q));
+        try {
+            return response()->json($maps->searchPlaces($q));
+        } catch (MapsUnavailableException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 503);
+        }
     }
 
     public function route(Request $request, MapProviderInterface $maps)

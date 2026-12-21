@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Log;
 
 class OsmMapProvider implements MapProviderInterface
 {
+    /**
+     * @throws MapsUnavailableException when no map server answers and nothing is known
+     */
     public function searchPlaces(string $query): array
     {
         $query = $this->normalizeQuery($query);
@@ -16,44 +19,59 @@ class OsmMapProvider implements MapProviderInterface
             return [];
         }
 
-        $cacheKey = 'geo:search:v6:'.(auth()->id() ?? 'guest').':'.md5(mb_strtolower($query));
-        $cached = Cache::get($cacheKey);
-        if (is_array($cached) && $cached !== []) {
-            return $cached;
-        }
-
-        // Layer 1: Dynamic Trip History (auto-remembers any place user previously entered/visited)
-        $historyResults = $this->searchHistoryPlaces($query);
-
-        // Layer 2: Real-time Live OSM Search (Photon + Nominatim)
-        $liveResults = array_merge(
-            $this->searchPhoton($query),
-            $this->searchNominatim($query),
+        // Layer 1: places of the person's own trips, always read fresh
+        // Layer 2: live OSM search (Photon + Nominatim), kept for a long time
+        $live = $this->liveResults($query);
+        $results = $this->rankResults($query, array_merge(
+            $this->searchHistoryPlaces($query),
+            $live ?? [],
             $this->localLandmarks($query)
-        );
+        ));
 
-        $merged = array_merge($historyResults, $liveResults);
-        $results = $this->rankResults($query, $merged);
-
-        // Layer 3: Dynamic NLP Token Breakdown if exact phrase gave no hits
-        if ($results === []) {
+        // Layer 3: shorter forms of the words, if the whole phrase found nothing
+        if ($results === [] && $live !== null) {
             // Each variant costs two live HTTP calls, so only try the most useful few
             foreach (array_slice($this->queryVariants($query), 0, 4) as $variant) {
-                $variantResults = array_merge(
+                $results = $this->rankResults($variant, array_merge(
                     $this->searchHistoryPlaces($variant),
-                    $this->searchPhoton($variant),
-                    $this->searchNominatim($variant),
+                    $this->liveResults($variant) ?? [],
                     $this->localLandmarks($variant)
-                );
-                $results = $this->rankResults($variant, $variantResults);
+                ));
                 if ($results !== []) {
                     break;
                 }
             }
         }
 
-        if ($results !== []) {
-            Cache::put($cacheKey, $results, now()->addDay());
+        if ($results === [] && $live === null) {
+            throw new MapsUnavailableException('The map search is not answering. Try again in a moment.');
+        }
+
+        return $results;
+    }
+
+    /**
+     * The answers of the free map servers. A full answer is kept, so the same words are not asked again.
+     *
+     * @return array<int, array{label: string, lat: float, lng: float}>|null null when no server answered
+     */
+    protected function liveResults(string $query): ?array
+    {
+        $cacheKey = 'geo:live:v1:'.md5(mb_strtolower($query));
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $photon = $this->searchPhoton($query);
+        $nominatim = $this->searchNominatim($query);
+        if ($photon === null && $nominatim === null) {
+            return null;
+        }
+
+        $results = array_merge($photon ?? [], $nominatim ?? []);
+        if ($photon !== null && $nominatim !== null) {
+            Cache::put($cacheKey, $results, $results === [] ? now()->addDay() : now()->addDays(30));
         }
 
         return $results;
@@ -168,7 +186,7 @@ class OsmMapProvider implements MapProviderInterface
             }
 
             $km = round(((float) $meters) / 1000, 2);
-            Cache::put($cacheKey, $km, now()->addDays(7));
+            Cache::put($cacheKey, $km, now()->addDays(90));
 
             return $km;
         } catch (\Throwable $e) {
@@ -451,7 +469,7 @@ class OsmMapProvider implements MapProviderInterface
         return 2 * $earth * asin(min(1, sqrt($a)));
     }
 
-    protected function searchPhoton(string $query): array
+    protected function searchPhoton(string $query): ?array
     {
         try {
             $response = Http::withHeaders([
@@ -468,7 +486,7 @@ class OsmMapProvider implements MapProviderInterface
                 ]);
 
             if (! $response->successful()) {
-                return [];
+                return null;
             }
 
             return collect($response->json('features') ?? [])
@@ -508,11 +526,11 @@ class OsmMapProvider implements MapProviderInterface
         } catch (\Throwable $e) {
             Log::warning('Photon search failed: '.$e->getMessage());
 
-            return [];
+            return null;
         }
     }
 
-    protected function searchNominatim(string $query): array
+    protected function searchNominatim(string $query): ?array
     {
         try {
             $response = Http::withHeaders([
@@ -531,7 +549,7 @@ class OsmMapProvider implements MapProviderInterface
                 ]);
 
             if (! $response->successful()) {
-                return [];
+                return null;
             }
 
             return collect($response->json() ?? [])
@@ -546,7 +564,7 @@ class OsmMapProvider implements MapProviderInterface
         } catch (\Throwable $e) {
             Log::warning('Nominatim search failed: '.$e->getMessage());
 
-            return [];
+            return null;
         }
     }
 
@@ -651,7 +669,7 @@ class OsmMapProvider implements MapProviderInterface
 
             $label = $this->formatNominatimLabel($response->json() ?? []);
             if ($label !== '') {
-                Cache::put($cacheKey, $label, now()->addDays(14));
+                Cache::put($cacheKey, $label, now()->addDays(90));
 
                 return $label;
             }

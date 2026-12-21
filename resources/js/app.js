@@ -141,6 +141,9 @@ function debounce(fn, ms) {
     };
 }
 
+// The server answers 503 when the free map servers are silent: not the same as "no matches"
+const MAPS_DOWN = '<div class="px-3 py-2 text-xs text-rose-600">The map search is not answering. Try again in a moment.</div>';
+
 window.bindPlaceAutocomplete = function(inputId, suggestId, hiddenIds, onPick) {
     const input = document.getElementById(inputId);
     const box = document.getElementById(suggestId);
@@ -179,6 +182,11 @@ window.bindPlaceAutocomplete = function(inputId, suggestId, hiddenIds, onPick) {
         }
         try {
             const res = await fetch(`/geo/search?q=${encodeURIComponent(q)}`);
+            if (res.status === 503) {
+                box.innerHTML = MAPS_DOWN;
+                box.classList.remove('hidden');
+                return;
+            }
             const data = await res.json();
             if (!Array.isArray(data) || !data.length) {
                 box.innerHTML = '<div class="px-3 py-2 text-xs text-slate-400">No matches — try a shorter place name</div>';
@@ -514,6 +522,11 @@ window.addStopRow = function(initialLabel = '', initialLat = '', initialLng = ''
         if (q.length < 3) { box.classList.add('hidden'); return; }
         try {
             const res = await fetch(`/geo/search?q=${encodeURIComponent(q)}`);
+            if (res.status === 503) {
+                box.innerHTML = MAPS_DOWN;
+                box.classList.remove('hidden');
+                return;
+            }
             const data = await res.json();
             if (!Array.isArray(data) || !data.length) {
                 box.innerHTML = '<div class="px-3 py-2 text-xs text-slate-400">No matches</div>';
