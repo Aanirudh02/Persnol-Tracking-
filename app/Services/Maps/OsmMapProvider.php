@@ -81,11 +81,11 @@ class OsmMapProvider implements MapProviderInterface
                 ->select(['from_label', 'start_address', 'start_latitude', 'start_longitude', 'to_label', 'end_address', 'end_latitude', 'end_longitude', 'stops'])
                 ->where('user_id', $userId)
                 ->where(function ($q) use ($term) {
-                    $q->where('from_label', 'LIKE', "%{$term}%")
-                        ->orWhere('to_label', 'LIKE', "%{$term}%")
-                        ->orWhere('start_address', 'LIKE', "%{$term}%")
-                        ->orWhere('end_address', 'LIKE', "%{$term}%")
-                        ->orWhere('stops', 'LIKE', "%{$term}%");
+                    $q->whereLike('from_label', "%{$term}%")
+                        ->orWhereLike('to_label', "%{$term}%")
+                        ->orWhereLike('start_address', "%{$term}%")
+                        ->orWhereLike('end_address', "%{$term}%")
+                        ->orWhereLike('stops', "%{$term}%");
                 })
                 ->limit(20)
                 ->get();

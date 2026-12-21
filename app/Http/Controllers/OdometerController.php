@@ -90,9 +90,16 @@ class OdometerController extends Controller
             ->max('calculated_mileage');
 
         // Latest reading of every vehicle, used by the live "previous → this entry" preview
-        $vehicleSnapshots = $vehicles->mapWithKeys(function (Vehicle $vehicle) use ($user) {
-            $latest = OdometerReading::latestForVehicle($user->id, $vehicle->id);
-            $active = OdometerGroup::activeFor($user->id, $vehicle->id);
+        $vehicles->load([
+            'latestReading' => fn ($q) => $q->where('user_id', $user->id),
+            'recentLegs' => fn ($q) => $q->where('user_id', $user->id),
+        ]);
+        $activeCycles = OdometerGroup::where('user_id', $user->id)->where('status', 'active')->latest('id')->get();
+
+        $vehicleSnapshots = $vehicles->mapWithKeys(function (Vehicle $vehicle) use ($activeCycles) {
+            $latest = $vehicle->latestReading->first();
+            // As OdometerGroup::activeFor(): its own cycle first, else an old one with no vehicle
+            $active = $activeCycles->firstWhere('vehicle_id', $vehicle->id) ?? $activeCycles->whereNull('vehicle_id')->first();
 
             return [$vehicle->id => [
                 'name' => $vehicle->name,
@@ -101,7 +108,7 @@ class OdometerController extends Controller
                 'last_type' => $latest?->reading_type,
                 'has_active_cycle' => (bool) $active,
                 'active_title' => $active?->title,
-                'jump_limit' => OdometerReading::unusualJumpKm($user->id, $vehicle),
+                'jump_limit' => OdometerReading::tankRangeKm($vehicle) ?? OdometerReading::jumpFromLegs($vehicle->recentLegs->pluck('distance_km')),
             ]];
         });
 

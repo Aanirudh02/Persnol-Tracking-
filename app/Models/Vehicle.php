@@ -63,6 +63,22 @@ class Vehicle extends Model
         return $this->hasMany(FuelEntry::class);
     }
 
+    /**
+     * The newest odometer reading (eager loaded for several vehicles in one query).
+     */
+    public function latestReading(): HasMany
+    {
+        return $this->hasMany(OdometerReading::class)->latestFirst()->limit(1);
+    }
+
+    /**
+     * The last 30 driven legs, for the usual distance of this vehicle.
+     */
+    public function recentLegs(): HasMany
+    {
+        return $this->hasMany(OdometerReading::class)->drivenLegs()->latest('id')->limit(30);
+    }
+
     public function effectiveMileage(): float
     {
         return (float) ($this->actual_mileage_kmpl ?: $this->default_mileage_kmpl ?: 40);

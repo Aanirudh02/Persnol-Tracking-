@@ -264,3 +264,6 @@ These change stored money values, so they need you to confirm the intended behav
 | L16 Classify page, both lists | ✅ fixed: the category filter finds the chosen list only (owner's choice), 100 expenses on a page |
 | L18 Petrol receipt and time | ✅ fixed: both can be added and changed, the list shows the photo |
 | Adjust window, + and − (reported by the owner) | ✅ fixed: a chosen − stays when the number is typed again |
+| M21 Questions for each row | ✅ fixed: the expense list reads the role and edit window once; the expense page adds up sub-items once and compares with the amount with GST. The income list was already fixed (ListSpeedTest) |
+| M22 Questions for each vehicle | ✅ fixed on the odometer page; petrol was already fixed (ListSpeedTest) |
+| M23 Search in any case | ✅ fixed, the last one: places of old trips (ListSpeedTest) |

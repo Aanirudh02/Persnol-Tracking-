@@ -111,8 +111,9 @@
                 </form>
             @endif
             <p>Expense total: <strong>₹{{ number_format($expense->totalAmount(), 2) }}</strong>@if((float) $expense->gst_amount > 0) <span class="text-xs text-slate-500">(GST ₹{{ number_format($expense->gst_amount, 2) }})</span>@endif</p>
-            <p>Explained by sub-items / food: <strong>₹{{ number_format($expense->subItemsExplainedTotal(), 2) }}</strong></p>
-            @if(abs($expense->subItemsExplainedTotal() - (float) $expense->amount) > 0.01 && $expense->subItemsExplainedTotal() > 0)
+            @php($explained = $expense->subItemsExplainedTotal())
+            <p>Explained by sub-items / food: <strong>₹{{ number_format($explained, 2) }}</strong></p>
+            @if($explained > 0 && abs($explained - $expense->totalAmount()) > 0.01)
                 <p class="text-amber-700 text-xs">Breakdown does not match parent total yet — edit amounts or add remaining items.</p>
             @endif
             @if($expense->notes)

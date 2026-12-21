@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class OdometerReading extends Model
@@ -115,10 +116,26 @@ class OdometerReading extends Model
                 fn (Builder $q) => $q->where('vehicle_id', $vehicleId),
                 fn (Builder $q) => $q->whereNull('vehicle_id')
             )
-            ->orderByDesc('reading_date')
-            ->orderByRaw("COALESCE(reading_time, '00:00:00') DESC")
-            ->orderByDesc('id')
+            ->latestFirst()
             ->first();
+    }
+
+    /**
+     * Newest first: by date, then time, then the order they were typed.
+     */
+    public function scopeLatestFirst(Builder $query): Builder
+    {
+        return $query->orderByDesc('reading_date')
+            ->orderByRaw("COALESCE(reading_time, '00:00:00') DESC")
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Readings that end a ride with a distance.
+     */
+    public function scopeDrivenLegs(Builder $query): Builder
+    {
+        return $query->where('reading_type', '!=', 'source')->where('distance_km', '>', 0);
     }
 
     /**
@@ -128,33 +145,42 @@ class OdometerReading extends Model
      */
     public static function unusualJumpKm(int $userId, ?Vehicle $vehicle): float
     {
-        $tankLitres = (float) ($vehicle?->tank_capacity_litres ?? 0);
-        $kmpl = (float) ($vehicle?->actual_mileage_kmpl ?: $vehicle?->default_mileage_kmpl ?: 0);
-        if ($tankLitres > 0 && $kmpl > 0) {
-            return round($tankLitres * $kmpl, 1);
-        }
-
-        $legs = static::query()
+        return self::tankRangeKm($vehicle) ?? self::jumpFromLegs(static::query()
             ->where('user_id', $userId)
             ->when(
                 $vehicle,
                 fn (Builder $q) => $q->where('vehicle_id', $vehicle->id),
                 fn (Builder $q) => $q->whereNull('vehicle_id')
             )
-            ->where('reading_type', '!=', 'source')
-            ->where('distance_km', '>', 0)
+            ->drivenLegs()
             ->latest('id')
             ->limit(30)
-            ->pluck('distance_km')
-            ->map(fn ($km) => (float) $km)
-            ->sort()
-            ->values();
+            ->pluck('distance_km'));
+    }
 
-        if ($legs->count() < 3) {
+    /**
+     * How far a full tank goes, when the tank and the mileage are known.
+     */
+    public static function tankRangeKm(?Vehicle $vehicle): ?float
+    {
+        $tankLitres = (float) ($vehicle?->tank_capacity_litres ?? 0);
+        $kmpl = (float) ($vehicle?->actual_mileage_kmpl ?: $vehicle?->default_mileage_kmpl ?: 0);
+
+        return $tankLitres > 0 && $kmpl > 0 ? round($tankLitres * $kmpl, 1) : null;
+    }
+
+    /**
+     * Five usual legs (at least 150 km), or 300 km while there are fewer than three.
+     *
+     * @param  Collection<int, mixed>  $distances
+     */
+    public static function jumpFromLegs(Collection $distances): float
+    {
+        if ($distances->count() < 3) {
             return 300.0;
         }
 
-        return max(150.0, round(5 * (float) $legs->median(), 1));
+        return max(150.0, round(5 * (float) $distances->map(fn ($km): float => (float) $km)->median(), 1));
     }
 
     private static function earlierThanCurrentSql(): string

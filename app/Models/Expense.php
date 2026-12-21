@@ -10,6 +10,7 @@ use App\Models\Concerns\HasMoneyBack;
 use App\Models\Concerns\JoinsRecurring;
 use App\Models\Concerns\ListedByDescription;
 use Carbon\Carbon;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -423,21 +424,25 @@ class Expense extends Model
     public function isEditableByUser(?User $user = null): bool
     {
         $user = $user ?? auth()->user();
-        if (! $user) {
-            return false;
-        }
+
+        return $user !== null && self::editRuleFor($user)($this);
+    }
+
+    /**
+     * The edit rule with the person's role and the edit window read once, for a whole list.
+     *
+     * @return Closure(Expense): bool
+     */
+    public static function editRuleFor(User $user): Closure
+    {
         if ($user->isAdmin()) {
-            return true;
-        }
-        if ($this->is_locked) {
-            return false;
+            return fn (self $expense): bool => true;
         }
 
         $windowDays = (int) Setting::getVal('expense_edit_window_days', 7);
-        if ($windowDays === 0) {
-            return false;
-        }
 
-        return Carbon::parse($this->created_at)->addDays($windowDays)->isFuture();
+        return fn (self $expense): bool => ! $expense->is_locked
+            && $windowDays !== 0
+            && Carbon::parse($expense->created_at)->addDays($windowDays)->isFuture();
     }
 }

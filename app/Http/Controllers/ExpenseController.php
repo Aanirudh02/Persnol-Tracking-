@@ -252,7 +252,10 @@ class ExpenseController extends Controller
 
         $recurringLinks = $recurringEntries->menuLinks($user->id, 'normal', $expenses->getCollection()->concat($expenses->getCollection()->pluck('expenseGroup.expenses')->filter()->flatten()));
 
+        $canEdit = Expense::editRuleFor($request->user());
+
         return view('finance.expenses.index', compact(
+            'canEdit',
             'recurringLinks',
             'bulkTotal',
             'personalCategories',

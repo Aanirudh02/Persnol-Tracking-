@@ -304,7 +304,7 @@
                                                 .($change > 0 ? ' (gave ₹'.number_format($items->sum(fn ($item) => $item->totalAmount()) + $change, 2).')' : '');
                                         })->implode(' · ')
                                         : null;
-                                    $isEditable = $displayExpense->isEditableByUser();
+                                    $isEditable = $canEdit($displayExpense);
                                 @endphp
                                 <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
                                     <td class="xr-check py-3 px-4">
