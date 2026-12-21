@@ -435,6 +435,7 @@ class OldEntryFixService
             ->whereNull('parent_id')
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->where(fn ($q) => $q->whereNull('paid_by_type')->orWhere('paid_by_type', '!=', 'friend'))
-            ->where('is_unlogged', false);
+            ->where('is_unlogged', false)
+            ->inLiveCategory();
     }
 }

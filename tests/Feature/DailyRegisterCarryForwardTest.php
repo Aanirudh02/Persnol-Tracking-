@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AuditLog;
 use App\Models\DailyBalance;
 use App\Models\Expense;
+use App\Models\ExpenseCategory;
 use App\Models\Income;
 use App\Models\Role;
 use App\Models\User;
@@ -196,6 +197,25 @@ class DailyRegisterCarryForwardTest extends TestCase
 
         $this->assertEqualsWithDelta(750, $response->viewData('registerExpense'), 0.001);
         $this->assertEqualsWithDelta(750, $response->viewData('expenseList')['total'], 0.001);
+    }
+
+    public function test_an_expense_in_an_archived_category_is_left_out_of_the_register_like_the_wallet(): void
+    {
+        $user = $this->registerUser();
+        $archived = ExpenseCategory::create(['name' => 'Old', 'user_id' => $user->id, 'is_archived' => true]);
+        $this->incomeFor($user, 1000, '2026-11-02');
+        Expense::create(['user_id' => $user->id, 'amount' => 200, 'date' => '2026-11-03', 'description' => 'Groceries', 'payment_method' => 'UPI']);
+        Expense::create(['user_id' => $user->id, 'amount' => 80, 'date' => '2026-11-04', 'description' => 'In archived category', 'payment_method' => 'UPI', 'category_id' => $archived->id]);
+
+        $this->assertEquals(800.0, $this->upiOn($user, '2026-11-30')['closing']);
+
+        $response = $this->actingAs($user)
+            ->get(route('daily-balances.statement', ['from' => '2026-11-01', 'to' => '2026-11-30', 'types' => ['UPI']]))
+            ->assertOk()
+            ->assertSee('✓ Expense total ₹200.00 matches the register above.', false)
+            ->assertDontSee('In archived category');
+
+        $this->assertEqualsWithDelta(200, $response->viewData('expenseList')['total'], 0.001);
     }
 
     public function test_statement_days_with_long_adjustment_notes_take_more_room_on_the_page(): void

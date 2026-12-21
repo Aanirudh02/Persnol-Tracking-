@@ -159,6 +159,7 @@ class DailyRegisterService
             ->whereNull('parent_id')
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->where(fn ($q) => $q->whereNull('paid_by_type')->orWhere('paid_by_type', '!=', 'friend')) // friend paid the whole bill: nothing left your wallet
+            ->inLiveCategory() // an archived category counts like a deleted one, as in the wallet
             ->where('is_unlogged', false) // forgotten long ago: kept in its own list, never moves past balances
             ->whereDate('date', '>=', $startOfMonth->toDateString())
             ->whereDate('date', '<=', $maxHistoryDate->toDateString())

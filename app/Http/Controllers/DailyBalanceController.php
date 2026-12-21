@@ -116,6 +116,7 @@ class DailyBalanceController extends Controller
             ->where('date', $selectedDateStr)
             ->whereNull('parent_id')
             ->where('is_unlogged', false)
+            ->inLiveCategory()
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->where(fn ($q) => $q->whereNull('paid_by_type')->orWhere('paid_by_type', '!=', 'friend'))
             ->orderBy('time', 'desc')
@@ -187,6 +188,7 @@ class DailyBalanceController extends Controller
             ->where('date', $todayStr)
             ->whereNull('parent_id')
             ->where('is_unlogged', false)
+            ->inLiveCategory()
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->where(fn ($q) => $q->whereNull('paid_by_type')->orWhere('paid_by_type', '!=', 'friend')) // friend paid the whole bill: nothing left your wallet
             ->with(['category', 'friendSplits.friend'])
@@ -324,6 +326,7 @@ class DailyBalanceController extends Controller
             ->where('user_id', $user->id)
             ->whereNull('parent_id')
             ->where('is_unlogged', false)
+            ->inLiveCategory()
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->where(fn ($q) => $q->whereNull('paid_by_type')->orWhere('paid_by_type', '!=', 'friend'))
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
