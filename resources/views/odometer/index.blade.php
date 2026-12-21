@@ -203,7 +203,7 @@
                                     </div>
 
                                     @if($reading->image_url)
-                                        <button type="button" onclick="openPhotoModal('{{ $reading->image_url }}', '{{ addslashes($reading->trip_name ?: 'Odometer Reading') }}', '{{ number_format($reading->odometer_km, 1) }} km', '{{ $reading->reading_date?->format('d M Y') ?? '' }} {{ $reading->reading_time ? \Carbon\Carbon::parse($reading->reading_time)->format('h:i A') : '' }}')" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-indigo-200 hover:text-white transition cursor-pointer" title="View Odometer Photo in dialog">
+                                        <button type="button" onclick="openPhotoModal(@js($reading->image_url), @js($reading->trip_name ?: 'Odometer Reading'), @js(number_format($reading->odometer_km, 1).' km'), @js(($reading->reading_date?->format('d M Y') ?? '').' '.($reading->reading_time ? \Carbon\Carbon::parse($reading->reading_time)->format('h:i A') : '')))" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-indigo-200 hover:text-white transition cursor-pointer" title="View Odometer Photo in dialog">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                                             </svg>

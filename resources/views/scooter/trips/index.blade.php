@@ -187,7 +187,7 @@
                                     </button>
                                 </form>
                                 @if($t->speedometer_image)
-                                    <button type="button" onclick="window.openImageModal('{{ \App\Services\CloudinaryService::url($t->speedometer_image) }}', 'Odometer: {{ addslashes($t->title ?? 'Trip') }}', '{{ $t->distance_km ?? '' }} km · {{ $t->started_at?->format('d M Y') }}')"
+                                    <button type="button" onclick="window.openImageModal(@js(\App\Services\CloudinaryService::url($t->speedometer_image)), @js('Odometer: '.($t->title ?? 'Trip')), @js(($t->distance_km ?? '').' km · '.$t->started_at?->format('d M Y')))"
                                        class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200 transition cursor-pointer" title="View Speedometer photo in dialog">
                                         📷 Odo
                                     </button>

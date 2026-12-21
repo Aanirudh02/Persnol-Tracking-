@@ -147,7 +147,7 @@
 
                                 <div class="flex items-center gap-2">
                                     @if($saving->netAvailable() > 0 && $saving->status === 'active')
-                                        <button onclick="openWithdrawModal('{{ $saving->id }}', '{{ $saving->source }}', '{{ $saving->netAvailable() }}')" class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition">
+                                        <button onclick="openWithdrawModal({{ $saving->id }}, @js($saving->source), {{ $saving->netAvailable() }})" class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition">
                                             Withdraw
                                         </button>
                                     @endif

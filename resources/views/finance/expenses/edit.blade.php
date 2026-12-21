@@ -21,7 +21,7 @@
         >
             @if($expense->receipt_image)
                 <x-slot:receipt>
-                    <button type="button" onclick="window.openImageModal('{{ \App\Services\CloudinaryService::url($expense->receipt_image) }}', 'Receipt: {{ addslashes($expense->description) }}', '₹{{ number_format($expense->amount, 2) }} · {{ $expense->date?->format('d M Y') }}')" class="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+                    <button type="button" onclick="window.openImageModal(@js(\App\Services\CloudinaryService::url($expense->receipt_image)), @js('Receipt: '.$expense->description), @js('₹'.number_format($expense->amount, 2).' · '.$expense->date?->format('d M Y')))" class="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
                         <span>📷</span> View current uploaded receipt
                     </button>
                 </x-slot:receipt>

@@ -95,9 +95,11 @@ class SavesAndTagsTest extends TestCase
         $this->personal(['classification' => 'necessary', 'amount' => 60]);
 
         $listed = $this->get(route('classification.index', ['domain' => 'all', 'status' => 'Necessary']))->assertOk()->assertSee('Tagged: Necessary');
-        $this->assertSame([$old->id], $listed->viewData('expenses')->pluck('id')->all());
-        $this->assertCount(1, $listed->viewData('personalExpenses'));
-        $this->get(route('classification.index', ['domain' => 'all', 'status' => 'Unnecessary']))->assertOk()->assertViewHas('expenses', fn ($expenses): bool => $expenses->pluck('id')->all() === [$unwanted->id]);
+        // Both lists are one on this page
+        $ids = fn ($page, string $type): array => collect($page->viewData('allItems')->items())->where('type', $type)->map(fn (array $item): int => $item['model']->id)->values()->all();
+        $this->assertSame([$old->id], $ids($listed, 'expense'));
+        $this->assertCount(1, $ids($listed, 'personal_expense'));
+        $this->get(route('classification.index', ['domain' => 'all', 'status' => 'Unnecessary']))->assertOk()->assertViewHas('allItems', fn ($items): bool => collect($items->items())->map(fn (array $item): int => $item['model']->id)->all() === [$unwanted->id]);
 
         $report = $this->get(route('classification.print', ['domain' => 'all', 'period' => 'all']))->assertOk()->viewData('byClassification');
         $this->assertEquals(['Luxury' => 100, 'Necessary' => 160, 'Unnecessary' => 40], $report->map(fn (array $row): float => $row['amount'])->sortKeys()->all());
@@ -105,7 +107,8 @@ class SavesAndTagsTest extends TestCase
         // Saving the page without a change keeps the old word; a new choice and None are saved
         $this->post(route('classification.save'), ['classifications' => ['expense' => [$old->id => 'Necessary', $unwanted->id => 'Emergency'], 'personal_expense' => [$luxury->id => '']]])->assertSessionHasNoErrors();
         $this->assertSame(['necessary', 'Emergency'], [$old->refresh()->classification, $unwanted->refresh()->classification]);
-        $this->get(route('classification.index', ['domain' => 'all', 'status' => 'unclassified']))->assertViewHas('personalExpenses', fn ($expenses): bool => $expenses->pluck('id')->all() === [$luxury->id]);
+        $none = $this->get(route('classification.index', ['domain' => 'all', 'status' => 'unclassified']))->assertOk();
+        $this->assertSame([$luxury->id], $ids($none, 'personal_expense'));
     }
 
     public function test_every_form_saves_the_names_of_the_list(): void

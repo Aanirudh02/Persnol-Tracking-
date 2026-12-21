@@ -74,7 +74,7 @@
                 <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mr-1">Scope</span>
                     @foreach(['normal' => '📋 Normal', 'personal' => '🛍️ Personal', 'all' => '📚 All'] as $val => $label)
-                        <a href="{{ request()->fullUrlWithQuery(['domain' => $val, 'period' => $period]) }}"
+                        <a href="{{ request()->fullUrlWithQuery(['domain' => $val, 'period' => $period, 'page' => null]) }}"
                            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition border
                                {{ $domain === $val ? 'bg-sky-600 text-white border-sky-600 shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent hover:border-sky-300' }}">
                             {{ $label }}
@@ -88,7 +88,7 @@
                 <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mr-1">Period</span>
                     @foreach(['day' => 'Today', 'week' => 'Week', 'month' => 'Month', 'year' => 'Year', 'all' => 'All Time', 'custom' => 'Custom'] as $val => $label)
-                        <a href="{{ request()->fullUrlWithQuery(['period' => $val, 'domain' => $domain]) }}"
+                        <a href="{{ request()->fullUrlWithQuery(['period' => $val, 'domain' => $domain, 'page' => null]) }}"
                            class="px-3 py-1.5 rounded-lg text-xs font-semibold transition border
                                {{ $period === $val ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent hover:border-indigo-300' }}">
                             {{ $label }}
@@ -125,12 +125,12 @@
                         <option value="">All Categories</option>
                         @if(in_array($domain, ['normal','all']))
                             <optgroup label="Normal">
-                                <x-category-options :categories="$normalCategories" :selected="$categoryId" />
+                                <x-category-options :categories="$normalCategories" :selected="$categoryId" prefix="normal-" />
                             </optgroup>
                         @endif
                         @if(in_array($domain, ['personal','all']))
                             <optgroup label="Personal">
-                                <x-category-options :categories="$personalCategories" :selected="$categoryId" />
+                                <x-category-options :categories="$personalCategories" :selected="$categoryId" prefix="personal-" />
                             </optgroup>
                         @endif
                     </select>
@@ -155,17 +155,7 @@
             </div>
         </form>
 
-        @php
-            $totalExpenses = $expenses->count() + $personalExpenses->count();
-            $allItems = collect();
-            foreach($expenses as $e) {
-                $allItems->push(['type'=>'expense','model'=>$e]);
-            }
-            foreach($personalExpenses as $p) {
-                $allItems->push(['type'=>'personal_expense','model'=>$p]);
-            }
-            $allItems = $allItems->sortByDesc(fn($i)=>$i['model']->date)->values();
-        @endphp
+        @php $totalExpenses = $allItems->total(); @endphp
 
         {{-- Count Summary --}}
         <div class="flex items-center justify-between">
@@ -224,7 +214,7 @@
 
                                 {{-- Index & Type Badge --}}
                                 <div class="flex items-center gap-2 sm:flex-col sm:items-center sm:gap-1 shrink-0 min-w-[52px]">
-                                    <span class="text-xs font-bold text-slate-400 dark:text-slate-500">#{{ $index + 1 }}</span>
+                                    <span class="text-xs font-bold text-slate-400 dark:text-slate-500">#{{ $allItems->firstItem() + $index }}</span>
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide
                                         {{ $modelType === 'expense' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' }}">
                                         {{ $modelType === 'expense' ? 'Normal' : 'Personal' }}
@@ -298,6 +288,13 @@
                         </div>
                     @endforeach
                 </div>
+
+                @if($allItems->hasPages())
+                    <div class="mt-4 space-y-2">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">{{ $allItems->count() }} of {{ $allItems->total() }} on this page. Save before you go to another page.</p>
+                        {{ $allItems->links() }}
+                    </div>
+                @endif
 
                 {{-- Action Buttons (BOTTOM) --}}
                 <div class="flex flex-wrap gap-3 mt-6 pt-6 border-t border-slate-200 dark:border-slate-800">

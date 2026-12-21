@@ -1,0 +1,154 @@
+"""Browser tests for the error and check fixes of 2026-12-21, on a desktop and a phone: buttons whose
+text has an apostrophe or a new line, the petrol form with its time and receipt photo, and Classify
+Expenses with its categories and pages.
+
+Run: npm run build, then python -I tests/Browser/checks_test.py
+Same throwaway SQLite setup as expense_forms_test.py. Set SHOTS=<folder> to keep screenshots.
+"""
+
+import base64
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import expense_forms_test as harness  # noqa: E402
+import finance_hub_test as hub  # noqa: E402
+from phone_pages_test import OVERFLOW  # noqa: E402
+
+from playwright.sync_api import expect  # noqa: E402
+
+SEED = '''
+$u = App\\Models\\User::where("email", "%s")->first();
+foreach ([App\\Models\\Saving::class, App\\Models\\DailyBalance::class, App\\Models\\FuelEntry::class, App\\Models\\Expense::class, App\\Models\\PersonalExpense::class] as $model) { $model::query()->forceDelete(); }
+App\\Models\\Vehicle::firstOrCreate(["user_id" => $u->id, "name" => "Asha's scooty"], ["is_default" => true, "vehicle_type" => "scooty", "fuel_type" => "Petrol"]);
+App\\Models\\Saving::create(["user_id" => $u->id, "source" => "Asha's gift", "amount" => 500, "saved_date" => today(), "status" => "active"]);
+App\\Models\\DailyBalance::create(["user_id" => $u->id, "record_date" => today(), "categories_data" => ["Cash" => ["adjustment" => 5]], "notes" => "Counted the drawer.\\nAsha's \\"spare\\" note"]);
+$food = App\\Models\\ExpenseCategory::firstOrCreate(["name" => "Check food", "user_id" => $u->id]);
+$home = App\\Models\\PersonalExpenseCategory::firstOrCreate(["name" => "Check home", "user_id" => $u->id]);
+foreach (range(1, 101) as $number) {
+    App\\Models\\Expense::create(["user_id" => $u->id, "date" => today(), "amount" => 1, "description" => "Lunch ".$number, "category_id" => $food->id]);
+}
+App\\Models\\PersonalExpense::create(["user_id" => $u->id, "date" => today(), "amount" => 900, "description" => "Shirt", "category_id" => $home->id]);
+'''
+
+# The smallest picture there is
+PHOTO = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+
+
+class CheckChecks(hub.BrowserChecks):
+    def setUp(self) -> None:
+        super().setUp()
+        harness.artisan(harness.state['env'], 'tinker', '--execute', SEED.replace('%s', harness.EMAIL))
+
+    def fits(self, name: str) -> None:
+        for width, height in self.sizes:
+            self.resize(width, height)
+            self.assertEqual([], self.page.evaluate(OVERFLOW), (name, width))
+            self.shot(f'{name}-{width}', full=True)
+        self.resize(*self.sizes[0])
+
+    def test_buttons_with_an_apostrophe_or_a_new_line(self) -> None:
+        page = self.page
+        page.goto('/finance/savings')
+        self.press(page.get_by_role('button', name='Withdraw').first)
+        expect(page.locator('#max-withdraw-label')).to_contain_text("Asha's gift")
+        page.goto('/finance/daily-balances')
+        self.press(page.locator('button:visible', has_text='Adjust').first)
+        # The box is one line, so the browser drops the line break itself
+        expect(page.locator('#adj_modal_notes')).to_have_value('Counted the drawer.Asha\'s "spare" note')
+
+    def test_the_minus_of_an_adjustment_stays(self) -> None:
+        page = self.page
+        page.goto('/finance/daily-balances')
+        self.press(page.locator('button:visible', has_text='Adjust').first)
+        box, sign = page.locator('#modal_Cash_adjustment'), page.locator('#btn_sign_Cash')
+        saved = page.locator('#modal_Cash_adjustment_signed')
+        closing = page.locator('#modal_Cash_closing')
+        expect(sign).to_have_text('+')
+        start = float(closing.input_value()) - 5
+
+        # The amount first, then the sign
+        box.fill('50')
+        self.press(sign)
+        expect(sign).to_have_text('\u2212')
+        expect(box).to_have_value('50')
+        expect(saved).to_have_value('-50')
+        # Typing again does not bring the plus back
+        box.fill('')
+        box.press_sequentially('70')
+        expect(sign).to_have_text('\u2212')
+        expect(saved).to_have_value('-70')
+        self.assertAlmostEqual(start - 70, float(closing.input_value()))
+
+        # The sign first, then the amount; and twice gives plus again
+        self.press(sign)
+        expect(sign).to_have_text('+')
+        box.fill('')
+        self.press(sign)
+        box.press_sequentially('12.5')
+        expect(sign).to_have_text('\u2212')
+        expect(saved).to_have_value('-12.5')
+        # A typed minus means the same as the button
+        self.press(sign)
+        box.fill('-30')
+        box.blur()
+        expect(sign).to_have_text('\u2212')
+        expect(box).to_have_value('30')
+        expect(saved).to_have_value('-30')
+        self.shot('adjustment', full=False)
+
+        self.press(page.locator('#adjustment-modal button[type="submit"]'))
+        page.wait_for_load_state()
+        self.press(page.locator('button:visible', has_text='Adjust').first)
+        expect(sign).to_have_text('\u2212')
+        expect(box).to_have_value('30')
+        expect(saved).to_have_value('-30')
+
+    def test_a_petrol_fill_with_its_time_and_receipt(self) -> None:
+        page = self.page
+        page.goto('/petrol')
+        self.press(page.get_by_role('button', name='+ Record Petrol Fill'))
+        window = page.locator('#add-petrol-modal')
+        expect(window.locator('[name="time"]')).to_have_value(re.compile(r'^\d\d:\d\d'))
+        window.locator('[name="amount"]').fill('500')
+        window.locator('[name="litres"]').fill('5')
+        window.locator('[name="receipt_image"]').set_input_files({'name': 'bill.png', 'mimeType': 'image/png', 'buffer': PHOTO})
+        self.shot('petrol-form', full=False)
+        self.press(window.get_by_role('button', name='Save Petrol Entry'))
+        expect(page.locator('main table tbody tr [data-lightbox-gallery]')).to_be_visible()
+        self.fits('petrol-list')
+
+    def test_classify_expenses_by_category_and_page(self) -> None:
+        page = self.page
+        page.goto('/finance/classification?domain=all')
+        expect(page.locator('#classification-form [name^="classifications["][value=""]')).to_have_count(100)
+        expect(page.locator('#classification-form')).to_contain_text('100 of 102 on this page')
+        self.fits('classify-all')
+        value = page.locator('#filter-form [name="category_id"] option', has_text='Check home').get_attribute('value')
+        page.locator('#filter-form [name="category_id"]').select_option(value)
+        page.wait_for_url(re.compile('category_id=personal-'))
+        expect(page.locator('#classification-form [name^="classifications["][value=""]')).to_have_count(1)
+        expect(page.locator('#classification-form')).to_contain_text('Shirt')
+        self.fits('classify-personal')
+
+
+class DesktopChecks(CheckChecks, unittest.TestCase):
+    name = 'desktop'
+    sizes = [(1371, 600), (1024, 768)]
+
+
+class PhoneChecks(CheckChecks, unittest.TestCase):
+    name = 'phone'
+    sizes = [(390, 844), (320, 640)]
+    phone = True
+
+
+if __name__ == '__main__':
+    harness.start_app()
+    try:
+        passed = unittest.main(argv=sys.argv[:1], exit=False, verbosity=2).result.wasSuccessful()
+    finally:
+        harness.stop_app()
+    sys.exit(0 if passed else 1)

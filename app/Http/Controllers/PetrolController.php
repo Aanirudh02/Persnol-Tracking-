@@ -19,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use RuntimeException;
 
 class PetrolController extends Controller
 {
@@ -154,9 +155,10 @@ class PetrolController extends Controller
             'receipt_image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
-        $imagePath = null;
-        if ($request->hasFile('receipt_image')) {
-            $imagePath = app(CloudinaryService::class)->upload($request->file('receipt_image'), 'petrol_receipts');
+        try {
+            $imagePath = $this->uploadReceipt($request);
+        } catch (RuntimeException $e) {
+            return back()->withInput()->withErrors(['receipt_image' => $e->getMessage()]);
         }
 
         $pricePerLitre = round($validated['amount'] / $validated['litres'], 2);
@@ -217,6 +219,13 @@ class PetrolController extends Controller
         return redirect()->route('petrol.index')->with('success', '⛽ Petrol entry recorded successfully!'.$sinceLastFill);
     }
 
+    private function uploadReceipt(Request $request): ?string
+    {
+        return $request->hasFile('receipt_image')
+            ? app(CloudinaryService::class)->upload($request->file('receipt_image'), 'petrol_receipts')
+            : null;
+    }
+
     public function edit(FuelEntry $petrol, FinanceService $financeService)
     {
         if ($petrol->user_id !== auth()->id()) {
@@ -259,7 +268,16 @@ class PetrolController extends Controller
             'notes' => 'nullable|string',
             'add_as_expense' => 'nullable|boolean',
             'reason' => 'nullable|string|max:255',
+            'receipt_image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
+
+        // The saved photo stays unless a new one is chosen
+        unset($validated['receipt_image']);
+        try {
+            $validated = [...$validated, ...array_filter(['receipt_image' => $this->uploadReceipt($request)])];
+        } catch (RuntimeException $e) {
+            return back()->withInput()->withErrors(['receipt_image' => $e->getMessage()]);
+        }
 
         $validated['price_per_litre'] = round($validated['amount'] / $validated['litres'], 2);
 

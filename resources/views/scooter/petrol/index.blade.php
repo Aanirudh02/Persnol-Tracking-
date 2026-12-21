@@ -122,7 +122,10 @@
                                         <span class="text-slate-400">--</span>
                                     @endif
                                 </td>
-                                <td class="py-3 px-4 text-slate-600 dark:text-slate-400">{{ $fuel->petrol_station ?? '--' }}</td>
+                                <td class="py-3 px-4 text-slate-600 dark:text-slate-400">
+                                    {{ $fuel->petrol_station ?? '--' }}
+                                    <x-image-gallery-button :urls="array_values(array_filter([$fuel->receiptUrl()]))" :title="'Petrol receipt · ₹'.number_format($fuel->amount, 2)" :subtitle="$fuel->date->format('d M Y')" class="mt-0.5 flex" />
+                                </td>
                                 <td class="act-cell py-3 px-4 text-right">
                                     <x-row-actions :title="'₹'.number_format($fuel->amount, 2).' · '.$fuel->date->format('d M Y')">
                                     <x-action-item :href="route('petrol.edit', $fuel)">Edit</x-action-item>
@@ -154,7 +157,7 @@
                 <h3 class="font-bold text-base text-slate-900 dark:text-white">Record Petrol Fill</h3>
                 <button onclick="document.getElementById('add-petrol-modal').classList.add('hidden')" class="text-slate-400 text-2xl font-bold cursor-pointer">&times;</button>
             </div>
-            <form action="{{ route('petrol.store') }}" method="POST" class="space-y-3 text-xs">
+            <form action="{{ route('petrol.store') }}" method="POST" enctype="multipart/form-data" class="space-y-3 text-xs">
                 @csrf
 
                 <div>
@@ -186,13 +189,18 @@
 
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-slate-500 mb-1">Odometer (km)</label>
-                        <input type="number" name="odometer" id="petrol-odometer" oninput="window.refreshFuelPreview()" placeholder="e.g. 12430" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl">
-                    </div>
-                    <div>
                         <label class="block text-slate-500 mb-1">Date *</label>
                         <input type="date" name="date" value="{{ date('Y-m-d') }}" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl">
                     </div>
+                    <div>
+                        <label class="block text-slate-500 mb-1">Time</label>
+                        <input type="time" name="time" value="" data-now class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-slate-500 mb-1">Odometer (km)</label>
+                    <input type="number" name="odometer" id="petrol-odometer" oninput="window.refreshFuelPreview()" placeholder="e.g. 12430" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl">
                 </div>
 
                 <div id="petrol-odometer-preview" class="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900 text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
@@ -213,6 +221,11 @@
                         <option value="Cash">Cash</option>
                         <option value="Card">Card</option>
                     </select>
+                </div>
+
+                <div>
+                    <label class="block text-slate-500 mb-1">Receipt photo</label>
+                    <input type="file" name="receipt_image" accept="image/jpeg,image/png,image/webp" class="block w-full text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white cursor-pointer">
                 </div>
 
                 <label class="flex items-start gap-2 rounded-xl border border-teal-200 bg-teal-50 p-3 text-slate-700">

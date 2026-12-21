@@ -30,7 +30,7 @@
                 </div>
             @endif
 
-            <form action="{{ route('petrol.update', $petrol) }}" method="POST" class="space-y-4">
+            <form action="{{ route('petrol.update', $petrol) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                 @csrf
                 @method('PUT')
 
@@ -138,6 +138,15 @@
                         placeholder="e.g., Indian Oil, Bharat Petroleum, Shell..."
                         class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
                     />
+                </div>
+
+                <div>
+                    <label for="receipt_image" class="block text-xs font-semibold text-slate-700 mb-1.5">Receipt photo</label>
+                    <input type="file" name="receipt_image" id="receipt_image" accept="image/jpeg,image/png,image/webp" class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white cursor-pointer">
+                    @if($petrol->receipt_image)
+                        <p class="mt-1 text-[11px] text-slate-500">A new photo takes the place of the saved one.</p>
+                        <x-image-gallery-button :urls="[$petrol->receiptUrl()]" title="Petrol receipt" label="Saved photo" class="mt-1" />
+                    @endif
                 </div>
 
                 <div>

@@ -527,7 +527,7 @@
 
                                 <!-- Action -->
                                 <td class="act-cell px-4 py-3 text-right">
-                                    <button type="button" onclick="openAdjustmentModalWithData('{{ $d['date_str'] }}', {{ json_encode($d['categories']) }}, '{{ addslashes($d['notes'] ?? '') }}')" class="rounded-xl border border-slate-200 dark:border-slate-700 tap bg-white dark:bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs">
+                                    <button type="button" onclick="openAdjustmentModalWithData(@js($d['date_str']), @js($d['categories']), @js($d['notes'] ?? ''))" class="rounded-xl border border-slate-200 dark:border-slate-700 tap bg-white dark:bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs">
                                         Adjust
                                     </button>
                                 </td>
@@ -706,7 +706,7 @@
 
                                     <!-- Action -->
                                     <td class="act-cell px-4 py-3 text-right">
-                                        <button type="button" onclick="openAdjustmentModalWithData('{{ $d['date_str'] }}', {{ json_encode($d['categories']) }}, '{{ addslashes($d['notes'] ?? '') }}')" class="rounded-xl border border-slate-200 dark:border-slate-700 tap bg-white dark:bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs">
+                                        <button type="button" onclick="openAdjustmentModalWithData(@js($d['date_str']), @js($d['categories']), @js($d['notes'] ?? ''))" class="rounded-xl border border-slate-200 dark:border-slate-700 tap bg-white dark:bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs">
                                             Adjust
                                         </button>
                                     </td>
@@ -795,7 +795,8 @@
                                         <button type="button" id="btn_sign_{{ $cat }}" onclick="toggleAdjustmentSign('{{ $cat }}')" class="px-2.5 py-1.5 text-xs font-black transition flex items-center justify-center shrink-0 cursor-pointer {{ $isNegAdj ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white' }}" title="Click to toggle (+ / -)">
                                             <span id="icon_sign_{{ $cat }}">{{ $isNegAdj ? '−' : '+' }}</span>
                                         </button>
-                                        <input type="number" step="0.01" name="categories[{{ $cat }}][adjustment]" id="modal_{{ $cat }}_adjustment" value="{{ $catInit['adjustment'] }}" oninput="handleAdjustmentInput('{{ $cat }}')" placeholder="0.00" class="w-full border-0 bg-transparent px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white focus:ring-0">
+                                        <input type="number" step="0.01" inputmode="decimal" id="modal_{{ $cat }}_adjustment" value="{{ abs((float) $catInit['adjustment']) }}" oninput="handleAdjustmentInput('{{ $cat }}')" onchange="showAdjustmentSize('{{ $cat }}')" placeholder="0.00" class="w-full border-0 bg-transparent px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white focus:ring-0">
+                                        <input type="hidden" name="categories[{{ $cat }}][adjustment]" id="modal_{{ $cat }}_adjustment_signed" value="{{ $catInit['adjustment'] }}">
                                     </div>
                                 </div>
                                 <div>
@@ -919,43 +920,42 @@
             document.getElementById('adjustment-modal').classList.add('flex');
         }
 
-        function toggleAdjustmentSign(cat) {
-            const adjInput = document.getElementById(`modal_${cat}_adjustment`);
-            const btn = document.getElementById(`btn_sign_${cat}`);
-            const icon = document.getElementById(`icon_sign_${cat}`);
-            if (!adjInput || !btn || !icon) return;
+        // The button holds the sign and the box the amount; the hidden field is what gets saved
+        function isMinus(cat) {
+            return document.getElementById(`icon_sign_${cat}`)?.textContent.trim() === '−';
+        }
 
-            let val = parseFloat(adjInput.value) || 0;
-            if (val === 0) {
-                const isCurrentlyMinus = icon.textContent.trim() === '−' || icon.textContent.trim() === '-';
-                if (isCurrentlyMinus) {
-                    icon.textContent = '+';
-                    btn.className = 'px-2.5 py-1.5 text-xs font-black transition flex items-center justify-center shrink-0 cursor-pointer bg-emerald-500 text-white';
-                } else {
-                    icon.textContent = '−';
-                    btn.className = 'px-2.5 py-1.5 text-xs font-black transition flex items-center justify-center shrink-0 cursor-pointer bg-rose-500 text-white';
-                }
-            } else {
-                val = -val;
-                adjInput.value = val;
-                updateSignBtn(cat, val);
-            }
+        function setAdjustment(cat, minus) {
+            const box = document.getElementById(`modal_${cat}_adjustment`);
+            const signed = document.getElementById(`modal_${cat}_adjustment_signed`);
+            if (!box || !signed) return;
+            updateSignBtn(cat, minus);
+            const size = Math.abs(parseFloat(box.value));
+            signed.value = Number.isNaN(size) ? '' : (minus && size ? -size : size);
             recalcModalCat(cat);
+        }
+
+        function showAdjustmentSize(cat) {
+            const box = document.getElementById(`modal_${cat}_adjustment`);
+            if (box && parseFloat(box.value) < 0) box.value = Math.abs(parseFloat(box.value));
+        }
+
+        function toggleAdjustmentSign(cat) {
+            showAdjustmentSize(cat);
+            setAdjustment(cat, !isMinus(cat));
         }
 
         function handleAdjustmentInput(cat) {
-            const adjInput = document.getElementById(`modal_${cat}_adjustment`);
-            if (!adjInput) return;
-            let val = parseFloat(adjInput.value) || 0;
-            updateSignBtn(cat, val);
-            recalcModalCat(cat);
+            // A typed minus means the same as the button; typing an amount never changes the chosen sign
+            const typed = parseFloat(document.getElementById(`modal_${cat}_adjustment`)?.value);
+            setAdjustment(cat, typed < 0 || isMinus(cat));
         }
 
-        function updateSignBtn(cat, val) {
+        function updateSignBtn(cat, minus) {
             const btn = document.getElementById(`btn_sign_${cat}`);
             const icon = document.getElementById(`icon_sign_${cat}`);
             if (!btn || !icon) return;
-            if (val < 0) {
+            if (minus) {
                 icon.textContent = '−';
                 btn.className = 'px-2.5 py-1.5 text-xs font-black transition flex items-center justify-center shrink-0 cursor-pointer bg-rose-500 text-white';
             } else {
@@ -966,7 +966,7 @@
 
         function recalcModalCat(cat) {
             const openElem = document.getElementById(`modal_${cat}_opening`);
-            const adjElem = document.getElementById(`modal_${cat}_adjustment`);
+            const adjElem = document.getElementById(`modal_${cat}_adjustment_signed`);
             const closeElem = document.getElementById(`modal_${cat}_closing`);
             if (!openElem || !adjElem || !closeElem) return;
             const open = parseFloat(openElem.value) || 0;
@@ -993,8 +993,10 @@
                         openElem.setAttribute('data-outflow', catData.outflow || 0);
                     }
                     if (adjElem) {
-                        adjElem.value = catData.adjustment;
-                        updateSignBtn(catName, parseFloat(catData.adjustment) || 0);
+                        const adjustment = parseFloat(catData.adjustment) || 0;
+                        adjElem.value = Math.abs(adjustment);
+                        document.getElementById(`modal_${catName}_adjustment_signed`).value = adjustment;
+                        updateSignBtn(catName, adjustment < 0);
                     }
                     if (closeElem) closeElem.value = catData.closing;
                     if (noteElem) noteElem.value = catData.adjustment_note || '';

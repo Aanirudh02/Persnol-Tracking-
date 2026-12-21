@@ -12,10 +12,14 @@ use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 
 class ExpenseClassificationController extends Controller
 {
+    /** Rows on one page: a form of more than PHP's max_input_vars (1000) would be cut off without a word */
+    private const PER_PAGE = 100;
+
     public function index(Request $request, OptionsService $options, ExpenseClassificationService $tags): View
     {
         $user = $request->user();
@@ -25,7 +29,9 @@ class ExpenseClassificationController extends Controller
         $period = $request->get('period', 'all');
         $fromDate = DateFilter::day($request->input('from_date'));
         $toDate = DateFilter::day($request->input('to_date'));
-        $categoryId = $request->get('category_id');
+        $picked = $this->pickedCategory($request, $domain);
+        $categoryId = $picked ? implode('-', $picked) : null;
+        $reads = fn (string $book): bool => in_array($domain, [$book, 'all'], true) && ($picked === null || $picked[0] === $book);
         $statusFilter = $request->get('status', 'all');
 
         [$startDate, $endDate] = $this->resolveDateRange($period, $fromDate, $toDate);
@@ -33,7 +39,7 @@ class ExpenseClassificationController extends Controller
         $expenses = collect();
         $personalExpenses = collect();
 
-        if (in_array($domain, ['normal', 'all'])) {
+        if ($reads('normal')) {
             $q = Expense::query()
                 ->where('user_id', $user->id)
                 ->whereNull('parent_id')
@@ -43,8 +49,8 @@ class ExpenseClassificationController extends Controller
             if ($startDate && $endDate) {
                 $q->whereBetween('date', [$startDate, $endDate]);
             }
-            if ($categoryId) {
-                $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories((int) $categoryId));
+            if ($picked) {
+                $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories($picked[1]));
             }
             if ($statusFilter === 'unclassified') {
                 $q->where(fn ($query) => $query->whereNull('classification')->orWhere('classification', ''));
@@ -55,7 +61,7 @@ class ExpenseClassificationController extends Controller
             $expenses = $q->get();
         }
 
-        if (in_array($domain, ['personal', 'all'])) {
+        if ($reads('personal')) {
             $q = PersonalExpense::query()
                 ->where('user_id', $user->id)
                 ->with(['category'])
@@ -64,8 +70,8 @@ class ExpenseClassificationController extends Controller
             if ($startDate && $endDate) {
                 $q->whereBetween('date', [$startDate, $endDate]);
             }
-            if ($categoryId) {
-                $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories((int) $categoryId));
+            if ($picked) {
+                $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories($picked[1]));
             }
             if ($statusFilter === 'unclassified') {
                 $q->where(fn ($query) => $query->whereNull('classification')->orWhere('classification', ''));
@@ -81,11 +87,21 @@ class ExpenseClassificationController extends Controller
 
         $tagOf = fn (?string $tag): ?string => $tags->nameOf($tag, $user->id);
 
+        // Both lists as one, newest first, a page at a time
+        $all = $expenses->toBase()->map(fn (Expense $expense): array => ['type' => 'expense', 'model' => $expense])
+            ->concat($personalExpenses->toBase()->map(fn (PersonalExpense $expense): array => ['type' => 'personal_expense', 'model' => $expense]))
+            ->sortByDesc(fn (array $item) => $item['model']->date)
+            ->values();
+        $page = min(LengthAwarePaginator::resolveCurrentPage(), max(1, (int) ceil($all->count() / self::PER_PAGE)));
+        $allItems = new LengthAwarePaginator($all->forPage($page, self::PER_PAGE)->values(), $all->count(), self::PER_PAGE, $page, [
+            'path' => $request->url(),
+            'query' => $request->query(),
+        ]);
+
         return view('finance.classification.index', compact(
             'tagOf',
             'classifications',
-            'expenses',
-            'personalExpenses',
+            'allItems',
             'domain',
             'period',
             'fromDate',
@@ -137,14 +153,15 @@ class ExpenseClassificationController extends Controller
         $period = $request->get('period', 'month');
         $fromDate = DateFilter::day($request->input('from_date'));
         $toDate = DateFilter::day($request->input('to_date'));
-        $categoryId = $request->get('category_id');
+        $picked = $this->pickedCategory($request, $domain);
+        $reads = fn (string $book): bool => in_array($domain, [$book, 'all'], true) && ($picked === null || $picked[0] === $book);
 
         [$startDate, $endDate] = $this->resolveDateRange($period, $fromDate, $toDate);
 
         $expenses = collect();
         $personalExpenses = collect();
 
-        if (in_array($domain, ['normal', 'all'])) {
+        if ($reads('normal')) {
             $q = Expense::query()
                 ->countedFor($user->id)
                 ->with(['category'])
@@ -153,14 +170,14 @@ class ExpenseClassificationController extends Controller
             if ($startDate && $endDate) {
                 $q->whereBetween('date', [$startDate, $endDate]);
             }
-            if ($categoryId) {
-                $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories((int) $categoryId));
+            if ($picked) {
+                $q->whereIn('category_id', ExpenseCategory::idsWithSubcategories($picked[1]));
             }
 
             $expenses = $q->get();
         }
 
-        if (in_array($domain, ['personal', 'all'])) {
+        if ($reads('personal')) {
             $q = PersonalExpense::query()
                 ->countedFor($user->id)
                 ->with(['category'])
@@ -169,8 +186,8 @@ class ExpenseClassificationController extends Controller
             if ($startDate && $endDate) {
                 $q->whereBetween('date', [$startDate, $endDate]);
             }
-            if ($categoryId) {
-                $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories((int) $categoryId));
+            if ($picked) {
+                $q->whereIn('category_id', PersonalExpenseCategory::idsWithSubcategories($picked[1]));
             }
 
             $personalExpenses = $q->get();
@@ -235,6 +252,22 @@ class ExpenseClassificationController extends Controller
             'domain',
             'classifications',
         ));
+    }
+
+    /**
+     * "normal-12" or "personal-3": each list has its own categories. A plain number, as in older links, is of the chosen list.
+     *
+     * @return array{0: string, 1: int}|null the list and the category
+     */
+    private function pickedCategory(Request $request, string $domain): ?array
+    {
+        $value = $request->input('category_id');
+        if (! is_string($value) || preg_match('/^(?:(normal|personal)-)?(\d+)$/D', $value, $part) !== 1) {
+            return null;
+        }
+        $book = $part[1] ?: ($domain === 'all' ? null : $domain);
+
+        return $book === null || ($domain !== 'all' && $book !== $domain) ? null : [$book, (int) $part[2]];
     }
 
     /** @return array{0: ?string, 1: ?string} */

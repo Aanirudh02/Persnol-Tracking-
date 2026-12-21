@@ -587,7 +587,7 @@
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-700/60 font-medium">
                             @foreach($categorySpending as $idx => $cat)
                                 <tr class="hover:bg-indigo-50/50 dark:hover:bg-slate-700/40 transition cursor-pointer group"
-                                    onclick="openExpenseGroupModal('{{ $expenseType }}', {{ $cat->category_id }}, '{{ addslashes($cat->name) }}', null, '{{ $cat->color }}')">
+                                    onclick="openExpenseGroupModal(@js($expenseType), {{ $cat->category_id }}, @js($cat->name), null, @js($cat->color))">
                                     <td class="py-3.5 px-4" data-under="₹{{ number_format($cat->total, 2) }}">
                                         <div class="flex items-center gap-2.5">
                                             <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-slate-400 group-hover:text-indigo-600">

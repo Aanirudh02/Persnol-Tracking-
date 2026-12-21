@@ -260,3 +260,7 @@ These change stored money values, so they need you to confirm the intended behav
 | L8 Mistake without a category | ✅ fixed, also a second mistake on one day |
 | L9 Time format | ✅ fixed: every form takes only a real time |
 | L11 `env()` for Cloudinary | ✅ fixed: config only |
+| L14 Typed words inside buttons | ✅ fixed: a quote or a new line in a name no longer breaks Adjust, Edit and the other buttons (BadInputTest, checks_test.py) |
+| L16 Classify page, both lists | ✅ fixed: the category filter finds the chosen list only (owner's choice), 100 expenses on a page |
+| L18 Petrol receipt and time | ✅ fixed: both can be added and changed, the list shows the photo |
+| Adjust window, + and − (reported by the owner) | ✅ fixed: a chosen − stays when the number is typed again |

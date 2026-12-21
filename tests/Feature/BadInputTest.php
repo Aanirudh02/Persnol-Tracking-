@@ -3,12 +3,21 @@
 namespace Tests\Feature;
 
 use App\Models\Activity;
+use App\Models\DailyBalance;
+use App\Models\Expense;
+use App\Models\ExpenseCategory;
+use App\Models\FuelEntry;
 use App\Models\Mistake;
+use App\Models\PersonalExpense;
+use App\Models\PersonalExpenseCategory;
 use App\Models\Saving;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Js;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -128,6 +137,73 @@ class BadInputTest extends TestCase
         }
 
         $this->assertSame(2, Activity::count());
+    }
+
+    /**
+     * Apostrophes and new lines in typed text must not break the script behind a button.
+     */
+    public function test_typed_text_is_safe_inside_the_buttons_of_a_page(): void
+    {
+        $source = "Asha's gift";
+        $notes = "Counted the drawer.\nAsha's \"spare\" note";
+        Saving::create(['user_id' => $this->user->id, 'source' => $source, 'amount' => 500, 'saved_date' => '2026-12-01', 'status' => 'active']);
+        DailyBalance::create(['user_id' => $this->user->id, 'record_date' => '2026-12-10', 'categories_data' => ['Cash' => ['adjustment' => 5]], 'notes' => $notes]);
+
+        $this->get(route('savings.index'))->assertSee((string) Js::from($source), false);
+        $this->get(route('daily-balances.index'))->assertSee((string) Js::from($notes), false)->assertDontSee('Asha\\&#039;s', false);
+    }
+
+    public function test_a_category_on_classify_expenses_filters_only_its_own_list(): void
+    {
+        $food = ExpenseCategory::forceCreate(['id' => 500, 'name' => 'Food', 'user_id' => $this->user->id]);
+        $clothes = PersonalExpenseCategory::forceCreate(['id' => 500, 'name' => 'Clothes', 'user_id' => $this->user->id]);
+        // The two lists number their categories apart, so these two can have the same number
+        $this->assertSame($food->id, $clothes->id);
+        Expense::create(['user_id' => $this->user->id, 'date' => '2026-12-10', 'amount' => 100, 'description' => 'Lunch', 'category_id' => $food->id]);
+        PersonalExpense::create(['user_id' => $this->user->id, 'date' => '2026-12-10', 'amount' => 900, 'description' => 'Shirt', 'category_id' => $clothes->id]);
+        $shown = fn (array $query): array => collect($this->get(route('classification.index', $query))->assertOk()->viewData('allItems')->items())->map(fn (array $item): string => $item['model']->description)->sort()->values()->all();
+
+        $this->assertSame(['Lunch', 'Shirt'], $shown(['domain' => 'all']));
+        $this->assertSame(['Lunch'], $shown(['domain' => 'all', 'category_id' => 'normal-'.$food->id]));
+        $this->assertSame(['Shirt'], $shown(['domain' => 'all', 'category_id' => 'personal-'.$clothes->id]));
+        // An older link with a plain number means the chosen list; a category of the other list is not carried over
+        $this->assertSame(['Lunch'], $shown(['domain' => 'normal', 'category_id' => $food->id]));
+        $this->assertSame(['Shirt'], $shown(['domain' => 'personal', 'category_id' => 'normal-'.$food->id]));
+        $this->assertSame(100.0, $this->get(route('classification.print', ['domain' => 'all', 'period' => 'all', 'category_id' => 'normal-'.$food->id]))->viewData('totalAmount'));
+    }
+
+    public function test_classify_expenses_shows_a_hundred_at_a_time(): void
+    {
+        foreach (range(1, 101) as $number) {
+            Expense::create(['user_id' => $this->user->id, 'date' => '2026-12-10', 'amount' => 1, 'description' => "Item {$number}"]);
+        }
+
+        $first = $this->get(route('classification.index'))->viewData('allItems');
+        $this->assertSame([100, 101, 2], [$first->count(), $first->total(), $first->lastPage()]);
+        $this->assertSame(1, $this->get(route('classification.index', ['page' => 2]))->viewData('allItems')->count());
+        $this->assertSame(1, $this->get(route('classification.index', ['page' => 9]))->viewData('allItems')->count());
+    }
+
+    public function test_a_petrol_fill_keeps_its_time_and_receipt_photo(): void
+    {
+        config(['services.cloudinary.url' => null, 'services.cloudinary.api_key' => null, 'services.cloudinary.api_secret' => null, 'services.cloudinary.upload_preset' => null]);
+        Storage::fake('public');
+        $fill = ['date' => '2026-12-15', 'amount' => 500, 'litres' => 5, 'payment_method' => 'Cash'];
+
+        $this->get(route('petrol.index'))->assertSee('enctype="multipart/form-data"', false)->assertSee('name="receipt_image"', false)->assertSee('name="time"', false);
+        $this->post(route('petrol.store'), [...$fill, 'time' => '08:15', 'receipt_image' => UploadedFile::fake()->image('bill.jpg')])->assertSessionHasNoErrors();
+
+        $saved = FuelEntry::sole();
+        $this->assertStringStartsWith('08:15', $saved->time);
+        Storage::disk('public')->assertExists($first = $saved->receipt_image);
+        $this->get(route('petrol.index'))->assertSee('data-lightbox-gallery', false);
+        $this->get(route('petrol.edit', $saved))->assertSee('name="receipt_image"', false)->assertSee('Saved photo');
+
+        // Saving without choosing a photo keeps the one there is; a new one takes its place
+        $this->put(route('petrol.update', $saved), [...$fill, 'amount' => 600])->assertSessionHasNoErrors();
+        $this->assertSame($first, $saved->refresh()->receipt_image);
+        $this->put(route('petrol.update', $saved), [...$fill, 'receipt_image' => UploadedFile::fake()->image('better.png')])->assertSessionHasNoErrors();
+        $this->assertNotSame($first, $saved->refresh()->receipt_image);
     }
 
     public function test_cloudinary_settings_come_only_from_the_config(): void
