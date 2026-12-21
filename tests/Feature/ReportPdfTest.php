@@ -110,9 +110,9 @@ class ReportPdfTest extends TestCase
         Income::create(['user_id' => $this->user->id, 'category_id' => $archived->id, 'amount' => 900, 'source' => 'Old', 'date' => '2026-12-05', 'payment_method' => 'Cash']);
         MoneyBack::create(['user_id' => $this->user->id, 'income_id' => Income::where('amount', 5000)->sole()->id, 'kind' => MoneyBack::KIND_GIVEN_BACK, 'amount' => 200, 'date' => '2026-12-18', 'payment_method' => 'UPI']);
 
-        $this->assertSame(['income' => 5000.0], $this->totals('reports.pdf', ['put' => ['income']]));
-        $this->assertSame(5000.0, $this->get(route('finance.index'))->assertOk()->viewData('stats')['total_income']);
-        $this->get(route('reports.pdf', ['put' => ['income'], 'show' => ['tallies']]))->assertSeeInOrder(['₹200 of it was given back', 'Tallied with expenses', 'December salary', '₹5,000', '₹0', '₹4,800']);
+        $this->assertSame(['income' => 4800.0], $this->totals('reports.pdf', ['put' => ['income']]));
+        $this->assertSame(4800.0, $this->get(route('finance.index'))->assertOk()->viewData('stats')['total_income']);
+        $this->get(route('reports.pdf', ['put' => ['income'], 'show' => ['tallies']]))->assertSeeInOrder(['₹200 given back is already taken off', 'Tallied with expenses', 'December salary', '₹4,800', '₹0', '₹4,800']);
     }
 
     public function test_the_sheet_has_what_was_ticked(): void

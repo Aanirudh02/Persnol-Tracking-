@@ -42,7 +42,9 @@ class FinanceService
     }
 
     /**
-     * @return array{total_income: float, total_expenses: float, voluntary_spend: float, net_savings: float, start: string, end: string}
+     * Income is what was kept and expenses what was spent, both after money back.
+     *
+     * @return array{total_income: float, income_back: float, total_expenses: float, voluntary_spend: float, net_savings: float, start: string, end: string}
      */
     public function getWeeklyStats(int $userId, ?string $date = null): array
     {
@@ -52,10 +54,10 @@ class FinanceService
 
         $totalExpenses = $this->expenseBaseQuery($userId, $start->toDateString(), $end->toDateString())->netSum();
 
-        $totalIncome = (float) Income::query()
+        ['amount' => $totalIncome, 'back' => $incomeBack] = Income::query()
             ->countedFor($userId)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->sum('amount');
+            ->netAndBack();
 
         $voluntarySpend = Expense::query()
             ->voluntaryFor($userId)
@@ -64,6 +66,7 @@ class FinanceService
 
         return [
             'total_income' => $totalIncome,
+            'income_back' => $incomeBack,
             'total_expenses' => $totalExpenses,
             'voluntary_spend' => $voluntarySpend,
             'net_savings' => $totalIncome - $totalExpenses,
@@ -73,7 +76,7 @@ class FinanceService
     }
 
     /**
-     * @return array{total_income: float, total_expenses: float, voluntary_spend: float, net_savings: float}
+     * @return array{total_income: float, income_back: float, total_expenses: float, voluntary_spend: float, net_savings: float}
      */
     public function getMonthlyStats(int $userId, ?int $year = null, ?int $month = null): array
     {
@@ -85,10 +88,10 @@ class FinanceService
 
         $totalExpenses = $this->expenseBaseQuery($userId, $start->toDateString(), $end->toDateString())->netSum();
 
-        $totalIncome = (float) Income::query()
+        ['amount' => $totalIncome, 'back' => $incomeBack] = Income::query()
             ->countedFor($userId)
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->sum('amount');
+            ->netAndBack();
 
         $voluntarySpend = Expense::query()
             ->voluntaryFor($userId)
@@ -97,6 +100,7 @@ class FinanceService
 
         return [
             'total_income' => $totalIncome,
+            'income_back' => $incomeBack,
             'total_expenses' => $totalExpenses,
             'voluntary_spend' => $voluntarySpend,
             'net_savings' => $totalIncome - $totalExpenses,

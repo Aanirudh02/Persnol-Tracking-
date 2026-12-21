@@ -187,9 +187,10 @@ class AnalyticsController extends Controller
             ];
         }
 
-        $incomeByDay = Income::query()->countedFor($user->id)
+        $incomeNet = Income::netSql();
+        $incomeByDay = Income::query()->countedFor($user->id)->joinMoneyBack()
             ->whereBetween('date', [$startDate, $endDate])
-            ->selectRaw('date, sum(amount) as total')
+            ->selectRaw("date, sum({$incomeNet}) as total")
             ->groupBy('date')
             ->orderBy('date')
             ->pluck('total', 'date')

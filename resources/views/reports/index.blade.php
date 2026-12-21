@@ -77,6 +77,7 @@
                     <span class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 font-bold">💵</span>
                 </div>
                 <div class="text-xl sm:text-2xl font-bold text-emerald-600">₹{{ number_format($totalIncome, 2) }}</div>
+                <x-back-note :amount="$incomes->sum(fn ($item) => $item->givenBackTotal())" word="given back" />
                 <div class="text-[11px] text-slate-400 mt-1">{{ count($incomes) }} receipts logged</div>
             </div>
 

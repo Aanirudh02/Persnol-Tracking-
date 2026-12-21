@@ -100,9 +100,9 @@ class ReportService
     {
         if ($list === 'income') {
             $found = $this->incomes->shown($userId, $request);
-            $counted = $found->reject(fn (Income $income): bool => (bool) $income->category?->is_archived);
+            [$others, $counted] = $found->partition(fn (Income $income): bool => (bool) $income->category?->is_archived);
 
-            return $this->incomeSection($userId, $counted, $this->leftOut($found->count() - $counted->count(), $found->sum('amount') - $counted->sum('amount'), ['in an archived category']));
+            return $this->incomeSection($userId, $counted, $this->leftOut($others->count(), (float) $others->sum(fn (Income $income): float => $income->netAmount()), ['in an archived category']));
         }
 
         $isPersonal = $list === 'personal';
@@ -193,7 +193,7 @@ class ReportService
     }
 
     /**
-     * Like the Finance Hub: the whole amount, without income of an archived category.
+     * Like the Finance Hub: what was kept, without income of an archived category.
      *
      * @return Section
      */
@@ -216,8 +216,6 @@ class ReportService
     private function incomeSection(int $userId, Collection $incomes, ?string $note = null): array
     {
         [$sourceColors, $methodColors] = [$this->colors($userId, 'source', []), $this->colors($userId, 'payment_method', self::METHOD_COLORS)];
-        $givenBack = (float) $incomes->sum(fn (Income $income): float => $income->givenBackTotal());
-        $notes = array_filter([$note, $givenBack > 0 ? self::rupees($givenBack).' of it was given back. It is not taken off here.' : null]);
 
         return $this->section($incomes->map(fn (Income $income): array => [
             'date' => $income->date,
@@ -226,10 +224,11 @@ class ReportService
             'color' => $sourceColors[mb_strtolower(trim((string) $income->source))] ?? null,
             'methodColor' => $methodColors[mb_strtolower(trim((string) $income->payment_method))] ?? null,
             'method' => trim((string) $income->payment_method) ?: 'Not set',
-            'amount' => (float) $income->amount,
+            'amount' => $income->netAmount(),
+            'back' => $income->givenBackTotal(),
             'tallied' => round($income->talliedAmount(), 2),
             'left' => round($income->untalliedAmount(), 2),
-        ]), $notes === [] ? null : implode(' ', $notes));
+        ]), $note, 'given back');
     }
 
     /**
@@ -261,17 +260,18 @@ class ReportService
      * @param  Collection<int, ReportRow>  $rows
      * @return Section
      */
-    private function section(Collection $rows, ?string $note = null): array
+    private function section(Collection $rows, ?string $note = null, string $word = 'back'): array
     {
         $back = (float) $rows->sum('back');
         if ($back > 0) {
-            $note = trim($note.' '.self::rupees($back).' back is already taken off.');
+            $note = trim($note.' '.self::rupees($back).' '.$word.' is already taken off.');
         }
 
         return [
             'rows' => $rows->sortBy(fn (array $row): string => $row['date']->toDateString())->values(),
             'total' => round((float) $rows->sum('amount'), 2),
             'note' => $note,
+            'word' => $word,
         ];
     }
 }

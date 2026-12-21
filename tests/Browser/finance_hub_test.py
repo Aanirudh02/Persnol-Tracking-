@@ -28,11 +28,13 @@ OUTSIDE_CARD = """() => [...document.querySelectorAll('main .rc-stat, main .rc-c
 }).slice(0, 5)"""
 
 
-# A ₹500 expense of today with ₹100 refunded
+# A ₹500 expense of today with ₹100 refunded, and ₹50 given back from an income of today
 REFUND = r'''
 $user = App\Models\User::query()->whereHas("roles")->orderBy("id")->first();
 $expense = App\Models\Expense::create(["user_id" => $user->id, "amount" => 500, "date" => today(), "time" => "10:00", "description" => "Returned shoes", "payment_method" => "Cash"]);
 App\Models\MoneyBack::create(["user_id" => $user->id, "kind" => "refund", "expense_id" => $expense->id, "amount" => 100, "payment_method" => "Cash", "date" => today()]);
+$income = App\Models\Income::create(["user_id" => $user->id, "amount" => 800, "date" => today(), "time" => "09:00", "source" => "Shared cab", "payment_method" => "Cash"]);
+App\Models\MoneyBack::create(["user_id" => $user->id, "kind" => "given_back", "income_id" => $income->id, "amount" => 50, "payment_method" => "Cash", "date" => today()]);
 '''
 
 
@@ -230,6 +232,21 @@ class HubChecks(BrowserChecks):
             with self.subTest(link):
                 self.assertLess(page.goto(link).status, 400)
 
+
+    def test_given_back_income_shows_next_to_the_totals(self) -> None:
+        page = self.page
+        harness.artisan(harness.state['env'], 'tinker', '--execute', REFUND)
+        pages = {'dashboard': '/dashboard', 'hub': '/finance', 'reports': '/reports', 'income-report': '/reports/pdf?put[]=income&show[]=list'}
+        for name, path in pages.items():
+            for width, height in self.sizes:
+                with self.subTest(name, width=width):
+                    self.resize(width, height)
+                    page.goto(path)
+                    note = page.get_by_text(re.compile(r'₹50(\.00)? given back')).locator('visible=true').first
+                    expect(note).to_be_visible()
+                    note.scroll_into_view_if_needed()
+                    self.shot(f'given-{name}-{width}')
+                    self.assertEqual([], page.evaluate(OVERFLOW))
 
     def test_money_back_shows_next_to_the_totals(self) -> None:
         page = self.page

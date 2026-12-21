@@ -92,7 +92,7 @@
                                 @foreach($section['rows'] as $row)
                                     <tr>
                                         <td class="is-date">{{ $row['date']->format($isOneYear ? 'd M' : 'd M Y') }}</td><td class="is-text">{{ $row['name'] }}</td>
-                                        <td class="is-cat">@if($hasCharts)<i class="rp-dot" style="background: {{ $row['color'] ?? $charts::GREY }}"></i>@endif{{ $row['category'] }}</td><td class="is-extra">{{ $row['method'] }}</td><td class="is-num">{{ $rupees($row['amount']) }}@if(($row['back'] ?? 0) > 0)<small class="is-back">{{ $rupees($row['back']) }} back</small>@endif</td>
+                                        <td class="is-cat">@if($hasCharts)<i class="rp-dot" style="background: {{ $row['color'] ?? $charts::GREY }}"></i>@endif{{ $row['category'] }}</td><td class="is-extra">{{ $row['method'] }}</td><td class="is-num">{{ $rupees($row['amount']) }}@if(($row['back'] ?? 0) > 0)<small class="is-back">{{ $rupees($row['back']) }} {{ $section['word'] }}</small>@endif</td>
                                     </tr>
                                 @endforeach
                             </tbody>

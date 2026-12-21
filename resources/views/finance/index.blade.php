@@ -79,6 +79,7 @@
                 <div class="rc-stat">
                     <p>Income in {{ $monthName }}</p>
                     <b class="text-emerald-700">{{ $money($stats['total_income']) }}</b>
+                    <x-back-note :amount="$stats['income_back']" word="given back" />
                     <small>Left after normal expenses {{ $money($stats['net_savings']) }}</small>
                     @if($stats['voluntary_spend'] > 0)
                         <small>Voluntary, not counted: {{ $money($stats['voluntary_spend']) }}</small>

@@ -92,9 +92,9 @@ class DashboardController extends Controller
         $showPersonalInDashboard = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
 
         $spent = fn (string $from, string $to, string $scope = 'countedFor'): array => $finance->sumOf($finance->eachOnce($user->id, $showPersonalInDashboard, $from, $to, $scope));
-        $received = fn (string $from, string $to): float => (float) Income::query()->countedFor($user->id)->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->sum('amount');
+        $received = fn (string $from, string $to): array => Income::query()->countedFor($user->id)->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->netAndBack();
         ['amount' => $expensesTotal, 'back' => $expensesBack] = $spent($startDate, $endDate);
-        $moneyReceived = $received($startDate, $endDate);
+        ['amount' => $moneyReceived, 'back' => $moneyReceivedBack] = $received($startDate, $endDate);
 
         if ($period === 'today') {
             $snacksCount = $workings['snack_count'];
@@ -159,12 +159,12 @@ class DashboardController extends Controller
             ->sortByDesc('total')
             ->values();
 
-        $weeklyIncomeTotal = $received($startOfWeek, $endOfWeek);
-        $monthlyIncomeTotal = $received($startOfMonth, $endOfMonth);
+        ['amount' => $weeklyIncomeTotal, 'back' => $weeklyIncomeBack] = $received($startOfWeek, $endOfWeek);
+        ['amount' => $monthlyIncomeTotal, 'back' => $monthlyIncomeBack] = $received($startOfMonth, $endOfMonth);
 
         $totalSavingsAvailable = (float) Saving::query()->where('user_id', $user->id)->get()->sum(fn ($s) => $s->netAvailable());
         $totalIncomeTallied = (float) IncomeExpenseTally::query()->where('user_id', $user->id)->sum('allocated_amount');
-        $totalIncomeAll = (float) Income::query()->where('user_id', $user->id)->sum('amount');
+        $totalIncomeAll = Income::query()->where('user_id', $user->id)->netSum();
         $totalIncomeSurplus = max(0, $totalIncomeAll - $totalIncomeTallied);
 
         $todayDailyBalance = DailyBalance::query()
@@ -184,6 +184,7 @@ class DashboardController extends Controller
             'todayRecord',
             'yesterdayRecord',
             'moneyReceived',
+            'moneyReceivedBack',
             'expensesTotal',
             'expensesBack',
             'weeklyExpensesTotal',
@@ -196,7 +197,9 @@ class DashboardController extends Controller
             'monthlyCategoryBreakdown',
             'monthlyPaymentBreakdown',
             'weeklyIncomeTotal',
+            'weeklyIncomeBack',
             'monthlyIncomeTotal',
+            'monthlyIncomeBack',
             'startOfWeek',
             'endOfWeek',
             'startOfMonth',

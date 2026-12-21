@@ -50,7 +50,7 @@ class ReportController extends Controller
 
         $incomes = Income::query()->countedFor($user->id)
             ->whereBetween('date', [$startDate, $endDate])
-            ->with('category')
+            ->with(['category', 'moneyBacks'])
             ->orderBy('date')
             ->get();
 
@@ -70,7 +70,7 @@ class ReportController extends Controller
             ->orderBy('date')
             ->get();
 
-        $totalIncome = $incomes->sum('amount');
+        $totalIncome = round((float) $incomes->sum(fn (Income $income): float => $income->netAmount()), 2);
         $totalDistance = $trips->sum('distance_km');
         $totalPetrol = $fuelEntries->sum('amount');
 

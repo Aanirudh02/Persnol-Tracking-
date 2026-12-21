@@ -263,7 +263,7 @@
                                     <td>{{ $income->payment_method ?: 'Cash' }}</td>
                                     <td class="num in">{{ $money((float) $income->amount) }}</td>
                                     <td class="num">{{ $money($tallied) }}</td>
-                                    <td class="num">{{ $money(max(0, (float) $income->amount - $tallied)) }}</td>
+                                    <td class="num">{{ $money(max(0, $income->netAmount() - $tallied)) }}</td>
                                 </tr>
                                 @foreach($income->tallies as $tally)
                                     <tr @class(['tally-lines', 'last' => $loop->last])>
@@ -357,7 +357,7 @@
                                     </td>
                                     <td class="num">
                                         @forelse($expense->incomeTallies as $tally)
-                                            <div class="paid-from">{{ $money($tally->income ? max(0, (float) $tally->income->amount - (float) $tally->income->tallies->sum('allocated_amount')) : 0) }}</div>
+                                            <div class="paid-from">{{ $money($tally->income ? max(0, $tally->income->netAmount() - (float) $tally->income->tallies->sum('allocated_amount')) : 0) }}</div>
                                         @empty
                                             <span class="muted">—</span>
                                         @endforelse

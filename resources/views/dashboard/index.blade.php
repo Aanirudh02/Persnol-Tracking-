@@ -330,6 +330,7 @@
                     <div>
                         <span class="text-[10px] uppercase font-semibold text-slate-400 block">Income</span>
                         <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400">₹{{ number_format($weeklyIncomeTotal, 2) }}</span>
+                        <x-back-note :amount="$weeklyIncomeBack" word="given back" />
                     </div>
                 </div>
             </div>
@@ -364,6 +365,7 @@
                         <div>
                             <span class="text-[10px] uppercase font-semibold text-slate-400 block">Income</span>
                             <span class="text-sm font-bold text-emerald-600 dark:text-emerald-400">₹{{ number_format($monthlyIncomeTotal, 2) }}</span>
+                            <x-back-note :amount="$monthlyIncomeBack" word="given back" />
                         </div>
                     </div>
                 </div>
@@ -518,6 +520,7 @@
                         ₹{{ number_format($moneyReceived, 0) }}
                     </div>
                     <span class="text-[11px] text-slate-500 mt-1 block">{{ ucfirst($period) }}'s Income</span>
+                    <x-back-note :amount="$moneyReceivedBack" word="given back" />
                 </div>
                 <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-[10px] space-y-0.5 text-slate-500 dark:text-slate-400">
                     <div class="flex items-center justify-between">

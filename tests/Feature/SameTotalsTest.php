@@ -228,6 +228,34 @@ class SameTotalsTest extends TestCase
         $this->assertSame([400.0, 100.0], [$spent['total'], $spent['back']]);
     }
 
+    public function test_money_given_back_lowers_an_income_on_every_page(): void
+    {
+        $income = Income::create(['user_id' => $this->user->id, 'amount' => 1000, 'source' => 'Salary', 'date' => '2026-12-20', 'payment_method' => 'Cash']);
+        MoneyBack::create(['user_id' => $this->user->id, 'kind' => MoneyBack::KIND_GIVEN_BACK, 'income_id' => $income->id, 'amount' => 100, 'payment_method' => 'Cash', 'date' => '2026-12-20', 'person' => 'Ravi']);
+
+        $dashboard = $this->get(route('dashboard', ['period' => 'month']))->assertOk()->assertSee('₹100.00 given back');
+        $this->assertSame(array_fill_keys(['dashboard received', 'dashboard week', 'dashboard month', 'surplus', 'day box', 'hub', 'reports', 'analytics', 'income page'], 900.0), array_map(floatval(...), [
+            'dashboard received' => $dashboard->viewData('moneyReceived'),
+            'dashboard week' => $dashboard->viewData('weeklyIncomeTotal'),
+            'dashboard month' => $dashboard->viewData('monthlyIncomeTotal'),
+            'surplus' => $dashboard->viewData('totalIncomeSurplus'),
+            'day box' => $dashboard->viewData('workings')['income'],
+            'hub' => $this->seen('finance.index', 'stats')['total_income'],
+            'reports' => $this->seen('reports.index', 'totalIncome'),
+            'analytics' => array_sum($this->seen('analytics.index', 'incomeByDay')),
+            'income page' => $this->seen('income.index', 'totalAmount'),
+        ]));
+
+        $this->get(route('finance.index'))->assertOk()->assertSee('₹100.00 given back');
+        $this->get(route('reports.index'))->assertOk()->assertSee('₹100.00 given back');
+        $this->get(route('reports.pdf', ['put' => ['income'], 'show' => ['list']]))->assertOk()->assertSee('₹100 given back is already taken off.')->assertSee('₹900')->assertDontSee('₹1,000');
+        Carbon::setTestNow('2026-12-21 10:00:00');
+        $this->get(route('daily-balances.statement', ['from' => '2026-12-01', 'to' => '2026-12-21', 'types' => ['Cash']]))->assertOk()
+            // The register keeps the whole income, with what was given back as money out
+            ->assertSee('✓ Income total ₹1,000.00 matches the register above.', false)
+            ->assertSee('<td class="num">₹900.00</td>', false);
+    }
+
     public function test_income_of_an_archived_category_counts_nowhere(): void
     {
         $old = IncomeCategory::create(['name' => 'Old', 'user_id' => $this->user->id, 'is_archived' => true]);

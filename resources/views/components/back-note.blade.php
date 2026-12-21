@@ -1,8 +1,9 @@
 @props([
     'amount' => 0,
+    'word' => 'back',
 ])
 
-{{-- The refunds and money paid back that are already taken off the amount next to it --}}
+{{-- What came back (or, for income, was given back) and is already taken off the amount next to it --}}
 @if($amount > 0)
-    <span {{ $attributes->class('block text-[10px] font-semibold text-teal-700 dark:text-teal-400') }}>↩ ₹{{ number_format($amount, 2) }} back</span>
+    <span {{ $attributes->class('block text-[10px] font-semibold text-teal-700 dark:text-teal-400') }}>↩ ₹{{ number_format($amount, 2) }} {{ $word }}</span>
 @endif

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasAttachments;
 use App\Models\Concerns\JoinsRecurring;
+use App\Models\Concerns\SumsNetOfMoneyBack;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,22 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Income extends Model
 {
-    use HasAttachments, JoinsRecurring, SoftDeletes;
+    use HasAttachments, JoinsRecurring, SoftDeletes, SumsNetOfMoneyBack;
+
+    protected function moneyBackForeignKey(): string
+    {
+        return 'income_id';
+    }
+
+    protected function loweringMoneyBacks(Builder $backs): Builder
+    {
+        return $backs->where('kind', MoneyBack::KIND_GIVEN_BACK);
+    }
+
+    protected static function fullSql(): string
+    {
+        return 'incomes.amount';
+    }
 
     protected $fillable = [
         'user_id',

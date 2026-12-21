@@ -183,7 +183,7 @@ class DayTimelineService
      */
     public function dayWorkings(int $userId, string $date): array
     {
-        $income = (float) Income::query()->countedFor($userId)->whereDate('date', $date)->sum('amount');
+        $income = Income::query()->countedFor($userId)->whereDate('date', $date)->netSum();
         $expenses = Expense::query()->countedFor($userId)->whereDate('date', $date)->netSum();
         $fuel = (float) FuelEntry::where('user_id', $userId)->whereDate('date', $date)->sum('amount');
         // A fill that was also added as an expense is in the expenses already

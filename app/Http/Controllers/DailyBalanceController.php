@@ -307,7 +307,7 @@ class DailyBalanceController extends Controller
             ->where('user_id', $user->id)
             ->inLiveCategory()
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->with(['category', 'tallies.expense'])
+            ->with(['category', 'tallies.expense', 'moneyBacks'])
             ->orderBy('date')
             ->orderBy('time')
             ->get();
@@ -320,7 +320,7 @@ class DailyBalanceController extends Controller
             ->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false))
             ->where(fn ($q) => $q->whereNull('paid_by_type')->orWhere('paid_by_type', '!=', 'friend'))
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->with(['category', 'incomeTallies.income.tallies'])
+            ->with(['category', 'incomeTallies.income.tallies', 'incomeTallies.income.moneyBacks'])
             ->orderBy('date')
             ->orderBy('time')
             ->get();

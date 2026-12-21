@@ -5,7 +5,6 @@ namespace App\Models\Concerns;
 use App\Models\MoneyBack;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Money that comes back on an expense (normal or personal), Phase 2.5b.
@@ -17,7 +16,12 @@ use Illuminate\Support\Facades\DB;
  */
 trait HasMoneyBack
 {
-    abstract protected function moneyBackForeignKey(): string;
+    use SumsNetOfMoneyBack;
+
+    protected function loweringMoneyBacks(Builder $backs): Builder
+    {
+        return $backs->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK);
+    }
 
     public function moneyBacks(): HasMany
     {
@@ -71,62 +75,6 @@ trait HasMoneyBack
     public function netAmount(): float
     {
         return round(max(0, $this->totalAmount() - $this->moneyBackTotal()), 2);
-    }
-
-    /**
-     * netAmount() in SQL. Use it after joinMoneyBack().
-     */
-    public static function netSql(): string
-    {
-        $table = (new static)->getTable();
-        $cost = "({$table}.amount + COALESCE({$table}.gst_amount, 0))";
-
-        return "(CASE WHEN money_back_totals.back IS NULL THEN {$cost} WHEN money_back_totals.back > {$cost} THEN 0 ELSE {$cost} - money_back_totals.back END)";
-    }
-
-    /**
-     * Puts each record's refunds and money paid back next to it, for netSql().
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeJoinMoneyBack(Builder $query): Builder
-    {
-        $key = $this->moneyBackForeignKey();
-        $backs = MoneyBack::query()
-            ->where('kind', '!=', MoneyBack::KIND_GIVEN_BACK)
-            ->whereNotNull($key)
-            ->selectRaw("{$key}, SUM(amount) as back")
-            ->groupBy($key);
-
-        return $query->leftJoinSub($backs, 'money_back_totals', "money_back_totals.{$key}", '=', $this->getQualifiedKeyName());
-    }
-
-    /**
-     * What the matching records cost after their refunds and money paid back.
-     *
-     * @param  Builder<static>  $query
-     */
-    public function scopeNetSum(Builder $query): float
-    {
-        return round((float) (clone $query)->joinMoneyBack()->sum(DB::raw(static::netSql())), 2);
-    }
-
-    /**
-     * netSum(), and how much came back and is taken off in it.
-     *
-     * @param  Builder<static>  $query
-     * @return array{amount: float, back: float}
-     */
-    public function scopeNetAndBack(Builder $query): array
-    {
-        $table = $this->getTable();
-        $net = static::netSql();
-        $row = (clone $query)->joinMoneyBack()->reorder()->toBase()
-            ->selectRaw("SUM({$net}) as amount, SUM({$table}.amount + COALESCE({$table}.gst_amount, 0) - {$net}) as back")
-            ->first();
-
-        return ['amount' => round((float) $row?->amount, 2), 'back' => round((float) $row?->back, 2)];
     }
 
     public function isExpectingPayBack(): bool
