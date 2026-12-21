@@ -271,3 +271,4 @@ These change stored money values, so they need you to confirm the intended behav
 | L3 Unused values in the cash register | ✅ deleted |
 | L4 Wallets on the dashboard | ✅ deleted, they were not shown |
 | L17 Old layout and welcome pages | ✅ deleted, nothing used them |
+| L19 Trip Planner | ✅ now "Log trip", with a start and an end time; a trip that has not ended is refused. Old trips keep their times (TripLogTest, checks_test.py) |

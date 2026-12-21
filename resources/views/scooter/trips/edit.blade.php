@@ -61,7 +61,7 @@
             </div>
 
             <div class="grid grid-cols-2 gap-4">
-                <div>
+                <div class="col-span-2 sm:col-span-1">
                     <label class="block font-semibold text-slate-700 mb-1">Vehicle</label>
                     <select name="vehicle_id" id="vehicle_id" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
                         @foreach($vehicles as $v)
@@ -71,9 +71,17 @@
                         @endforeach
                     </select>
                 </div>
-                <div>
+                <div class="col-span-2 sm:col-span-1">
                     <label class="block font-semibold text-slate-700 mb-1">Date</label>
                     <input type="date" name="date" value="{{ old('date', $trip->date?->toDateString() ?? date('Y-m-d')) }}" max="{{ date('Y-m-d') }}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
+                </div>
+                <div>
+                    <label for="start_time" class="block font-semibold text-slate-700 mb-1">Start time</label>
+                    <input type="time" name="start_time" id="start_time" value="{{ old('start_time', substr((string) $trip->start_time, 0, 5)) }}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
+                </div>
+                <div>
+                    <label for="end_time" class="block font-semibold text-slate-700 mb-1">End time</label>
+                    <input type="time" name="end_time" id="end_time" value="{{ old('end_time', substr((string) $trip->end_time, 0, 5)) }}" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl">
                 </div>
             </div>
 

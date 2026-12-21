@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ScooterController extends Controller
@@ -152,15 +153,15 @@ class ScooterController extends Controller
             'vehicle_id' => 'nullable|exists:vehicles,id',
             'purpose' => 'nullable|string|max:100',
             'date' => 'nullable|date|before_or_equal:today',
+            'start_time' => 'required|date_format:H:i,H:i:s',
+            'end_time' => 'required|date_format:H:i,H:i:s',
             'notes' => 'nullable|string',
             'stops' => 'nullable|json',
         ]);
 
         $date = $validated['date'] ?? Carbon::today()->toDateString();
-        $dailyRecord = DailyRecord::firstOrCreate([
-            'user_id' => $request->user()->id,
-            'record_date' => $date,
-        ]);
+        $this->checkTripHasEnded($date, $validated['start_time'], $validated['end_time']);
+        $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $date);
 
         $vehicle = Vehicle::where('user_id', $request->user()->id)->find($validated['vehicle_id'] ?? 0)
             ?? Vehicle::defaultFor($request->user()->id);
@@ -213,7 +214,7 @@ class ScooterController extends Controller
             return back()->withInput()->with('error', 'Could not calculate distance between these places. Try different locations.');
         }
 
-        ScooterTrip::create([
+        $trip = new ScooterTrip([
             'user_id' => $request->user()->id,
             'vehicle_id' => $vehicle?->id,
             'daily_record_id' => $dailyRecord->id,
@@ -221,8 +222,8 @@ class ScooterController extends Controller
             'from_label' => $fromLabel,
             'to_label' => $toLabel,
             'date' => $date,
-            'start_time' => Carbon::now()->format('H:i:s'),
-            'end_time' => Carbon::now()->format('H:i:s'),
+            'start_time' => $validated['start_time'],
+            'end_time' => $validated['end_time'],
             'start_latitude' => $startLat,
             'start_longitude' => $startLng,
             'end_latitude' => $endLat,
@@ -239,8 +240,9 @@ class ScooterController extends Controller
             'distance_source' => $calc['distance_source'],
             'estimated_litres' => $calc['estimated_litres'],
             'estimated_fuel_cost' => $calc['estimated_fuel_cost'],
-            'duration_minutes' => 0,
         ]);
+        $trip->calculateDuration();
+        $trip->save();
 
         $msg = 'Trip logged: '.$calc['one_way_km'].' km one way';
         if ($request->boolean('to_and_fro')) {
@@ -378,9 +380,22 @@ class ScooterController extends Controller
             'to_and_fro' => 'nullable|boolean',
             'vehicle_id' => 'nullable|exists:vehicles,id',
             'date' => 'nullable|date|before_or_equal:today',
+            'start_time' => 'nullable|date_format:H:i,H:i:s',
+            'end_time' => 'nullable|date_format:H:i,H:i:s',
             'notes' => 'nullable|string',
             'stops' => 'nullable|json',
         ]);
+
+        // The form shows hours and minutes: a time that was not changed keeps its saved value
+        $newTimes = array_filter(
+            ['start_time' => $validated['start_time'] ?? null, 'end_time' => $validated['end_time'] ?? null],
+            fn (?string $time, string $field): bool => filled($time) && substr($time, 0, 5) !== substr((string) $trip->{$field}, 0, 5),
+            ARRAY_FILTER_USE_BOTH
+        );
+        $date = isset($validated['date']) ? Carbon::parse($validated['date'])->toDateString() : $trip->date->toDateString();
+        if ($newTimes !== [] || $date !== $trip->date->toDateString()) {
+            $this->checkTripHasEnded($date, $newTimes['start_time'] ?? $trip->start_time, $newTimes['end_time'] ?? $trip->end_time);
+        }
 
         $stops = ! empty($validated['stops']) ? json_decode($validated['stops'], true) : ($trip->stops ?? []);
         $stops = is_array($stops) ? $stops : [];
@@ -425,7 +440,8 @@ class ScooterController extends Controller
             return back()->withInput()->with('error', 'Could not calculate distance between these places.');
         }
 
-        $trip->update([
+        $trip->fill([
+            ...$newTimes,
             'vehicle_id' => $vehicle?->id,
             'title' => $validated['title'] ?? $trip->title,
             'from_label' => $validated['from_label'],
@@ -447,6 +463,10 @@ class ScooterController extends Controller
             'estimated_litres' => $calc['estimated_litres'],
             'estimated_fuel_cost' => $calc['estimated_fuel_cost'],
         ]);
+        if ($newTimes !== []) {
+            $trip->calculateDuration();
+        }
+        $trip->save();
 
         return redirect()->route('scooter.index')->with(
             'success',
@@ -463,6 +483,26 @@ class ScooterController extends Controller
         $trip->delete();
 
         return redirect()->route('scooter.index')->with('success', 'Trip deleted.');
+    }
+
+    /**
+     * A logged trip is one already done. An end before the start means it went past midnight.
+     */
+    private function checkTripHasEnded(string $date, ?string $start, ?string $end): void
+    {
+        if ($end === null) {
+            return;
+        }
+
+        $day = Carbon::parse($date)->toDateString();
+        $endsAt = Carbon::parse($day.' '.$end);
+        if ($start !== null && $endsAt->lt(Carbon::parse($day.' '.$start))) {
+            $endsAt->addDay();
+        }
+
+        if ($endsAt->isFuture()) {
+            throw ValidationException::withMessages(['end_time' => 'This trip has not ended yet. Log it after it is over.']);
+        }
     }
 
     /**

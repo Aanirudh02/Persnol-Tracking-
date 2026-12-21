@@ -1,6 +1,6 @@
 """Browser tests for the error and check fixes of 2026-12-21, on a desktop and a phone: buttons whose
-text has an apostrophe or a new line, the petrol form with its time and receipt photo, and Classify
-Expenses with its categories and pages.
+text has an apostrophe or a new line, the petrol form with its time and receipt photo, Classify
+Expenses with its categories and pages, and "Log trip" with its two times.
 
 Run: npm run build, then python -I tests/Browser/checks_test.py
 Same throwaway SQLite setup as expense_forms_test.py. Set SHOTS=<folder> to keep screenshots.
@@ -21,7 +21,7 @@ from playwright.sync_api import expect  # noqa: E402
 
 SEED = '''
 $u = App\\Models\\User::where("email", "%s")->first();
-foreach ([App\\Models\\Saving::class, App\\Models\\DailyBalance::class, App\\Models\\FuelEntry::class, App\\Models\\Expense::class, App\\Models\\PersonalExpense::class] as $model) { $model::query()->forceDelete(); }
+foreach ([App\\Models\\Saving::class, App\\Models\\DailyBalance::class, App\\Models\\FuelEntry::class, App\\Models\\ScooterTrip::class, App\\Models\\Expense::class, App\\Models\\PersonalExpense::class] as $model) { $model::query()->forceDelete(); }
 App\\Models\\Vehicle::firstOrCreate(["user_id" => $u->id, "name" => "Asha's scooty"], ["is_default" => true, "vehicle_type" => "scooty", "fuel_type" => "Petrol"]);
 App\\Models\\Saving::create(["user_id" => $u->id, "source" => "Asha's gift", "amount" => 500, "saved_date" => today(), "status" => "active"]);
 App\\Models\\DailyBalance::create(["user_id" => $u->id, "record_date" => today(), "categories_data" => ["Cash" => ["adjustment" => 5]], "notes" => "Counted the drawer.\\nAsha's \\"spare\\" note"]);
@@ -119,6 +119,34 @@ class CheckChecks(hub.BrowserChecks):
         self.press(window.get_by_role('button', name='Save Petrol Entry'))
         expect(page.locator('main table tbody tr [data-lightbox-gallery]')).to_be_visible()
         self.fits('petrol-list')
+
+    def test_log_a_trip_with_its_start_and_end_time(self) -> None:
+        page = self.page
+        page.goto('/scooter/plan')
+        start, end = page.locator('#start_time'), page.locator('#end_time')
+        expect(end).to_have_value(re.compile(r'^\d\d:\d\d'))
+        page.locator('[name="date"]').fill('2026-12-01')
+        # Places picked before, so nothing is looked up
+        page.evaluate("""() => { for (const [id, value] of Object.entries({ from_label: 'Home', to_label: 'Office',
+            start_latitude: '11.01', start_longitude: '77.01', end_latitude: '11.03', end_longitude: '77.03' })) document.getElementById(id).value = value; }""")
+        end.fill('09:40')
+        # A real key press: from now on the field no longer follows the clock
+        end.press('ArrowUp')
+        end.press('ArrowDown')
+        save = page.get_by_role('button', name='Save completed trip')
+        self.press(save)
+        # No start time: the form stays
+        expect(page).to_have_url(re.compile('/scooter/plan'))
+        start.fill('09:05')
+        self.fits('log-trip')
+        self.press(save)
+        page.wait_for_url(re.compile(r'/scooter($|\?)'))
+        expect(page.locator('main')).to_contain_text('9:05 AM')
+        expect(page.locator('main')).to_contain_text('9:40 AM')
+        page.locator('a[href$="/edit"]:visible').first.click()
+        expect(page.locator('#start_time')).to_have_value('09:05')
+        expect(page.locator('#end_time')).to_have_value('09:40')
+        self.fits('trip-edit')
 
     def test_classify_expenses_by_category_and_page(self) -> None:
         page = self.page

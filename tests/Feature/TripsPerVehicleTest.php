@@ -145,7 +145,7 @@ class TripsPerVehicleTest extends TestCase
         $this->actingAs($user)->post(route('scooter.plan.store'), [
             'from_label' => 'Home', 'to_label' => 'Office',
             'start_latitude' => 11.01, 'start_longitude' => 77.01, 'end_latitude' => 11.03, 'end_longitude' => 77.03,
-            'vehicle_id' => $pulsar->id, 'date' => now()->toDateString(),
+            'vehicle_id' => $pulsar->id, 'date' => now()->subDay()->toDateString(), 'start_time' => '09:00', 'end_time' => '09:30',
         ])->assertRedirect(route('scooter.index'));
 
         $trip = ScooterTrip::latest('id')->first();

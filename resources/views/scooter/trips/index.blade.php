@@ -15,7 +15,7 @@
                     Petrol Log
                 </a>
                 <a href="{{ route('scooter.plan', $planQuery) }}" data-log-trip class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition">
-                    Log completed trip
+                    Log trip
                 </a>
             </div>
         </div>
