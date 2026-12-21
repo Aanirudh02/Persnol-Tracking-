@@ -13,3 +13,6 @@ x-row-actions menus close on any page scroll. Call scroll_into_view_if_needed() 
 
 ## Reminders on top of a page depend on the day and time
 The petrol reminder (shown on some days) and the sleep reminders put their own form in main. A selector like 'main form button[type=submit]' then finds two. Leave them out with :not([action*="/dismiss"]). Also do not run more than about 8 browser parts at once: pages crash for lack of memory.
+
+## Playwright fill() does not stop a data-now time field
+A time input with data-now follows the clock until a trusted input event, and fill() is not one: submit writes the current time over the filled value. After fill(), press a real key (ArrowUp then ArrowDown).

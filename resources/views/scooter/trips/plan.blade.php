@@ -8,7 +8,7 @@
         <div>
             <a href="{{ route('scooter.index') }}" class="text-sm font-semibold text-slate-600 hover:underline">&larr; Back to trips</a>
             <h1 class="text-2xl font-bold tracking-tight text-slate-900 mt-2">Log trip</h1>
-            <p class="text-sm text-slate-500">Pick the vehicle, then type a place name and pick a suggestion. Add stops if you went via somewhere. The map updates live.</p>
+            <p class="text-sm text-slate-500">Pick the vehicle, then type a place name and pick a suggestion. Add stops if you went via somewhere. Your <a href="{{ route('scooter.places.index') }}" class="font-semibold text-slate-700 underline">saved places</a> show first.</p>
         </div>
 
         <form action="{{ route('scooter.plan.store') }}" method="POST" class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4 text-sm" id="trip-plan-form">
@@ -47,7 +47,7 @@
             <div class="relative">
                 <label class="block font-semibold text-slate-700 mb-1">Start location *</label>
                 <input type="text" id="from_label" name="from_label" required autocomplete="off"
-                    placeholder="112, Goldwins, Civil Aerodrome Post, Chinniyampalayam, Coimbatore 641062"
+                    placeholder="A saved place, or a street and town"
                     class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl"
                     value="{{ old('from_label') }}">
                 <input type="hidden" name="start_latitude"  id="start_latitude"  value="{{ old('start_latitude') }}">
@@ -72,7 +72,7 @@
             <div class="relative">
                 <label class="block font-semibold text-slate-700 mb-1">End location *</label>
                 <input type="text" id="to_label" name="to_label" required autocomplete="off"
-                    placeholder="414-A, Tex Park Road, Nehru Nagar West, Coimbatore 641014"
+                    placeholder="A saved place, or a street and town"
                     class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl"
                     value="{{ old('to_label') }}">
                 <input type="hidden" name="end_latitude"  id="end_latitude"  value="{{ old('end_latitude') }}">

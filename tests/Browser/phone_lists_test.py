@@ -22,7 +22,7 @@ PAGES = [
     '/finance/income/1', '/finance/expenses/1', '/finance/expenses/breakdown', '/finance/personal-expenses/1',
     '/finance/money-back/waiting', '/finance/reconcile/gpay-auditor', '/finance/recurring/normal/history?category=1', '/finance/savings', '/finance/savings/1/edit',
     '/finance/statements', '/finance/statements/1', '/finance/statements/create?type=normal', '/food', '/lessons', '/lessons/1/edit', '/mistakes', '/mistakes/1',
-    '/notes/1', '/odometer', '/odometer/1', '/petrol', '/petrol/1/edit', '/petrol/statement', '/scooter', '/scooter/plan', '/scooter/1/edit', '/search?q=a',
+    '/notes/1', '/odometer', '/odometer/1', '/petrol', '/petrol/1/edit', '/petrol/statement', '/scooter', '/scooter/places', '/scooter/plan', '/scooter/1/edit', '/search?q=a',
     '/settings', '/settings/permissions', '/settings/old-entries', '/sleep', '/todos/1', '/vehicles', '/vehicles/1', '/vehicles/1/edit', '/activities',
     '/analytics', '/family-members',
 ]
@@ -31,7 +31,7 @@ PAGES = [
 LISTS = [
     '/finance/expenses', '/finance/personal-expenses', '/finance/income', '/finance/approximations', '/finance/recurring', '/finance/recurring/personal',
     '/finance/recurring/items/1', '/finance/coming-up', '/finance/family', '/finance/family?tab=moves', '/finance/daily-balances', '/todos', '/food',
-    '/petrol', '/odometer', '/family-members', '/analytics',
+    '/petrol', '/odometer', '/family-members', '/analytics', '/scooter/places',
 ]
 
 # Pages where the amount (or the date of a task) stands under the name on a phone

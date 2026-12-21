@@ -39,6 +39,7 @@ use App\Http\Controllers\PetrolController;
 use App\Http\Controllers\PlannedEntryController;
 use App\Http\Controllers\RecurringController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SavedPlaceController;
 use App\Http\Controllers\SavingsController;
 use App\Http\Controllers\SavingsGoalController;
 use App\Http\Controllers\ScooterController;
@@ -325,6 +326,10 @@ Route::middleware(['auth', CheckAccess::class])->group(function () {
     Route::get('/scooter', [ScooterController::class, 'index'])->name('scooter.index');
     Route::get('/scooter/create', [ScooterController::class, 'create'])->name('scooter.create');
     Route::get('/scooter/plan', [ScooterController::class, 'plan'])->name('scooter.plan');
+    Route::get('/scooter/places', [SavedPlaceController::class, 'index'])->name('scooter.places.index');
+    Route::post('/scooter/places', [SavedPlaceController::class, 'store'])->name('scooter.places.store');
+    Route::put('/scooter/places/{place}', [SavedPlaceController::class, 'update'])->name('scooter.places.update');
+    Route::delete('/scooter/places/{place}', [SavedPlaceController::class, 'destroy'])->name('scooter.places.destroy');
     Route::post('/scooter/plan', [ScooterController::class, 'storePlanned'])->name('scooter.plan.store');
     Route::get('/scooter/{trip}/edit', [ScooterController::class, 'edit'])->name('scooter.edit');
     Route::put('/scooter/{trip}', [ScooterController::class, 'update'])->name('scooter.update');

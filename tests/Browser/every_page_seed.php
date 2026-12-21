@@ -33,6 +33,7 @@ $user = User::query()->orderBy('id')->firstOrFail();
 $own = fn (int $daysAgo): array => ['user_id' => $user->id, 'date' => today()->subDays($daysAgo)];
 $vehicle = Vehicle::create(['user_id' => $user->id, 'name' => 'Scooty Pep Plus of the family', 'make' => 'TVS', 'model' => 'Pep', 'fuel_type' => 'petrol', 'registration_number' => 'TN 01 AB 1234', 'default_mileage_kmpl' => 45, 'is_default' => true, 'is_active' => true]);
 Vehicle::create(['user_id' => $user->id, 'name' => 'Old bike', 'fuel_type' => 'petrol', 'is_active' => true]);
+App\Models\SavedPlace::create(['user_id' => $user->id, 'name' => 'Grandmother house near the old market, Kalapatti Main Road, Coimbatore 641048', 'latitude' => 11.07, 'longitude' => 77.03, 'keywords' => 'paati, market, old house']);
 $fills = [];
 foreach ([40, 25, 12, 2] as $at => $daysAgo) {
     $fills[] = FuelEntry::create([...$own($daysAgo), 'vehicle_id' => $vehicle->id, 'time' => '09:30', 'amount' => 300 + $at * 50, 'litres' => 3 + $at / 2, 'price_per_litre' => 102.5, 'odometer' => 12000 + $at * 150, 'petrol_station' => 'Indian Oil, Anna Nagar West Extension', 'payment_method' => 'UPI', 'notes' => 'Full tank']);

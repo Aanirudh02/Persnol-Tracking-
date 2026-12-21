@@ -1,6 +1,6 @@
 """Browser tests for the error and check fixes of 2026-12-21, on a desktop and a phone: buttons whose
 text has an apostrophe or a new line, the petrol form with its time and receipt photo, Classify
-Expenses with its categories and pages, and "Log trip" with its two times.
+Expenses with its categories and pages, "Log trip" with its two times, and saved places.
 
 Run: npm run build, then python -I tests/Browser/checks_test.py
 Same throwaway SQLite setup as expense_forms_test.py. Set SHOTS=<folder> to keep screenshots.
@@ -21,7 +21,7 @@ from playwright.sync_api import expect  # noqa: E402
 
 SEED = '''
 $u = App\\Models\\User::where("email", "%s")->first();
-foreach ([App\\Models\\Saving::class, App\\Models\\DailyBalance::class, App\\Models\\FuelEntry::class, App\\Models\\ScooterTrip::class, App\\Models\\Expense::class, App\\Models\\PersonalExpense::class] as $model) { $model::query()->forceDelete(); }
+foreach ([App\\Models\\Saving::class, App\\Models\\DailyBalance::class, App\\Models\\FuelEntry::class, App\\Models\\ScooterTrip::class, App\\Models\\SavedPlace::class, App\\Models\\Expense::class, App\\Models\\PersonalExpense::class] as $model) { $model::query()->forceDelete(); }
 App\\Models\\Vehicle::firstOrCreate(["user_id" => $u->id, "name" => "Asha's scooty"], ["is_default" => true, "vehicle_type" => "scooty", "fuel_type" => "Petrol"]);
 App\\Models\\Saving::create(["user_id" => $u->id, "source" => "Asha's gift", "amount" => 500, "saved_date" => today(), "status" => "active"]);
 App\\Models\\DailyBalance::create(["user_id" => $u->id, "record_date" => today(), "categories_data" => ["Cash" => ["adjustment" => 5]], "notes" => "Counted the drawer.\\nAsha's \\"spare\\" note"]);
@@ -147,6 +147,34 @@ class CheckChecks(hub.BrowserChecks):
         expect(page.locator('#start_time')).to_have_value('09:05')
         expect(page.locator('#end_time')).to_have_value('09:40')
         self.fits('trip-edit')
+
+    def test_saved_places_are_added_changed_and_offered(self) -> None:
+        page = self.page
+        page.route('**/geo/search*', lambda route: route.fulfill(status=200, content_type='application/json',
+                   body='[{"label": "Town hall, Big Bazaar Street, Coimbatore 641001", "lat": 11.0012, "lng": 76.9629}]'))
+        page.goto('/scooter/places')
+        self.press(page.get_by_role('button', name='+ Add place'))
+        window = page.locator('#place-modal')
+        window.locator('#place-name').fill("Amma's house")
+        window.locator('#place-find').press_sequentially('Town')
+        self.press(window.locator('#place-suggest button').first)
+        expect(window.locator('#place-latitude')).to_have_value('11.0012')
+        window.locator('#place-keywords').fill('amma, home')
+        self.shot('place-form', full=False)
+        self.press(window.get_by_role('button', name='Save place'))
+        row = page.locator('main table tbody tr')
+        expect(row).to_contain_text("Amma's house")
+        expect(row).to_contain_text('Also: amma, home')
+        self.fits('places')
+
+        self.press(row.get_by_role('button').first)
+        self.press(page.get_by_role('menuitem', name='Edit'))
+        expect(window.locator('#place-name')).to_have_value("Amma's house")
+        window.locator('#place-name').fill('Home')
+        self.press(window.get_by_role('button', name='Save place'))
+        expect(row).to_contain_text('Home')
+
+        page.unroute('**/geo/search*')
 
     def test_a_silent_map_server_is_said(self) -> None:
         page = self.page

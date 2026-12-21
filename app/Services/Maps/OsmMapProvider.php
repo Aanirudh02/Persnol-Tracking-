@@ -24,8 +24,7 @@ class OsmMapProvider implements MapProviderInterface
         $live = $this->liveResults($query);
         $results = $this->rankResults($query, array_merge(
             $this->searchHistoryPlaces($query),
-            $live ?? [],
-            $this->localLandmarks($query)
+            $live ?? []
         ));
 
         // Layer 3: shorter forms of the words, if the whole phrase found nothing
@@ -34,8 +33,7 @@ class OsmMapProvider implements MapProviderInterface
             foreach (array_slice($this->queryVariants($query), 0, 4) as $variant) {
                 $results = $this->rankResults($variant, array_merge(
                     $this->searchHistoryPlaces($variant),
-                    $this->liveResults($variant) ?? [],
-                    $this->localLandmarks($variant)
+                    $this->liveResults($variant) ?? []
                 ));
                 if ($results !== []) {
                     break;
@@ -194,162 +192,6 @@ class OsmMapProvider implements MapProviderInterface
 
             return null;
         }
-    }
-
-    /**
-     * Curated Coimbatore landmarks when OSM returns the wrong same-name place.
-     *
-     * @return array<int, array{label: string, lat: float, lng: float}>
-     */
-    protected function localLandmarks(string $query): array
-    {
-        $q = mb_strtolower($query);
-        $hits = [];
-
-        // 1. Dr. NGP College / Institutions
-        if (str_contains($q, 'ngp') || str_contains($q, 'n.g.p') || (str_contains($q, 'dr ngp') || str_contains($q, 'dr.ngp'))) {
-            $hits[] = [
-                'label' => 'Dr. N.G.P. Arts and Science College, Kalapatti Road, Coimbatore, Tamil Nadu 641048',
-                'lat' => 11.05580,
-                'lng' => 77.03750,
-            ];
-            $hits[] = [
-                'label' => 'Dr. N.G.P. Institute of Technology, Kalapatti Road, Coimbatore, Tamil Nadu 641048',
-                'lat' => 11.05700,
-                'lng' => 77.03600,
-            ];
-            $hits[] = [
-                'label' => 'Dr. N.G.P. Research Center / Conference Center, Kalapatti Road, Coimbatore 641048',
-                'lat' => 11.05650,
-                'lng' => 77.03700,
-            ];
-        }
-
-        // 2. Kalapatti (and common spelling variations like kalapati)
-        if (str_contains($q, 'kalapat') || str_contains($q, 'kalapatti')) {
-            $hits[] = [
-                'label' => 'Kalapatti, Coimbatore, Tamil Nadu 641048',
-                'lat' => 11.07180,
-                'lng' => 77.03540,
-            ];
-            $hits[] = [
-                'label' => 'Kalapatti Main Road, Civil Aerodrome Post, Coimbatore 641014',
-                'lat' => 11.04500,
-                'lng' => 77.03100,
-            ];
-            $hits[] = [
-                'label' => 'Kalapatti Four Roads / Junction, Coimbatore, Tamil Nadu 641048',
-                'lat' => 11.07450,
-                'lng' => 77.03700,
-            ];
-        }
-
-        // 3. Mahil Pharmacy / Medicals
-        if (str_contains($q, 'mahil')) {
-            $hits[] = [
-                'label' => 'Mahil Pharmacy & Medicals, Kalapatti Main Road, Nehru Nagar, Coimbatore 641014',
-                'lat' => 11.04250,
-                'lng' => 77.03200,
-            ];
-            $hits[] = [
-                'label' => 'Mahil Clinic & Pharmacy, SITRA to Kalapatti Road, Coimbatore 641014',
-                'lat' => 11.03850,
-                'lng' => 77.03450,
-            ];
-        }
-
-        // 4. Nehru Nagar / Nehru Nagar West / East
-        if (str_contains($q, 'nehru') || str_contains($q, '641014')) {
-            $hits[] = [
-                'label' => 'Nehru Nagar West, Kalapatti Road, Coimbatore, Tamil Nadu 641014',
-                'lat' => 11.04400,
-                'lng' => 77.02700,
-            ];
-            $hits[] = [
-                'label' => 'Nehru Nagar East, Kalapatti Main Road, Coimbatore, Tamil Nadu 641014',
-                'lat' => 11.04350,
-                'lng' => 77.03150,
-            ];
-            $hits[] = [
-                'label' => '414-A Tex Park Road, Nehru Nagar West, Coimbatore, Tamil Nadu 641014',
-                'lat' => 11.01855,
-                'lng' => 77.02685,
-            ];
-            $hits[] = [
-                'label' => 'IMIK Technologies, Nehru Nagar, Coimbatore, Tamil Nadu 641014',
-                'lat' => 11.01855,
-                'lng' => 77.02685,
-            ];
-        }
-
-        // 5. Goldwins / Chinniyampalayam
-        $isGoldwins = str_contains($q, 'goldwin')
-            || (str_contains($q, 'chinni') && (str_contains($q, '641062') || str_contains($q, 'aerodrome') || str_contains($q, 'civil')));
-        if ($isGoldwins || str_contains($q, 'chinniyampalayam')) {
-            $hits[] = [
-                'label' => '112 Goldwins, Civil Aerodrome Post, Chinniyampalayam, Coimbatore, Tamil Nadu 641062',
-                'lat' => 11.03085,
-                'lng' => 77.04295,
-            ];
-            $hits[] = [
-                'label' => 'Chinniyampalayam, Avinashi Road, Coimbatore, Tamil Nadu 641062',
-                'lat' => 11.03250,
-                'lng' => 77.05100,
-            ];
-            $hits[] = [
-                'label' => 'DMart Chinniyampalayam, Avinashi Road, Coimbatore 641062',
-                'lat' => 11.03400,
-                'lng' => 77.04900,
-            ];
-        }
-
-        // 6. SITRA / Airport
-        if (str_contains($q, 'sitra') || str_contains($q, 'airport')) {
-            $hits[] = [
-                'label' => 'SITRA Junction, Avinashi Road, Civil Aerodrome Post, Coimbatore 641014',
-                'lat' => 11.03450,
-                'lng' => 77.03900,
-            ];
-            $hits[] = [
-                'label' => 'Coimbatore International Airport (CJB), Peelamedu, Coimbatore 641014',
-                'lat' => 11.02980,
-                'lng' => 77.04340,
-            ];
-        }
-
-        // 7. KMCH / Hospitals
-        if (str_contains($q, 'kmch') || str_contains($q, 'kovai medical')) {
-            $hits[] = [
-                'label' => 'Kovai Medical Center and Hospital (KMCH), Avinashi Road, Coimbatore 641014',
-                'lat' => 11.03350,
-                'lng' => 77.03200,
-            ];
-        }
-
-        // 8. Hope College / Peelamedu / Gandhipuram
-        if (str_contains($q, 'hope college') || str_contains($q, 'hopecollege')) {
-            $hits[] = [
-                'label' => 'Hope College, Avinashi Road, Peelamedu, Coimbatore 641004',
-                'lat' => 11.02550,
-                'lng' => 77.00550,
-            ];
-        }
-        if (str_contains($q, 'gandhipuram')) {
-            $hits[] = [
-                'label' => 'Gandhipuram Central Bus Stand, Coimbatore, Tamil Nadu 641012',
-                'lat' => 11.01800,
-                'lng' => 76.96700,
-            ];
-        }
-        if (str_contains($q, 'peelamedu')) {
-            $hits[] = [
-                'label' => 'Peelamedu, Coimbatore, Tamil Nadu 641004',
-                'lat' => 11.02700,
-                'lng' => 77.01500,
-            ];
-        }
-
-        return $hits;
     }
 
     /**

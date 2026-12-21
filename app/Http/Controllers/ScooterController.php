@@ -6,8 +6,8 @@ use App\Models\DailyRecord;
 use App\Models\ScooterTrip;
 use App\Models\Vehicle;
 use App\Services\CloudinaryService;
-use App\Services\Maps\MapProviderInterface;
 use App\Services\Maps\MapsUnavailableException;
+use App\Services\PlaceSearchService;
 use App\Services\TripDistanceService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -138,7 +138,7 @@ class ScooterController extends Controller
         ]])->all();
     }
 
-    public function storePlanned(Request $request, TripDistanceService $distanceService, MapProviderInterface $maps)
+    public function storePlanned(Request $request, TripDistanceService $distanceService, PlaceSearchService $places)
     {
         $validated = $request->validate([
             'title' => 'nullable|string|max:150',
@@ -176,7 +176,7 @@ class ScooterController extends Controller
         $toLabel = $validated['to_label'];
 
         [$startLat, $startLng, $startAddress] = $this->resolvePlace(
-            $maps,
+            $places,
             $fromLabel,
             $startLat,
             $startLng,
@@ -184,11 +184,11 @@ class ScooterController extends Controller
             'start'
         );
         if ($startLat === null) {
-            return back()->withInput()->with('error', 'Could not find start location. Type Goldwins Chinniyampalayam 641062 and pick a suggestion.');
+            return back()->withInput()->with('error', 'Could not find start location. Type a nearby place and pick a suggestion.');
         }
 
         [$endLat, $endLng, $endAddress] = $this->resolvePlace(
-            $maps,
+            $places,
             $toLabel,
             $endLat,
             $endLng,
@@ -196,7 +196,7 @@ class ScooterController extends Controller
             'end'
         );
         if ($endLat === null) {
-            return back()->withInput()->with('error', 'Could not find end location. Type Tex Park Road Nehru Nagar West 641014 and pick a suggestion.');
+            return back()->withInput()->with('error', 'Could not find end location. Type a nearby place and pick a suggestion.');
         }
 
         $start = ['lat' => (float) $startLat, 'lng' => (float) $startLng];
@@ -363,7 +363,7 @@ class ScooterController extends Controller
         return view('scooter.trips.edit', compact('trip', 'vehicles', 'defaultVehicle', 'vehicleFacts'));
     }
 
-    public function update(Request $request, ScooterTrip $trip, TripDistanceService $distanceService, MapProviderInterface $maps)
+    public function update(Request $request, ScooterTrip $trip, TripDistanceService $distanceService, PlaceSearchService $places)
     {
         if ($trip->user_id !== $request->user()->id) {
             abort(403);
@@ -406,7 +406,7 @@ class ScooterController extends Controller
             ?? Vehicle::defaultFor($request->user()->id);
 
         [$startLat, $startLng, $startAddress] = $this->resolvePlace(
-            $maps,
+            $places,
             $validated['from_label'],
             $validated['start_latitude'] ?? null,
             $validated['start_longitude'] ?? null,
@@ -418,7 +418,7 @@ class ScooterController extends Controller
         }
 
         [$endLat, $endLng, $endAddress] = $this->resolvePlace(
-            $maps,
+            $places,
             $validated['to_label'],
             $validated['end_latitude'] ?? null,
             $validated['end_longitude'] ?? null,
@@ -516,7 +516,7 @@ class ScooterController extends Controller
      * @return array{0: float|null, 1: float|null, 2: string|null}
      */
     protected function resolvePlace(
-        MapProviderInterface $maps,
+        PlaceSearchService $places,
         string $label,
         mixed $lat,
         mixed $lng,
@@ -528,7 +528,7 @@ class ScooterController extends Controller
         }
 
         try {
-            $hits = $maps->searchPlaces($label);
+            $hits = $places->search((int) auth()->id(), $label);
         } catch (MapsUnavailableException $exception) {
             throw ValidationException::withMessages([($kind === 'start' ? 'from_label' : 'to_label') => $exception->getMessage()]);
         }

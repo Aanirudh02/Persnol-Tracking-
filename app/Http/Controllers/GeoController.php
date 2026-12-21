@@ -4,11 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Services\Maps\MapProviderInterface;
 use App\Services\Maps\MapsUnavailableException;
+use App\Services\PlaceSearchService;
 use Illuminate\Http\Request;
 
 class GeoController extends Controller
 {
-    public function search(Request $request, MapProviderInterface $maps)
+    public function search(Request $request, PlaceSearchService $places)
     {
         $q = trim((string) $request->get('q', ''));
         if (strlen($q) < 3) {
@@ -16,7 +17,7 @@ class GeoController extends Controller
         }
 
         try {
-            return response()->json($maps->searchPlaces($q));
+            return response()->json($places->search($request->user()->id, $q));
         } catch (MapsUnavailableException $exception) {
             return response()->json(['message' => $exception->getMessage()], 503);
         }

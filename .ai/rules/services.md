@@ -5,6 +5,7 @@ paths:
   - app/Services/ReportCharts.php
   - app/Services/ReportService.php
   - app/Services/FamilyMoneyService.php
+  - 'app/Services/**'
 ---
 
 # Services
@@ -23,3 +24,6 @@ reports.list/{income|expenses|personal} takes the list's address parameters and 
 
 ## Family money in hand is corrected with a counted amount, not a fixed difference
 User decision 2026-12-20: typing what a member really has writes a correction line on that day (family_corrections: amount counted, one for each member and day). The difference is worked out each time from what came before, so something forgotten and added later makes it smaller. counted_at is set when it was counted on the day itself: lines added later that day come after it; empty means the end of that day. Without a starting amount, the first one becomes "Started with" of that morning. No difference = no line. Covered by tests/Feature/FamilyMoneyTest.php.
+
+## Place search: saved places first, silent map servers are not "no match"
+Search places through PlaceSearchService (the person's SavedPlace rows first, then the map provider); never write places into the code. MapsUnavailableException = no free map server answered, say so; [] = nothing found. Only public map answers are cached (30/90 days); trips and saved places are read fresh. Covered by SavedPlacesTest and MapServersTest.

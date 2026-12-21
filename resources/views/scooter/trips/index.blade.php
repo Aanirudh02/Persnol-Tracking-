@@ -14,6 +14,9 @@
                 <a href="{{ route('petrol.index', $planQuery) }}" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm">
                     Petrol Log
                 </a>
+                <a href="{{ route('scooter.places.index') }}" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm">
+                    Saved places
+                </a>
                 <a href="{{ route('scooter.plan', $planQuery) }}" data-log-trip class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition">
                     Log trip
                 </a>
@@ -26,7 +29,7 @@
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <p class="font-semibold text-amber-900">Unfinished live trip: {{ $activeTrip->title ?? 'Ongoing Ride' }}</p>
-                        <p class="text-xs text-amber-800 mt-0.5">You can discard this and use “Log completed trip” with start/end places instead.</p>
+                        <p class="text-xs text-amber-800 mt-0.5">You can discard this and use “Log trip” with start/end places instead.</p>
                     </div>
                     <form action="{{ route('scooter.destroy', $activeTrip) }}" method="POST" onsubmit="return confirm('Discard this unfinished trip?');">
                         @csrf

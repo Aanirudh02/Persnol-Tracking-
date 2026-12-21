@@ -274,3 +274,4 @@ These change stored money values, so they need you to confirm the intended behav
 | L19 Trip Planner | ✅ now "Log trip", with a start and an end time; a trip that has not ended is refused. Old trips keep their times (TripLogTest, checks_test.py) |
 | L21 Free map servers | ✅ the free servers stay: answers are kept longer (search 30 days, route and address 90), and it is said when they do not answer (MapServersTest) |
 | `x-data` leftovers | ✅ an unused component is deleted; on Classify a picked tag shows its colour at once (FrontendAssetsTest, checks_test.py) |
+| L20 Places written into the code | ✅ now each person's own Saved places (Travel menu): add, change, delete; the trip search shows them first. A migration copies the 21 places to everybody who is there now. "414-A Tex Park Road" and "IMIK Technologies" still have the same spot: the owner corrects it on that page (SavedPlacesTest) |

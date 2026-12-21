@@ -104,6 +104,7 @@
                     'Travel' => [
                         ['scooter.index', [], 'Trips', request()->routeIs('scooter.index', 'scooter.create', 'scooter.start', 'scooter.end', 'scooter.edit'), 'navigation'],
                         ['scooter.plan', [], 'Log trip', request()->routeIs('scooter.plan*'), 'navigation'],
+                        ['scooter.places.index', [], 'Saved places', request()->routeIs('scooter.places.*'), 'navigation'],
                         ['vehicles.index', [], 'Vehicles', request()->routeIs('vehicles.*'), 'navigation'],
                         ['petrol.index', [], 'Petrol / Fuel', request()->routeIs('petrol.*'), 'fuel'],
                         ['odometer.index', [], 'Odometer & Mileage', request()->routeIs('odometer.*'), 'navigation'],
@@ -377,6 +378,7 @@
             'Travel' => [
                 ['scooter.index', [], 'Trips', 'bg-blue-100 text-blue-700', 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zm0-8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z'],
                 ['scooter.plan', [], 'Log trip', 'bg-cyan-100 text-cyan-700', 'M9 4L3 7v13l6-3 6 3 6-3V4l-6 3-6-3zm0 0v13m6-10v13'],
+                ['scooter.places.index', [], 'Saved places', 'bg-amber-100 text-amber-700', 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zm0-8.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z'],
                 ['vehicles.index', [], 'Vehicles', 'bg-slate-900 text-white', 'M5 17a2 2 0 104 0 2 2 0 00-4 0zm10 0a2 2 0 104 0 2 2 0 00-4 0zM9 17h6M5 17H3v-5l2-5h11l4 5h1v5h-2'],
                 ['petrol.index', [], 'Petrol', 'bg-red-100 text-red-700', 'M5 21V5a2 2 0 012-2h6a2 2 0 012 2v16M3 21h14M7 8h6m2 3h2a2 2 0 012 2v4a1.5 1.5 0 003 0V9l-3-3'],
                 ['odometer.index', [], 'Odometer', 'bg-teal-100 text-teal-700', 'M4 18a9 9 0 1116 0M12 14l4-5'],
