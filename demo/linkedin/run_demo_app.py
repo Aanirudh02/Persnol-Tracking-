@@ -34,7 +34,7 @@ DEFAULT_DB = Path(tempfile.gettempdir()) / 'expensehub-demo' / 'expensehub-demo.
 def demo_env(database: Path) -> dict:
     return {
         **os.environ,
-        'APP_NAME': 'ExpenseHub',
+        'APP_NAME': 'LifeTracker',
         'APP_ENV': 'local',
         'APP_DEBUG': 'false',
         'DB_CONNECTION': 'sqlite',
@@ -97,9 +97,10 @@ def main() -> None:
         artisan(env, 'migrate:fresh', '--seed', '--force', '--database=sqlite')
         print('Writing the fictional demo records...')
         print(artisan(env, 'tinker', '--execute', 'require "demo/linkedin/seed-demo-data.php";'))
+        print(artisan(env, 'tinker', '--execute', 'require "demo/linkedin/seed-demo-people.php";'))
 
     url = f'http://127.0.0.1:{options.port}'
-    print(f'\nExpenseHub demo: {url}\nSign in: {DEMO_EMAIL} / {DEMO_PASSWORD}\nDatabase: {database}\nCtrl+C to stop.\n')
+    print(f'\nLifeTracker demo: {url}\nSign in: {DEMO_EMAIL} / {DEMO_PASSWORD}\nDatabase: {database}\nCtrl+C to stop.\n')
     server = ROOT / 'vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'
     try:
         subprocess.run(['php', '-S', f'127.0.0.1:{options.port}', str(server)], cwd=ROOT / 'public', env=env)

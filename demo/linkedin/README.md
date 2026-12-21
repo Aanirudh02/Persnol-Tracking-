@@ -39,13 +39,13 @@ The period runs from the first day of the month three months back until the day 
 | Area | Records |
 | --- | --- |
 | Person | Arjun Mehta (`arjun.demo@example.com`), Admin role in the demo database only |
-| Wallets / register | Opening as of day one: UPI ₹70,000 · Cash ₹9,000 · Bank Transfer ₹40,000. Register shows Cash, UPI and Bank Transfer |
-| Income | Monthly salary ₹65,000 (1st, bank) · Freelance website work ₹6,000–8,000 (18th, UPI) · cash borrowed from a friend · a friend's repayment |
+| Wallets / register | One main account used through UPI, plus cash. Opening on day one: UPI ₹15,000 · Cash ₹3,000. About ₹49,000 in hand after three months (saving ~₹8,000 a month) |
+| Income | Monthly salary ₹45,000 (1st, UPI) · Freelance website work ₹2,500–4,500 (18th, UPI) · cash borrowed from a friend · a friend's repayment |
 | Everyday expenses | Canteen lunch (weekdays), tea, metro card, vegetables, weekly groceries, milk, movies, dinners. Fixed weekday patterns, no random numbers |
-| Monthly bills | House rent ₹15,000 · Broadband ₹799 · Mobile recharge ₹299 · Electricity ₹1,180–1,420 · Music ₹119 · Video streaming ₹199 |
+| Monthly bills | House rent ₹12,000 · Broadband ₹799 · Mobile recharge ₹299 · Electricity ₹1,180–1,420 · Music ₹119 · Video streaming ₹199 |
 | Categories | Food, Snacks, Travel, Entertainment, Petrol, Groceries, Rent, Household, Subscriptions, and **Utilities** with subcategories Electricity, Broadband, Mobile recharge |
 | Personal expenses | My own: Gym membership (monthly), haircut, gift, shoes, each also recorded as a normal `[Personal]` expense so it reaches the register |
-| Family | Amma (mother), Appa (father), Kavya (sister) with starting amounts. ₹8,000 household money to Amma each month (also my expense, category Household); Appa's pension from outside; Appa gives Kavya pocket money; each member's own spending as personal expenses "done by" them |
+| Family | Amma (mother), Appa (father), Kavya (sister) with starting amounts. ₹8,000 household money to Amma each month (also my expense, category Household); Appa's ₹5,000 pension from outside; Appa gives Kavya ₹1,000 pocket money; each member's own spending as personal expenses "done by" them |
 | Friends | Rahul: lent ₹3,000, ₹1,500 back. Sneha: paid ₹1,200 for my ticket, paid back in full. Karthik: lent me ₹2,000 cash, ₹1,000 repaid, due in two weeks |
 | Vehicles | Activa 6G (scooter, a fill every ~12 days) and Swift (family car, monthly fill), odometer readings rising, each fill also a Petrol expense |
 | Recurring | Tracked: House rent, Broadband bill, Mobile recharge, Video streaming plan, Gym membership (personal), Monthly salary (income). Left for the app to suggest: Electricity bill, Music subscription, Freelance |

@@ -35,7 +35,6 @@ use App\Models\PaymentWallet;
 use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Models\RecurringMark;
-use App\Models\Setting;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\CreditDebtPaymentService;
@@ -160,15 +159,14 @@ $summary = DB::transaction(function (): array {
      * Wallets and the cash register. The seeders made a wallet per payment method with 0;
      * these are the starting amounts on the first day of the demo.
      */
-    $openings = ['UPI' => 70000, 'Cash' => 9000, 'Bank Transfer' => 40000, 'Card' => 0, 'Other' => 0];
+    // One main account used through UPI, plus cash in the wallet
+    $openings = ['UPI' => 15000, 'Cash' => 3000, 'Bank Transfer' => 0, 'Card' => 0, 'Other' => 0];
     foreach ($openings as $method => $amount) {
         PaymentWallet::query()->updateOrCreate(
             ['user_id' => $userId, 'payment_method' => $method],
             ['is_enabled' => $amount > 0, 'opening_balance' => $amount, 'opening_as_of' => $start->toDateString()],
         );
     }
-    // Same as ticking Cash, UPI and Bank Transfer in the register's "Liquid Payment Category" box
-    Setting::setVal('daily_register_categories', ['Cash', 'UPI', 'Bank Transfer'], 'json', 'finance', 'Active payment categories in Daily Cash Register');
 
     /*
      * Record makers.
@@ -252,7 +250,7 @@ $summary = DB::transaction(function (): array {
             $expense($day, '08:40', 'Metro card top-up', 500, 'UPI', $cat['travel']);
         }
         if ($weekday === 3) {
-            $expense($day, '19:30', 'Vegetables from the market', [240, 310, 275, 290][$week % 4], 'Cash', $cat['groceries']);
+            $expense($day, '19:30', 'Vegetables from the market', [240, 310, 275, 290][$week % 4], 'UPI', $cat['groceries']);
         }
         if ($weekday === 5 && $week % 3 === 0) {
             $expense($day, '21:00', 'Dinner with colleagues', 680, 'UPI', $cat['food']);
@@ -299,21 +297,21 @@ $summary = DB::transaction(function (): array {
         $when = fn (int $day, callable $make) => $inPeriod($on($day)) ? $make($on($day)) : null;
 
         // My money
-        $when(1, fn (Carbon $d) => $income($d, '10:05', 'Salary', 'Monthly salary', 65000, 'Bank Transfer', $salaryCategory));
-        $when(3, fn (Carbon $d) => $expense($d, '09:30', 'House rent', 15000, 'Bank Transfer', $cat['rent']));
-        $when(5, fn (Carbon $d) => $expense($d, '10:00', 'Broadband bill', 799, 'Bank Transfer', $cat['broadband']));
+        $when(1, fn (Carbon $d) => $income($d, '10:05', 'Salary', 'Monthly salary', 45000, 'UPI', $salaryCategory));
+        $when(3, fn (Carbon $d) => $expense($d, '09:30', 'House rent', 12000, 'UPI', $cat['rent']));
+        $when(5, fn (Carbon $d) => $expense($d, '10:00', 'Broadband bill', 799, 'UPI', $cat['broadband']));
         $when(10, fn (Carbon $d) => $expense($d, '20:15', 'Mobile recharge', 299, 'UPI', $cat['mobile']));
         $when(12, fn (Carbon $d) => $expense($d, '18:40', 'Electricity bill', [1180, 1340, 1265, 1420][$monthIndex % 4], 'UPI', $cat['electricity']));
         $when(15, fn (Carbon $d) => $expense($d, '07:00', 'Music subscription', 119, 'UPI', $cat['subscriptions']));
-        $when(18, fn (Carbon $d) => $income($d, '16:30', 'Freelance', 'Freelance website work', [6500, 7500, 6000, 8000][$monthIndex % 4], 'UPI'));
+        $when(18, fn (Carbon $d) => $income($d, '16:30', 'Freelance', 'Freelance website work', [3000, 4500, 2500, 4000][$monthIndex % 4], 'UPI'));
         $when(20, fn (Carbon $d) => $expense($d, '07:05', 'Video streaming plan', 199, 'UPI', $cat['subscriptions']));
         $when(8, fn (Carbon $d) => $personal($d, '06:45', 'Gym membership', 1200, 'UPI', $pcat['me'], 'Me'));
 
         // Household money: from me to Amma, also my expense (category Household)
-        $when(2, fn (Carbon $d) => $move($d, null, $amma, 8000, 'Bank Transfer', 'Household money for the month', linked: true));
+        $when(2, fn (Carbon $d) => $move($d, null, $amma, 8000, 'UPI', 'Household money for the month', linked: true));
         // Appa's pension comes from outside; he gives Kavya her pocket money
-        $when(1, fn (Carbon $d) => $move($d, null, $appa, 9000, 'Bank Transfer', 'Pension', fromOutside: true));
-        $when(7, fn (Carbon $d) => $move($d, $appa, $kavya, 2000, 'Cash', 'Pocket money'));
+        $when(1, fn (Carbon $d) => $move($d, null, $appa, 5000, 'Bank Transfer', 'Pension', fromOutside: true));
+        $when(7, fn (Carbon $d) => $move($d, $appa, $kavya, 1000, 'Cash', 'Pocket money'));
 
         // What the family paid themselves (Personal expenses, "Done by" the member)
         $when(1, fn (Carbon $d) => $personal($d, '07:30', 'Milk for the month', 1560, 'Cash', $pcat['groceries'], 'Amma'));
@@ -475,12 +473,12 @@ $summary = DB::transaction(function (): array {
         new RecurringMark(['user_id' => $userId, 'book' => $book]),
         ['name' => $name, 'match' => RecurringMark::ITEM, 'category_id' => $categoryId, 'timing' => '1 month', 'usual_amount' => $amount],
     );
-    $track('normal', 'House rent', 15000, $cat['rent']);
+    $track('normal', 'House rent', 12000, $cat['rent']);
     $track('normal', 'Broadband bill', 799, $cat['broadband']);
     $track('normal', 'Mobile recharge', 299, $cat['mobile']);
     $track('normal', 'Video streaming plan', 199, $cat['subscriptions']);
     $track('personal', 'Gym membership', 1200, $pcat['me']);
-    $track('income', 'Monthly salary', 65000);
+    $track('income', 'Monthly salary', 45000);
 
     /*
      * The register before 2026-12-01 opens each month at the last saved day's closing
@@ -513,6 +511,14 @@ $summary = DB::transaction(function (): array {
             'is_opening_manual' => false,
             'is_closing_manual' => false,
         ])->save();
+    }
+
+    /*
+     * SQLite keeps a date cast as "Y-m-d 00:00:00", while MySQL and PostgreSQL keep only the day. Pages that
+     * match a day exactly (the register's lists of a day) would find nothing here, so store the day, as production does.
+     */
+    foreach (['expenses' => 'date', 'incomes' => 'date', 'personal_expenses' => 'date', 'fuel_entries' => 'date', 'family_moves' => 'date', 'credit_debts' => 'date', 'credit_debt_payments' => 'paid_on'] as $table => $column) {
+        DB::table($table)->update([$column => DB::raw("substr({$column}, 1, 10)")]);
     }
 
     return ['from' => $start->toDateString(), 'to' => $today->toDateString(), ...$count];
