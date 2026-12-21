@@ -478,7 +478,7 @@ class SettingController extends Controller
         $apiKey = config('services.cloudinary.api_key');
         $apiSecret = config('services.cloudinary.api_secret');
 
-        $cloudinaryUrl = config('services.cloudinary.url') ?: env('CLOUDINARY_URL');
+        $cloudinaryUrl = config('services.cloudinary.url');
         if ($cloudinaryUrl) {
             $parsed = parse_url($cloudinaryUrl);
             if (! empty($parsed['host'])) {

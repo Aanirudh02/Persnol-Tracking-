@@ -6,6 +6,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\PersonalExpense;
 use App\Services\OptionsService;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -18,10 +19,10 @@ class AllExpensesController extends Controller
     {
         $user = $request->user();
         $period = $request->get('period', 'all');
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
+        $fromDate = DateFilter::day($request->input('from_date'));
+        $toDate = DateFilter::day($request->input('to_date'));
         $typeFilter = $request->get('type', 'all'); // 'all', 'normal', 'personal', 'voluntary', 'archived'
-        $customMonth = $request->get('month');
+        $customMonth = DateFilter::month($request->input('month'));
         if ($customMonth && ($period === 'all' || $period === 'month')) {
             $period = 'month';
         }

@@ -146,6 +146,14 @@ final readonly class DateFilter
     }
 
     /**
+     * A real "Y-m" month, or null.
+     */
+    public static function month(mixed $month): ?string
+    {
+        return is_string($month) && self::day($month.'-01') !== null ? $month : null;
+    }
+
+    /**
      * Saved links from before the filter box: ?month=2026-11 and ?period=day.
      *
      * @return array{0: string, 1: string}|null

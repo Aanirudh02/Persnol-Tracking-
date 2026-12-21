@@ -241,4 +241,21 @@ class SameTotalsTest extends TestCase
         $lines = array_map(str_getcsv(...), array_filter(explode("\n", $this->get(route('reports.export', ['module' => 'expenses']))->assertOk()->streamedContent())));
         $this->assertSame(['Not counted in totals', '', 'settled'], array_map(fn (array $line): string => end($line), $lines));
     }
+
+    public function test_the_archived_tab_totals_everything_it_lists(): void
+    {
+        $add = fn (string $name, int $amount, array $more = []) => Expense::create(['user_id' => $this->user->id, 'date' => today(), 'amount' => $amount, 'description' => $name, 'payment_method' => 'Cash', ...$more]);
+        $add('Still there', 1000);
+        $add('Put away', 100, ['is_archived' => true]);
+        $add('Put away and settled', 20, ['is_archived' => true, 'is_closed' => true]);
+        $add('Thrown out', 200)->delete();
+        $add('Thrown out voluntary', 3, ['is_voluntary' => true])->delete();
+
+        $page = $this->get(route('expenses.index', ['status' => 'archived']));
+
+        $this->assertSame([323.0, 4], [$page->viewData('totalAmount'), $page->viewData('totalCount')]);
+        $this->assertSame(323.0, $page->viewData('ownedTotalAmount'));
+        $page->assertDontSee('Total without settled');
+        $this->assertSame(1000.0, $this->get(route('expenses.index'))->viewData('totalAmount'));
+    }
 }

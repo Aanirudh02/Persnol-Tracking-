@@ -19,7 +19,7 @@ class DailyRecordController extends Controller
     {
         $request->validate([
             'date' => 'nullable|date',
-            'wake_up_time' => 'required',
+            'wake_up_time' => 'required|date_format:H:i,H:i:s',
         ]);
 
         $date = $request->date ?? Carbon::today()->toDateString();
@@ -45,7 +45,7 @@ class DailyRecordController extends Controller
     {
         $request->validate([
             'date' => 'nullable|date',
-            'sleep_time' => 'required',
+            'sleep_time' => 'required|date_format:H:i,H:i:s',
             'sleep_quality' => 'nullable|integer|min:1|max:5',
             'day_rating' => 'nullable|integer|min:1|max:5',
             'sleep_notes' => 'nullable|string',

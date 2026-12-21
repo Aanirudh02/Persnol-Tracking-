@@ -13,6 +13,7 @@ use App\Services\AuditService;
 use App\Services\CloudinaryService;
 use App\Services\FinanceService;
 use App\Services\FuelExpenseService;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -142,7 +143,7 @@ class PetrolController extends Controller
         $validated = $request->validate([
             'vehicle_id' => 'nullable|integer|exists:vehicles,id',
             'date' => 'required|date',
-            'time' => 'nullable',
+            'time' => 'nullable|date_format:H:i,H:i:s',
             'amount' => 'required|numeric|min:1',
             'litres' => 'required|numeric|min:0.1',
             'odometer' => 'nullable|integer',
@@ -249,7 +250,7 @@ class PetrolController extends Controller
         $validated = $request->validate([
             'vehicle_id' => 'nullable|integer|exists:vehicles,id',
             'date' => 'required|date',
-            'time' => 'nullable',
+            'time' => 'nullable|date_format:H:i,H:i:s',
             'amount' => 'required|numeric|min:1',
             'litres' => 'required|numeric|min:0.1',
             'odometer' => 'nullable|integer',
@@ -413,8 +414,8 @@ class PetrolController extends Controller
     {
         $user = $request->user();
         $period = $request->get('period', 'month');
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
+        $fromDate = DateFilter::day($request->input('from_date'));
+        $toDate = DateFilter::day($request->input('to_date'));
         $vehicleId = $request->get('vehicle_id');
 
         $today = Carbon::today();

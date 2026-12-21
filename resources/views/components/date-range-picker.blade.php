@@ -1,8 +1,8 @@
 @props([
     'action' => null,
     'period' => request('period', 'all'),
-    'fromDate' => request('from_date'),
-    'toDate' => request('to_date'),
+    'fromDate' => \App\Support\DateFilter::day(request()->input('from_date')),
+    'toDate' => \App\Support\DateFilter::day(request()->input('to_date')),
     'extraParams' => [],
 ])
 
@@ -37,7 +37,7 @@
             @endforeach
             <div class="flex items-center gap-1 pl-1 border-l border-slate-200 dark:border-slate-700">
                 <span class="text-[10px] font-bold text-slate-400 hidden sm:inline">Month:</span>
-                <input type="month" name="month" value="{{ request('month') }}" onchange="selectCustomMonth(this.value)" class="text-xs px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-white cursor-pointer shadow-2xs font-semibold" title="Select custom month">
+                <input type="month" name="month" value="{{ \App\Support\DateFilter::month(request()->input('month')) }}" onchange="selectCustomMonth(this.value)" class="text-xs px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-white cursor-pointer shadow-2xs font-semibold" title="Select custom month">
             </div>
             <button type="button" onclick="toggleDateRangeCustom()" 
                 class="drp-preset-btn px-3 py-1.5 text-xs rounded-lg transition-all flex items-center gap-1 cursor-pointer font-medium {{ $isCustom ? 'bg-slate-900 text-white shadow-xs font-semibold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 hover:bg-slate-200/60' }}">

@@ -11,6 +11,7 @@ use App\Services\AccessService;
 use App\Services\DailyRegisterService;
 use App\Services\OptionsService;
 use App\Services\WalletService;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,15 +52,10 @@ class DailyBalanceController extends Controller
         $today = Carbon::today();
         $todayStr = $today->toDateString();
 
-        $selectedDateStr = $request->get('date', $todayStr);
-        try {
-            $selectedDate = Carbon::parse($selectedDateStr);
-        } catch (\Throwable) {
-            $selectedDate = $today->copy();
-            $selectedDateStr = $todayStr;
-        }
+        $selectedDateStr = DateFilter::day($request->input('date')) ?? $todayStr;
+        $selectedDate = Carbon::parse($selectedDateStr);
 
-        $month = $request->get('month', $selectedDate->format('Y-m'));
+        $month = DateFilter::month($request->input('month')) ?? $selectedDate->format('Y-m');
         $startOfMonth = Carbon::parse($month.'-01')->startOfMonth();
         $endOfMonth = $startOfMonth->copy()->endOfMonth();
 

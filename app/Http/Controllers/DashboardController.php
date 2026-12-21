@@ -22,6 +22,7 @@ use App\Services\DayTimelineService;
 use App\Services\FinanceService;
 use App\Services\SpendingLimitService;
 use App\Services\WalletService;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,7 +44,7 @@ class DashboardController extends Controller
     ) {
         $user = $request->user();
         $today = Carbon::today()->toDateString();
-        $date = $request->get('date', $today);
+        $date = DateFilter::day($request->input('date')) ?? $today;
         if ($date > $today) {
             $date = $today;
         }
@@ -53,15 +54,15 @@ class DashboardController extends Controller
             $period = 'today';
         }
 
-        $selectedMonth = $request->get('month', Carbon::parse($date)->format('Y-m'));
+        $selectedMonth = DateFilter::month($request->input('month')) ?? substr($date, 0, 7);
 
         if ($period === 'month') {
             $startMonthCarbon = Carbon::parse($selectedMonth.'-01')->startOfMonth();
             $startDate = $startMonthCarbon->toDateString();
             $endDate = $startMonthCarbon->copy()->endOfMonth()->toDateString();
         } elseif ($period === 'custom') {
-            $startDate = $request->get('start_date', Carbon::parse($date)->startOfMonth()->toDateString());
-            $endDate = $request->get('end_date', $date);
+            $startDate = DateFilter::day($request->input('start_date')) ?? Carbon::parse($date)->startOfMonth()->toDateString();
+            $endDate = DateFilter::day($request->input('end_date')) ?? $date;
         } elseif ($period === 'week') {
             $startDate = Carbon::parse($date)->startOfWeek()->toDateString();
             $endDate = Carbon::parse($date)->endOfWeek()->toDateString();
@@ -230,7 +231,7 @@ class DashboardController extends Controller
 
     public function chartData(Request $request, FinanceService $finance): JsonResponse
     {
-        $range = $request->get('range', '7d');
+        $range = is_string($request->input('range')) ? $request->input('range') : '7d';
         $includePersonal = (bool) Setting::getVal('show_personal_expenses_in_dashboard', false);
         $chart = $this->buildSpendingChart($finance, $request->user()->id, $range, $request, $includePersonal);
         $total = round(array_sum($chart['data']), 2);
@@ -321,21 +322,21 @@ class DashboardController extends Controller
         $monthly = false;
 
         if ($range === 'week') {
-            $refDate = $request->filled('date') ? Carbon::parse($request->get('date')) : $today;
+            $refDate = Carbon::parse(DateFilter::day($request->input('date')) ?? $today);
             $start = $refDate->copy()->startOfWeek();
             $end = $start->copy()->endOfWeek()->startOfDay();
             $title = 'This Week Spending';
             $sub = $start->format('d M').' - '.$end->format('d M Y');
             $labelFormat = 'D (d M)';
         } elseif ($range === 'month') {
-            $start = Carbon::parse($request->get('month', $today->format('Y-m')).'-01')->startOfMonth();
+            $start = Carbon::parse((DateFilter::month($request->input('month')) ?? $today->format('Y-m')).'-01');
             $end = $start->copy()->endOfMonth()->startOfDay();
             $title = $start->format('F Y').' Daily Spending';
             $sub = $start->format('01 M').' - '.$end->format('d M Y');
             $labelFormat = 'd M';
         } elseif ($range === 'custom') {
-            $start = Carbon::parse($request->get('start_date', $today->copy()->subDays(14)->toDateString()))->startOfDay();
-            $end = Carbon::parse($request->get('end_date', $today->toDateString()))->startOfDay();
+            $start = Carbon::parse(DateFilter::day($request->input('start_date')) ?? $today->copy()->subDays(14)->toDateString());
+            $end = Carbon::parse(DateFilter::day($request->input('end_date')) ?? $today->toDateString());
             if ($start->gt($end)) {
                 [$start, $end] = [$end, $start];
             }
@@ -347,7 +348,9 @@ class DashboardController extends Controller
             $sub = $start->format('d M Y').' - '.$end->format('d M Y');
             $labelFormat = $start->diffInDays($end) > 31 ? 'd M' : 'D, d M';
         } elseif ($range === 'year') {
-            $year = (int) $request->get('year', $today->year);
+            // A made-up year would be walked through day by day, so only real ones
+            $year = (int) $request->input('year', $today->year);
+            $year = $year >= 2000 && $year <= 2100 ? $year : $today->year;
             $start = Carbon::create($year, 1, 1)->startOfDay();
             $end = Carbon::create($year, 12, 31)->startOfDay();
             $title = $year.' Monthly Spending';

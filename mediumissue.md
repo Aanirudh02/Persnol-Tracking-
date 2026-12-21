@@ -249,3 +249,14 @@ These change stored money values, so they need you to confirm the intended behav
 | L15 Credit checks | ✅ fixed: paid and forgiven together not above what is left; only known statuses |
 
 **After pulling:** run `php artisan migrate`, then `php artisan finance:repair-credit-links` (review) and `php artisan finance:repair-credit-links --fix`.
+
+## Status update — 2026-12-21 (groups 4 to 7)
+
+| Item | Status |
+|---|---|
+| L5 Archived tab totals | ✅ fixed: the total is of everything the tab lists, deleted, voluntary and settled ones too (owner's choice; SameTotalsTest) |
+| L6 Bad month or date | ✅ fixed on every page that reads one from the address: it counts as not chosen. A made-up chart year can no longer loop without end (BadInputTest) |
+| L7 Savings `?status=all` | ✅ fixed |
+| L8 Mistake without a category | ✅ fixed, also a second mistake on one day |
+| L9 Time format | ✅ fixed: every form takes only a real time |
+| L11 `env()` for Cloudinary | ✅ fixed: config only |

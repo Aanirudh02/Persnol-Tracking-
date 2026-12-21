@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Activity;
 use App\Models\ActivityCategory;
 use App\Models\DailyRecord;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -19,8 +20,8 @@ class ActivityController extends Controller
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
         }
-        if ($request->filled('date')) {
-            $query->where('date', $request->date);
+        if ($day = DateFilter::day($request->input('date'))) {
+            $query->where('date', $day);
         }
 
         $activities = $query->orderByDesc('date')->orderByDesc('start_time')->paginate(15)->withQueryString();
@@ -40,8 +41,8 @@ class ActivityController extends Controller
             'title' => 'required|string|max:150',
             'category_id' => ['nullable', ActivityCategory::usableRule($request->user()->id)],
             'date' => 'required|date',
-            'start_time' => 'nullable',
-            'end_time' => 'nullable',
+            'start_time' => 'nullable|date_format:H:i,H:i:s',
+            'end_time' => 'nullable|date_format:H:i,H:i:s',
             'duration_minutes' => 'nullable|integer',
             'location' => 'nullable|string|max:150',
             'description' => 'nullable|string',

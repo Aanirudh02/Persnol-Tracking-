@@ -15,6 +15,7 @@ use App\Models\PersonalExpenseCategory;
 use App\Models\ScooterTrip;
 use App\Services\CloudinaryService;
 use App\Services\FinanceService;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -292,7 +293,7 @@ class AnalyticsController extends Controller
         $user = $request->user();
         $type = $request->get('type', 'normal');
         $categoryId = $request->get('category_id');
-        $date = $request->get('date');
+        $date = DateFilter::day($request->input('date'));
         $binMin = $request->get('bin_min');
         $binMax = $request->get('bin_max');
 
@@ -466,12 +467,12 @@ class AnalyticsController extends Controller
         }
 
         $today = Carbon::today();
-        $monthVal = $request->get('month', $today->format('Y-m'));
+        $monthVal = DateFilter::month($request->input('month')) ?? $today->format('Y-m');
         $yearVal = (int) $request->get('year', $today->year);
-        $fromMonth = $request->get('from_month', $today->copy()->subMonths(2)->format('Y-m'));
-        $toMonth = $request->get('to_month', $today->format('Y-m'));
-        $fromDate = $request->get('from_date', $today->copy()->subDays(30)->toDateString());
-        $toDate = $request->get('to_date', $today->toDateString());
+        $fromMonth = DateFilter::month($request->input('from_month')) ?? $today->copy()->startOfMonth()->subMonthsNoOverflow(2)->format('Y-m');
+        $toMonth = DateFilter::month($request->input('to_month')) ?? $today->format('Y-m');
+        $fromDate = DateFilter::day($request->input('from_date')) ?? $today->copy()->subDays(30)->toDateString();
+        $toDate = DateFilter::day($request->input('to_date')) ?? $today->toDateString();
 
         switch ($period) {
             case 'today':
@@ -487,12 +488,7 @@ class AnalyticsController extends Controller
                 break;
 
             case 'month':
-                try {
-                    $startCarbon = Carbon::createFromFormat('Y-m', $monthVal)->startOfMonth();
-                } catch (\Exception $e) {
-                    $startCarbon = $today->copy()->startOfMonth();
-                    $monthVal = $startCarbon->format('Y-m');
-                }
+                $startCarbon = Carbon::parse($monthVal.'-01');
                 $endCarbon = $startCarbon->copy()->endOfMonth();
                 $startDate = $startCarbon->toDateString();
                 $endDate = $endCarbon->toDateString();
@@ -500,18 +496,8 @@ class AnalyticsController extends Controller
                 break;
 
             case 'multi_month':
-                try {
-                    $startCarbon = Carbon::createFromFormat('Y-m', $fromMonth)->startOfMonth();
-                } catch (\Exception $e) {
-                    $startCarbon = $today->copy()->subMonths(2)->startOfMonth();
-                    $fromMonth = $startCarbon->format('Y-m');
-                }
-                try {
-                    $endCarbon = Carbon::createFromFormat('Y-m', $toMonth)->endOfMonth();
-                } catch (\Exception $e) {
-                    $endCarbon = $today->copy()->endOfMonth();
-                    $toMonth = $endCarbon->format('Y-m');
-                }
+                $startCarbon = Carbon::parse($fromMonth.'-01');
+                $endCarbon = Carbon::parse($toMonth.'-01')->endOfMonth();
                 if ($startCarbon->gt($endCarbon)) {
                     $temp = $startCarbon;
                     $startCarbon = $endCarbon->copy()->startOfMonth();
@@ -534,16 +520,8 @@ class AnalyticsController extends Controller
             case 'custom':
             default:
                 $period = 'custom';
-                try {
-                    $startCarbon = Carbon::parse($fromDate);
-                } catch (\Exception $e) {
-                    $startCarbon = $today->copy()->subDays(30);
-                }
-                try {
-                    $endCarbon = Carbon::parse($toDate);
-                } catch (\Exception $e) {
-                    $endCarbon = $today->copy();
-                }
+                $startCarbon = Carbon::parse($fromDate);
+                $endCarbon = Carbon::parse($toDate);
                 if ($startCarbon->gt($endCarbon)) {
                     $temp = $startCarbon;
                     $startCarbon = $endCarbon;

@@ -19,7 +19,7 @@ class SavingsController extends Controller
         if ($request->filled('goal')) {
             $query->where('goal_or_category', $request->string('goal'));
         }
-        if ($request->filled('status') && $request->string('status') !== 'all') {
+        if ($request->filled('status') && $request->string('status')->toString() !== 'all') {
             $query->where('status', $request->string('status'));
         }
 

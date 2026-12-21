@@ -19,7 +19,7 @@ class CloudinaryService
         $targetFolder = $folder ?: config('services.cloudinary.folder', 'odometer');
 
         // Check if CLOUDINARY_URL is available
-        $cloudinaryUrl = config('services.cloudinary.url') ?: env('CLOUDINARY_URL');
+        $cloudinaryUrl = config('services.cloudinary.url');
         if ($cloudinaryUrl) {
             $parsed = parse_url($cloudinaryUrl);
             if (! empty($parsed['host'])) {
@@ -34,7 +34,7 @@ class CloudinaryService
         }
 
         // Check if upload preset is configured for unsigned uploads
-        $preset = config('services.cloudinary.upload_preset') ?: env('CLOUDINARY_UPLOAD_PRESET');
+        $preset = config('services.cloudinary.upload_preset');
         if ($preset && $cloudName) {
             try {
                 $response = Http::timeout(25)

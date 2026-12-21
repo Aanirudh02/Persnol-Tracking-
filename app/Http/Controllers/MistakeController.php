@@ -47,7 +47,7 @@ class MistakeController extends Controller
             'title' => 'required|string|max:200',
             'category_id' => ['nullable', MistakeCategory::usableRule($request->user()->id)],
             'date' => 'required|date',
-            'time' => 'nullable',
+            'time' => 'nullable|date_format:H:i,H:i:s',
             'what_happened' => 'required|string',
             'why_happened' => 'required|string',
             'what_should_have_done' => 'required|string',
@@ -59,15 +59,12 @@ class MistakeController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $dailyRecord = DailyRecord::firstOrCreate([
-            'user_id' => $request->user()->id,
-            'record_date' => $validated['date'],
-        ]);
+        $dailyRecord = DailyRecord::forUserOnDate($request->user()->id, $validated['date']);
 
         $mistake = Mistake::create([
             'user_id' => $request->user()->id,
             'daily_record_id' => $dailyRecord->id,
-            'category_id' => $validated['category_id'],
+            'category_id' => $validated['category_id'] ?? null,
             'title' => $validated['title'],
             'date' => $validated['date'],
             'time' => $validated['time'] ?? Carbon::now()->format('H:i'),
@@ -123,7 +120,7 @@ class MistakeController extends Controller
             'title' => 'required|string|max:200',
             'category_id' => ['nullable', MistakeCategory::usableRule($request->user()->id)],
             'date' => 'required|date',
-            'time' => 'nullable',
+            'time' => 'nullable|date_format:H:i,H:i:s',
             'what_happened' => 'required|string',
             'why_happened' => 'required|string',
             'what_should_have_done' => 'required|string',

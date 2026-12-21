@@ -102,18 +102,18 @@ class ExpenseController extends Controller
             ->where('user_id', $user->id)
             ->whereNull('parent_id');
 
-        if ($status === 'archived') {
-            $baseQuery->where('is_archived', true);
-        } else {
-            $baseQuery->where(fn ($q) => $q->whereNull('is_archived')->orWhere('is_archived', false));
-        }
+        // Archived tab: the totals are of everything listed there, deleted, voluntary and settled ones too
+        $isArchivedTab = $status === 'archived';
+        $listQuery->inTab($baseQuery, $status);
 
         $dates->apply($baseQuery);
 
         if ($request->filled('payment_method')) {
             $baseQuery->where('payment_method', $request->string('payment_method'));
         }
-        $baseQuery->where('is_voluntary', $request->boolean('voluntary_only'));
+        if (! $isArchivedTab || $request->boolean('voluntary_only')) {
+            $baseQuery->where('is_voluntary', $request->boolean('voluntary_only'));
+        }
         $baseQuery->describedAs($request->query('search'));
         $listQuery->closureFilters($baseQuery, $request);
 
@@ -126,7 +126,7 @@ class ExpenseController extends Controller
         }
 
         // Closed expenses are left out of the totals unless asked for (or "Closed only" is chosen)
-        $includeClosedInTotal = $request->boolean('include_closed') || $request->get('closure') === 'closed';
+        $includeClosedInTotal = $isArchivedTab || $request->boolean('include_closed') || $request->get('closure') === 'closed';
         $amountsByCategory = (clone $baseQuery)
             ->when(! $includeClosedInTotal, fn ($query) => $query->where('is_closed', false))
             ->with(['friendSplits', 'friendSplit', 'paidByFriend', 'moneyBacks'])
@@ -1562,8 +1562,8 @@ class ExpenseController extends Controller
     {
         $user = $request->user();
         $period = $request->get('period', 'month');
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
+        $fromDate = DateFilter::day($request->input('from_date'));
+        $toDate = DateFilter::day($request->input('to_date'));
         $categoryId = $request->get('category_id');
 
         $today = Carbon::today();
@@ -1619,8 +1619,8 @@ class ExpenseController extends Controller
     {
         $user = $request->user();
         $period = $request->get('period', 'all');
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
+        $fromDate = DateFilter::day($request->input('from_date'));
+        $toDate = DateFilter::day($request->input('to_date'));
 
         [$startDate, $endDate] = $this->resolveDates($period, $fromDate, $toDate);
 

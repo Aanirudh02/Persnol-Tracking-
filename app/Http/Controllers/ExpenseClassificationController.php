@@ -8,6 +8,7 @@ use App\Models\PersonalExpense;
 use App\Models\PersonalExpenseCategory;
 use App\Services\ExpenseClassificationService;
 use App\Services\OptionsService;
+use App\Support\DateFilter;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,8 +23,8 @@ class ExpenseClassificationController extends Controller
 
         $domain = $request->get('domain', 'normal');
         $period = $request->get('period', 'all');
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
+        $fromDate = DateFilter::day($request->input('from_date'));
+        $toDate = DateFilter::day($request->input('to_date'));
         $categoryId = $request->get('category_id');
         $statusFilter = $request->get('status', 'all');
 
@@ -134,8 +135,8 @@ class ExpenseClassificationController extends Controller
 
         $domain = $request->get('domain', 'normal');
         $period = $request->get('period', 'month');
-        $fromDate = $request->get('from_date');
-        $toDate = $request->get('to_date');
+        $fromDate = DateFilter::day($request->input('from_date'));
+        $toDate = DateFilter::day($request->input('to_date'));
         $categoryId = $request->get('category_id');
 
         [$startDate, $endDate] = $this->resolveDateRange($period, $fromDate, $toDate);
