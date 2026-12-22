@@ -1,58 +1,148 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# LifeTracker
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+LifeTracker is a private, self-hosted personal operating system for keeping everyday money and life records together. It combines personal finance ledgers with practical tools for family and friend balances, vehicles, daily routines, notes, and planning.
 
-## About Laravel
+The application is built for an individual or household to run and manage themselves. It is not a bank, does not provide a hosted service, and does not require public account registration.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## What you can do
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+### Track money
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Record income and expenses, organize categories, filter lists, and make bulk changes.
+- Keep normal expenses separate from personal and household expenses.
+- Track payment methods and wallets, maintain a daily cash register, and reconcile balances.
+- Create monthly or weekly spending limits and savings goals.
+- Track recurring income, bills, and expenses, review suggestions, and plan upcoming entries.
+- Record credits, debts, repayments, money owed back, and shared friend expenses.
+- Keep family members' balances and money movements, including who gave or received money.
+- Generate statements, analytics, printable reports, PDFs, and CSV exports.
+- Review Google Pay screenshots against recorded UPI expenses with the GPay Auditor; this is a reconciliation aid, not a bank connection.
 
-## Learning Laravel
+### Keep everyday records
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- Record food, snacks, sleep and wake times, activities, and calendar entries.
+- Keep notes in sections, pin important notes, and manage to-do items.
+- Track vehicles, trips, saved places, fuel purchases, odometer readings, and mileage.
+- Search across supported records and use Quick Record to jump to common entry forms.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### Manage access
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+- Sign in to a private workspace with role- and person-based page permissions.
+- Use the Admin role to manage users and access settings.
+- There is no public sign-up flow; accounts are provisioned by an administrator.
 
-## Agentic Development
+## Finance data rules
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+The finance area deliberately keeps two expense books separate:
+
+- **Normal expenses** are the standard expense ledger, including shared or friend-split expenses.
+- **Personal expenses** are the private and household ledger.
+
+Statements and summaries preserve this separation. A generated statement captures its matching expense IDs, so later entries do not silently change an existing statement. When friends contribute to an expense, their names and individual amounts are retained.
+
+## Technology
+
+- **Backend:** PHP 8.3+ and Laravel 13
+- **Database:** SQLite by default; MySQL and PostgreSQL connections are also configured
+- **Frontend:** Blade, Vite, Tailwind CSS 4, and Chart.js
+- **Tests:** PHPUnit through Laravel's test runner, plus browser checks under `tests/Browser/`
+- **Optional integrations:** OpenStreetMap-based geocoding/routing by default; a Google Maps provider and Cloudinary media storage can be configured
+
+## Get started locally
+
+### Requirements
+
+- PHP 8.3 or newer with the extensions required by Laravel
+- Composer
+- Node.js and npm
+- SQLite for the default local database (or a configured MySQL/PostgreSQL database)
+
+### Install and run
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/Aanirudh02/Persnol-Tracking-.git
+cd Persnol-Tracking-
+composer run setup
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+The setup script installs PHP and JavaScript dependencies, creates `.env` if it does not exist, generates the application key, runs migrations, and builds the frontend assets.
 
-## Contributing
+Before creating the first account, open `.env`, set `APP_NAME=LifeTracker`, and provide your own initial administrator values:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```dotenv
+ADMIN_NAME="Your Name"
+ADMIN_EMAIL=you@example.com
+ADMIN_PHONE=
+ADMIN_PASSWORD="replace-with-a-unique-strong-password"
+```
 
-## Code of Conduct
+Keep `.env` private and never commit it. On a fresh, empty database, seed the default roles, administrator, settings, categories, and lookup data, then start the development processes:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+php artisan db:seed
+composer run dev
+```
 
-## Security Vulnerabilities
+Open the local URL printed by the development server (the default is `http://localhost:8000`) and sign in with the administrator email and password you configured.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+> **Seeder warning:** Set the `ADMIN_*` values before seeding. The administrator seeder creates or updates the configured email and sets its password from `ADMIN_PASSWORD`; running the seeder again can therefore reset that account's password. Do not run seeders against a database containing data you need to preserve.
 
-## License
+On Windows PowerShell, `composer run setup` also creates `.env` automatically. If you need to create it yourself, use `Copy-Item .env.example .env`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Configuration
+
+The checked-in `.env.example` uses SQLite and is the starting point for local development. Important settings include:
+
+| Setting | Purpose |
+| --- | --- |
+| `APP_NAME`, `APP_URL`, `APP_ENV`, `APP_DEBUG` | Application identity, URL, and runtime mode |
+| `DB_CONNECTION` and database variables | Database connection; SQLite is the default |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD` | Initial administrator created by the database seeder |
+| `DEFAULT_TIMEZONE`, `DEFAULT_CURRENCY` | Defaults for the initial account; the application defaults to Asia/Kolkata and INR |
+| `MAP_PROVIDER`, `GOOGLE_MAPS_API_KEY` | Map/geocoding provider configuration |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional Cloudinary media-storage configuration |
+
+For a production deployment, set a private production `.env`, use a strong unique application key and administrator password, set `APP_ENV=production` and `APP_DEBUG=false`, serve the app over HTTPS, and establish protected database and uploaded-file backups. Do not expose development credentials or commit environment files.
+
+## Docker
+
+The repository includes a production-oriented `Dockerfile`. It builds the Vite assets, installs production PHP dependencies, and serves the app with Apache:
+
+```bash
+docker build -t lifetracker .
+docker run --env-file .env -p 8000:80 lifetracker
+```
+
+The container runs database migrations at startup. Configure a reachable MySQL or PostgreSQL database in `.env` before starting it; the image does not include the SQLite PDO extension. Set a production `APP_KEY` and other secrets, and arrange persistent database and uploaded-file storage separately. The Dockerfile is an image build, not a complete Docker Compose deployment.
+
+## Development and tests
+
+```bash
+# Run the application and frontend development processes
+composer run dev
+
+# Build production frontend assets
+npm run build
+
+# Run the PHPUnit suite
+php artisan test
+```
+
+Feature and unit tests live in `tests/Feature/` and `tests/Unit/`. Browser-oriented checks and their test data helpers live in `tests/Browser/`.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `app/Http/Controllers/` | Web request handling |
+| `app/Models/` | Eloquent models for finance, family, vehicles, and life records |
+| `app/Services/` | Domain operations such as ledger, register, recurring-entry, reporting, and friend-balance logic |
+| `routes/web.php` | Authenticated application routes and access middleware |
+| `resources/views/` | Blade pages and reusable UI components |
+| `resources/js/`, `resources/css/` | Browser behavior and application styling |
+| `database/migrations/`, `database/seeders/` | Database schema and initial reference data |
+| `Dockerfile` | Production image build |
+| `tests/` | Feature, unit, and browser-oriented tests |
+| `demo/linkedin/` | Isolated demo data, recording plan, captions, and video-building instructions |
+
+The demo kit is separate from normal application setup. Its runner creates a throwaway SQLite database; see [`demo/linkedin/README.md`](demo/linkedin/README.md) before running any demo commands.
