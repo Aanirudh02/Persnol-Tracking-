@@ -6,6 +6,7 @@
  * after seed-demo-data.php, on the same throwaway SQLite file. Same safety checks as that script.
  */
 
+use App\Models\DailyRecord;
 use App\Models\Note;
 use App\Models\TodoTask;
 use App\Models\User;
@@ -54,6 +55,12 @@ DB::transaction(function () use ($user): void {
     foreach ($tasks as [$title, $priority, $dueIn, $doneAt]) {
         TodoTask::create(['user_id' => $user->id, 'title' => $title, 'priority' => $priority, 'due_on' => $today->copy()->addDays($dueIn)->toDateString(), 'done_at' => $doneAt]);
     }
+
+    // The diary's sleep and wake-up times, so the morning prompts are answered as on any normal day
+    $diary = fn (string $day, array $values): bool => (DailyRecord::query()->where('user_id', $user->id)->whereDate('record_date', $day)->first()
+        ?? new DailyRecord(['user_id' => $user->id, 'record_date' => $day]))->fill($values)->save();
+    $diary($today->copy()->subDay()->toDateString(), ['sleep_time' => '23:10']);
+    $diary($today->toDateString(), ['wake_up_time' => '06:40']);
 });
 
 echo 'Demo notes: '.Note::query()->count().', to-dos: '.TodoTask::query()->count().PHP_EOL;

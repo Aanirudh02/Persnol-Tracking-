@@ -141,6 +141,7 @@ $summary = DB::transaction(function (): array {
     $cat['electricity'] = $normalCategory('Electricity', '#64748b', 'zap', $utilities);
     $cat['broadband'] = $normalCategory('Broadband', '#64748b', 'wifi', $utilities);
     $cat['mobile'] = $normalCategory('Mobile recharge', '#64748b', 'smartphone', $utilities);
+    $cat['tv'] = $normalCategory('TV recharge', '#64748b', 'zap', $utilities);
 
     $pcat = [
         'me' => $personalCategory('Me', '#6366f1', 'user-check'),
@@ -249,17 +250,16 @@ $summary = DB::transaction(function (): array {
         if ($weekday === 1 && $week % 2 === 0) {
             $expense($day, '08:40', 'Metro card top-up', 500, 'UPI', $cat['travel']);
         }
-        if ($weekday === 3) {
-            $expense($day, '19:30', 'Vegetables from the market', [240, 310, 275, 290][$week % 4], 'UPI', $cat['groceries']);
-        }
         if ($weekday === 5 && $week % 3 === 0) {
             $expense($day, '21:00', 'Dinner with colleagues', 680, 'UPI', $cat['food']);
         }
         if ($weekday === 6) {
-            $expense($day, '11:20', 'Weekly groceries - supermarket', [1240, 1385, 1120, 1510][$week % 4], 'UPI', $cat['groceries']);
+            // The family's groceries: Amma buys them, so they are Personal expenses done by her
+            $personal($day, '11:20', 'Weekly groceries - supermarket', [940, 1085, 870, 1010][$week % 4], 'UPI', $pcat['groceries'], 'Amma');
+            $expense($day, '18:00', 'Snacks with friends', [180, 220, 150, 240][$week % 4], 'Cash', $cat['snacks']);
         }
         if ($weekday === 7) {
-            $expense($day, '08:10', 'Milk and bread', 85, 'Cash', $cat['groceries']);
+            $personal($day, '08:10', 'Milk and bread', 85, 'Cash', $pcat['groceries'], 'Amma');
             if ($week % 2 === 1) {
                 $expense($day, '18:30', 'Movie tickets', 420, 'UPI', $cat['entertainment']);
             }
@@ -304,7 +304,8 @@ $summary = DB::transaction(function (): array {
         $when(12, fn (Carbon $d) => $expense($d, '18:40', 'Electricity bill', [1180, 1340, 1265, 1420][$monthIndex % 4], 'UPI', $cat['electricity']));
         $when(15, fn (Carbon $d) => $expense($d, '07:00', 'Music subscription', 119, 'UPI', $cat['subscriptions']));
         $when(18, fn (Carbon $d) => $income($d, '16:30', 'Freelance', 'Freelance website work', [3000, 4500, 2500, 4000][$monthIndex % 4], 'UPI'));
-        $when(20, fn (Carbon $d) => $expense($d, '07:05', 'Video streaming plan', 199, 'UPI', $cat['subscriptions']));
+        $when(20, fn (Carbon $d) => $expense($d, '07:05', 'OTT recharge', 199, 'UPI', $cat['subscriptions']));
+        $when(6, fn (Carbon $d) => $expense($d, '19:10', 'TV recharge', 679, 'UPI', $cat['tv']));
         $when(8, fn (Carbon $d) => $personal($d, '06:45', 'Gym membership', 1200, 'UPI', $pcat['me'], 'Me'));
 
         // Household money: from me to Amma, also my expense (category Household)
@@ -315,7 +316,6 @@ $summary = DB::transaction(function (): array {
 
         // What the family paid themselves (Personal expenses, "Done by" the member)
         $when(1, fn (Carbon $d) => $personal($d, '07:30', 'Milk for the month', 1560, 'Cash', $pcat['groceries'], 'Amma'));
-        $when(4, fn (Carbon $d) => $personal($d, '17:45', 'Monthly groceries', 4200, 'UPI', $pcat['groceries'], 'Amma'));
         foreach ([9 => 340, 16 => 385, 23 => 360] as $day => $amount) {
             $when($day, fn (Carbon $d) => $personal($d, '18:20', 'Vegetables and fruits', $amount, 'Cash', $pcat['groceries'], 'Amma'));
         }
@@ -325,7 +325,7 @@ $summary = DB::transaction(function (): array {
         $when(14, fn (Carbon $d) => $personal($d, '10:30', 'Pharmacy - monthly medicines', 640, 'Cash', $pcat['health'], 'Appa'));
         $when(22, fn (Carbon $d) => $personal($d, '09:00', 'Kavya college bus fee', 1800, 'UPI', $pcat['education'], 'Appa'));
         $when(11, fn (Carbon $d) => $personal($d, '16:10', 'Stationery and printouts', 260, 'Cash', $pcat['education'], 'Kavya'));
-        $when(24, fn (Carbon $d) => $personal($d, '17:40', 'Snacks with friends', 180, 'Cash', $pcat['snacks'], 'Kavya'));
+        $when(24, fn (Carbon $d) => $personal($d, '17:40', 'College canteen', 180, 'Cash', $pcat['snacks'], 'Kavya'));
         $when(27, fn (Carbon $d) => $personal($d, '20:00', 'Mobile recharge', 239, 'UPI', $pcat['me'], 'Kavya'));
     }
 
@@ -476,7 +476,8 @@ $summary = DB::transaction(function (): array {
     $track('normal', 'House rent', 12000, $cat['rent']);
     $track('normal', 'Broadband bill', 799, $cat['broadband']);
     $track('normal', 'Mobile recharge', 299, $cat['mobile']);
-    $track('normal', 'Video streaming plan', 199, $cat['subscriptions']);
+    $track('normal', 'OTT recharge', 199, $cat['subscriptions']);
+    $track('normal', 'TV recharge', 679, $cat['tv']);
     $track('personal', 'Gym membership', 1200, $pcat['me']);
     $track('income', 'Monthly salary', 45000);
 

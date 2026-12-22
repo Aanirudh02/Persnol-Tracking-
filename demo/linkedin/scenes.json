@@ -28,8 +28,8 @@
       "label": "Finance Hub",
       "captions": [
         "The Finance Hub compares this month with the same days last month.",
-        "Normal expenses are what I pay myself, from my own cash and UPI.",
-        "Personal expenses are the family's spending, kept under whoever paid: Amma, Appa or Kavya.",
+        "Normal expenses are what I spend on myself: lunch, snacks with friends, my bills.",
+        "Personal expenses are the family's: groceries, milk, medicines, kept under whoever paid.",
         "Together they show the whole household, and what needs attention:",
         "repeating items the app found, open credits and what friends owe."
       ]
@@ -37,14 +37,13 @@
     {
       "id": "04-add-expense",
       "type": "clip",
-      "seconds": 20,
+      "seconds": 18,
       "label": "Add an expense · keyboard-first",
       "captions": [
         "Adding an expense is keyboard-first.",
         "Amount and description, then Enter moves on to the category.",
         "Type a few letters to pick it, keep UPI as the method,",
-        "and Ctrl+Enter saves it.",
-        "Date and time fill in by themselves."
+        "and Ctrl+Enter saves it."
       ]
     },
     {
@@ -56,7 +55,7 @@
         "The new expense is at the top of the list.",
         "Totals are split by payment method,",
         "and the category tabs slide along with their totals.",
-        "Utilities groups electricity, broadband and mobile recharge.",
+        "Utilities groups electricity, broadband, mobile and TV recharge.",
         "Every row has Actions: settle, duplicate, edit, make it recurring, money back or archive."
       ]
     },
@@ -93,10 +92,10 @@
       "seconds": 16,
       "label": "Personal & household expenses",
       "captions": [
-        "Personal expenses are a separate book,",
-        "for groceries, health, education and family.",
+        "Personal expenses are the family's book,",
+        "for groceries, milk, health and education.",
         "Each one records who paid it:",
-        "Amma's groceries, Appa's medicines, Kavya's stationery."
+        "Amma's weekly groceries, Appa's medicines, Kavya's stationery."
       ]
     },
     {
@@ -115,15 +114,15 @@
     {
       "id": "10-recurring",
       "type": "clip",
-      "seconds": 24,
-      "label": "Recurring · found by the app",
+      "seconds": 30,
+      "label": "Recurring — filters and history",
       "captions": [
-        "LifeTracker finds entries that repeat on its own:",
-        "lunch every weekday, groceries every week,",
-        "the electricity bill every month.",
+        "LifeTracker finds entries that repeat on its own.",
+        "Tracked: rent, broadband, a TV recharge of ₹679 and the OTT recharge.",
+        "Every tab filters by period: recurring, family recurring and recurring income.",
         "Nothing is added automatically: I choose what to track.",
-        "Open any item for its full history:",
-        "House rent, every payment, its change and a chart."
+        "Items the app found have their history too:",
+        "the electricity bill, every payment, its change and a chart."
       ]
     },
     {
@@ -140,14 +139,14 @@
     {
       "id": "12-friends",
       "type": "clip",
-      "seconds": 21,
+      "seconds": 17,
       "label": "Credits & debts with friends",
       "captions": [
-        "Credits and debts with friends keep every repayment.",
-        "A credit is money I owe: file it as income when I got the money,",
-        "or as an expense when the friend paid for something for me.",
-        "A debt is money I lent: it can be filed as an expense,",
-        "and each repayment can be added as income. Linked, never counted twice."
+        "Credits and debts with friends keep a log of every repayment.",
+        "Karthik lent me ₹2,000: filed as income, and my ₹1,000 repayment as an expense.",
+        "A debt is money I lent: Rahul's ₹3,000 was filed as an expense,",
+        "and his ₹1,500 repayment came back as income.",
+        "Each entry is linked, never counted twice."
       ]
     },
     {
