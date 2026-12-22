@@ -40,10 +40,16 @@ The finance area deliberately keeps two expense books separate:
 
 Statements and summaries preserve this separation. A generated statement captures its matching expense IDs, so later entries do not silently change an existing statement. When friends contribute to an expense, their names and individual amounts are retained.
 
+## What happens to your records
+
+You enter transactions and life events through the authenticated pages. LifeTracker saves them to the database configured for the app; it does not import transactions from a bank or sync with a bank account. Linked details—such as payments against a debt, a friend's share of an expense, or a family money movement—are kept with their related records so balances and summaries can reflect them.
+
+Dashboards, the cash register, limits, recurring-entry suggestions, and reports use the saved records to show totals and activity. When you create a statement, it captures the matching expense IDs at that time, keeping it stable when newer expenses are added. You can export supported reports as PDFs or CSV files. The database and uploaded files belong to the person running the app, who is responsible for backing them up.
+
 ## Technology
 
 - **Backend:** PHP 8.3+ and Laravel 13
-- **Database:** SQLite by default; MySQL and PostgreSQL connections are also configured
+- **Database:** SQLite by default; MySQL and PostgreSQL are supported
 - **Frontend:** Blade, Vite, Tailwind CSS 4, and Chart.js
 - **Tests:** PHPUnit through Laravel's test runner, plus browser checks under `tests/Browser/`
 - **Optional integrations:** OpenStreetMap-based geocoding/routing by default; a Google Maps provider and Cloudinary media storage can be configured
@@ -67,6 +73,31 @@ composer run setup
 
 The setup script installs PHP and JavaScript dependencies, creates `.env` if it does not exist, generates the application key, runs migrations, and builds the frontend assets.
 
+SQLite is the default for local development. MySQL and PostgreSQL are supported too. To use either one, create `.env` from `.env.example` and set its database connection details **before** running `composer run setup`; the database must already exist and be reachable:
+
+```dotenv
+# MySQL
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=lifetracker
+DB_USERNAME=your_database_user
+DB_PASSWORD=your_database_password
+```
+
+For PostgreSQL, use the PostgreSQL connection and its port:
+
+```dotenv
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=lifetracker
+DB_USERNAME=your_database_user
+DB_PASSWORD=your_database_password
+```
+
+The setup command applies the migrations to the selected database. If you are using MySQL or PostgreSQL, make sure the matching PHP PDO driver is installed. The Docker image includes MySQL and PostgreSQL PDO drivers, but not SQLite.
+
 Before creating the first account, open `.env`, set `APP_NAME=LifeTracker`, and provide your own initial administrator values:
 
 ```dotenv
@@ -87,7 +118,7 @@ Open the local URL printed by the development server (the default is `http://loc
 
 > **Seeder warning:** Set the `ADMIN_*` values before seeding. The administrator seeder creates or updates the configured email and sets its password from `ADMIN_PASSWORD`; running the seeder again can therefore reset that account's password. Do not run seeders against a database containing data you need to preserve.
 
-On Windows PowerShell, `composer run setup` also creates `.env` automatically. If you need to create it yourself, use `Copy-Item .env.example .env`.
+On Windows PowerShell, `composer run setup` creates `.env` automatically when it is absent. To configure MySQL or PostgreSQL before setup, create it first with `Copy-Item .env.example .env`, then edit its database settings.
 
 ## Configuration
 
