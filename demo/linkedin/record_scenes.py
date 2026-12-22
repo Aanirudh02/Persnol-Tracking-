@@ -208,7 +208,12 @@ def scene_income(d: Director) -> None:
     d.glide(700, 450, 0.8)
     d.hold(1.0)
     d.glide(1200, 450, 0.8)
-    d.hold(4.0)
+    d.hold(1.5)
+    tally = d.page.locator('th', has_text='Allocation / Tally').first
+    d.glide_to(tally, 0.8)
+    d.hold(1.2)
+    d.glide_to(d.page.get_by_text('Standalone', exact=True).first, 0.7)
+    d.hold(2.5)
 
 
 def scene_cash_register(d: Director) -> None:

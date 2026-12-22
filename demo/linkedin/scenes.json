@@ -62,12 +62,13 @@
     {
       "id": "06-income",
       "type": "clip",
-      "seconds": 12,
+      "seconds": 16,
       "label": "Income by source",
       "captions": [
         "Income is recorded by source:",
         "salary, freelance work, money from a friend,",
-        "each with the way the money came in."
+        "each with the way the money came in.",
+        "There is also a feature to tally an income against the expenses it paid for."
       ]
     },
     {
@@ -101,7 +102,7 @@
     {
       "id": "09-family-money",
       "type": "clip",
-      "seconds": 20,
+      "seconds": 19,
       "label": "Family money · balance in hand",
       "captions": [
         "Family money shows what each member has in hand:",
@@ -151,7 +152,7 @@
     {
       "id": "13-petrol",
       "type": "clip",
-      "seconds": 18,
+      "seconds": 15,
       "label": "Petrol by vehicle",
       "captions": [
         "Petrol is recorded per vehicle:",
