@@ -114,12 +114,11 @@
     {
       "id": "10-recurring",
       "type": "clip",
-      "seconds": 30,
-      "label": "Recurring — filters and history",
+      "seconds": 24,
+      "label": "Recurring — found by the app",
       "captions": [
         "LifeTracker finds entries that repeat on its own.",
         "Tracked: rent, broadband, a TV recharge of ₹679 and the OTT recharge.",
-        "Every tab filters by period: recurring, family recurring and recurring income.",
         "Nothing is added automatically: I choose what to track.",
         "Items the app found have their history too:",
         "the electricity bill, every payment, its change and a chart."

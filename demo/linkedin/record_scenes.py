@@ -284,47 +284,30 @@ def scene_family(d: Director) -> None:
 
 def scene_recurring(d: Director) -> None:
     page = d.page
-
-    def pick(value: str) -> None:
-        period = page.locator('[data-filter-box] select[name=period]')
-        d.glide_to(period, 0.7)
-        d.hold(0.3)
-        period.select_option(value)
-        page.wait_for_load_state('networkidle')
-        d.glide(330, 250, 0.7)
-        d.hold(1.2)
-
-    def tab(index: int) -> None:
-        d.click(page.locator('nav.scroll-tabs a').nth(index), 0.7)
-        page.wait_for_load_state('networkidle')
-        d.hold(0.6)
-
     d.open('/finance/recurring')
-    d.hold(0.8)
-    d.scroll(380, 1.2)
-    for name in ('TV recharge', 'OTT recharge'):
+    d.hold(1.0)
+    d.glide(360, 330, 0.8)
+    d.hold(0.6)
+    d.scroll(380, 1.4)
+    for name in ('House rent', 'TV recharge', 'OTT recharge'):
         row = page.locator('td.rc-name a', has_text=name).first
-        d.glide_to(row, 0.7)
-        d.hold(0.9)
-    d.scroll(-380, 1.0)
-    pick('last_month')
-    tab(1)
-    pick('month')
-    tab(2)
-    pick('year')
-    tab(0)
+        d.glide_to(row, 0.8)
+        d.hold(1.2)
+    d.glide(1300, 450, 0.8)
+    d.hold(1.0)
     found = page.locator('a.rc-hist', has_text='Electricity').first
-    d.glide_to(found, 1.0)
-    d.hold(1.2)
+    d.glide_to(found, 1.2)
+    d.hold(1.6)
     d.click(found, 0.6)
     page.wait_for_load_state('networkidle')
     d.glide(400, 245, 0.8)
-    d.hold(0.8)
-    d.glide(1150, 420, 1.0)
     d.hold(1.0)
-    d.scroll(420, 1.6)
+    d.glide(900, 260, 0.8)
+    d.glide(1150, 420, 1.0)
+    d.hold(1.2)
+    d.scroll(420, 1.8)
     d.glide(760, 520, 0.8)
-    d.hold(2.5)
+    d.hold(3.0)
 
 
 def scene_coming_up(d: Director) -> None:
