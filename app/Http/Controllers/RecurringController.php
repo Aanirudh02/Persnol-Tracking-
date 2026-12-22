@@ -10,12 +10,14 @@ use App\Services\RecurringEntries;
 use App\Services\RecurringFinder;
 use App\Services\RecurringTiming;
 use App\Services\RecurringTracker;
+use App\Support\DateFilter;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -44,7 +46,11 @@ class RecurringController extends Controller
         $byMark = $this->entries->byMark($this->entries->load($userId, $book), $marks);
         $free = $byMark[0] ?? collect();
 
-        $rows = $marks->map(fn (RecurringMark $mark): array => $this->row($mark, $byMark[$mark->id] ?? collect()))->values();
+        $dates = DateFilter::fromRequest($request);
+        $search = trim((string) $request->input('search'));
+        $rows = $marks->map(fn (RecurringMark $mark): array => $this->inPeriod($this->row($mark, $byMark[$mark->id] ?? collect()), $dates))
+            ->filter(fn (array $row): bool => $this->matches($row, $dates, $search))
+            ->values();
         [$stopped, $running] = $rows->partition(fn (array $row): bool => $row['mark']->isStopped());
         [$paused, $tracked] = $running->partition(fn (array $row): bool => $row['mark']->isPaused());
         $same = $this->finder->sameItem($marks, $free);
@@ -65,7 +71,39 @@ class RecurringController extends Controller
             'categoryLabels' => $this->categoriesOf($book, $found->pluck('last'))->pluck('label', 'id'),
             'thisMonth' => round((float) $tracked->sum('month_total'), 2),
             'lastMonth' => round((float) $tracked->sum('last_month_total'), 2),
+            'dates' => $dates,
+            'search' => $search,
+            'isFiltered' => $dates->period !== 'all' || $search !== '',
+            'inPeriod' => round((float) $rows->sum('period_total'), 2),
         ]);
+    }
+
+    /**
+     * The row with what was paid in the chosen period: period_times and period_total.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function inPeriod(array $row, DateFilter $dates): array
+    {
+        $paid = $row['entries']->filter(fn (array $entry): bool => ($dates->from === null || $entry['date']->toDateString() >= $dates->from)
+            && ($dates->to === null || $entry['date']->toDateString() <= $dates->to));
+
+        return [...$row, 'period_times' => $paid->count(), 'period_total' => round((float) $paid->sum('amount'), 2)];
+    }
+
+    /**
+     * Whether an item was paid in the chosen period and its name or category has the search words.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function matches(array $row, DateFilter $dates, string $search): bool
+    {
+        if (($dates->from !== null || $dates->to !== null) && $row['period_times'] === 0) {
+            return false;
+        }
+
+        return $search === '' || Str::contains($row['mark']->name.' '.$row['category'], $search, ignoreCase: true);
     }
 
     /**
@@ -471,6 +509,7 @@ class RecurringController extends Controller
 
         return [
             'mark' => $mark,
+            'entries' => $entries,
             'category' => $mark->bookCategory()?->label,
             'last' => $entries->last(),
             'previous' => $entries->count() > 1 ? $entries[$entries->count() - 2] : null,
