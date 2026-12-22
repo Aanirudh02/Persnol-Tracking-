@@ -19,8 +19,13 @@
 
         @include('finance.recurring._questions')
 
+        <x-filter-box :action="route('recurring.index', $book)" :dates="$dates" :search="$search" hint="Search name or category" />
+
         @if($groups->isNotEmpty())
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div @class(['grid grid-cols-2 gap-3', 'sm:grid-cols-3' => ! $isFiltered, 'sm:grid-cols-4' => $isFiltered])>
+                @if($isFiltered)
+                    <div class="rc-stat"><p>{{ $incoming ? 'Received' : 'Paid' }}: {{ $dates->label() }}</p><b>{{ $money($inPeriod) }}</b></div>
+                @endif
                 <div class="rc-stat"><p>This month so far</p><b>{{ $money($thisMonth) }}</b></div>
                 <div class="rc-stat"><p>Last month, up to day {{ $upToDay }}</p><b>{{ $money($lastMonth) }}</b></div>
                 <div class="rc-stat"><p>Change</p><b><x-recurring.change :now="$thisMonth" :before="$lastMonth" :incoming="$incoming" /></b></div>
@@ -104,7 +109,11 @@
             </section>
         @endforeach
 
-        @if($isEmpty)
+        @if($isEmpty && $isFiltered)
+            <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+                Nothing tracked matches these filters. Press <b class="text-slate-700">Reset</b> to see everything.
+            </div>
+        @elseif($isEmpty)
             <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
                 Nothing is tracked yet. {{ $found->isNotEmpty() ? 'Track something the app found, or press' : 'Press' }} <b class="text-slate-700">Add recurring</b>, or choose Recurring in the Actions menu of an entry.
             </div>
