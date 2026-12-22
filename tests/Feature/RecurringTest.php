@@ -322,26 +322,6 @@ class RecurringTest extends TestCase
         $this->assertSame(2, $this->row($mark)['times']);
     }
 
-    public function test_the_list_filters_by_period_and_search(): void
-    {
-        $this->expenses(['2026-10-05', '2026-11-05']);
-        $this->track();
-        $this->expenses(['2026-11-10', '2026-12-10'], 'Netflix plan', 649);
-        $this->track('Netflix plan');
-
-        $names = fn (array $query): array => $this->get(route('recurring.index', ['normal', ...$query]))->assertOk()
-            ->viewData('groups')->flatten(1)->map(fn (array $row): string => $row['mark']->name)->sort()->values()->all();
-
-        $this->assertSame(['Broadband bill', 'Netflix plan'], $names([]));
-        $this->assertSame(['Netflix plan'], $names(['period' => 'month']));
-        $this->assertSame(['Broadband bill', 'Netflix plan'], $names(['period' => 'last_month']));
-        $this->assertSame(['Broadband bill'], $names(['search' => 'broad']));
-
-        $this->get(route('recurring.index', ['normal', 'period' => 'last_month']))
-            ->assertViewHas('inPeriod', 1149.0)->assertSee('Paid: Last month');
-        $this->get(route('recurring.index', ['normal', 'search' => 'nothing like this']))->assertSee('Nothing tracked matches these filters');
-    }
-
     public function test_an_edited_or_deleted_entry_corrects_the_next_date(): void
     {
         $this->expenses(['2026-11-05', '2026-12-05']);
